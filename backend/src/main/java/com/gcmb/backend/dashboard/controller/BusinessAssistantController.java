@@ -13,11 +13,15 @@ import org.springframework.web.bind.annotation.*;
 public class BusinessAssistantController {
   private final BusinessAssistantService service;
   public BusinessAssistantController(BusinessAssistantService service) { this.service = service; }
+
+  // Khi mở trợ lý, frontend lấy số liệu nền và cờ configured để quyết định bật nút gửi.
   @GetMapping("/context")
   public ResponseEntity<Map<String, Object>> context(@AuthenticationPrincipal Identity actor,
       @RequestParam String month, @RequestParam(required = false) UUID branchId) {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.overview(actor, month, branchId));
   }
+
+  // POST của frontend đi vào đây. Spring lấy actor từ phiên và chuyển JSON câu hỏi thành record Question.
   @PostMapping("/chat")
   public ResponseEntity<Map<String, Object>> chat(@AuthenticationPrincipal Identity actor,
       @RequestBody BusinessAssistantService.Question input) {

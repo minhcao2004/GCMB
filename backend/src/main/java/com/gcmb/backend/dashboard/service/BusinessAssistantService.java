@@ -28,6 +28,7 @@ public class BusinessAssistantService {
   private final String model;
   private final boolean enabled;
   private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+  // Giới hạn một lượt chat đang xử lý trên mỗi instance backend để kiểm soát tải gọi Gemini.
   private final Semaphore running = new Semaphore(1);
   private long lastRequestAt;
 
@@ -39,14 +40,14 @@ public class BusinessAssistantService {
     this.key = key.trim(); this.model = model.trim();
   }
 
-  // Trợ lý kinh doanh tải dữ liệu tóm tắt theo tháng và cơ sở đã chọn.
+  // configured báo backend đã bật tính năng và có khóa. Hiệu lực của khóa được xác nhận khi gọi Gemini.
   public Map<String, Object> overview(Identity actor, String month, UUID branchId) {
     var result = context.snapshot(actor, month, branchId);
     result.put("configured", enabled && !key.isBlank());
     return result;
   }
 
-  // Hỏi trợ lý kinh doanh kiểm tra quyền quản lý cấp cao trước khi gửi câu hỏi cùng dữ liệu báo cáo.
+  // Luồng chat kiểm tra quyền và đầu vào, lấy dữ liệu báo cáo, rồi điều phối các lượt gọi Gemini.
   public Map<String, Object> chat(Identity actor, Question question) {
     context.authorize(actor);
     if (!enabled || key.isBlank()) throw new AuthFailure(503, "form", "Trợ lý chưa được cấu hình Gemini API. Vui lòng cấu hình trên máy chủ.");
@@ -63,13 +64,14 @@ public class BusinessAssistantService {
     try {
       if (System.currentTimeMillis() - lastRequestAt < 5000)
         throw new AuthFailure(429, "form", "Vui lòng đợi vài giây trước khi gửi câu tiếp theo.");
-      // BR-251 (UC-144): lấy dữ liệu theo kỳ và cơ sở đang hỏi trước khi tạo câu trả lời.
+      // BR-251 (UC-144) lấy lại dữ liệu theo kỳ và cơ sở trên server để dùng làm căn cứ trả lời.
       var snapshot = overview(actor, question.month(), question.branchId());
       var facts = new LinkedHashMap<>(snapshot);
       facts.remove("branches"); facts.remove("branchId"); facts.remove("configured"); facts.remove("sources");
       facts.put("reportCatalog", context.catalog(actor));
       String source = json.writeValueAsString(businessData(facts));
       if (source.length() > 60000) throw new AuthFailure(400, "form", "Phạm vi dữ liệu quá lớn. Hãy chọn một cơ sở để phân tích.");
+      // Đổi role của trợ lý thành model theo định dạng Gemini, rồi nối dữ liệu nền và câu hỏi mới vào cuối lịch sử.
       var input = new ArrayList<Map<String, Object>>();
       history.forEach(t -> input.add(Map.of("role", "assistant".equals(t.role()) ? "model" : "user",
           "parts", List.of(Map.of("text", t.content())))));
@@ -79,6 +81,7 @@ public class BusinessAssistantService {
       Map<String, Object> body = new LinkedHashMap<>(Map.of("systemInstruction", Map.of("parts", List.of(Map.of("text", INSTRUCTIONS))),
           "contents", input, "generationConfig", Map.of("maxOutputTokens", 4096, "candidateCount", 1),
           "tools", List.of(Map.of("functionDeclarations", FUNCTIONS))));
+      // Dựng POST đến Gemini với khóa từ biến môi trường. send() bên dưới mới thực hiện cuộc gọi HTTP.
       var request = HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"))
           .timeout(Duration.ofSeconds(45)).header("x-goog-api-key", key)
           .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
@@ -88,6 +91,7 @@ public class BusinessAssistantService {
       var response = send(request, deadline, retries);
       int toolCalls = 0;
       String tenureAnswer = null;
+      // Gemini có thể yêu cầu tra cứu qua functionCall. Backend chạy hàm được phép và gửi kết quả lại bằng functionResponse.
       for (int round = 0; round < 4; round++) {
         var content = json.readTree(response.body()).path("candidates").path(0).path("content");
         var calls = new ArrayList<tools.jackson.databind.JsonNode>();
@@ -95,7 +99,7 @@ public class BusinessAssistantService {
         if (calls.isEmpty()) break;
         if (round == 3 || toolCalls + calls.size() > 6)
           throw new AuthFailure(503, "form", "Phạm vi tra cứu cần nhiều bước. Hãy nêu rõ cơ sở hoặc giai đoạn cần phân tích.");
-        // Keep the complete model content, including thought signatures, when returning function results.
+        // Giữ nguyên nội dung model và chữ ký suy luận để Gemini nối đúng kết quả công cụ với lượt trước.
         @SuppressWarnings("unchecked") Map<String, Object> modelContent = json.convertValue(content, Map.class);
         input.add(modelContent);
         var results = new ArrayList<Map<String, Object>>();
@@ -108,7 +112,7 @@ public class BusinessAssistantService {
           if (call.has("id")) function.put("id", call.path("id").asText());
           try {
             if (STAFF_TENURE_TOOL.equals(name)) {
-              // Render personal fields in GCMB without placing them in a Gemini tool response or chat history sent to the model.
+              // Chi tiết cá nhân chỉ đi trong displayAnswer gửi về GCMB. Gemini nhận thông báo trung tính nếu còn tra cứu tiếp.
               tenureAnswer = context.staffTenureAnswer(actor, branchArgument(arguments));
               if (calls.size() == 1 && toolCalls == 1) {
                 return Map.of("answer", STAFF_TENURE_READY, "displayAnswer", tenureAnswer, "context", snapshot);
@@ -168,6 +172,7 @@ public class BusinessAssistantService {
       long remaining = deadline - System.nanoTime();
       if (remaining <= 0) throw new HttpTimeoutException("Gemini request deadline exceeded");
       var bounded = HttpRequest.newBuilder(request, (name, value) -> true).timeout(Duration.ofNanos(remaining)).build();
+      // Dòng này thực sự gửi request ra Google và chờ phản hồi dưới dạng chuỗi JSON.
       var response = client.send(bounded, HttpResponse.BodyHandlers.ofString());
       // One shared retry budget covers both the initial answer and analysis after a tool result.
       if (Set.of(500, 502, 503, 504).contains(response.statusCode()) && retries[0] > 0) {
@@ -234,6 +239,7 @@ public class BusinessAssistantService {
   }
 
   private static final Map<String, Object> BRANCH_ARGUMENT = Map.of("type", "STRING", "description", "UUID cơ sở đúng theo danh mục; bỏ trống nếu toàn chuỗi. Không tự đoán khi tên cơ sở gần giống nhau.");
+  // Khai báo tên và tham số để Gemini chọn công cụ. readTool() kiểm tra lại tên và thực thi ở backend.
   private static final List<Map<String, Object>> FUNCTIONS = List.of(
       Map.of("name", STAFF_TENURE_TOOL, "description", "Xác định nhân viên đang làm việc có ngày vào làm sớm nhất (thâm niên công ty cao nhất), theo cơ sở chính hiện tại hoặc toàn hệ thống. Gọi khi hỏi ai làm lâu năm nhất, ai vào làm sớm nhất hoặc ai có thâm niên cao nhất. Kết quả chi tiết được GCMB hiển thị riêng.",
           "parameters", Map.of("type", "OBJECT", "properties", Map.of("branch_id", BRANCH_ARGUMENT))),
@@ -380,6 +386,7 @@ public class BusinessAssistantService {
     return greetingQuestion(text) || value.matches("(?:xin )?chao(?: ban)?(?: toi la genz ai)?(?: toi co the (?:ho tro|giup)(?: gi)?(?: cho)? ban(?: gi)?(?: hom nay)?| ban can (?:toi )?(?:ho tro|tu van).*| toi (?:co the )?ho tro gi cho ban)");
   }
 
+  // System prompt quy định cách chọn công cụ, đọc chỉ tiêu và diễn giải dữ liệu cho QLCC.
   private static final String INSTRUCTIONS = """
     Bạn là GenZ AI, đồng nghiệp tư vấn kinh doanh cho QLCC của GenZ Cinema & Music Box.
     Trả lời trực tiếp CÂU HỎI HIỆN TẠI bằng tiếng Việt đời thường, cho người quản lý không biết lập trình.

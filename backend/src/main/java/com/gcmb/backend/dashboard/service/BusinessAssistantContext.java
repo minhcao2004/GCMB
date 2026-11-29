@@ -77,6 +77,7 @@ public class BusinessAssistantContext {
     return staffService.workforceActivity(actor, branchId, from, through);
   }
 
+  // Dùng báo cáo tài chính sẵn có và thống kê vận hành để tạo dữ liệu nền theo tháng cho trợ lý.
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   @SuppressWarnings("unchecked")
   public Map<String, Object> snapshot(Identity actor, String value, UUID branchId) {
@@ -110,6 +111,7 @@ public class BusinessAssistantContext {
       return safe;
     }).toList());
     result.put("expenseGroups", report.get("expenseGroups"));
+    // Giờ sử dụng và tiền phòng thuộc tháng đã chọn. Danh mục phòng và sự cố phản ánh thời điểm hiện tại.
     result.put("roomInventory", businessAssistantRepository.roomInventory(branchId));
     result.put("roomUsage", businessAssistantRepository.roomUsage(from, to, branchId));
     result.put("roomBilledRevenue", businessAssistantRepository.roomBilledRevenue(from, to, branchId));
@@ -132,6 +134,7 @@ public class BusinessAssistantContext {
     return result;
   }
 
+  // Đưa tên, UUID và tháng có hoạt động vào danh mục để Gemini tra đúng cơ sở và kỳ báo cáo.
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 30)
   public List<Map<String, Object>> catalog(Identity actor) {
     authorize(actor);
@@ -206,6 +209,7 @@ public class BusinessAssistantContext {
     if (branchId != null && !businessAssistantRepository.branchExists(branchId))
       throw new AuthFailure(400, "branchId", "Không tìm thấy cơ sở cần tra cứu.");
 
+    // Ghép chỉ tiêu tài chính với tiền phòng, F&B và số hóa đơn. dailyRevenue dùng mốc cuối loại trừ nên cộng một ngày.
     var report = performance.overview(actor, from, to, branchId == null ? List.of() : List.of(branchId), "prev", "day");
     var revenueRows = performance.dailyRevenue(from, to.plusDays(1), branchId);
     var revenueByDay = new HashMap<String, Map<String, Object>>();

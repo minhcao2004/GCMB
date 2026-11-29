@@ -84,6 +84,7 @@ public class BusinessAssistantRepository {
     return reportCache.get("BusinessAssistantRepository.roomUsage", () -> roomUsageQuery(from, to, branchId), from, to, branchId);
   }
 
+  // Cắt thời gian sử dụng theo kỳ báo cáo. Nếu ca chưa kết thúc, chỉ tính đến thời điểm truy vấn hoặc giờ kết thúc dự kiến.
   private List<Map<String, Object>> roomUsageQuery(LocalDate from, LocalDate to, UUID branchId) {
     return jdbcTemplate.queryForList("""
       SELECT b.name AS branch,rt.mode,count(DISTINCT a.id) AS allocations,
@@ -104,6 +105,7 @@ public class BusinessAssistantRepository {
     return reportCache.get("BusinessAssistantRepository.roomBilledRevenue", () -> roomBilledRevenueQuery(from, to, branchId), from, to, branchId);
   }
 
+  // Cộng dòng tiền phòng của hóa đơn đã tất toán theo ngày địa phương của cơ sở.
   private List<Map<String, Object>> roomBilledRevenueQuery(LocalDate from, LocalDate to, UUID branchId) {
     return jdbcTemplate.queryForList("""
       SELECT br.name AS branch,rt.mode,sum(l.amount) AS room_line_amount

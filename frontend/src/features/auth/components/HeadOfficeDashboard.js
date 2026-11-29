@@ -157,6 +157,7 @@ export default function HeadOfficeDashboard({ user, busy, onLogout, onProfile })
       ) : activeTab === 'Chính sách vận hành' ? (
         <OperatingPolicyPage />
       ) : <section className="manager-content" aria-labelledby="manager-greeting"><h1 id="manager-greeting">Xin chào quản lý cấp cao.</h1></section>}
+    {/* Đặt trợ lý ngoài các nhánh activeTab để giữ cuộc chat khi đổi mục trong cùng dashboard. */}
     <BusinessAssistant key={user.id} user={user} />
   </AppShell>;
 }
