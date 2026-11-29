@@ -48,6 +48,12 @@ Trong **Chi phí & đề nghị** của Quản lý cơ sở, cả **Đề nghị
 - Khoản ứng đã chi được ghi riêng, trừ quỹ một lần và khấu trừ vào số lương còn phải trả. Lương gốc giữ nguyên. Ví dụ lương 440.000đ đã ứng 100.000đ thì còn phải trả 340.000đ.
 - Khi lương cuối kỳ đã được ghi nhận thanh toán thành công, hệ thống chặn ứng thêm cho nhân viên đó trong cùng kỳ.
 
+### Thưởng theo giờ công
+
+- Quản lý cấp cao vào **Chính sách vận hành → Thưởng theo giờ công** để đặt số tiền thưởng, ngưỡng giờ công theo tháng và chọn **Có hiệu lực từ ngày**. Cấu hình mặc định thưởng 100.000 ₫ khi tổng giờ công đã ghi nhận vượt 100 giờ. Số tiền 0 ₫ tắt khoản thưởng từ ngày hiệu lực.
+- Ngưỡng là số nguyên từ 1 đến 744 giờ. Nhân viên đúng bằng ngưỡng chưa được thưởng. Hệ thống tính một khoản thưởng cho mỗi nhân viên trong tháng, cộng giờ công ở tất cả cơ sở. Xem trước, tổng hợp lương và hạn mức ứng dùng cùng chính sách theo tháng. Các bảng lương đã gửi tiếp tục dùng kết quả đã lưu.
+- Mỗi thay đổi có hiệu lực từ ngày đầu tháng sau hoặc một tháng về sau và được lưu vào lịch sử cùng lý do. `GET /api/v1/head-office/operating-policies` trả thêm `thresholdHours`. `PUT /api/v1/head-office/operating-policies/ATTENDANCE_REWARD` nhận `thresholdHours` cùng các trường `amount`, `effectiveFrom`, `reason`, `expectedLatestId`. Migration dùng chung `V75__configurable_attendance_reward.sql` bổ sung cấu hình mặc định cho cả hai bộ lịch sử Flyway.
+
 ## Evidence storage and access
 
 Finance receipts and supporting documents are stored on the backend host in `GCMB_ATTACHMENT_STORAGE_DIR` (default: `./data/attachments`) and are not uploaded to Google Drive. Equipment asset images and incident evidence use the same local attachment directory. Configure this path on a persistent local volume for deployments where backend containers or instances can be replaced. Binary files stay out of Git; metadata and a SHA-256 hash are stored in PostgreSQL. Authenticated attachment endpoints stream files inline after role and branch-scope checks. The frontend fetches evidence with the session cookie and shows it in an in-app preview dialog, avoiding direct browser navigation to the protected API URL. Existing records that reference files previously stored on Drive are not migrated automatically; upload those files again to create local copies.

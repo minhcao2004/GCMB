@@ -5,6 +5,7 @@ import static com.gcmb.backend.finance.service.FinanceAccess.*;
 
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.auth.exception.AuthFailure;
+import com.gcmb.backend.finance.repository.OperatingPolicyRepository.AttendanceReward;
 import com.gcmb.backend.finance.service.FinanceAccess;
 import com.gcmb.backend.finance.service.FinancialPeriodService;
 import com.gcmb.backend.finance.service.OperatingPolicyService;
@@ -93,6 +94,7 @@ public class PayrollService {
   public List<Map<String, Object>> branchSummary(Identity actor, String value) {
     UUID branch = financeAccess.branch(actor, false);
     LocalDate monthStart = month(value);
+    var rewardPolicy = operatingPolicyService.attendanceRewardForMonth(monthStart);
     var history = branchHistory(actor, value);
     var result = new ArrayList<Map<String, Object>>();
     for (var employee : settlementEmployees(actor, value)) {
@@ -123,8 +125,7 @@ public class PayrollService {
           var earnings = branchEarnings(id, rows, false);
           boolean multiple = payrollRepository.workedAtMultipleBranches(id, monthStart);
           BigDecimal wage = (BigDecimal) earnings.get("wage");
-          BigDecimal reward = !multiple && (long) earnings.get("minutes") > 6000
-              ? BigDecimal.valueOf(100000) : BigDecimal.ZERO;
+          BigDecimal reward = multiple ? BigDecimal.ZERO : rewardPolicy.earnedFor((long) earnings.get("minutes"));
           var period = period(monthStart, false);
           BigDecimal advance = multiple || period == null ? BigDecimal.ZERO : advances(id, (UUID) period.get("id"));
           item.put("wage", wage);
@@ -213,8 +214,8 @@ public class PayrollService {
     String reason = text(input.reason(), "Lý do điều chỉnh", bonus.signum() > 0 || penalty.signum() > 0);
     var period = period(monthStart, send);
     boolean singleBranch = branches.size() == 1;
-    // BR-236: vượt 100 giờ công được thưởng 100.000 VND trong tháng.
-    BigDecimal reward = singleBranch && minutes > 6000 ? BigDecimal.valueOf(100000) : BigDecimal.ZERO;
+    var rewardPolicy = operatingPolicyService.attendanceRewardForMonth(monthStart);
+    BigDecimal reward = singleBranch ? rewardPolicy.earnedFor(minutes) : BigDecimal.ZERO;
     BigDecimal advance = !singleBranch || period == null ? BigDecimal.ZERO
         : advances(input.employeeId(), (UUID) period.get("id"));
     BigDecimal net = wage.add(reward).add(bonus).subtract(penalty).subtract(advance);
@@ -222,6 +223,7 @@ public class PayrollService {
     var result = new LinkedHashMap<String, Object>();
     result.putAll(Map.of("minutes", minutes, "wage", wage, "reward", reward,
         "bonus", bonus, "penalty", penalty, "advance", advance, "net", net));
+    result.put("rewardThresholdHours", rewardPolicy.thresholdHours());
     result.put("multipleBranches", !singleBranch);
     result.put("attendanceNotes", rows.stream()
         .filter(row -> row.get("exception_note") instanceof String note && !note.isBlank())
@@ -244,7 +246,7 @@ public class PayrollService {
         objectMapper.writeValueAsString(Map.of("attendance", rows, "calculation", result)), actor.id());
     var parts = payrollRepository.findSubmissions(period.get("id"), input.employeeId());
     boolean complete = branches.stream().allMatch(branchId -> parts.stream().anyMatch(part -> branchId.equals(part.get("branch_id"))));
-    if (complete) finalizeBranchPayroll(period, input.employeeId(), branch, parts);
+    if (complete) finalizeBranchPayroll(period, input.employeeId(), branch, parts, rewardPolicy);
     increment(period);
     financeAccess.audit(actor, branch, input.employeeId(), "SUBMIT_BRANCH_PAYROLL", before, result);
     result.put("message", complete ? "Đã chốt lương và gửi kế toán."
@@ -254,7 +256,7 @@ public class PayrollService {
 
   // HuyDV | BR-75/76/77: một bảng lương tháng, thưởng mốc giờ và tạm ứng chỉ tính một lần.
   private void finalizeBranchPayroll(Map<String, Object> period, UUID employee, UUID branch,
-                                    List<Map<String, Object>> parts) {
+                                    List<Map<String, Object>> parts, AttendanceReward rewardPolicy) {
     BigDecimal gross = BigDecimal.ZERO;
     BigDecimal penalty = BigDecimal.ZERO;
     long minutes = 0;
@@ -263,8 +265,7 @@ public class PayrollService {
       penalty = penalty.add((BigDecimal) part.get("penalty"));
       minutes += ((Number) part.get("minutes")).longValue();
     }
-    // BR-236: thưởng mốc trên 100 giờ đúng một lần khi gom lương toàn tháng.
-    BigDecimal reward = minutes > 6000 ? BigDecimal.valueOf(100000) : BigDecimal.ZERO;
+    BigDecimal reward = rewardPolicy.earnedFor(minutes);
     gross = gross.add(reward);
     BigDecimal deduction = penalty.add(advances(employee, (UUID) period.get("id")));
     BigDecimal net = gross.subtract(deduction);
@@ -281,7 +282,9 @@ public class PayrollService {
       if (((BigDecimal) part.get("penalty")).signum() > 0)
         component(entry, source, "DEDUCTION", (BigDecimal) part.get("penalty"), (String) part.get("reason"), snapshot);
     }
-    if (reward.signum() > 0) component(entry, branch, "ADDITION", reward, "Thưởng trên 100 giờ (toàn tháng)", Map.of("minutes", minutes));
+    if (reward.signum() > 0) component(entry, branch, "ADDITION", reward,
+        "Thưởng trên " + rewardPolicy.thresholdHours() + " giờ (toàn tháng)",
+        Map.of("minutes", minutes, "thresholdHours", rewardPolicy.thresholdHours()));
     payrollRepository.applyPaidAdvances(entry, employee, period.get("id"));
   }
 
@@ -503,10 +506,11 @@ public class PayrollService {
   // Số tiền có thể ứng lương dựa trên tiền công đã tích lũy và khoản đã ứng trong kỳ.
   public Map<String, Object> available(Identity actor, String value, UUID employee) {
     financeAccess.accountant(actor);
-    var payrollPeriod = period(month(value), false);
-    var accrued = branchEarnings(employee, work(employee, month(value), false), true);
-    BigDecimal earned = (BigDecimal) accrued.get("wage");
-    if ((long) accrued.get("minutes") > 6000) earned = earned.add(BigDecimal.valueOf(100000));
+    LocalDate monthStart = month(value);
+    var payrollPeriod = period(monthStart, false);
+    var accrued = branchEarnings(employee, work(employee, monthStart, false), true);
+    var rewardPolicy = operatingPolicyService.attendanceRewardForMonth(monthStart);
+    BigDecimal earned = ((BigDecimal) accrued.get("wage")).add(rewardPolicy.earnedFor((long) accrued.get("minutes")));
     if (payrollPeriod != null) {
       BigDecimal adjustment = payrollRepository.sumApprovedAdjustments(payrollPeriod.get("id"), employee);
       earned = earned.add(adjustment);

@@ -30,8 +30,8 @@ public class OperatingPolicyController {
     @PutMapping("/{key}")
     public List<Map<String,Object>> update(@AuthenticationPrincipal Identity actor, @PathVariable String key,
                                             @RequestBody Change body) {
-        return service.update(actor, key, body.amount(), body.effectiveFrom(), body.reason(), body.expectedLatestId());
+        return service.update(actor, key, body.amount(), body.thresholdHours(), body.effectiveFrom(), body.reason(), body.expectedLatestId());
     }
 
-    public record Change(BigDecimal amount, LocalDate effectiveFrom, String reason, UUID expectedLatestId) {}
+    public record Change(BigDecimal amount, LocalDate effectiveFrom, String reason, UUID expectedLatestId, BigDecimal thresholdHours) {}
 }

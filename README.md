@@ -506,6 +506,7 @@ Checkout sớm và đặt lại phòng (24/10/2026): V17__release_finished_room_
 - Tổng quan Quản lý cấp cao thay **Cơ cấu thu nhập** bằng **Nguồn khách** với bộ lọc Ngày, Tháng, Năm và Cơ sở riêng. Tổng quan Quản lý cơ sở thêm cùng biểu đồ với bộ lọc Ngày, Tháng, Năm, giới hạn ở cơ sở đang quản lý. Hai màn hình mặc định tháng hiện tại. Mỗi biểu đồ giữ bộ lọc riêng với bộ lọc báo cáo và doanh thu.
 - API `GET /api/v1/{head-office|branch-management}/dashboard/customer-sources` nhận `period=DAY|MONTH|YEAR` và `date` tương ứng `YYYY-MM-DD`, `YYYY-MM` hoặc `YYYY`. Quản lý cấp cao có thể gửi `branchId` hoặc xem toàn chuỗi. Quản lý cơ sở dùng cơ sở được xác thực từ phiên và `X-GCMB-Branch-Id`. Phản hồi `sources` gồm bốn mục `{channel, count}`. Triển khai frontend và backend cùng nhau để dùng biểu đồ mới.
 - Logo GenZ trên thanh bên dẫn Quản lý cấp cao, Quản lý cơ sở và Kế toán về Tổng quan của vai trò. Với Lễ tân, logo mở danh sách **Booking** tại `/le-tan/bookings`. Mục Tổng quan của Lễ tân đã được bỏ. Đường dẫn cũ `/le-tan/tong-quan` chuyển tiếp về danh sách Booking.
+- **Ẩn menu** trên máy tính thu thanh bên về dạng gọn. Quản lý cấp cao và Kế toán vẫn có thể mở từng chức năng bằng biểu tượng. Trên màn hình nhỏ, **Ẩn menu** đóng thanh điều hướng và **Mở menu** mở lại. Trạng thái được ghi nhớ theo vai trò.
 - Thanh trên cùng của Quản lý cấp cao, Quản lý cơ sở, Lễ tân và Kế toán ẩn tên đăng nhập cạnh hai nút **Thông tin tài khoản** và **Đăng xuất**.
 
 ### Giới hạn hai quản lý và bố trí dropdown (25/10/2026)

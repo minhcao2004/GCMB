@@ -135,7 +135,7 @@ export default function BranchManagerDashboard({ user, busy, onLogout, onProfile
     sidebarLabel="Quản lý cơ sở"
     brand={<div className="manager-brand"><BrandWordmark to="/quan-ly-chi-nhanh" /></div>}
     roleLabel="QUẢN LÝ CƠ SỞ"
-    navigation={<nav className="manager-navigation branch-nav" aria-label="Chức năng quản lý cơ sở">
+    renderNavigation={() => <nav className="manager-navigation branch-nav" aria-label="Chức năng quản lý cơ sở">
         {renderItem('Tổng quan')}
         {groups.map((group) => <div className="branch-nav__group" key={group.id} data-active={activeGroup === group.id || undefined}>
           <button type="button" className="branch-nav__toggle" aria-label={group.title} title={group.title}

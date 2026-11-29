@@ -102,8 +102,8 @@ export default function HeadOfficeDashboard({ user, busy, onLogout, onProfile })
     sidebarLabel="Quản lý cấp cao"
     brand={<div className="manager-brand"><BrandWordmark to={dashboardPath} /></div>}
     roleLabel="QUẢN LÝ CẤP CAO"
-    navigation={<nav className="manager-navigation manager-navigation--grouped" aria-label="Chức năng quản lý cấp cao">
-        {navigationGroups.map((group) => <SidebarNavigationGroup key={group.label} label={group.label} isActive={group.items.includes(activeTab)}>
+    renderNavigation={({ sidebarExpanded }) => <nav className="manager-navigation manager-navigation--grouped" aria-label="Chức năng quản lý cấp cao">
+        {navigationGroups.map((group) => <SidebarNavigationGroup key={group.label} label={group.label} isActive={group.items.includes(activeTab)} compact={!sidebarExpanded}>
           {group.items.map((tab) => {
             const index = tabs.indexOf(tab);
             return tab === 'Phòng & bảng giá' ? <NavLink key={tab} to={catalogPath} aria-label={tab} title={tab} aria-current={activeTab === tab ? 'page' : undefined}>

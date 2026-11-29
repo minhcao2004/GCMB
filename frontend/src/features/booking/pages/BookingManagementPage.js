@@ -214,8 +214,8 @@ export function AppShell({
           sidebarLabel="Kế toán thu chi"
           brand={<div className="manager-brand"><BrandWordmark to="/ke-toan" /></div>}
           roleLabel="KẾ TOÁN THU CHI"
-          navigation={<nav id="booking-navigation" className="manager-navigation manager-navigation--grouped" aria-label="Điều hướng kế toán thu chi">
-                {navItems.map((group) => <SidebarNavigationGroup key={group.label} label={group.label} isActive={group.items.some(([, icon]) => icon === activeTab)}>
+          renderNavigation={({ sidebarExpanded }) => <nav id="booking-navigation" className="manager-navigation manager-navigation--grouped" aria-label="Điều hướng kế toán thu chi">
+                {navItems.map((group) => <SidebarNavigationGroup key={group.label} label={group.label} isActive={group.items.some(([, icon]) => icon === activeTab)} compact={!sidebarExpanded}>
                   {group.items.map(([label, icon, unavailable]) => {
                   const pendingCount = icon === 'payments' ? accountingPending.payments
                     : icon === 'plus' ? accountingPending.recurring
@@ -308,7 +308,7 @@ export function AppShell({
         sidebarLabel="Lễ tân"
         brand={<div className="manager-brand"><BrandWordmark to={receptionBookingPath} destinationLabel="Booking" /></div>}
         roleLabel="LỄ TÂN"
-        navigation={<nav id="booking-navigation" className="manager-navigation" aria-label="Điều hướng lễ tân">
+        renderNavigation={() => <nav id="booking-navigation" className="manager-navigation" aria-label="Điều hướng lễ tân">
               {navigation.map(([label, icon]) => (
                 <button
                   type="button"

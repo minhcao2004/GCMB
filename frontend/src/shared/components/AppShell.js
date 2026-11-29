@@ -14,7 +14,7 @@ export default function AppShell({
   sidebarLabel,
   brand,
   roleLabel,
-  navigation,
+  renderNavigation,
   footer,
   renderTopbar,
   mainClassName = '',
@@ -37,7 +37,7 @@ export default function AppShell({
       <aside id="app-sidebar" className="gcmb-ui-app-shell__sidebar" aria-label={sidebarLabel}>
         {brand && <div className="gcmb-ui-app-shell__brand">{brand}</div>}
         {roleLabel && <p className="gcmb-ui-app-shell__role">{roleLabel}</p>}
-        {navigation}
+        {renderNavigation?.({ sidebarExpanded: !collapsed })}
         {footer && <div className="gcmb-ui-app-shell__footer">{footer}</div>}
       </aside>
       <div className="gcmb-ui-app-shell__workspace">
