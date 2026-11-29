@@ -25,6 +25,7 @@ public class MonthlyPerformanceService {
   }
 
   @Transactional(readOnly = true)
+  // Báo cáo hiệu quả tháng tổng hợp kết quả theo cơ sở và đối chiếu với tháng trước.
   public Map<String, Object> report(Identity actor, LocalDate month, UUID branchId) {
     requireScope(actor, branchId);
     if (YearMonth.from(month).isAfter(YearMonth.now(FinancialPeriodService.ZONE)))
@@ -277,6 +278,7 @@ public class MonthlyPerformanceService {
   }
 
   @Transactional
+  // Xuất báo cáo hiệu quả tháng dùng cùng dữ liệu báo cáo để tạo CSV hoặc XLSX.
   public byte[] export(Identity actor, LocalDate month, UUID branchId, String format) {
     if (actor==null || !List.of("ACCOUNTANT","HEAD_OFFICE_MANAGER").contains(actor.role())) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Bạn không có quyền xuất báo cáo hiệu quả kinh doanh.");
     if (!List.of("csv","xlsx").contains(format)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Định dạng xuất chỉ nhận csv hoặc xlsx.");

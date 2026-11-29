@@ -93,6 +93,7 @@ export default function AttendanceDialog({
     };
   }, []);
 
+  // Ghi nhận công gửi giờ thực tế theo từng phân ca. Chế độ Chốt công gửi phiên bản bảng công và các nhân viên đã chọn.
   async function submit(event) {
     event.preventDefault();
     if (sending.current || locked || stale || employee) return;

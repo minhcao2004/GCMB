@@ -197,6 +197,7 @@ public class MonthlyPerformanceRepository {
     return reportCache.get("MonthlyPerformanceRepository.dailyRevenue", () -> dailyRevenueQuery(start, end, branchId), start, end, branchId);
   }
 
+  // Nguồn dữ liệu dashboard cơ sở: hóa đơn SETTLED cho Doanh thu, Tổng giao dịch và F&B. Cọc FORFEIT chỉ cộng vào Doanh thu.
   private List<Map<String,Object>> dailyRevenueQuery(LocalDate start, LocalDate end, UUID branchId) {
     return jdbcTemplate.queryForList("""
       WITH bills AS (SELECT b.id,b.branch_id,(b.completed_at AT TIME ZONE br.timezone)::date AS report_date,b.net_amount,
@@ -402,6 +403,7 @@ public class MonthlyPerformanceRepository {
       """,start,start.plusMonths(1),start,start.plusMonths(1),branchId,branchId);
   }
 
+  // Nguồn dữ liệu dashboard cấp cao: doanh thu từ hóa đơn và cọc tịch thu, chi phí theo ghi nhận và bút toán lương, ứng lương.
   private String overviewCtes(LocalDate from, LocalDate to, List<UUID> branchIds, List<Object> args) {
     String branchFilter = "";
     if (!branchIds.isEmpty()) {

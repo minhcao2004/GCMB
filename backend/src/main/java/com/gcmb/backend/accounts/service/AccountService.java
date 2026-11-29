@@ -66,6 +66,7 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
+    // Danh sách tài khoản áp dụng bộ lọc và giới hạn kết quả theo phạm vi của người quản lý.
     public AccountPage list(
         String q,
         String role,
@@ -106,6 +107,7 @@ public class AccountService {
     }
 
     @Transactional
+    // Tạo tài khoản kiểm tra vai trò và cơ sở mà người thao tác được phép cấp.
     public AccountView create(CreateAccount input, Identity actor) {
         if (actor == null) throw new AuthFailure(403, "form", "Bạn không có quyền tạo đối với tài khoản.");
         if (!"HEAD_OFFICE_MANAGER".equals(actor.role())) {

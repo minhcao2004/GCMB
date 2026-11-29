@@ -42,9 +42,12 @@ export default function BranchRoomsPage({user,search:sharedSearch,onSearchChange
  const counts=rooms.reduce((acc,room)=>{acc[room.operatingStatus]=(acc[room.operatingStatus]||0)+1;acc[room.bookingStatus]=(acc[room.bookingStatus]||0)+1;return acc;},{});
  const openCreate=()=>{setEditing(null);setForm({...blank,roomTypeId:types[0]?.roomTypeId||''});setDrawer(true)};
  const openEdit=()=>{if(!selected)return;setEditing(selected);setForm({code:selected.code,name:selected.name,floorNumber:selected.floorNumber,roomTypeId:selected.roomTypeId,capacity:selected.capacity,description:selected.description||''});setDrawer(true)};
+ // Thêm hoặc sửa phòng gửi dữ liệu theo chế độ của biểu mẫu.
  const save=async(e)=>{e.preventDefault();setBusy(true);setError('');try{const body={...form,floorNumber:Number(form.floorNumber),capacity:Number(form.capacity)};const saved=editing?await roomApi.update(editing.id,body):await roomApi.create(body);await reload();setSelected(saved);setDrawer(false);setToast(editing?'Cập nhật phòng thành công':'Thêm phòng thành công')}catch(e){setError(displayError(e))}finally{setBusy(false)}};
+ // Xóa phòng gọi API cho phòng đã xác nhận và cập nhật lại danh sách.
  const remove=async()=>{if(!selected||!window.confirm(`Xóa phòng ${selected.code} · ${selected.name}?`))return;setBusy(true);try{await roomApi.remove(selected.id);setSelected(null);await reload();setToast('Xóa phòng thành công')}catch(e){setError(displayError(e))}finally{setBusy(false)}};
  const openStatus=()=>{setStatusForm({status:selected.operatingStatus,reason:'',expectedReadyAt:selected.expectedReadyAt?new Date(selected.expectedReadyAt).toISOString().slice(0,16):''});setStatusOpen(true)};
+ // Đổi trạng thái phòng gửi trạng thái, lý do và thời điểm dự kiến sẵn sàng.
  const saveStatus=async(e)=>{e.preventDefault();setBusy(true);try{const updated=await roomApi.updateStatus(selected.id,{...statusForm,expectedReadyAt:statusForm.expectedReadyAt?new Date(statusForm.expectedReadyAt).toISOString():null});setSelected(updated);await reload();setStatusOpen(false);setToast('Cập nhật trạng thái phòng thành công')}catch(e){setError(displayError(e))}finally{setBusy(false)}};
  const selectedRoomQr=selected&&(selectedRoomUrl?
   <section className="br-mr-print-area" aria-label={'Mã QR phòng '+selected.code}>

@@ -34,6 +34,7 @@ public class DashboardRepository {
             Boolean.class, userId, branchId));
     }
 
+    // Nguồn dữ liệu dashboard cơ sở cho Phòng đang sử dụng, Mặt hàng tồn thấp và Nhân viên đi làm hôm nay.
     public Map<String, Object> branchOperations(UUID branchId) {
         Map<String, Object> operational = jdbcTemplate.queryForMap("""
             SELECT count(*) FILTER (WHERE r.operating_status <> 'INACTIVE') AS "roomCount",
@@ -67,6 +68,7 @@ public class DashboardRepository {
         return reportCache.get("DashboardRepository.customerSourceCounts", () -> customerSourceCountsQuery(from, toExclusive, branchId), from, toExclusive, branchId);
     }
 
+    // Nguồn dữ liệu dashboard cho Nguồn khách: đếm booking theo kênh và giờ bắt đầu dự kiến, bỏ booking đã hủy.
     private List<Map<String, Object>> customerSourceCountsQuery(LocalDate from, LocalDate toExclusive, UUID branchId) {
         return jdbcTemplate.queryForList("""
             WITH channels(channel, sort_order) AS (

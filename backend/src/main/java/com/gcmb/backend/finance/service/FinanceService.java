@@ -64,6 +64,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Chuyển quỹ từ quản lý cấp cao tạo khoản chờ kế toán xác nhận.
     public Map<String,Object> createFundTransfer(Identity actor, BigDecimal amount, LocalDate sentOn,
             String reference) {
         requireRole(actor,"HEAD_OFFICE_MANAGER");
@@ -76,6 +77,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Bổ sung chứng từ chuyển quỹ gắn tệp với giao dịch chuyển quỹ trong kỳ còn mở.
     public Map<String,Object> addFundTransferProof(Identity actor, UUID transferId, MultipartFile proof) {
         requireRole(actor,"HEAD_OFFICE_MANAGER");
         Map<String,Object> transfer=financeRepository.findFundTransferOwnership(transferId)
@@ -89,6 +91,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Xác nhận đã nhận tiền chuyển quỹ để cộng khoản đã nhận vào quỹ kế toán.
     public Map<String,Object> confirmFundTransfer(Identity actor, UUID transferId) {
         requireRole(actor,"ACCOUNTANT");
         List<Map<String,Object>> transfers=financeRepository.findFundTransferSentOn(transferId);
@@ -109,6 +112,7 @@ public class FinanceService {
         return categories(false);
     }
 
+    // Thêm hoặc sửa hạng mục chi phí, gồm nhóm, cách ghi nhận và số tháng phân bổ mặc định.
     public Map<String,Object> saveCategory(Identity actor, UUID categoryId, String name, String description, String categoryGroup,
             String costType, String costNature, String recognitionMode, Integer defaultAllocationMonths,
             boolean invoiceRequired, boolean reimbursementAllowed) {
@@ -136,6 +140,7 @@ public class FinanceService {
         return financeRepository.getCategory(categoryId);
     }
 
+    // Ngừng hoặc mở lại hạng mục chi bằng cách đổi trạng thái, giữ tham chiếu của các khoản đã ghi.
     public Map<String,Object> setCategoryActive(Identity actor, UUID categoryId, boolean active) {
         requireRole(actor,"ACCOUNTANT");
         int updatedCount=financeRepository.setCategoryActive(categoryId,active);
@@ -231,6 +236,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Đính kèm chứng từ đề nghị chi kiểm tra kỳ và quyền thao tác trước khi lưu tệp.
     public Map<String,Object> addRequestAttachment(Identity actor, UUID requestId, String kind, MultipartFile file) {
         UUID branchId=branch(actor);
         if(!List.of("INVOICE","TRANSFER_PROOF").contains(kind)) bad("Loại chứng từ không hợp lệ.");
@@ -251,6 +257,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Phê duyệt chi xử lý cả duyệt và từ chối. Đề nghị được duyệt chuyển sang chờ kế toán thanh toán.
     public Map<String,Object> review(Identity actor, UUID requestId, boolean approve, String note) {
         if(!approve&&clean(note,1000).isBlank()) bad("Vui lòng nhập lý do từ chối.");
         Map<String,Object> expenseRequest=request(requestId);
@@ -271,6 +278,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Ghi nhận thanh toán đề nghị chi đã được duyệt và lưu phương thức thanh toán thực tế.
     public Map<String,Object> pay(Identity actor, UUID requestId, String reference, MultipartFile proof,
             String paymentMethod, String bankAccount, String bankName,
             Integer allocationMonths, LocalDate allocationStart) {
@@ -345,6 +353,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Ghi nhận chi trực tiếp tạo khoản chi do kế toán lập và dùng mã yêu cầu để chống ghi trùng.
     public Map<String,Object> createDirectExpense(Identity actor, UUID idempotencyKey, UUID branchId, UUID categoryId,
             BigDecimal amount, LocalDate expenseOn, String description, String beneficiaryName, String bankAccount,
             String bankName, String paymentMethod, String reference, Integer allocationMonths, LocalDate allocationStart,
@@ -455,6 +464,7 @@ public class FinanceService {
         catch(IOException exception){throw new ResponseStatusException(HttpStatus.NOT_FOUND,exception.getMessage()==null?"Tệp chứng từ không còn trên máy chủ.":exception.getMessage(),exception);}
     }
 
+    // Lịch sử đề nghị chi lấy các bước xử lý của đề nghị đã chọn.
     public List<Map<String,Object>> history(UUID requestId) {
         return financeRepository.findHistory(requestId);
     }

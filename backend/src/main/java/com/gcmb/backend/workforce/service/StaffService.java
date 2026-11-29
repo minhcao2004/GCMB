@@ -98,6 +98,7 @@ public class StaffService {
     }
 
     @Transactional(readOnly = true)
+    // Danh sách nhân viên lọc hồ sơ trong phạm vi quản lý và phân trang kết quả.
     public Map<String, Object> list(
         Identity actor,
         String q,
@@ -224,6 +225,7 @@ public class StaffService {
     }
 
     @Transactional(readOnly = true)
+    // Chi tiết nhân viên tải hồ sơ và phân công trong phạm vi được quyền xem.
     public Map<String, Object> detail(Identity actor, UUID id) {
         return detailRow(record(id, scope(actor, false), false));
     }
@@ -305,6 +307,7 @@ public class StaffService {
         return detailRow(after); // Reactivation does not silently restore revoked account access (UC-07).
     }
 
+    // Phân công và điều chuyển nhân viên dùng chung hàm. Nhánh điều chuyển yêu cầu nhân viên đã có cơ sở.
     public Map<String, Object> assign(
         Identity actor,
         UUID id,

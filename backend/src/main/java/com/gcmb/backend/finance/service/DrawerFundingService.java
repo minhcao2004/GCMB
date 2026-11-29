@@ -68,6 +68,7 @@ public class DrawerFundingService {
     return row;
   }
 
+  // Bổ sung thông tin nhận tiền cấp két từ hồ sơ của quản lý đã gửi yêu cầu.
   public Map<String,Object> completeRecipient(Identity actor,UUID fundingId) {
     financeAccess.lock();
     boolean accounting="ACCOUNTANT".equals(actor.role());
@@ -164,6 +165,7 @@ public class DrawerFundingService {
     return publicRow(drawerFundingRepository.getFunding(fundingId));
   }
 
+  // Từ chối cấp két đóng yêu cầu đang chờ và lưu lý do.
   public Map<String,Object> reject(Identity actor,UUID fundingId,Payment input) {
     financeAccess.accountant(actor);
     financeAccess.lock();

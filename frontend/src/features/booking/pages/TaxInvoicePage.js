@@ -126,6 +126,7 @@ export default function TaxInvoicePage({ accounting = false }) {
     drafts.current.set(bookingId, { form: next, version: detail?.request?.version ?? null });
     setForm(next);
   };
+  // Yêu cầu hóa đơn thuế gửi thông tin xuất hóa đơn. Khi kế toán cập nhật, hàm gửi tiến độ xử lý thay cho tạo yêu cầu.
   async function submit(e) {
     e.preventDefault();
     if (busy || user.readOnly) return;
@@ -160,6 +161,7 @@ export default function TaxInvoicePage({ accounting = false }) {
       setBusy(false);
     }
   }
+  // Đánh dấu đã đọc yêu cầu hóa đơn thuế khi kế toán xử lý thông báo.
   async function markRead() {
     setBusy(true);
     setError('');

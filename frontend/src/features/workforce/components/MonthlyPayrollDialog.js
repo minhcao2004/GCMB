@@ -49,6 +49,7 @@ export default function MonthlyPayrollDialog({
     setError('');
   };
 
+  // Chốt công từ hộp thoại lương gửi xác nhận cho nhân viên đang xem.
   async function closeAttendance() {
     if (sending.current || !employee.canClose || !confirmed || readOnly) return;
     sending.current = true;
@@ -67,6 +68,7 @@ export default function MonthlyPayrollDialog({
     }
   }
 
+  // Xem trước lương cơ sở lấy tổng và phiên bản, sau đó gửi đúng số liệu đã đối chiếu khi chốt.
   async function submitPayroll() {
     if (sending.current || !editable || !employee.closed) return;
     sending.current = true;

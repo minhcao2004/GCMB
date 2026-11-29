@@ -141,6 +141,7 @@ public class FinancialReportRepository {
         return jdbcTemplate.queryForList("SELECT id,code,name,status FROM gcmb.branch ORDER BY name,id");
     }
 
+    // Nguồn dữ liệu dashboard kế toán cho dòng tiền: bút toán phát sinh và đề nghị chi đã thanh toán.
     public List<Map<String, Object>> cashFlowRows(Timestamp from, Timestamp until, UUID branchId) {
         return jdbcTemplate.queryForList("""
             WITH cash_rows AS (

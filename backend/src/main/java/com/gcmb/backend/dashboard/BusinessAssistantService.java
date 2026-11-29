@@ -39,12 +39,14 @@ public class BusinessAssistantService {
     this.key = key.trim(); this.model = model.trim();
   }
 
+  // Trợ lý kinh doanh tải dữ liệu tóm tắt theo tháng và cơ sở đã chọn.
   public Map<String, Object> overview(Identity actor, String month, UUID branchId) {
     var result = context.snapshot(actor, month, branchId);
     result.put("configured", enabled && !key.isBlank());
     return result;
   }
 
+  // Hỏi trợ lý kinh doanh kiểm tra quyền quản lý cấp cao trước khi gửi câu hỏi cùng dữ liệu báo cáo.
   public Map<String, Object> chat(Identity actor, Question question) {
     context.authorize(actor);
     if (!enabled || key.isBlank()) throw new AuthFailure(503, "form", "Trợ lý chưa được cấu hình Gemini API. Vui lòng cấu hình trên máy chủ.");

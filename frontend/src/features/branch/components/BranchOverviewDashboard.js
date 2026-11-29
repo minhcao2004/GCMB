@@ -158,6 +158,7 @@ export default function BranchOverviewDashboard({ user }) {
     const cacheKey = staleKey('branch', user.branchId, params);
     const cached = readStale(cacheKey);
     if (cached) { setData(cached); setLoading(false); } else setLoading(true);
+    // Nguồn dữ liệu dashboard cơ sở: DashboardController.branch() trả KPI, doanh thu và số liệu vận hành của cơ sở đang chọn.
     api.get('/branch-management/dashboard', { params, headers: { 'X-GCMB-Branch-Id': user.branchId } })
       .then(({ data: result }) => { writeStale(cacheKey, result); if (active) setData(result); })
       .catch((cause) => { if (active) setError(cause.response?.data?.detail || cause.response?.data?.message || 'Không tải được dữ liệu cơ sở.'); })

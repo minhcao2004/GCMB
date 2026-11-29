@@ -56,6 +56,7 @@ export default function WalkInDialog({ room, options, onClose, onOpened }) {
   }, [type, room.id, duration, form.pricingMode, form.comboId]);
 
   const change = (event) => { const { name, value } = event.target; setForm((current) => ({ ...current, [name]: value })); if (!uncertain) setError(''); };
+  // Nhận khách trực tiếp gửi phòng và gói giá để tạo booking và check-in trong cùng thao tác.
   const submit = async (event) => {
     event.preventDefault();
     const count = Number(form.guestCount);

@@ -32,6 +32,7 @@ public class RecurringExpenseService {
     }
 
     @Transactional(readOnly = true)
+    // Chi định kỳ tải mẫu, kỳ chi và thông báo theo cơ sở, tháng và trạng thái.
     public Map<String,Object> list(Identity actor, UUID branchId, String dueMonthText, String statusText) {
         financeAccess.accountant(actor);
         YearMonth dueMonth = parseMonth(dueMonthText);
@@ -54,6 +55,7 @@ public class RecurringExpenseService {
         return reminderCount(LocalDate.now(ZONE));
     }
 
+    // Thêm hoặc sửa khoản chi định kỳ lưu người nhận, hạng mục và lịch phát sinh kỳ chi.
     public Map<String,Object> save(Identity actor, UUID id, Command input) {
         financeAccess.accountant(actor);
         if(input==null) bad("Dữ liệu khoản chi định kỳ không hợp lệ.");
@@ -142,6 +144,7 @@ public class RecurringExpenseService {
     }
 
     @Transactional
+    // Nhắc chi định kỳ tạo các kỳ đến hạn từ mẫu đang hoạt động và cập nhật thông báo cho kế toán.
     public void processDaily() {
         LocalDate today=LocalDate.now(ZONE);
         YearMonth dueMonth=YearMonth.from(today);
