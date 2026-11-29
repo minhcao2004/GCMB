@@ -277,8 +277,8 @@ Backend entry point: `com.gcmb.backend.BackendApplication`, tại `backend/src/m
 | PowerShell blocks `npm.ps1` | Use `npm.cmd` as shown above. |
 | Backend cannot connect to PostgreSQL | Check the database service, port, database name, username, and password. For `127.0.0.1:55433`, see the [Windows startup settings for the restored database](docs/Local%20Database%20Reset%202026-11-13.md#khởi-động-cụm-dữ-liệu-đã-khôi-phục-trên-windows). |
 | Backend reports a missing table | Confirm the database migrations have been configured and applied. |
-| Flyway reports duplicate migration versions | Start with `npm.cmd start` from `frontend/` to rebuild only the generated migration resource directory. Load the shared location plus exactly one V66/V67 history. Avoid Maven `clean` when PostgreSQL data lives under `backend/target/`. |
-| Flyway reports a checksum mismatch for V66/V67 | Read `public.flyway_schema_history` and select the matching migration locations using the [V66/V67 compatibility guide](docs/Flyway%20V66-V67%20Compatibility.md). Keep validation enabled and preserve the recorded history. |
+| Flyway reports duplicate migration versions | Start with `npm.cmd start` from `frontend/` to rebuild the generated migration resources. Load the shared location plus one V66/V67 location and one V68–V73 location. Avoid Maven `clean` when PostgreSQL data lives under `backend/target/`. |
+| Flyway reports a checksum mismatch or `relation "salary_payment_batch" already exists` | Read `public.flyway_schema_history` and select the matching locations using the [Flyway compatibility guide](docs/Flyway%20V66-V67%20Compatibility.md). Keep validation enabled and preserve the recorded history. |
 | Frontend cannot call the API | Check the backend is running, the API base path is correct, and backend CORS allows `http://localhost:3000`. |
 | Frontend reports `Unexpected token` at `<<<<<<< HEAD` or a duplicated declaration after a merge | Compare both versions of the reported file and resolve the conflicting code. Check for remaining markers and run `npm.cmd run build` from `frontend/`. |
 | Java version mismatch | Check `java -version`, `JAVA_HOME`, and the IDE project SDK; use JDK 17. |
@@ -324,13 +324,15 @@ The dashboard pages (head office, accountant, branch manager) and the business a
 
 ### Database migrations
 
-Store shared schema changes under `backend/src/main/resources/db/migration/`. For Flyway, use names such as `V1__create_initial_schema.sql` and `V2__add_booking_indexes.sql`. V66/V67 are preserved separately for two published histories; all new shared versions start at V68. See the [compatibility guide](docs/Flyway%20V66-V67%20Compatibility.md).
+Store shared schema changes under `backend/src/main/resources/db/migration/`. For Flyway, use names such as `V1__create_initial_schema.sql` and `V2__add_booking_indexes.sql`. V66/V67 and V68–V73 are covered by separate history locations. Shared versions resume at V74. See the [Flyway compatibility guide](docs/Flyway%20V66-V67%20Compatibility.md).
 
-Migration ownership: V21 and V22 are the F&B menu migrations; V30 and V31 are the equipment category and asset migrations. V30/V31 use idempotent DDL because some development databases already contain those schema changes from the earlier V21/V22 numbering. For those existing databases, reconcile Flyway history before startup; do not reset the schema or change domain data. The `npm start` launcher removes only the generated `backend/target/classes/db/migration/` copy before Maven starts, so renamed source migrations cannot remain as stale duplicate files.
+Migration ownership: V21 and V22 are the F&B menu migrations; V30 and V31 are the equipment category and asset migrations. V30/V31 use idempotent DDL because some development databases already contain those schema changes from the earlier V21/V22 numbering. For those existing databases, reconcile Flyway history before startup; do not reset the schema or change domain data. The `npm start` launcher rebuilds generated migration resources under `backend/target/classes/db/` before Maven starts.
 
 In the default `db/migration-equipment-first` history, V66 initializes equipment code counters from history by branch code. The first asset in an uninitialized series requires a starting code or number. Later assets receive their `ASSET-{BRANCH_CODE}-{SERIAL}` automatically when saved. See [equipment asset management](docs/Equipment%20Assets%20UC65-UC69.md#quy-tắc-cấp-mã-thiết-bị).
 
 V67 in that default history creates cash-closing notification storage. Some existing databases applied V66 notifications and V67 equipment instead; they must select `db/migration-notifications-first` through `SPRING_FLYWAY_LOCATIONS`. Preserve the script versions and contents recorded by each database rather than renumbering them. The earlier cash-closing notification migration was moved from V59 because that version is occupied by salary payment evidence.
+
+For V68, the default is `db/migration-checkout-first`. If the database already recorded `V68__salary_payment_batches.sql`, select `db/migration-salary-first`. When setting `SPRING_FLYWAY_LOCATIONS`, include `db/migration` and both history selections, each with the `classpath:` prefix.
 
 The directory alone does not run migrations. If the team selects Flyway, configure its compatible dependencies in `pom.xml`, including PostgreSQL support where required. With Flyway enabled, migrations can run at backend startup. Keep schema generation under migration control; use Hibernate `ddl-auto: validate` when the migrated schema is ready.
 

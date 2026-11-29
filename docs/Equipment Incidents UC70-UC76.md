@@ -40,11 +40,10 @@
 - Danh sách sự cố trình bày mã sự cố và tên thiết bị. Mở **Chi tiết sự cố** để đọc mô tả. Số bản ghi trong bộ lọc phản ánh cả ngày báo cáo đang chọn.
 
 - **Ghi tiến trình** và **Bắt đầu xử lý** mở cùng một hộp thoại trong ứng dụng. Nhập nội dung bắt buộc và có thể chỉnh ngày dự kiến hoàn tất ngay trong hộp thoại. Ngày hiện tại của sự cố được điền sẵn nếu đã có.
-- **Đóng sự cố** mở hộp thoại xác nhận có mã, thiết bị và trạng thái hiện tại. Quản lý phải nhập ghi chú trước khi xác nhận chuyển sự cố sang **Đã đóng**.
+- **Đóng sự cố** mở hộp thoại xác nhận có mã, thiết bị và trạng thái hiện tại. Quản lý nhập ghi chú trước khi xác nhận. Hệ thống lưu người đóng, thời điểm và ghi chú vào lịch sử.
 - **Hủy** hoặc phím **Esc** quay về chi tiết trước khi gửi. Nếu lưu thất bại, hộp thoại giữ nội dung đã nhập và hiển thị lỗi. Khi lưu thành công, danh sách được cập nhật và hiển thị thông báo xác nhận.
 
 - Mục **Người báo** trong chi tiết hiển thị họ tên từ hồ sơ nhân viên hoặc tên đăng nhập nếu tài khoản chưa có họ tên. API danh sách bổ sung `reporterName` bên cạnh mã tài khoản `reportedBy`.
-- Khi sự cố đủ điều kiện đóng, Quản lý cơ sở bấm **Đóng sự cố** để gửi yêu cầu ngay. Lịch sử ghi người đóng, thời điểm và ghi chú mặc định **Đã đóng sự cố.**
 
 
 ## Ghi chú

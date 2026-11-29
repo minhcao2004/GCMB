@@ -54,12 +54,15 @@ Theo yêu cầu của người dùng, file `GCMB_du_lieu_10_thang_2026.sql` đư
 
 ### Khởi động cụm dữ liệu đã khôi phục trên Windows
 
-Với `DB_URL=jdbc:postgresql://127.0.0.1:55433/gcmb`, thêm hai dòng sau vào `backend/.env` và dùng `npm.cmd start` trong `frontend/`.
+Với `DB_URL=jdbc:postgresql://127.0.0.1:55433/gcmb`, đặt cấu hình sau trong `backend/.env` và chạy `npm.cmd start` từ `frontend/`.
 
 ```dotenv
 GCMB_LOCAL_PGDATA=target/gcmb-2026-realdata-pgdata
 GCMB_LOCAL_PG_CTL="C:/Program Files/PostgreSQL/18/bin/pg_ctl.exe"
+SPRING_FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/migration-equipment-first,classpath:db/migration-salary-first
 ```
+
+Database này đã ghi nhận V68 `salary_payment_batches`. Bỏ `SPRING_FLYWAY_VALIDATE_ON_MIGRATE=false` nếu còn từ lần khôi phục ban đầu để dùng validation mặc định. Đối với database khác, xem cách chọn location theo lịch sử. [Hướng dẫn tương thích Flyway](Flyway%20V66-V67%20Compatibility.md)
 
 Launcher dùng `pg_ctl` của PostgreSQL 18 để bật cụm hiện có và chờ cụm sẵn sàng trước khi chạy Spring Boot. Nếu cụm đã chạy đúng địa chỉ, launcher dùng lại tiến trình đó. Sau khi dừng ứng dụng bằng Ctrl+C, PostgreSQL tiếp tục chạy. Nếu PostgreSQL không khởi động, xem `backend/target/gcmb-2026-realdata-pgdata.log`.
 
