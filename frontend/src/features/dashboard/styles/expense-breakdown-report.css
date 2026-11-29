@@ -1,0 +1,227 @@
+.expense-breakdown-report .expense-report-heading {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.expense-report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.expense-report-filters > .finance-month {
+  flex: 1 1 180px;
+  min-width: 0;
+  grid-template-rows: 18px 40px;
+  align-content: start;
+}
+.expense-report-filters > .finance-month > input,
+.expense-report-filters > .finance-month > select,
+.expense-report-filters > .finance-month > .finance-branch-filter { box-sizing: border-box; width: 100%; min-width: 0; }
+
+.expense-report-filters > .finance-month > .finance-branch-filter {
+  display: block;
+  height: 40px;
+  margin: 0;
+}
+
+.expense-report-filters > .finance-month > input,
+.expense-report-filters > .finance-month > select,
+.expense-report-filters .finance-branch-filter > summary {
+  height: 40px;
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.expense-report-filters > .expense-report-search { flex: 1.4 1 240px; }
+
+.expense-report-summary {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.expense-report-summary .expense-report-filters {
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid var(--expense-line);
+  border-radius: var(--gcmb-radius-panel, 12px);
+  background: var(--gcmb-color-panel, #fff);
+}
+
+.expense-report-totals > div { border-top: 3px solid #168b87; }
+
+.expense-report-total dt {
+  color: var(--gcmb-color-primary-soft);
+  font-size: var(--gcmb-font-size-md);
+  font-weight: 650;
+}
+.expense-report-total dd {
+  margin: 6px 0 0;
+  font-size: clamp(26px, 4vw, 48px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.expense-report-total small {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 12%);
+  color: var(--gcmb-color-primary-soft);
+  font-size: var(--gcmb-font-size-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+
+.expense-report-reference {
+  display: block;
+  color: #69758a;
+  font-size: 12px;
+}
+
+.expense-report-table-scroll,
+.expense-report-detail-scroll {
+  overflow-x: auto;
+  border: 1px solid #e2e6ef;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.expense-report-table,
+.expense-report-detail-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.expense-report-table caption {
+  padding: 14px 16px;
+  color: #59657a;
+  font-size: 13px;
+  text-align: left;
+}
+
+.expense-report-table th,
+.expense-report-table td,
+.expense-report-detail-scroll th,
+.expense-report-detail-scroll td {
+  padding: 12px 14px;
+  border-top: 1px solid #edf0f5;
+  vertical-align: middle;
+}
+
+.expense-report-table th,
+.expense-report-detail-scroll th {
+  color: #59657a;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.expense-report-table td,
+.expense-report-detail-scroll td { color: #263247; font-size: 13px; }
+.expense-report-number { text-align: right !important; white-space: nowrap; }
+
+.expense-report-detail-button,
+.expense-report-footer button,
+.expense-report-evidence button {
+  border: 1px solid #d9deea;
+  border-radius: 8px;
+  padding: 7px 10px;
+  color: #3f2a91;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.expense-report-detail-row > td { padding: 0; background: #f8f9fc; }
+.expense-report-detail-content { padding: 18px; }
+.expense-report-detail-content h3 { margin: 0 0 12px; font-size: 15px; }
+.expense-report-detail-scroll { max-height: 420px; }
+.expense-report-detail-scroll table { min-width: 850px; }
+.expense-report-evidence { display: grid; gap: 6px; min-width: 190px; }
+.expense-report-evidence button { color: #4c5870; font-size: 12px; text-align: left; overflow-wrap: anywhere; }
+.expense-report-empty { margin: 18px 0; color: #59657a; }
+
+.expense-report-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 16px 0 0;
+}
+
+.expense-report-preview-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(16 22 34 / 55%);
+}
+
+.expense-report-preview {
+  display: flex;
+  flex-direction: column;
+  width: min(900px, 96vw);
+  height: min(780px, 90vh);
+  padding: 16px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgb(16 22 34 / 25%);
+}
+
+.expense-report-preview header { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+.expense-report-preview h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.expense-report-preview img,
+.expense-report-preview iframe { flex: 1; min-height: 0; width: 100%; margin: 12px 0; border: 0; object-fit: contain; }
+.expense-report-preview a { align-self: end; color: #4c34aa; }
+
+@media (max-width: 600px) {
+  .expense-report-filters { width: 100%; grid-template-columns: 1fr; }
+  .expense-report-search { grid-column: auto; }
+  .expense-report-footer { align-items: flex-start; gap: 12px; }
+  .expense-report-preview-backdrop { padding: 10px; }
+}
+
+/* Expense reporting stays inside its report root, including the detail and evidence states. */
+.expense-breakdown-report {
+  --expense-ink: var(--gcmb-color-ink, #1a1a2e);
+  --expense-copy: var(--gcmb-color-text, #536071);
+  --expense-line: var(--gcmb-color-line, #e5e8ed);
+  font-family: var(--gcmb-font-family, "Be Vietnam Pro", sans-serif);
+  color: var(--expense-ink);
+}
+.expense-breakdown-report :is(.expense-report-table-scroll, .expense-report-detail-scroll) {
+  border-color: var(--expense-line);
+  border-radius: var(--gcmb-radius-panel, 12px);
+  background: var(--gcmb-color-panel, #fff);
+  box-shadow: none;
+}
+.expense-breakdown-report :is(.expense-report-reference, .expense-report-empty, .expense-report-table caption, .expense-report-table th, .expense-report-detail-scroll th) { color: var(--expense-copy); }
+.expense-breakdown-report .expense-report-totals dd { color: var(--expense-ink); }
+.expense-breakdown-report .expense-report-totals > div { border-top-color: var(--gcmb-color-info, #087f93); }
+.expense-breakdown-report :is(.expense-report-table th, .expense-report-table td, .expense-report-detail-scroll th, .expense-report-detail-scroll td) { border-color: var(--expense-line); }
+.expense-breakdown-report :is(.expense-report-table td, .expense-report-detail-scroll td) { color: var(--expense-ink); }
+.expense-breakdown-report .expense-report-detail-row > td { background: var(--gcmb-color-bg, #f5f7fa); }
+.expense-breakdown-report :is(.expense-report-detail-button, .expense-report-footer button, .expense-report-evidence button, .expense-report-preview button) {
+  border-color: var(--expense-line);
+  border-radius: var(--gcmb-radius-control, 8px);
+  color: var(--expense-ink);
+  font-family: inherit;
+}
+.expense-breakdown-report :is(button, a, input, select):focus-visible { outline: 3px solid var(--gcmb-color-info, #087f93); outline-offset: 2px; }
+.expense-breakdown-report .expense-report-preview a { color: color-mix(in srgb, var(--gcmb-color-primary-hover, #d90c7e) 80%, var(--gcmb-color-ink, #1a1a2e)); text-underline-offset: 3px; }
+.expense-breakdown-report .expense-report-preview { border-radius: var(--gcmb-radius-panel, 12px); background: var(--gcmb-color-panel, #fff); box-shadow: var(--gcmb-shadow-lg, 0 20px 48px rgb(26 26 46 / 20%)); }

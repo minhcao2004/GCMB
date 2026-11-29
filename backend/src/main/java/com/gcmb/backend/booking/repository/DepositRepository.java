@@ -16,46 +16,11 @@ import org.springframework.stereotype.Repository;
 // Đọc tiền cọc theo chi nhánh và hàng đợi hoàn cọc kế toán toàn hệ thống.
 public class DepositRepository {
     public record RefundRequestRow(UUID id, UUID branchId, UUID bookingId, UUID depositId, BigDecimal amount,
-                                   String reason, String status) {}
+                                   String reason, String status, UUID checkoutBillId) {}
     public record RefundEvidenceRow(String objectKey, String originalName, String mimeType) {}
 
     private static final String DEPOSIT_VIEW = """
-        WITH ledger AS (
-            SELECT d.id AS deposit_id, d.booking_id,
-                   COALESCE(SUM(e.amount) FILTER (WHERE e.kind='RECEIVE'),0) AS received_amount,
-                   COALESCE(SUM(e.amount) FILTER (WHERE e.kind='APPLY'),0) AS applied_amount,
-                   COALESCE(SUM(e.amount) FILTER (WHERE e.kind='REFUND'),0) AS refunded_amount,
-                   COALESCE(SUM(e.amount) FILTER (WHERE e.kind='FORFEIT'),0) AS forfeited_amount,
-                   COALESCE(SUM(CASE WHEN e.kind='RECEIVE' THEN e.amount ELSE -e.amount END),0) AS balance,
-                   COALESCE(COUNT(DISTINCT e.refund_id) FILTER (WHERE e.kind='REFUND'),0) AS refund_transactions,
-                   MIN(e.created_at) FILTER (WHERE e.kind='RECEIVE') AS received_at,
-                   MAX(e.created_at) AS latest_entry_at,
-                   STRING_AGG(DISTINCT p.method, ',' ORDER BY p.method) AS payment_methods
-            FROM gcmb.deposit d
-            LEFT JOIN gcmb.deposit_entry e ON e.deposit_id=d.id
-            LEFT JOIN gcmb.payment p ON p.id=e.payment_id
-            GROUP BY d.id,d.booking_id
-        ), refund_requests AS (
-            SELECT r.deposit_id,
-                   COALESCE(SUM(r.amount) FILTER (WHERE r.status IN ('REQUESTED','APPROVED','PROCESSING')),0) AS pending_amount,
-                   COUNT(*) FILTER (WHERE r.status IN ('REQUESTED','APPROVED','PROCESSING')) AS pending_count,
-                   MAX(r.created_at) AS latest_request_at,
-                   (ARRAY_AGG(r.status ORDER BY r.created_at DESC,r.id DESC))[1] AS latest_request_status
-            FROM gcmb.refund_request r
-            WHERE r.kind='DEPOSIT'
-            GROUP BY r.deposit_id
-        ), latest_room AS (
-            SELECT DISTINCT ON (a.booking_id) a.booking_id,r.code AS room_code,r.name AS room_name
-            FROM gcmb.room_allocation a
-            JOIN gcmb.room r ON r.id=a.room_id
-            ORDER BY a.booking_id,a.created_at DESC,a.id DESC
-        ), eligible_cancel AS (
-            SELECT e.booking_id,MAX(e.created_at) AS cancelled_at
-            FROM gcmb.booking_event e
-            WHERE e.event_type='BOOKING_CANCELLED'
-              AND e.details ->> 'depositOutcome'='REFUND_ELIGIBLE'
-            GROUP BY e.booking_id
-        ), deposit_view AS (
+        WITH deposit_view AS (
             SELECT b.branch_id,b.id AS booking_id,b.code AS booking_code,b.contact_name AS customer_name,
                    b.contact_phone AS phone,lr.room_code,lr.room_name,
                    COALESCE(b.actual_checkin,b.planned_start) AS check_in_at,
@@ -86,11 +51,48 @@ public class DepositRepository {
                           AND open_request.status IN ('REQUESTED','APPROVED','PROCESSING','PAID')
                     )) AS can_request_refund,
                    ec.cancelled_at
+            -- Tổng hợp bằng LATERAL theo từng booking để bộ lọc cơ sở (v.branch_id) được áp dụng trước, không gom toàn chuỗi.
             FROM gcmb.booking b
-            JOIN ledger l ON l.booking_id=b.id
-            LEFT JOIN refund_requests rr ON rr.deposit_id=l.deposit_id
-            LEFT JOIN latest_room lr ON lr.booking_id=b.id
-            LEFT JOIN eligible_cancel ec ON ec.booking_id=b.id
+            JOIN gcmb.deposit d ON d.booking_id=b.id
+            CROSS JOIN LATERAL (
+                SELECT d.id AS deposit_id,
+                       COALESCE(SUM(e.amount) FILTER (WHERE e.kind='RECEIVE'),0) AS received_amount,
+                       COALESCE(SUM(e.amount) FILTER (WHERE e.kind='APPLY'),0) AS applied_amount,
+                       COALESCE(SUM(e.amount) FILTER (WHERE e.kind='REFUND'),0) AS refunded_amount,
+                       COALESCE(SUM(e.amount) FILTER (WHERE e.kind='FORFEIT'),0) AS forfeited_amount,
+                       COALESCE(SUM(CASE WHEN e.kind='RECEIVE' THEN e.amount ELSE -e.amount END),0) AS balance,
+                       COALESCE(COUNT(DISTINCT e.refund_id) FILTER (WHERE e.kind='REFUND'),0) AS refund_transactions,
+                       MIN(e.created_at) FILTER (WHERE e.kind='RECEIVE') AS received_at,
+                       MAX(e.created_at) AS latest_entry_at,
+                       STRING_AGG(DISTINCT p.method, ',' ORDER BY p.method) AS payment_methods
+                FROM gcmb.deposit_entry e
+                LEFT JOIN gcmb.payment p ON p.id=e.payment_id
+                WHERE e.deposit_id=d.id
+            ) l
+            LEFT JOIN LATERAL (
+                SELECT COALESCE(SUM(r.amount) FILTER (WHERE r.status IN ('REQUESTED','APPROVED','PROCESSING')),0) AS pending_amount,
+                       COUNT(*) FILTER (WHERE r.status IN ('REQUESTED','APPROVED','PROCESSING')) AS pending_count,
+                       MAX(r.created_at) AS latest_request_at,
+                       (ARRAY_AGG(r.status ORDER BY r.created_at DESC,r.id DESC))[1] AS latest_request_status
+                FROM gcmb.refund_request r
+                WHERE r.kind='DEPOSIT' AND r.deposit_id=d.id
+                GROUP BY r.deposit_id
+            ) rr ON true
+            LEFT JOIN LATERAL (
+                SELECT r.code AS room_code,r.name AS room_name
+                FROM gcmb.room_allocation a
+                JOIN gcmb.room r ON r.id=a.room_id
+                WHERE a.booking_id=b.id
+                ORDER BY a.created_at DESC,a.id DESC
+                LIMIT 1
+            ) lr ON true
+            LEFT JOIN LATERAL (
+                SELECT e.booking_id,MAX(e.created_at) AS cancelled_at
+                FROM gcmb.booking_event e
+                WHERE e.booking_id=b.id AND e.event_type='BOOKING_CANCELLED'
+                  AND e.details ->> 'depositOutcome'='REFUND_ELIGIBLE'
+                GROUP BY e.booking_id
+            ) ec ON true
             WHERE l.received_amount>0
         )
         """;
@@ -124,10 +126,10 @@ public class DepositRepository {
               AND (CAST(? AS date) IS NULL OR (v.activity_at AT TIME ZONE ?)::date>=CAST(? AS date))
               AND (CAST(? AS date) IS NULL OR (v.activity_at AT TIME ZONE ?)::date<=CAST(? AS date))
             """;
-        return jdbcTemplate.queryForObject(sql, (rs, rowNum) -> new DepositDtos.DepositSummary(
-            rs.getBigDecimal("held_amount"), rs.getLong("held_bookings"), rs.getBigDecimal("pending_amount"),
-            rs.getLong("pending_requests"), rs.getBigDecimal("refunded_amount"), rs.getLong("refund_transactions"),
-            rs.getBigDecimal("forfeited_amount"), rs.getLong("forfeited_bookings")),
+        return jdbcTemplate.queryForObject(sql, (resultSet, rowNumber) -> new DepositDtos.DepositSummary(
+            resultSet.getBigDecimal("held_amount"), resultSet.getLong("held_bookings"), resultSet.getBigDecimal("pending_amount"),
+            resultSet.getLong("pending_requests"), resultSet.getBigDecimal("refunded_amount"), resultSet.getLong("refund_transactions"),
+            resultSet.getBigDecimal("forfeited_amount"), resultSet.getLong("forfeited_bookings")),
             branchId, dateFrom, timezone.getId(), dateFrom, dateTo, timezone.getId(), dateTo);
     }
 
@@ -173,28 +175,31 @@ public class DepositRepository {
             WHERE v.branch_id=? AND v.can_request_refund=true
             ORDER BY v.cancelled_at DESC,v.booking_code
             """;
-        return jdbcTemplate.query(sql, (rs, rowNum) -> new DepositDtos.RefundableBooking(
-            rs.getObject("booking_id", UUID.class), rs.getString("booking_code"), rs.getString("customer_name"),
-            rs.getString("phone"), instant(rs, "cancelled_at"), rs.getBigDecimal("amount")), branchId);
+        return jdbcTemplate.query(sql, (resultSet, rowNumber) -> new DepositDtos.RefundableBooking(
+            resultSet.getObject("booking_id", UUID.class), resultSet.getString("booking_code"), resultSet.getString("customer_name"),
+            resultSet.getString("phone"), instant(resultSet, "cancelled_at"), resultSet.getBigDecimal("amount")), branchId);
     }
 
     public List<DepositDtos.RefundRequestItem> refundRequestsForAccounting() {
         return jdbcTemplate.query("""
-            SELECT r.id,r.booking_id,b.code,br.name AS branch_name,b.contact_name,b.contact_phone,r.amount,r.reason,
+            SELECT r.id,r.booking_id,b.code,r.branch_id,br.name AS branch_name,b.contact_name,b.contact_phone,r.amount,r.reason,
                    r.beneficiary_name,r.bank_name,r.bank_account,r.status,r.created_at,r.paid_at,r.external_reference,
-                   r.evidence_id IS NOT NULL AS has_evidence
+                   r.evidence_id IS NOT NULL AS has_evidence,cb.number AS checkout_bill_number
             FROM gcmb.refund_request r
             JOIN gcmb.booking b ON b.id=r.booking_id
             JOIN gcmb.branch br ON br.id=r.branch_id
+            LEFT JOIN gcmb.bill cb ON cb.id=r.checkout_bill_id
             WHERE r.kind='DEPOSIT'
             ORDER BY CASE WHEN r.status IN ('REQUESTED','APPROVED','PROCESSING') THEN 0 ELSE 1 END,
                      r.created_at DESC,r.id DESC
-            """, (rs, rowNum) -> new DepositDtos.RefundRequestItem(
-                rs.getObject("id", UUID.class), rs.getObject("booking_id", UUID.class), rs.getString("code"),
-                rs.getString("branch_name"), rs.getString("contact_name"), rs.getString("contact_phone"), rs.getBigDecimal("amount"),
-                rs.getString("reason"), rs.getString("beneficiary_name"), rs.getString("bank_name"),
-                rs.getString("bank_account"), rs.getString("status"), instant(rs, "created_at"),
-                instant(rs, "paid_at"), rs.getString("external_reference"), rs.getBoolean("has_evidence")));
+            """, (resultSet, rowNumber) -> new DepositDtos.RefundRequestItem(
+                resultSet.getObject("id", UUID.class), resultSet.getObject("booking_id", UUID.class), resultSet.getString("code"),
+                resultSet.getObject("branch_id", UUID.class), resultSet.getString("branch_name"), resultSet.getString("contact_name"),
+                resultSet.getString("contact_phone"), resultSet.getBigDecimal("amount"),
+                resultSet.getString("reason"), resultSet.getString("beneficiary_name"), resultSet.getString("bank_name"),
+                resultSet.getString("bank_account"), resultSet.getString("status"), instant(resultSet, "created_at"),
+                 instant(resultSet, "paid_at"), resultSet.getString("external_reference"), resultSet.getBoolean("has_evidence"),
+                 resultSet.getString("checkout_bill_number")));
     }
 
     public RefundEvidenceRow refundEvidenceForAccounting(UUID requestId) {
@@ -203,8 +208,8 @@ public class DepositRepository {
             FROM gcmb.refund_request r
             JOIN gcmb.attachment a ON a.id=r.evidence_id
             WHERE r.id=? AND r.kind='DEPOSIT' AND r.status='PAID'
-            """, (rs, rowNum) -> new RefundEvidenceRow(
-                rs.getString("object_key"), rs.getString("original_name"), rs.getString("mime_type")),
+            """, (resultSet, rowNumber) -> new RefundEvidenceRow(
+                resultSet.getString("object_key"), resultSet.getString("original_name"), resultSet.getString("mime_type")),
             requestId);
         return rows.isEmpty() ? null : rows.get(0);
     }
@@ -215,8 +220,8 @@ public class DepositRepository {
             FROM gcmb.refund_request r
             JOIN gcmb.attachment a ON a.id=r.evidence_id
             WHERE r.branch_id=? AND r.id=? AND r.kind='DEPOSIT' AND r.status='PAID'
-            """, (rs, rowNum) -> new RefundEvidenceRow(
-                rs.getString("object_key"), rs.getString("original_name"), rs.getString("mime_type")),
+            """, (resultSet, rowNumber) -> new RefundEvidenceRow(
+                resultSet.getString("object_key"), resultSet.getString("original_name"), resultSet.getString("mime_type")),
             branchId, requestId);
         return rows.isEmpty() ? null : rows.get(0);
     }
@@ -230,9 +235,9 @@ public class DepositRepository {
             WHERE b.branch_id=? AND b.id=? AND r.branch_id=b.branch_id
               AND r.kind='DEPOSIT' AND r.status='PAID' AND r.evidence_id IS NOT NULL
             ORDER BY r.paid_at DESC,r.id DESC
-            """, (rs, rowNum) -> new DepositDtos.RefundEvidenceItem(
-                rs.getObject("id", UUID.class), rs.getBigDecimal("amount"), instant(rs, "paid_at"),
-                rs.getString("external_reference"), rs.getString("original_name")), branchId, bookingId);
+            """, (resultSet, rowNumber) -> new DepositDtos.RefundEvidenceItem(
+                resultSet.getObject("id", UUID.class), resultSet.getBigDecimal("amount"), instant(resultSet, "paid_at"),
+                resultSet.getString("external_reference"), resultSet.getString("original_name")), branchId, bookingId);
     }
 
     public void insertAttachment(UUID id, String objectKey, String originalName, String mimeType,
@@ -246,38 +251,49 @@ public class DepositRepository {
     public RefundRequestRow refundRequest(UUID branchId, UUID requestId, boolean lock) {
         String lockClause = lock ? " FOR UPDATE" : "";
         List<RefundRequestRow> rows = jdbcTemplate.query("""
-            SELECT id,branch_id,booking_id,deposit_id,amount,reason,status
+            SELECT id,branch_id,booking_id,deposit_id,amount,reason,status,checkout_bill_id
             FROM gcmb.refund_request
             WHERE branch_id=? AND id=? AND kind='DEPOSIT'
-            """ + lockClause, (rs, rowNum) -> new RefundRequestRow(
-                rs.getObject("id", UUID.class), rs.getObject("branch_id", UUID.class),
-                rs.getObject("booking_id", UUID.class),
-                rs.getObject("deposit_id", UUID.class), rs.getBigDecimal("amount"),
-                rs.getString("reason"), rs.getString("status")), branchId, requestId);
+            """ + lockClause, (resultSet, rowNumber) -> new RefundRequestRow(
+                resultSet.getObject("id", UUID.class), resultSet.getObject("branch_id", UUID.class),
+                resultSet.getObject("booking_id", UUID.class),
+                resultSet.getObject("deposit_id", UUID.class), resultSet.getBigDecimal("amount"),
+                resultSet.getString("reason"), resultSet.getString("status"),
+                resultSet.getObject("checkout_bill_id", UUID.class)), branchId, requestId);
         return rows.isEmpty() ? null : rows.get(0);
     }
 
     public RefundRequestRow refundRequestForAccounting(UUID requestId, boolean lock) {
         String lockClause = lock ? " FOR UPDATE" : "";
         List<RefundRequestRow> rows = jdbcTemplate.query("""
-            SELECT id,branch_id,booking_id,deposit_id,amount,reason,status
+            SELECT id,branch_id,booking_id,deposit_id,amount,reason,status,checkout_bill_id
             FROM gcmb.refund_request
             WHERE id=? AND kind='DEPOSIT'
-            """ + lockClause, (rs, rowNum) -> new RefundRequestRow(
-                rs.getObject("id", UUID.class), rs.getObject("branch_id", UUID.class),
-                rs.getObject("booking_id", UUID.class), rs.getObject("deposit_id", UUID.class),
-                rs.getBigDecimal("amount"), rs.getString("reason"), rs.getString("status")), requestId);
+            """ + lockClause, (resultSet, rowNumber) -> new RefundRequestRow(
+                resultSet.getObject("id", UUID.class), resultSet.getObject("branch_id", UUID.class),
+                resultSet.getObject("booking_id", UUID.class), resultSet.getObject("deposit_id", UUID.class),
+                resultSet.getBigDecimal("amount"), resultSet.getString("reason"), resultSet.getString("status"),
+                resultSet.getObject("checkout_bill_id", UUID.class)), requestId);
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    public boolean checkoutBillIsSettled(UUID billId, UUID bookingId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM gcmb.bill WHERE id=? AND booking_id=? AND status='SETTLED')
+            """, Boolean.class, billId, bookingId));
+    }
+
     public boolean completeRefundRequest(UUID branchId, RefundRequestRow request, UUID actorId,
-                                         String externalReference, UUID evidenceId) {
+                                         String externalReference, UUID evidenceId, DepositDtos.RefundRecipient recipient) {
         int updated = jdbcTemplate.update("""
             UPDATE gcmb.refund_request
-            SET status='PAID',processed_by=?,paid_at=CURRENT_TIMESTAMP,external_reference=?,evidence_id=?
+            SET status='PAID',processed_by=?,paid_at=CURRENT_TIMESTAMP,external_reference=?,evidence_id=?,
+                beneficiary_name=COALESCE(?,beneficiary_name),bank_name=COALESCE(?,bank_name),bank_account=COALESCE(?,bank_account)
             WHERE id=? AND branch_id=? AND kind='DEPOSIT'
               AND status IN ('REQUESTED','APPROVED','PROCESSING')
-            """, actorId, externalReference, evidenceId, request.id(), branchId);
+            """, actorId, externalReference, evidenceId, recipient == null ? null : recipient.beneficiaryName(),
+            recipient == null ? null : recipient.bankName(), recipient == null ? null : recipient.bankAccount(),
+            request.id(), branchId);
         if (updated != 1) return false;
 
         int inserted = jdbcTemplate.update("""
@@ -331,7 +347,7 @@ public class DepositRepository {
                  WHERE fa.branch_id=? AND fa.kind='CASH_DRAWER' AND fa.active
                  ORDER BY fa.code LIMIT 1)
             ) AS account_id
-            """, (rs, rowNum) -> rs.getObject("account_id", UUID.class),
+            """, (resultSet, rowNumber) -> resultSet.getObject("account_id", UUID.class),
             request.depositId(), request.depositId(), request.branchId());
         return rows.isEmpty() ? null : rows.get(0);
     }
@@ -348,7 +364,7 @@ public class DepositRepository {
             SELECT id FROM gcmb.financial_period
             WHERE month=date_trunc('month',CURRENT_DATE)::date AND status='OPEN'
             FOR SHARE
-            """, (rs, rowNum) -> rs.getObject("id", UUID.class));
+            """, (resultSet, rowNumber) -> resultSet.getObject("id", UUID.class));
         return rows.isEmpty() ? null : rows.get(0);
     }
 
@@ -402,8 +418,8 @@ public class DepositRepository {
                 WHERE b.branch_id=? AND b.id=? AND r.kind='DEPOSIT' AND r.paid_at IS NOT NULL
             ) timeline
             ORDER BY timeline.happened_at,timeline.type
-            """, (rs, rowNum) -> new DepositDtos.DepositEvent(
-                instant(rs, "happened_at"), rs.getString("type"), rs.getString("label"), rs.getString("details")),
+            """, (resultSet, rowNumber) -> new DepositDtos.DepositEvent(
+                instant(resultSet, "happened_at"), resultSet.getString("type"), resultSet.getString("label"), resultSet.getString("details")),
             branchId, bookingId, branchId, bookingId, branchId, bookingId, branchId, bookingId);
     }
 
@@ -414,17 +430,17 @@ public class DepositRepository {
             search, search };
     }
 
-    private static DepositDtos.DepositItem mapItem(ResultSet rs, int rowNum) throws SQLException {
-        return new DepositDtos.DepositItem(rs.getObject("booking_id", UUID.class), rs.getString("booking_code"),
-            rs.getString("customer_name"), rs.getString("phone"), rs.getString("room_code"), rs.getString("room_name"),
-            instant(rs, "check_in_at"), rs.getBigDecimal("amount"), rs.getBigDecimal("received_amount"),
-            rs.getBigDecimal("balance"), rs.getBigDecimal("pending_amount"), rs.getBigDecimal("refunded_amount"),
-            rs.getBigDecimal("forfeited_amount"), rs.getString("payment_method"), rs.getString("status"),
-            rs.getString("latest_request_status"), instant(rs, "activity_at"), rs.getBoolean("can_request_refund"));
+    private static DepositDtos.DepositItem mapItem(ResultSet resultSet, int rowNumber) throws SQLException {
+        return new DepositDtos.DepositItem(resultSet.getObject("booking_id", UUID.class), resultSet.getString("booking_code"),
+            resultSet.getString("customer_name"), resultSet.getString("phone"), resultSet.getString("room_code"), resultSet.getString("room_name"),
+            instant(resultSet, "check_in_at"), resultSet.getBigDecimal("amount"), resultSet.getBigDecimal("received_amount"),
+            resultSet.getBigDecimal("balance"), resultSet.getBigDecimal("pending_amount"), resultSet.getBigDecimal("refunded_amount"),
+            resultSet.getBigDecimal("forfeited_amount"), resultSet.getString("payment_method"), resultSet.getString("status"),
+            resultSet.getString("latest_request_status"), instant(resultSet, "activity_at"), resultSet.getBoolean("can_request_refund"));
     }
 
-    private static Instant instant(ResultSet rs, String column) throws SQLException {
-        var value = rs.getTimestamp(column);
+    private static Instant instant(ResultSet resultSet, String column) throws SQLException {
+        var value = resultSet.getTimestamp(column);
         return value == null ? null : value.toInstant();
     }
 }

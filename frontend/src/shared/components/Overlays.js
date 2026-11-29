@@ -7,6 +7,7 @@ function DialogSurface({
   title,
   ariaLabel,
   closeLabel = 'Đóng',
+  closeDisabled = false,
   children,
   footer,
   className,
@@ -24,7 +25,7 @@ function DialogSurface({
 
   const handleCancel = (event) => {
     event.preventDefault();
-    onClose?.();
+    if (!closeDisabled) onClose?.();
   };
 
   return (
@@ -47,6 +48,7 @@ function DialogSurface({
             type="button"
             className="gcmb-ui-dialog__close"
             aria-label={closeLabel}
+            disabled={closeDisabled}
             onClick={onClose}
           >
             <span className="gcmb-ui-dialog__close-icon" aria-hidden="true" />

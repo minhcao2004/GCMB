@@ -12,6 +12,7 @@ package com.gcmb.backend.workforce.repository;
 import com.gcmb.backend.workforce.dto.StaffDtos.StaffCommand;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -92,6 +93,37 @@ public class StaffRepository {
         return Map.of("items", rows, "total", total, "page", page, "size", size);
     }
 
+    public List<Map<String, Object>> headcount(UUID branchId) {
+        return jdbcTemplate.queryForList("""
+            SELECT home.branch_id AS "branchId", e.position,
+                   count(*) AS "staffTotal",
+                   count(*) FILTER (WHERE e.status='ACTIVE') AS "activeStaff",
+                   count(*) FILTER (WHERE e.status='INACTIVE') AS "inactiveStaff",
+                   count(*) FILTER (WHERE e.status='RESIGNED') AS "resignedStaff"
+            """ + FROM + """
+            WHERE (CAST(? AS uuid) IS NULL OR home.branch_id=?)
+            GROUP BY home.branch_id, e.position
+            ORDER BY e.position
+            """, branchId, branchId);
+    }
+
+    public record SeniorEmployee(String name, String branchName, LocalDate hiredOn, long tiedEmployees) {}
+
+    public List<SeniorEmployee> longestServingEmployees(UUID branchId, LocalDate asOf) {
+        return jdbcTemplate.query("""
+            WITH eligible AS (
+                SELECT e.id, e.full_name, b.name AS branch_name, e.hired_on,
+                       min(e.hired_on) OVER () AS earliest_hire
+                """ + FROM + """
+                WHERE e.status='ACTIVE' AND e.hired_on<=? AND (CAST(? AS uuid) IS NULL OR home.branch_id=?)
+            )
+            SELECT full_name, branch_name, hired_on, count(*) OVER () AS tied_employees
+            FROM eligible WHERE hired_on=earliest_hire
+            ORDER BY full_name, id LIMIT 20
+            """, (row, index) -> new SeniorEmployee(row.getString("full_name"), row.getString("branch_name"),
+                row.getObject("hired_on", LocalDate.class), row.getLong("tied_employees")), asOf, branchId, branchId);
+    }
+
     public List<Map<String, Object>> branches(UUID scope) {
         return scope == null
             ? jdbcTemplate.queryForList("SELECT id,code,name,status FROM gcmb.branch ORDER BY name,id")
@@ -153,41 +185,41 @@ public class StaffRepository {
         );
     }
 
-    public void create(UUID id, StaffCommand c) {
+    public void create(UUID id, StaffCommand command) {
         jdbcTemplate.update(
             """
             INSERT INTO gcmb.employee(id,code,full_name,phone,position,contact_email,identity_number,address,notes,hired_on,status)
             VALUES (?,?,?,?,?,?,?,?,?,?,'ACTIVE')
             """,
             id,
-            c.code(),
-            c.fullName(),
-            c.phone(),
-            c.position(),
-            c.contactEmail(),
-            c.identityNumber(),
-            c.address(),
-            c.notes(),
-            c.hiredOn()
+            command.code(),
+            command.fullName(),
+            command.phone(),
+            command.position(),
+            command.contactEmail(),
+            command.identityNumber(),
+            command.address(),
+            command.notes(),
+            command.hiredOn()
         );
     }
 
-    public void update(UUID id, StaffCommand c) {
+    public void update(UUID id, StaffCommand command) {
         jdbcTemplate.update(
             """
             UPDATE gcmb.employee SET code=?,full_name=?,phone=?,position=?,contact_email=?,identity_number=?,address=?,notes=?,
                 hired_on=?,resigned_on=?,version=version+1 WHERE id=?
             """,
-            c.code(),
-            c.fullName(),
-            c.phone(),
-            c.position(),
-            c.contactEmail(),
-            c.identityNumber(),
-            c.address(),
-            c.notes(),
-            c.hiredOn(),
-            c.resignedOn(),
+            command.code(),
+            command.fullName(),
+            command.phone(),
+            command.position(),
+            command.contactEmail(),
+            command.identityNumber(),
+            command.address(),
+            command.notes(),
+            command.hiredOn(),
+            command.resignedOn(),
             id
         );
     }
@@ -208,7 +240,7 @@ public class StaffRepository {
             SELECT GREATEST(clock_timestamp(),COALESCE(max(valid_from)+interval '1 microsecond',clock_timestamp()))
             FROM gcmb.employee_assignment WHERE employee_id=?
             """,
-            (rs, n) -> rs.getTimestamp(1).toInstant(),
+            (resultSet, rowNumber) -> resultSet.getTimestamp(1).toInstant(),
             employee
         );
         jdbcTemplate.update(

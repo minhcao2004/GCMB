@@ -27,6 +27,8 @@ public class FinanceController {
 
     @GetMapping("/head-office/finance")
     public Map<String,Object> headOffice(@AuthenticationPrincipal Identity who) { return financeService.headOfficeSummary(who); }
+    @GetMapping("/head-office/finance/requests/pending")
+    public List<Map<String,Object>> headOfficePending(@AuthenticationPrincipal Identity who) { return financeService.headOfficePendingRequests(who); }
     @PostMapping("/head-office/finance/fund-transfers")
     public Map<String,Object> sendFund(@AuthenticationPrincipal Identity who,@RequestBody FundTransfer body) {
         return financeService.createFundTransfer(who,body.amount(),body.sentOn(),body.reference());
@@ -86,7 +88,7 @@ public class FinanceController {
     }
     @PostMapping(value="/accounting/finance/requests/{id}/pay",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String,Object> pay(@AuthenticationPrincipal Identity who,@PathVariable UUID id,
-            @RequestParam(required=false) String reference,@RequestPart("proof") MultipartFile proof,
+            @RequestParam(required=false) String reference,@RequestPart(value="proof",required=false) MultipartFile proof,
             @RequestParam String paymentMethod,@RequestParam(required=false) String bankAccount,
             @RequestParam(required=false) String bankName,
             @RequestParam(required=false) Integer allocationMonths,

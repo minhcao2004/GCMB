@@ -14,10 +14,12 @@ import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.auth.exception.AuthFailure;
 import com.gcmb.backend.auth.service.AuthValidation;
 import com.gcmb.backend.workforce.dto.StaffDtos.*;
+import com.gcmb.backend.workforce.repository.AttendanceRepository;
 import com.gcmb.backend.workforce.repository.StaffRepository;
 import java.time.LocalDate;
 import java.util.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -26,10 +28,12 @@ public class StaffService {
 
     private final StaffRepository staffRepository;
     private final AccountRepository accountRepository;
+    private final AttendanceRepository attendanceRepository;
 
-    public StaffService(StaffRepository staffRepository, AccountRepository accountRepository) {
+    public StaffService(StaffRepository staffRepository, AccountRepository accountRepository, AttendanceRepository attendanceRepository) {
         this.staffRepository = staffRepository;
         this.accountRepository = accountRepository;
+        this.attendanceRepository = attendanceRepository;
     }
 
     public static final Set<String> POSITIONS = Set.of(
@@ -127,6 +131,92 @@ public class StaffService {
         );
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Map<String, Object> headcount(Identity actor, UUID branchId) {
+        UUID selectedBranch = reportBranch(actor, branchId);
+        var branches = reportBranches(selectedBranch);
+        var rows = staffRepository.headcount(selectedBranch);
+        var result = summarizeStaff(rows);
+        result.put("branchName", selectedBranch == null ? "Toàn hệ thống" : branches.get(0).get("name"));
+        if (selectedBranch == null) {
+            result.put("unassignedStaff", summarizeStaff(rows.stream().filter(row -> row.get("branchId") == null).toList()));
+            var byBranch = branches.stream().map(branch -> {
+                var summary = summarizeStaff(rows.stream().filter(row -> branch.get("id").equals(row.get("branchId"))).toList());
+                summary.put("branchName", branch.get("name"));
+                summary.put("status", branch.get("status"));
+                return summary;
+            }).sorted(Comparator.comparingLong((Map<String, Object> row) -> ((Number) row.get("activeStaff")).longValue()).reversed()).toList();
+            result.put("branchStaffing", byBranch);
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 30)
+    public Map<String, Object> workforceActivity(Identity actor, UUID branchId, LocalDate from, LocalDate through) {
+        UUID selectedBranch = reportBranch(actor, branchId);
+        var branches = reportBranches(selectedBranch);
+        var labels = new HashMap<UUID, Object>();
+        branches.forEach(branch -> labels.put((UUID) branch.get("id"), branch.get("name")));
+        var byBranch = new ArrayList<Map<String, Object>>();
+        Map<String, Object> totals = Map.of();
+        for (var row : attendanceRepository.workforceActivity(selectedBranch, from, through.plusDays(1))) {
+            var fields = new LinkedHashMap<>(row);
+            UUID id = (UUID) fields.remove("branchId");
+            if (id == null) totals = fields;
+            else {
+                fields.put("branchName", labels.get(id));
+                byBranch.add(fields);
+            }
+        }
+        return Map.of("branchName", selectedBranch == null ? "Toàn hệ thống" : labels.get(selectedBranch),
+            "startDate", from.toString(), "endDate", through.toString(), "totals", totals,
+            "branchWorkforceActivity", byBranch,
+            "notes", "Tính theo cơ sở và ngày của ca, kể cả ca quá khứ của người đã chuyển cơ sở. Số chỗ còn trống là chênh lệch với sức chứa được cấu hình của ca. Chỉ tính thiếu chấm công với ca đã kết thúc. Ca có bản ghi chấm công vẫn giữ lịch sử khi phân công bị hủy.");
+    }
+
+    public record TenureResult(String scopeName, List<StaffRepository.SeniorEmployee> employees) {}
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 30)
+    public TenureResult longestServingEmployees(Identity actor, UUID branchId, LocalDate asOf) {
+        UUID selectedBranch = reportBranch(actor, branchId);
+        var branches = reportBranches(selectedBranch);
+        String scopeName = selectedBranch == null ? "toàn hệ thống" : (String) branches.get(0).get("name");
+        return new TenureResult(scopeName, staffRepository.longestServingEmployees(selectedBranch, asOf));
+    }
+
+    private UUID reportBranch(Identity actor, UUID branchId) {
+        UUID scope = scope(actor, false);
+        if (scope != null && branchId != null && !scope.equals(branchId)) throw denied();
+        return scope == null ? branchId : scope;
+    }
+
+    private List<Map<String, Object>> reportBranches(UUID branchId) {
+        var branches = staffRepository.branches(branchId);
+        if (branchId != null && branches.isEmpty()) throw new AuthFailure(400, "branchId", "Không tìm thấy cơ sở cần tra cứu.");
+        return branches;
+    }
+
+    private static final List<String> STAFF_COUNT_FIELDS = List.of("staffTotal", "activeStaff", "inactiveStaff", "resignedStaff");
+
+    private static Map<String, Object> summarizeStaff(List<Map<String, Object>> rows) {
+        var summary = new LinkedHashMap<String, Object>();
+        var byPosition = new TreeMap<String, Map<String, Long>>();
+        for (var row : rows) {
+            String position = switch (Objects.toString(row.get("position"), "")) {
+                case "RECEPTIONIST" -> "Lễ tân";
+                case "BRANCH_MANAGER" -> "Quản lý cơ sở";
+                case "HEAD_OFFICE_MANAGER" -> "Quản lý cấp cao";
+                case "ACCOUNTANT" -> "Kế toán";
+                default -> "Khác";
+            };
+            var counts = byPosition.computeIfAbsent(position, ignored -> new LinkedHashMap<>());
+            STAFF_COUNT_FIELDS.forEach(field -> counts.merge(field, ((Number) row.get(field)).longValue(), Long::sum));
+        }
+        STAFF_COUNT_FIELDS.forEach(field -> summary.put(field, byPosition.values().stream().mapToLong(counts -> counts.get(field)).sum()));
+        summary.put("staffByPosition", byPosition);
+        return summary;
+    }
+
     @Transactional(readOnly = true)
     public Map<String, Object> options(Identity actor) {
         UUID scope = scope(actor, false);
@@ -146,11 +236,11 @@ public class StaffService {
 
     public Map<String, Object> create(Identity actor, StaffCommand input) {
         UUID scope = scope(actor, true);
-        StaffCommand c = validate(input, null);
+        StaffCommand command = validate(input, null);
         // HuyDV / UC-77: QLCS chỉ tạo lễ tân; kiểm tra cả khi gọi API trực tiếp.
-        if (scope != null && !"RECEPTIONIST".equals(c.position())) throw denied();
+        if (scope != null && !"RECEPTIONIST".equals(command.position())) throw denied();
         UUID id = UUID.randomUUID();
-        staffRepository.create(id, c);
+        staffRepository.create(id, command);
         // UC-77/BR-52: BM creates inside the current assigned branch. UC-81/82 remain HOM-only.
         if (scope != null) staffRepository.assignment(
             id,
@@ -167,11 +257,11 @@ public class StaffService {
         var before = record(id, scope(actor, true), true);
         protectAccountantAccount(before, "sửa thông tin");
         version(before, input == null ? null : input.version());
-        StaffCommand c = validate(input, id);
+        StaffCommand command = validate(input, id);
         // HuyDV: không cho đổi vị trí sau khi tạo để vượt quyền của QLCS.
         if ("BRANCH_MANAGER".equals(actor.role()) &&
-            (protectedPosition(c.position()) || !Objects.equals(before.get("position"), c.position()))) throw denied();
-        staffRepository.update(id, c);
+            (protectedPosition(command.position()) || !Objects.equals(before.get("position"), command.position()))) throw denied();
+        staffRepository.update(id, command);
         var after = staffRepository.find(id);
         staffRepository.audit(actor.id(), id, "UPDATE_STAFF", before, after, null);
         return detailRow(after);
@@ -281,18 +371,18 @@ public class StaffService {
     }
 
     // BR-111, BR-119, BR-199; MSG02, MSG03, MSG04, MSG05, MSG88. Limits follow the existing employee schema.
-    private StaffCommand validate(StaffCommand c, UUID id) {
-        if (c == null) throw new AuthFailure(400, "form", "Vui lòng bổ sung thông tin hồ sơ.");
-        String code = AuthValidation.required(c.code(), "code", "mã nhân viên", 60, true);
-        String name = AuthValidation.required(c.fullName(), "fullName", "họ tên", 200, true);
-        String position = AuthValidation.required(c.position(), "position", "vị trí", 60, true);
+    private StaffCommand validate(StaffCommand command, UUID id) {
+        if (command == null) throw new AuthFailure(400, "form", "Vui lòng bổ sung thông tin hồ sơ.");
+        String code = AuthValidation.required(command.code(), "code", "mã nhân viên", 60, true);
+        String name = AuthValidation.required(command.fullName(), "fullName", "họ tên", 200, true);
+        String position = AuthValidation.required(command.position(), "position", "vị trí", 60, true);
         if (!POSITIONS.contains(position)) throw new AuthFailure(
             400,
             "position",
             "Vị trí nhân viên không hợp lệ."
         );
-        String phone = AuthValidation.phone(c.phone());
-        String email = optional(c.contactEmail(), "contactEmail", "Email liên hệ", 254);
+        String phone = AuthValidation.phone(command.phone());
+        String email = optional(command.contactEmail(), "contactEmail", "Email liên hệ", 254);
         if (email != null) try {
             email = AuthValidation.email(email);
         } catch (AuthFailure e) {
@@ -309,7 +399,7 @@ public class StaffService {
             "phone",
             "Số điện thoại này đã được sử dụng cho hồ sơ nhân viên khác. Vui lòng nhập số khác."
         );
-        String identity = optional(c.identityNumber(), "identityNumber", "Số định danh", 12);
+        String identity = optional(command.identityNumber(), "identityNumber", "Số định danh", 12);
         if (identity != null && !identity.matches("[0-9]{12}")) throw new AuthFailure(
             400,
             "identityNumber",
@@ -327,7 +417,7 @@ public class StaffService {
             "identityNumber",
             "Số định danh này đã được sử dụng cho hồ sơ khác."
         );
-        dates(c.hiredOn(), c.resignedOn());
+        dates(command.hiredOn(), command.resignedOn());
         return new StaffCommand(
             code,
             name,
@@ -335,11 +425,11 @@ public class StaffService {
             position,
             email,
             identity,
-            optional(c.address(), "address", "Địa chỉ", 2000),
-            Optional.ofNullable(optional(c.notes(), "notes", "Ghi chú", 4000)).orElse(""),
-            c.hiredOn(),
-            c.resignedOn(),
-            c.version()
+            optional(command.address(), "address", "Địa chỉ", 2000),
+            Optional.ofNullable(optional(command.notes(), "notes", "Ghi chú", 4000)).orElse(""),
+            command.hiredOn(),
+            command.resignedOn(),
+            command.version()
         );
     }
 

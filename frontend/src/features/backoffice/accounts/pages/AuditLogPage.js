@@ -11,7 +11,7 @@ import { apiErrors } from '../../../auth/services/authApi';
 import { accountApi } from '../services/accountApi';
 import { accountAccessApi, actionNames, roleNames } from '../services/accountAccessApi';
 import '../styles/accounts.css';
-import '../styles/accountAccess.css';
+import '../styles/account-access.css';
 
 const initialFilters = { q: '', action: '', branchId: '', from: '', to: '', page: 0 };
 const statusNames = {
@@ -438,13 +438,6 @@ export default function AuditLogPage({ onAccounts }) {
             <Pagination page={filters.page} pageSize={5} total={page.total} disabled={loading} onPageChange={(page) => setFilters((old) => ({ ...old, page }))} label="Phân trang nhật ký" />
           </>
         )}
-      </div>
-      <div className="account-access-note audit-readonly">
-        <strong>Nhật ký chỉ đọc</strong>
-        <p>
-          Các thay đổi được giữ lại phục vụ tra cứu và kiểm tra. Thời gian hiển thị theo giờ Việt
-          Nam.
-        </p>
       </div>
       {selected && <AuditDetail id={selected} onClose={() => setSelected(null)} />}
     </section>

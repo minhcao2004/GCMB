@@ -20,19 +20,20 @@ import DepositManagementPage from '../features/booking/pages/DepositManagementPa
 import AccountantRefundPage from '../features/booking/pages/AccountantRefundPage';
 import GuestRoomOrderPage from '../features/inventory/pages/GuestRoomOrderPage';
 import ReceptionOrdersPage from '../features/inventory/pages/ReceptionOrdersPage';
+import ReceptionOrderSound from '../features/inventory/components/ReceptionOrderSound';
 
 import HomePage from '../features/landing/pages/HomePage';
 
 import AccountantFinancePage from '../features/finance/pages/AccountantFinancePage';
-import AccountantOverviewPage from '../features/dashboard/AccountantDashboard';
-import AccountantReportPage from '../features/dashboard/AccountantFinancePage';
-import ExpenseBreakdownReportPage from '../features/dashboard/ExpenseBreakdownReportPage';
+import AccountantOverviewPage from '../features/dashboard/pages/AccountantDashboard';
+import AccountantReportPage from '../features/dashboard/pages/AccountantFinancePage';
+import ExpenseBreakdownReportPage from '../features/dashboard/pages/ExpenseBreakdownReportPage';
 
 
 // Khai báo các đường dẫn công khai và màn hình theo vai trò.
 export default function AppRoutes() {
   const [recovery, setRecovery] = useState(null);
-  return <BrowserRouter><Routes>
+  return <BrowserRouter><ReceptionOrderSound /><Routes>
     <Route path="/" element={<Navigate to="/dang-nhap" replace />} />
     <Route path="/dang-nhap" element={<AuthPage key="login" mode="login" recovery={recovery} onRecovery={setRecovery} />} />
     <Route path="/quen-mat-khau" element={<AuthPage key="forgot" mode="forgot" recovery={recovery} onRecovery={setRecovery} />} />

@@ -131,7 +131,7 @@ export default function AttendancePage({
         {!monthly && (
           <button
             className="shift-primary"
-            disabled={loading || readonly || !data?.rows.some((r) => r.periodStatus !== 'CLOSED')}
+            disabled={loading || readonly || !data?.rows.some((row) => row.periodStatus !== 'CLOSED')}
             onClick={() => openRecord()}
           >
             Ghi nhận chấm công
@@ -152,7 +152,7 @@ export default function AttendancePage({
       )}
       {error && (
         <p className="shift-message error" role="alert">
-          {error} <button onClick={() => setRevision((v) => v + 1)}>Tải lại</button>
+          {error} <button onClick={() => setRevision((previousRevision) => previousRevision + 1)}>Tải lại</button>
         </p>
       )}
       <div className="shift-toolbar attendance-filters">
@@ -196,8 +196,8 @@ export default function AttendancePage({
               onChange={(e) => setTemplate(e.target.value)}
             >
               <option value="">Tất cả ca</option>
-              {data?.templates.map((t, i) => (
-                <option key={t.id} value={t.id}>
+              {data?.templates.map((templateItem, i) => (
+                <option key={templateItem.id} value={templateItem.id}>
                   Ca {i + 1}
                 </option>
               ))}
@@ -341,7 +341,7 @@ export default function AttendancePage({
                   </tbody>
                 </PaginatedTable>
               ) : (
-                <PaginatedTable pageSize={10} className="attendance-table">
+                <PaginatedTable pageSize={5} className="attendance-table">
                   <thead>
                     <tr>
                       <th>Nhân viên</th>
@@ -413,6 +413,21 @@ export default function AttendancePage({
                     >
                       Chốt công nhân viên đã chọn
                     </button>
+                    <button
+                      type="button"
+                      className="shift-primary"
+                      disabled={readonly || !data.monthEnded}
+                      onClick={() => {
+                        if (!data.canClosePeriod) {
+                          setError(data.periodCloseBlockReason);
+                          return;
+                        }
+                        setError('');
+                        setDialog({ type: 'close', periodOnly: true, employeeIds: [] });
+                      }}
+                    >
+                      Chốt công tháng
+                    </button>
                   </div>
                 )}
               </>
@@ -455,14 +470,17 @@ export default function AttendancePage({
           data={data}
           scope={branchScope}
           readOnly={readonly}
-          onClose={() => setDialog(null)}
+          onClose={(hasSavedRecords) => {
+            setDialog(null);
+            if (hasSavedRecords) setRevision((value) => value + 1);
+          }}
           onDaily={(day) => {
             setDialog(null);
             onDaily(day);
           }}
           onReload={() => {
             setDialog(null);
-            setRevision((v) => v + 1);
+            setRevision((previousRevision) => previousRevision + 1);
           }}
           onSaved={(result) => {
             setData(result);
@@ -471,7 +489,9 @@ export default function AttendancePage({
             // MSG11/12: thông báo lưu và đổi trạng thái theo mẫu tài liệu.
             setNotice(
               monthly
-                ? `Đã chốt công cả tháng cho các nhân viên được chọn trong tháng ${result.month.split('-').reverse().join('/')}.`
+                ? result.period.status === 'CLOSED'
+                  ? `Đã chốt kỳ công tháng ${result.month.split('-').reverse().join('/')} của cơ sở.`
+                  : `Đã chốt công cả tháng cho các nhân viên được chọn trong tháng ${result.month.split('-').reverse().join('/')}.`
                 : 'Đã cập nhật bản ghi chấm công.'
             );
           }}

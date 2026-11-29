@@ -16,6 +16,7 @@ import com.gcmb.backend.inventory.repository.MenuItemRepository;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -29,6 +30,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -40,11 +43,14 @@ public class FoodOrderService {
     private final FoodOrderRepository foodOrderRepository;
     private final MenuItemRepository menuItemRepository;
     private final AuthCrypto authCrypto;
+    private final Environment environment;
 
-    public FoodOrderService(FoodOrderRepository foodOrderRepository, MenuItemRepository menuItemRepository, AuthCrypto authCrypto) {
+    public FoodOrderService(FoodOrderRepository foodOrderRepository, MenuItemRepository menuItemRepository,
+                            AuthCrypto authCrypto, Environment environment) {
         this.foodOrderRepository = foodOrderRepository;
         this.menuItemRepository = menuItemRepository;
         this.authCrypto = authCrypto;
+        this.environment = environment;
     }
 
     @Transactional
@@ -102,13 +108,18 @@ public class FoodOrderService {
     }
 
     @Transactional(readOnly = true)
-    public List<OrderView> list(Identity actor, String status) {
+    public List<OrderView> list(Identity actor, String status, LocalDate date, UUID roomId) {
         UUID branchId = branch(actor);
         String normalized = status == null || status.isBlank() || "ALL".equalsIgnoreCase(status) ? null : status.trim().toUpperCase();
         if (normalized != null && !List.of("PENDING", "ACCEPTED", "SERVED", "REJECTED", "CANCELLED").contains(normalized)) {
             throw bad("Trạng thái order không hợp lệ.");
         }
-        return foodOrderRepository.orders(branchId, normalized);
+        return foodOrderRepository.orders(branchId, normalized, date, roomId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderRoom> rooms(Identity actor) {
+        return foodOrderRepository.orderRooms(branch(actor));
     }
 
     @Transactional(readOnly = true)
@@ -189,7 +200,11 @@ public class FoodOrderService {
     @Transactional
     public void deductComboGiftStock(Identity actor, UUID bookingId) {
         UUID branchId = branch(actor);
-        for (UUID orderId : foodOrderRepository.comboGiftOrderIds(branchId,bookingId))
+        // Serialize repeated requests before checking the stock ledger.
+        List<UUID> orderIds = foodOrderRepository.lockComboGiftOrderIds(branchId, bookingId);
+        if (orderIds.stream().anyMatch(foodOrderRepository::hasStockSale))
+            throw conflict("Quà combo đã được xuất kho. Vui lòng kiểm tra kết quả hiện có.");
+        for (UUID orderId : orderIds)
             deductAutomaticStock(orderId,branchId,actor.id(),"Xuất kho đồ ăn, đồ uống combo khi thanh toán bill booking");
     }
 
@@ -203,6 +218,18 @@ public class FoodOrderService {
                 "Hoàn kho đồ uống combo do hủy booking " + bookingId);
         }
         foodOrderRepository.cancelComboGiftOrder(branchId,bookingId);
+    }
+
+    @Transactional
+    // BR-159: order bỏ qua khi checkout được hủy trước lúc bill chốt; món đã trừ kho được hoàn đúng một lần.
+    public int cancelUnservedForCheckout(Identity actor, UUID bookingId) {
+        UUID branchId = branch(actor);
+        for (var sale : foodOrderRepository.unservedSales(branchId, bookingId)) {
+            BigDecimal before = foodOrderRepository.lockStock(sale.inventoryItemId());
+            foodOrderRepository.insertReturn(sale.inventoryItemId(), sale.id(), sale.quantity(), before,
+                actor.id(), "Hoàn kho order chưa phục vụ khi checkout booking " + bookingId);
+        }
+        return foodOrderRepository.cancelUnservedOrders(branchId, bookingId);
     }
 
     @Transactional
@@ -318,14 +345,17 @@ public class FoodOrderService {
     }
 
     @Transactional
-    // BR-123: chỉ lễ tân được phân công cho đơn mới cập nhật được tiến độ phục vụ.
+    // BR-123: lễ tân đang làm ca tại cùng cơ sở được cập nhật tiến độ; tài khoản thử nghiệm chỉ được miễn kiểm tra ca ở dev.
     public OrderView updateServiceStatus(Identity actor, UUID orderId, ServiceStatusCommand command) {
         UUID branchId = branch(actor);
         OrderLock order = lockOrder(orderId, branchId);
         if (order == null) throw notFound("Không tìm thấy order tại cơ sở này.");
-        if (order.assignedUserId() == null || !order.assignedUserId().equals(actor.id())) {
+        boolean localTester = environment.acceptsProfiles(Profiles.of("dev & !prod"))
+            && "letan.nguyenluongbang".equalsIgnoreCase(actor.username());
+        UUID actingEmployeeId = localTester ? null : foodOrderRepository.employeeForUser(actor.id());
+        if (!localTester && (actingEmployeeId == null || !foodOrderRepository.eligibleOnShift(actingEmployeeId, branchId))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                "Chỉ lễ tân được phân công phụ trách đơn này mới có thể cập nhật tiến độ phục vụ.");
+                "Chỉ lễ tân đang làm ca hiện tại tại cơ sở của booking mới có thể cập nhật tiến độ phục vụ.");
         }
         if (command == null || !"SERVED".equals(command.status())) throw bad("Chọn trạng thái phục vụ hợp lệ.");
         if ("SERVED".equals(order.status())) return requiredOrder(orderId, branchId);

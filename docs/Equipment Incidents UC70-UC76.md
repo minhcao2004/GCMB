@@ -20,6 +20,8 @@
 - `GET /api/v1/branch-management/equipment-incidents/assets` — lựa chọn tài sản đang hoạt động.
 - `POST /api/v1/branch-management/equipment-incidents` — báo sự cố.
 - `PUT /api/v1/branch-management/equipment-incidents/{id}/assessment` — đánh giá và chọn phương án.
+- `PUT /api/v1/branch-management/equipment-incidents/{id}/progress` — bắt đầu xử lý hoặc ghi tiến trình với ghi chú và ngày dự kiến nếu có.
+- `PUT /api/v1/branch-management/equipment-incidents/{id}/close` — xác nhận đóng sự cố với ghi chú bắt buộc.
 - `POST /api/v1/branch-management/equipment-incidents/{id}/repair-outcome` — ghi nhận kết quả sửa chữa, chi phí, ngày hoàn tất và trạng thái sau sửa.
 - `POST /api/v1/head-office/equipment-transfers` — tạo yêu cầu điều chuyển.
 - `GET /api/v1/{branch-management|head-office}/equipment-transfers` — xem phiếu theo cơ sở liên quan.
@@ -31,6 +33,18 @@
 - Với phiếu gửi tới cơ sở đang chọn, luôn hiển thị vị trí nhận và nút **Xác nhận tiếp nhận** trong cột Thao tác. Khi phiếu còn `REQUESTED`, nút bị khóa và ghi rõ đang chờ cơ sở nguồn bàn giao; quản lý đích có thể chuẩn bị chọn phòng nhận trước.
 - Sau khi cơ sở nguồn xác nhận bàn giao, danh sách tự cập nhật mỗi 15 giây hoặc khi người dùng quay lại tab. Với phiếu `IN_TRANSIT`, nút tiếp nhận hoạt động khi đã chọn phòng thuộc cơ sở đích.
 - Bấm **Xác nhận tiếp nhận** gọi API UC-76; backend kiểm tra phòng thuộc cơ sở đích và chưa ở trạng thái `INACTIVE`. Chỉ sau khi xác nhận thành công, cơ sở và vị trí của thiết bị mới chuyển sang cơ sở đích.
+
+## Bố cục Thiết bị & sự cố của Quản lý cơ sở
+
+- Danh sách thiết bị, sự cố và điều chuyển hiển thị tối đa 10 bản ghi mỗi trang với khoảng cách dòng gọn. Các bộ lọc co theo chiều rộng màn hình. Bảng có vùng cuộn ngang riêng khi chiều rộng hẹp.
+- Danh sách sự cố trình bày mã sự cố và tên thiết bị. Mở **Chi tiết sự cố** để đọc mô tả. Số bản ghi trong bộ lọc phản ánh cả ngày báo cáo đang chọn.
+
+- **Ghi tiến trình** và **Bắt đầu xử lý** mở cùng một hộp thoại trong ứng dụng. Nhập nội dung bắt buộc và có thể chỉnh ngày dự kiến hoàn tất ngay trong hộp thoại. Ngày hiện tại của sự cố được điền sẵn nếu đã có.
+- **Đóng sự cố** mở hộp thoại xác nhận có mã, thiết bị và trạng thái hiện tại. Quản lý nhập ghi chú trước khi xác nhận. Hệ thống lưu người đóng, thời điểm và ghi chú vào lịch sử.
+- **Hủy** hoặc phím **Esc** quay về chi tiết trước khi gửi. Nếu lưu thất bại, hộp thoại giữ nội dung đã nhập và hiển thị lỗi. Khi lưu thành công, danh sách được cập nhật và hiển thị thông báo xác nhận.
+
+- Mục **Người báo** trong chi tiết hiển thị họ tên từ hồ sơ nhân viên hoặc tên đăng nhập nếu tài khoản chưa có họ tên. API danh sách bổ sung `reporterName` bên cạnh mã tài khoản `reportedBy`.
+
 
 ## Ghi chú
 
@@ -44,7 +58,7 @@ Migration V37 mở rộng tập trạng thái sự cố để hỗ trợ chờ d
 ## Khuyến nghị vận hành
 
 - Dùng severity để đo hậu quả/khu vực ảnh hưởng; dùng priority để quyết định thứ tự phản hồi theo thời gian. Ví dụ thiết bị hỏng nhẹ nhưng phục vụ phòng sắp check-in có thể severity thấp, priority cao.
-- Bắt buộc ngày dự kiến hoàn tất ngay khi đã có đánh giá; cập nhật ngày và ghi chú mỗi lần nhà cung cấp thay đổi lịch. Đừng xóa các mốc cũ khỏi nhật ký.
+- Khi báo sự cố, nhập ngày dự kiến hoàn tất. Khi ghi tiến trình, cập nhật ngày và ghi chú nếu nhà cung cấp đổi lịch. Có thể để trống ngày khi chưa xác định được lịch. Đừng xóa các mốc cũ khỏi nhật ký.
 - Mã tài sản được cấp tự động theo [quy tắc UC65–UC69](Equipment%20Assets%20UC65-UC69.md#quy-tắc-cấp-mã-thiết-bị) và giữ nguyên khi điều chuyển. Dùng mã nhóm `EQ-{LOẠI}`.
 - Lễ tân báo cáo, chọn phương án và hạn dự kiến; quản lý cơ sở duyệt/từ chối, cập nhật tiến trình, chi phí, nghiệm thu rồi đóng. Báo cáo có severity `CRITICAL` hoặc priority `URGENT` cần được ưu tiên xử lý ngay và kiểm tra tình trạng phòng liên quan.
 
