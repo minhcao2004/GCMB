@@ -117,7 +117,7 @@ function RequestTable({ rows, role, busy, onReview, onPay, paymentForms, setPaym
       <td data-label="Ngày · Hạng mục">{localDate(row.expense_on)}<small>{row.category_name}</small>{allocated&&<small><button type="button" className="finance-allocation-toggle" aria-expanded={expandedAllocation===row.id} onClick={()=>setExpandedAllocation(expandedAllocation===row.id?null:row.id)}>Phân bổ {row.allocation_months} tháng</button></small>}
         {allocated&&expandedAllocation===row.id&&<div className="finance-allocation-detail"><PaginatedTable pageSize={10}><thead><tr><th>Tháng</th><th>Số tiền</th></tr></thead><tbody>{(row.allocations||[]).map((line)=><tr key={line.id}><td>{monthLabel(line.period_month)}</td><td>{money(line.amount)}</td></tr>)}</tbody></PaginatedTable></div>}
       </td>
-      <td data-label={compact?'Nội dung':'Nội dung · Lịch sử'}>{row.description}{!compact&&<><small>Gửi bởi {row.requested_by_name}</small>{row.stockReceipts?.map((receipt)=><small key={receipt.code}>Phiếu nhập {receipt.code} · {receipt.supplier_name} · {money(receipt.amount)}</small>)}{historyLabel && historyEvents.length ? <details className="finance-history-details"><summary>Lịch sử xử lý ({historyEvents.length} bước)</summary>{historyEvents}</details> : historyEvents}</>}</td>
+      <td data-label={compact?'Nội dung':'Nội dung · Lịch sử'}>{row.description}{!compact&&<><small>Gửi bởi {row.requested_by_name}</small>{row.stockReceipts?.map((receipt)=><small key={receipt.code}>{receipt.receipt_name ? `${receipt.receipt_name} · ${receipt.code}` : `Phiếu nhập ${receipt.code}`} · {receipt.supplier_name} · {money(receipt.amount)}</small>)}{historyLabel && historyEvents.length ? <details className="finance-history-details"><summary>Lịch sử xử lý ({historyEvents.length} bước)</summary>{historyEvents}</details> : historyEvents}</>}</td>
       <td data-label="Số tiền"><strong>{money(row.amount)}</strong></td>
       <td data-label="Người nhận · Cách chi">
         {row.beneficiary_name}
@@ -463,7 +463,11 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
             <p>Chọn phiếu bạn đã thanh toán bằng tiền cá nhân để cộng vào đề nghị. Người ứng tiền: {user.username}.</p>
             {loading?<p className="finance-receipt-empty">Đang tải phiếu nhập kho…</p>:stockReceipts.length?<PaginatedList as="div" pageSize={10} className="finance-receipt-options">{stockReceipts.map((receipt)=><label className="finance-receipt-option" key={receipt.id}>
               <input type="checkbox" checked={selectedReceiptIds.includes(receipt.id)} disabled={busy} onChange={(event)=>setSelectedReceiptIds((current)=>event.target.checked?[...current,receipt.id]:current.filter((id)=>id!==receipt.id))}/>
-              <span><strong>{receipt.code}</strong><small>{receipt.supplier_name} · {localDateTime(receipt.received_at)}</small></span><b>{money(receipt.amount)}</b>
+              <span>
+                <strong>{receipt.receipt_name || receipt.code}</strong>
+                <small>{receipt.receipt_name && `${receipt.code} · `}{receipt.supplier_name} · {localDateTime(receipt.received_at)}</small>
+              </span>
+              <b>{money(receipt.amount)}</b>
             </label>)}</PaginatedList>:<p className="finance-receipt-empty">Chưa có phiếu nhập kho nào có thể chọn.</p>}
             <div className="finance-receipt-total" aria-live="polite"><span>Đã chọn {selectedReceiptIds.length} phiếu</span><strong>{money(selectedReceiptTotal)}</strong></div>
           </fieldset>}

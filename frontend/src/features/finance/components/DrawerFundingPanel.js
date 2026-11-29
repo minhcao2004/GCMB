@@ -34,7 +34,7 @@ export default function DrawerFundingPanel({ user, refreshKey = 0, onChange }) {
   const [filter, setFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [amount, setAmount] = useState('500000');
-  const [reason, setReason] = useState('Cấp tiền lẻ cho két cơ sở sau khi nộp hết tiền.');
+  const [reason, setReason] = useState('Cấp bổ sung tiền mặt cho két cơ sở.');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [selected, setSelected] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -169,7 +169,7 @@ export default function DrawerFundingPanel({ user, refreshKey = 0, onChange }) {
           Bạn cần cập nhật ngân hàng, số tài khoản và chủ tài khoản tại Thông tin tài khoản → Chỉnh sửa thông tin.
         </p>}
         {pending ? <p className="finance-info">Đã có yêu cầu chờ kế toán thanh toán. Không tạo thêm yêu cầu trùng.</p>
-          : Number(data.drawerBalance) !== 0 ? null
+          : Number(data.drawerBalance) > 0 ? null
             : <form onSubmit={create}>
               <fieldset disabled={busy || user.readOnly}>
                 <label>Số tiền đề nghị cấp két *<MoneyInput required value={amount} onValueChange={setAmount} /><small>Tối thiểu 500.000đ, tối đa 1.000.000đ.</small></label>

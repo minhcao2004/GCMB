@@ -235,7 +235,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
 
   const openReceipt = () => {
     setPickerTarget(null);
-    setReceiptDraft({ receivedAt: makeLocalDateTime(), supplierName: '', items: [newReceiptLine(newId())] });
+    setReceiptDraft({ receivedAt: makeLocalDateTime(), receiptName: '', supplierName: '', items: [newReceiptLine(newId())] });
     setReceiptItemDraft(null);
     setEvidence(null);
     setError('');
@@ -390,6 +390,11 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
   // Nhập kho gửi các dòng hàng của phiếu và chứng từ đính kèm.
   const submitReceipt = async (event) => {
     event.preventDefault();
+    const receiptName = receiptDraft.receiptName.trim();
+    if (!receiptName) {
+      setError('Vui lòng bổ sung tên phiếu nhập.');
+      return;
+    }
     // BR-111, MSG02: từ chối tên nhà cung cấp chỉ chứa khoảng trắng.
     if (!receiptDraft.supplierName.trim()) {
       setError('Vui lòng bổ sung nhà cung cấp.');
@@ -429,6 +434,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
     try {
       const command = {
         receivedAt: new Date(receiptDraft.receivedAt).toISOString(),
+        receiptName,
         supplierName: receiptDraft.supplierName,
         // BR-32: API nhận số lượng theo đơn vị tồn kho; không cộng số thùng/lốc trực tiếp vào kho.
         items: receiptDraft.items.map((line) => ({
@@ -645,6 +651,10 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
         <section className="inv-panel inv-receipt-card" aria-labelledby="inv-receipt-info">
           <h2 id="inv-receipt-info">Thông tin phiếu nhập</h2>
           <div className="inv-form-grid">
+            <label className="inv-field inv-receipt-name">
+              <span>Tên phiếu nhập *</span>
+              <input required disabled={busy} maxLength={200} value={receiptDraft.receiptName} onChange={(event) => setReceiptDraft({ ...receiptDraft, receiptName: event.target.value })} placeholder="Ví dụ: Nhập nước uống và bắp rang" />
+            </label>
             <label className="inv-field"><span>Ngày nhận *</span><input required disabled={busy} type="datetime-local" value={receiptDraft.receivedAt} onChange={(event) => setReceiptDraft({ ...receiptDraft, receivedAt: event.target.value })} /></label>
             <label className="inv-field"><span>Nhà cung cấp *</span><input required disabled={busy} maxLength="200" value={receiptDraft.supplierName} onChange={(event) => setReceiptDraft({ ...receiptDraft, supplierName: event.target.value })} placeholder="Tên nhà cung cấp" /></label>
             {attachmentField}
@@ -808,7 +818,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
     {feedbackNotice}
     {menuLinkNotice}
     {recentReceipt?.items?.length > 0 && <section className="inv-panel inv-receipt-followup" aria-label="Thêm mặt hàng vừa nhập vào thực đơn">
-      <h2>Phiếu {recentReceipt.code} đã nhập kho</h2>
+      <h2>{recentReceipt.receiptName ? `${recentReceipt.receiptName} · ${recentReceipt.code}` : `Phiếu ${recentReceipt.code}`} đã nhập kho</h2>
       <p>Chọn mặt hàng để tạo món F&amp;B. Giá bán sẽ được nhập riêng trong thực đơn.</p>
       <div className="inv-receipt-followup-items">{recentReceipt.items.map((item) => <div key={item.inventoryItemId}>
         <span>{item.sku} · {item.name}</span>

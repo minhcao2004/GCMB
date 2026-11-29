@@ -304,6 +304,7 @@ public class MonthlyPerformanceService {
     return monthlyPerformanceRepository.accountingEntries(month, branchIds);
   }
 
+  // Doanh thu theo ngày lấy từ MonthlyPerformanceRepository. Ngày start được tính, ngày end được loại trừ.
   public List<Map<String,Object>> dailyRevenue(LocalDate start, LocalDate end, UUID branchId) {
     return monthlyPerformanceRepository.dailyRevenue(start, end, branchId);
   }

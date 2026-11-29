@@ -147,7 +147,7 @@ public class FinanceRepository {
 
     public List<Map<String, Object>> findUnclaimedStockReceipts(UUID branchId) {
         return jdbcTemplate.queryForList("""
-            SELECT sr.id,sr.code,sr.supplier_name,sr.received_at,cost.amount
+            SELECT sr.id,sr.code,sr.receipt_name,sr.supplier_name,sr.received_at,cost.amount
             FROM gcmb.stock_receipt sr
             JOIN LATERAL (
                 SELECT COALESCE(SUM(round(rl.quantity * rl.unit_cost, 0)),0) AS amount
@@ -189,7 +189,7 @@ public class FinanceRepository {
 
     public List<Map<String, Object>> findLinkedStockReceipts(UUID requestId) {
         return jdbcTemplate.queryForList("""
-            SELECT sr.code,sr.supplier_name,linked.amount
+            SELECT sr.code,sr.receipt_name,sr.supplier_name,linked.amount
             FROM gcmb.finance_request_stock_receipt linked
             JOIN gcmb.stock_receipt sr ON sr.id=linked.receipt_id
             WHERE linked.request_id=? ORDER BY sr.received_at,sr.code
@@ -333,7 +333,7 @@ public class FinanceRepository {
 
     public Map<UUID, List<Map<String, Object>>> findLinkedStockReceiptsByRequests(List<UUID> requestIds) {
         return queryGrouped("""
-            SELECT linked.request_id AS group_id,sr.code,sr.supplier_name,linked.amount
+            SELECT linked.request_id AS group_id,sr.code,sr.receipt_name,sr.supplier_name,linked.amount
             FROM gcmb.finance_request_stock_receipt linked
             JOIN gcmb.stock_receipt sr ON sr.id=linked.receipt_id
             WHERE linked.request_id=ANY(?) ORDER BY linked.request_id,sr.received_at,sr.code

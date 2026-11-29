@@ -63,7 +63,7 @@ class InventoryServiceTest {
         UUID receiptId = UUID.randomUUID();
         when(storage.store(file, "kho-hang")).thenReturn(stored);
         when(repository.nextReceiptCode()).thenReturn("NK-0001");
-        when(repository.insertReceipt(branchId, "NK-0001", "Nhà cung cấp", null, RECEIVED_AT, actor.id(),
+        when(repository.insertReceipt(branchId, "NK-0001", "Nhập vật tư", "Nhà cung cấp", null, RECEIVED_AT,
             stored.objectKey(), stored.originalName(), stored.mimeType())).thenReturn(receiptId);
         when(repository.insertReceiptLine(eq(receiptId), eq(branchId), any())).thenReturn(UUID.randomUUID());
         when(repository.lockItem(branchId, itemId)).thenReturn(new LockedItem(itemId, unitId, true, BigDecimal.ZERO, 0));
@@ -71,6 +71,7 @@ class InventoryServiceTest {
         var result = service.receive(actor, command(null), file);
 
         assertEquals(1, result.itemCount());
+        assertEquals("Nhập vật tư", result.receiptName());
         verify(repository).insertReceiptLine(receiptId, branchId, command(null).items().get(0));
     }
 
@@ -91,7 +92,7 @@ class InventoryServiceTest {
     }
 
     private StockReceiptCommand command(LocalDate expiryDate) {
-        return new StockReceiptCommand(RECEIVED_AT, "Nhà cung cấp", null,
+        return new StockReceiptCommand(RECEIVED_AT, "Nhập vật tư", "Nhà cung cấp", null,
             List.of(new ReceiptLineCommand(itemId, BigDecimal.ONE, BigDecimal.ONE, expiryDate)));
     }
 }

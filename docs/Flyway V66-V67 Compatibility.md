@@ -64,6 +64,10 @@ Kiểm tra sau sửa: Flyway xác thực thành công 67 migration, báo schema 
 
 Thêm thay đổi schema sau V74 trong thư mục dùng chung. Giữ nguyên nội dung và số phiên bản của các migration tương thích đã phát hành.
 
+### Database local đã chạy V78 trước V76 và V77
+
+Nếu lịch sử đã ghi nhận `V78__stock_receipt_names.sql` nhưng chưa có V76 và V77 của `main`, chạy backend một lần với `SPRING_FLYWAY_OUT_OF_ORDER=true` để Flyway áp dụng các phiên bản còn thiếu. V76 bổ sung ngày điều chuyển thiết bị. V77 chuyển những khoản hoàn ứng trên ngưỡng đủ điều kiện sang hàng chờ Quản lý cấp cao. Sao lưu database trước lần chạy này. Sau khi Flyway xác nhận V76 và V77 đều thành công, bỏ biến môi trường đó cho các lần khởi động tiếp theo. Database chạy migration theo thứ tự V76, V77 rồi V78 dùng cấu hình thông thường.
+
 ## Trùng V68 sau merge ngày 28/11/2026
 
 Source sau merge có hai file V68 cho hoàn cọc checkout và trả lương theo lô. Database local `localhost:5432/gcmb` đã áp dụng thành công `V68__checkout_deposit_refunds.sql` với checksum `-373126470`, chưa có bảng `gcmb.salary_payment_batch`. Giữ V68 hoàn cọc và chuyển migration trả lương sang `V69__salary_payment_batches.sql`, giữ nguyên nội dung SQL.

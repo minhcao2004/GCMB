@@ -89,7 +89,7 @@ public class DrawerFundingService {
     return publicRow(drawerFundingRepository.getFunding(fundingId));
   }
 
-  // BR-238, BR-239: chỉ xin cấp khi két bằng 0, từ 500.000 đến 1.000.000 VND và không có yêu cầu chờ.
+  // Yêu cầu cấp két khi số dư không dương, từ 500.000 đến 1.000.000 VND và không có yêu cầu chờ.
   public Map<String,Object> request(Identity actor,Request input) {
     financeAccess.lock();
     UUID branchId=financeAccess.branch(actor,true);
@@ -107,8 +107,8 @@ public class DrawerFundingService {
     }
     var preview=cashClosingService.preview(actor,null);
     UUID accountId=(UUID)preview.get("accountId");
-    if(new BigDecimal(preview.get("currentBalance").toString()).signum()!=0)
-      throw conflict("Cần nộp hết tiền trong két, đưa số dư về 0đ trước khi yêu cầu cấp lại.");
+    if(new BigDecimal(preview.get("currentBalance").toString()).signum()>0)
+      throw conflict("Chỉ được yêu cầu cấp két khi số dư két bằng 0đ hoặc âm.");
     if(drawerFundingRepository.hasPendingRequest(accountId)) throw conflict("Két đã có yêu cầu cấp tiền đang chờ kế toán.");
     UUID fundingId=UUID.randomUUID();
     var recipient=recipient(actor.id(),true);

@@ -90,6 +90,7 @@ test('requires expiry for food and drink and submits materials with no expiry', 
   expect(expiry).not.toBeRequired();
   expect(expiry).toHaveValue('');
 
+  fireEvent.change(screen.getByLabelText('Tên phiếu nhập *'), { target: { value: 'Nhập giấy' } });
   fireEvent.change(screen.getByLabelText('Nhà cung cấp *'), { target: { value: 'Nhà phân phối' } });
   fireEvent.change(screen.getByLabelText('Đơn vị nhận *'), { target: { value: 'BASE' } });
   fireEvent.change(screen.getByLabelText('Số lượng nhận *'), { target: { value: '2' } });
@@ -100,6 +101,7 @@ test('requires expiry for food and drink and submits materials with no expiry', 
 
   await screen.findByText('Đã tạo phiếu nhập.');
   expect(inventoryApi.receive).toHaveBeenCalledWith(expect.objectContaining({
+    receiptName: 'Nhập giấy',
     items: [{ inventoryItemId: 'supply', quantity: '2', unitCost: '1000', expiryDate: null }],
   }), evidence);
 });

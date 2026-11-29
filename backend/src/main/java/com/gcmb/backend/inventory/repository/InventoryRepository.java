@@ -147,14 +147,14 @@ public class InventoryRepository {
         return String.format(Locale.ROOT, "NK-%04d", next == null ? 1L : next);
     }
 
-    public UUID insertReceipt(UUID branchId, String code, String supplierName, String invoice,
-                              Instant receivedAt, UUID actorId, String evidenceKey,
+    public UUID insertReceipt(UUID branchId, String code, String receiptName, String supplierName, String invoice,
+                              Instant receivedAt, String evidenceKey,
                               String evidenceName, String evidenceMimeType) {
         return jdbcTemplate.queryForObject("""
-            INSERT INTO gcmb.stock_receipt(branch_id,code,supplier_name,supplier_invoice,received_at,status,
+            INSERT INTO gcmb.stock_receipt(branch_id,code,receipt_name,supplier_name,supplier_invoice,received_at,status,
                 evidence_object_key,evidence_original_name,evidence_mime_type)
-            VALUES (?,?,?,?,?,'DRAFT',?,?,?) RETURNING id
-            """, UUID.class, branchId, code, supplierName, invoice, Timestamp.from(receivedAt),
+            VALUES (?,?,?,?,?,?,'DRAFT',?,?,?) RETURNING id
+            """, UUID.class, branchId, code, receiptName, supplierName, invoice, Timestamp.from(receivedAt),
             evidenceKey, evidenceName, evidenceMimeType);
     }
 

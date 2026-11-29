@@ -176,9 +176,8 @@ public class InventoryService {
         cleanupIfRolledBack(stored.objectKey());
 
         String code = inventoryRepository.nextReceiptCode();
-        UUID receiptId = inventoryRepository.insertReceipt(branchId, code, command.supplierName(),
-            command.supplierInvoice(), command.receivedAt(), actor.id(), stored.objectKey(), stored.originalName(),
-            stored.mimeType());
+        UUID receiptId = inventoryRepository.insertReceipt(branchId, code, command.receiptName(), command.supplierName(),
+            command.supplierInvoice(), command.receivedAt(), stored.objectKey(), stored.originalName(), stored.mimeType());
 
         List<UUID> lineIds = new ArrayList<>();
         for (ReceiptLineCommand line : command.items()) {
@@ -211,7 +210,7 @@ public class InventoryService {
             totalQuantity = totalQuantity.add(line.quantity());
             totalValue = totalValue.add(amount);
         }
-        return new StockReceiptResult(code, command.receivedAt(), results.size(), totalQuantity, totalValue, results);
+        return new StockReceiptResult(code, command.receiptName(), command.receivedAt(), results.size(), totalQuantity, totalValue, results);
     }
 
     @Transactional
@@ -260,6 +259,8 @@ public class InventoryService {
     private StockReceiptCommand validateReceipt(StockReceiptCommand input, UUID branchId) {
         if (input == null) throw bad("Vui lòng bổ sung thông tin phiếu nhập.");
         if (input.receivedAt() == null) throw bad("Vui lòng nhập ngày nhận hàng.");
+        String receiptName = input.receiptName() == null
+            ? "Phiếu nhập kho" : required(input.receiptName(), "Tên phiếu nhập", 200);
         String supplier = required(input.supplierName(), "Nhà cung cấp", 200);
         String invoice = optional(input.supplierInvoice(), 200, "Tham chiếu mua hàng");
         if (input.items() == null || input.items().isEmpty()) throw bad("Thêm ít nhất một mặt hàng vào phiếu nhập.");
@@ -283,7 +284,7 @@ public class InventoryService {
             }
             lines.add(new ReceiptLineCommand(line.inventoryItemId(), received, unitCost, expiryDate));
         }
-        return new StockReceiptCommand(input.receivedAt(), supplier, invoice, lines);
+        return new StockReceiptCommand(input.receivedAt(), receiptName, supplier, invoice, lines);
     }
 
     private InventoryItemCommand validate(InventoryItemCommand input, UUID branchId) {

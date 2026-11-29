@@ -684,6 +684,7 @@
 .finance-receipt-option:hover,.finance-receipt-option:has(input:checked) { background:var(--gcmb-color-primary-soft,#fdecf5); }
 .finance-request-panel .finance-form .finance-receipt-option input[type=checkbox] { width:18px; min-width:18px; height:18px; min-height:18px; margin:0; padding:0; accent-color:var(--finance-accent,#bd287b); }
 .finance-receipt-option span { display:grid; gap:3px; min-width:0; }
+.finance-receipt-option strong { overflow-wrap:anywhere; }
 .finance-receipt-option strong,.finance-receipt-option b { font-size:12px; font-variant-numeric:tabular-nums; }
 .finance-receipt-option small { overflow-wrap:anywhere; font-weight:400; }
 .finance-receipt-empty { padding:12px 8px; }

@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class FinancialPeriodService {
@@ -27,12 +28,15 @@ public class FinancialPeriodService {
 
     private final FinancialPeriodRepository financialPeriodRepository;
     private final MutationAudit mutationAudit;
+    private final ObjectMapper objectMapper;
     @Value("${gcmb.finance.period-close.allow-early-close:${GCMB_ALLOW_EARLY_PERIOD_CLOSE:false}}")
     private boolean allowEarlyClose;
 
-    public FinancialPeriodService(FinancialPeriodRepository financialPeriodRepository, MutationAudit mutationAudit) {
+    public FinancialPeriodService(FinancialPeriodRepository financialPeriodRepository, MutationAudit mutationAudit,
+                                  ObjectMapper objectMapper) {
         this.financialPeriodRepository = financialPeriodRepository;
         this.mutationAudit = mutationAudit;
+        this.objectMapper = objectMapper;
     }
 
     public void requireOpen(LocalDate date, String operation) {
@@ -85,6 +89,29 @@ public class FinancialPeriodService {
             return periodId;
         }, value -> value, earlyClose ? "{\"earlyClose\":true}" : null);
         return financialPeriodRepository.getPeriodView(closedId);
+    }
+
+    @Transactional
+    public Map<String, Object> reopen(Identity actor, LocalDate month, boolean confirmed, String reason) {
+        accountant(actor);
+        if (!confirmed) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng xác nhận mở lại kỳ tài chính.");
+        String reopenReason = reason == null ? "" : reason.strip();
+        if (reopenReason.isBlank() || reopenReason.length() > 1000)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nhập lý do mở lại kỳ, tối đa 1000 ký tự.");
+        UUID periodId = financialPeriodRepository.lockPeriodIdForUpdate(firstOfMonth(month));
+        if (periodId == null) throw new AuthFailure(409, "form", "Chỉ có thể mở lại kỳ tài chính đã khóa.");
+        mutationAudit.recordWithMetadata("REOPEN_FINANCIAL_PERIOD", "FINANCIAL_PERIOD", periodId, () -> {
+            if (financialPeriodRepository.reopenPeriod(periodId) != 1)
+                throw new AuthFailure(409, "form", "Chỉ có thể mở lại kỳ tài chính đã khóa.");
+            return periodId;
+        }, value -> value, objectMapper.writeValueAsString(Map.of("reopenReason", reopenReason)));
+        return financialPeriodRepository.getPeriodView(periodId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> history(Identity actor) {
+        accountant(actor);
+        return financialPeriodRepository.findPeriodHistory();
     }
 
     private Map<String, Object> readiness(LocalDate start, String periodStatus) {
