@@ -88,9 +88,9 @@ V40 adds finance transfers, categories, requests, attachments and request histor
 
 ### Bộ lọc và danh sách phê duyệt quản lý cấp cao
 
-Hai tab Cấp quỹ và Đề nghị thanh toán/hoàn ứng có bộ lọc khoảng ngày; bảng kết quả hiển thị dạng danh sách cuộn trong khung có tiêu đề cột cố định. Báo cáo chi phí của quản lý cấp cao không có liên kết quay lại báo cáo hiệu quả tháng; bảng tiền đã chi hiển thị 10 dòng mỗi trang. Biểu mẫu chi và hoàn ứng chỉ cho chọn hạng mục chi vận hành, không liệt kê nhóm CAPEX/Đầu tư.
+Hai tab Cấp quỹ và Đề nghị thanh toán/hoàn ứng có bộ lọc khoảng ngày; bảng kết quả hiển thị dạng danh sách cuộn trong khung có tiêu đề cột cố định. Báo cáo chi phí của quản lý cấp cao mở trực tiếp từ menu và hiển thị 5 nhóm chi mỗi trang. Biểu mẫu chi và hoàn ứng chỉ cho chọn hạng mục chi vận hành, không liệt kê nhóm CAPEX/Đầu tư.
 
-Trong **Báo cáo chi phí** của Quản lý cấp cao, thẻ **Tổng chi phí** cộng số tiền đã thanh toán cho vận hành và đầu tư theo bộ lọc đang chọn. Số tiền hiển thị cỡ lớn trên thẻ nền tím đậm, cùng số khoản chi. Các bộ lọc nằm trong khung ngay bên dưới thẻ. Bảng chi tiết tiếp tục hiển thị nhóm chi của từng khoản.
+Trong **Báo cáo chi phí** của Quản lý cấp cao, thẻ **Tổng chi phí** nằm ngay dưới tiêu đề và phía trên bộ lọc. Thẻ hiển thị tổng tiền vận hành và đầu tư trong phạm vi lọc, kèm số khoản chi ở chế độ **Theo ngày chi** hoặc số dòng ghi nhận ở chế độ **Theo phân bổ**. Nút **Tải lại** nằm cạnh tiêu đề. Bảng hiển thị nhãn nhóm chi theo từng dòng, căn phải các cột số và cho phép cuộn ngang trong khung bảng trên màn hình hẹp.
 
 Hai tab phê duyệt cấp quỹ và đề nghị chi dùng chung ngôn ngữ giao diện: tiêu đề phân cấp theo vai trò, tóm tắt số liệu, bộ lọc nằm trong một vùng riêng, bảng cuộn có tiêu đề cố định và thao tác rõ ràng. Trên màn hình nhỏ, bộ lọc và chỉ số chuyển thành một cột để tránh tràn ngang.
 

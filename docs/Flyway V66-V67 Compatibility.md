@@ -48,6 +48,10 @@ Bỏ giá trị `SPRING_FLYWAY_VALIDATE_ON_MIGRATE=false` từng dùng sau resto
 
 Đã tạo bản sao lưu local trước khi khởi động. Flyway xác thực 72 migration và áp dụng bốn migration còn thiếu, lên V74. Sau khi chạy, số booking (34.036), hóa đơn (30.473) và lượt trả lương (1.935) khớp số đếm ban đầu. Backend và proxy frontend trả `UP`, trang đăng nhập trả HTTP 200.
 
+Khi chuyển từ nhánh `Trong` dùng một thư mục `db/migration` về nhánh `main`, đặt lại `SPRING_FLYWAY_LOCATIONS` theo cấu hình cổng 55433 ở trên. Cùng một checkout dùng chung file `backend/.env` khi đổi nhánh. Thiếu cấu hình này trên `main` sẽ dùng `checkout-first` và báo khác checksum ở V68/V69 khi xác thực database `salary-first`.
+
+Lần kiểm tra sau khi chuyển về `main`, Flyway xác thực 73 migration và áp dụng riêng V75 `configurable_attendance_reward`. Đã sao lưu database local trước khi áp dụng. Số đếm trước và sau khớp nhau ở 34.037 booking, 30.474 hóa đơn và 1.935 lượt trả lương. Backend và proxy frontend trả `UP`, trang đăng nhập trả HTTP 200.
+
 ## Database local đã đối chiếu ngày 26/11/2026
 
 Database `localhost:5432/gcmb` có V66 notifications (checksum `639331970`) và V67 equipment (checksum `-1240487493`), cả hai đã thành công. Lần kiểm tra ngày 26/11 chọn `migration-notifications-first` trong `backend/.env`. Lịch sử Flyway, schema và dữ liệu nghiệp vụ đã được giữ nguyên trong lần kiểm tra đó.
