@@ -1,6 +1,7 @@
-package com.gcmb.backend.dashboard;
+package com.gcmb.backend.dashboard.controller;
 
 import com.gcmb.backend.auth.dto.Identity;
+import com.gcmb.backend.dashboard.service.BusinessAssistantService;
 import java.util.*;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;

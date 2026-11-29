@@ -6,7 +6,7 @@
  * Description: Cache ngắn hạn trong bộ nhớ cho các truy vấn tổng hợp báo cáo/dashboard; tự xóa khi có thao tác ghi.
  */
 
-package com.gcmb.backend.dashboard;
+package com.gcmb.backend.dashboard.cache;
 
 import java.time.Duration;
 import java.util.ArrayList;

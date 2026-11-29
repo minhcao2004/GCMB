@@ -1,4 +1,4 @@
-package com.gcmb.backend.dashboard;
+package com.gcmb.backend.dashboard.service;
 
 import com.gcmb.backend.audit.service.MutationAudit;
 import com.gcmb.backend.auth.dto.Identity;

@@ -1,4 +1,4 @@
-package com.gcmb.backend.dashboard;
+package com.gcmb.backend.dashboard.export;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -16,7 +16,7 @@ import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFFormulaEvaluator;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
-final class MonthlyPerformanceExport {
+public final class MonthlyPerformanceExport {
   private MonthlyPerformanceExport() {}
 
   static final List<String> KEYS = List.of("name","billRevenue","forfeitedDeposits","revenue","roomRevenue","fnbRevenue","overtimeRevenue","otherRevenue","expenses","salary","investment","profit","margin","netCashFlow","bookingCount","completedBookings","cancelledNoShowBookings","occupancyRate","periodStatus");
@@ -37,20 +37,20 @@ final class MonthlyPerformanceExport {
     "Mã tài khoản","Số tiền (+ thu / − chi)","Phương thức thanh toán","Tham chiếu / chứng từ"
   };
 
-  static byte[] csv(List<Map<String,Object>> rows) {
+  public static byte[] csv(List<Map<String,Object>> rows) {
     var out = new StringBuilder("\uFEFF").append(String.join(",", HEADERS.stream().map(MonthlyPerformanceExport::cell).toList())).append("\r\n");
     for (var row : rows) out.append(String.join(",", KEYS.stream().map(key -> cell(safe(row.get(key)))).toList())).append("\r\n");
     return out.toString().getBytes(StandardCharsets.UTF_8);
   }
 
-  static byte[] overviewCsv(Map<String,Object> report) {
+  public static byte[] overviewCsv(Map<String,Object> report) {
     String[] headers = overviewHeaders();
     var out = new StringBuilder("\uFEFF").append(String.join(",", Arrays.stream(headers).map(MonthlyPerformanceExport::cell).toList())).append("\r\n");
     for (var row : overviewRows(report)) out.append(String.join(",", overviewValues(row, report).stream().map(MonthlyPerformanceExport::cell).toList())).append("\r\n");
     return out.toString().getBytes(StandardCharsets.UTF_8);
   }
 
-  static byte[] overviewXlsx(Map<String,Object> report) {
+  public static byte[] overviewXlsx(Map<String,Object> report) {
     try (var wb = new XSSFWorkbook(); var out = new ByteArrayOutputStream()) {
       Styles styles = new Styles(wb);
       Sheet sheet = wb.createSheet("Tổng hợp");
@@ -109,7 +109,7 @@ final class MonthlyPerformanceExport {
       row.get("comparisonProfit"), row.get("comparisonMargin"));
   }
 
-  static byte[] xlsx(List<Map<String,Object>> summaryRows, String month, String scope, String periodStatus,
+  public static byte[] xlsx(List<Map<String,Object>> summaryRows, String month, String scope, String periodStatus,
                      List<Map<String,Object>> detailRows) {
     try (var wb = new XSSFWorkbook(); var out = new ByteArrayOutputStream()) {
       Styles styles = new Styles(wb);

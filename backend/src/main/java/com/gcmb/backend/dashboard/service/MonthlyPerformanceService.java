@@ -1,6 +1,7 @@
-package com.gcmb.backend.dashboard;
+package com.gcmb.backend.dashboard.service;
 
 import com.gcmb.backend.auth.dto.Identity;
+import com.gcmb.backend.dashboard.export.MonthlyPerformanceExport;
 import com.gcmb.backend.dashboard.repository.MonthlyPerformanceRepository;
 import com.gcmb.backend.finance.service.FinancialPeriodService;
 import java.math.BigDecimal;
@@ -110,7 +111,7 @@ public class MonthlyPerformanceService {
     );
   }
 
-  static DateRange comparisonRange(LocalDate from, LocalDate to, String comparison) {
+  public static DateRange comparisonRange(LocalDate from, LocalDate to, String comparison) {
     return switch (comparison) {
       case "prev" -> {
         long days = java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1;
@@ -128,9 +129,9 @@ public class MonthlyPerformanceService {
     };
   }
 
-  record DateRange(LocalDate from, LocalDate to) {}
+  public record DateRange(LocalDate from, LocalDate to) {}
 
-  List<UUID> validateReportBranchIds(List<UUID> requestedBranchIds) {
+  public List<UUID> validateReportBranchIds(List<UUID> requestedBranchIds) {
     List<UUID> branchIds = requestedBranchIds == null ? List.of() : requestedBranchIds.stream().filter(Objects::nonNull).distinct().toList();
     if (branchIds.size() > MAX_REPORT_BRANCH_IDS)
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Báo cáo chỉ hỗ trợ tối đa 50 cơ sở cùng lúc.");
