@@ -197,7 +197,6 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
   const selectedBranch = incomeRows.find((branch) => branch.id === selectedBranchId);
   const { kpis } = safeData;
   const rankedRevenue = [...incomeRows].sort((left, right) => right.revenue - left.revenue);
-  const chartRevenueRows = rankedRevenue.slice(0, 8);
   const leadingBranch = rankedRevenue[0];
   const activeBranchCount = Math.max(1, Number(kpis.activeBranches) || 0);
   const averageBranchRevenue = data ? (Number(kpis.revenue) || 0) / activeBranchCount : null;
@@ -248,22 +247,22 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
 
     <div className="executive-chart-grid">
       <article className="executive-panel executive-panel-branch-revenue">
-        <PanelHeading title="Thu nhập theo cơ sở" description={incomeBranchId ? 'Kết quả cơ sở đang chọn' : '8 cơ sở dẫn đầu'} trailing={<span className="executive-panel-kicker">{incomeBranchId ? 'CƠ SỞ' : 'TOP 8'}</span>} />
+        <PanelHeading title="Thu nhập theo cơ sở" />
         <div className="executive-chart-controls">
           <label className="executive-compact-filter"><span>Phạm vi</span><select aria-label="Phạm vi thu nhập theo cơ sở" value={incomeBranchId} onChange={(event) => { setIncomeBranchId(event.target.value); setSelectedBranchId(''); }}><option value="">Tất cả chuỗi</option>{branchOptions.map((branch) => <option value={branch.id} key={branch.id}>{branch.name}</option>)}</select></label>
           <PeriodControls id="thu nhập theo cơ sở" type={incomePeriodType} value={incomePeriodValue} onTypeChange={setIncomePeriodType} onValueChange={setIncomePeriodValue} />
         </div>
-        <div className="executive-chart-area executive-chart-area-branches" style={{ height: Math.max(250, chartRevenueRows.length * 34) }}>
-          {chartRevenueRows.length ? <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartRevenueRows} layout="vertical" margin={{ top: 6, right: 28, left: 0, bottom: 6 }} onClick={selectChartBranch}>
+        <section className="executive-chart-area executive-chart-area-branches" aria-label="Biểu đồ thu nhập theo cơ sở" tabIndex={rankedRevenue.length ? 0 : undefined}>
+          {rankedRevenue.length ? <ResponsiveContainer width="100%" height={Math.max(250, rankedRevenue.length * 34)}>
+            <BarChart data={rankedRevenue} layout="vertical" margin={{ top: 6, right: 28, left: 0, bottom: 6 }} onClick={selectChartBranch}>
               <CartesianGrid horizontal={false} stroke="#e8eaf1" strokeDasharray="3 5" />
               <XAxis type="number" tickFormatter={axisMoney} tickLine={false} axisLine={false} tick={{ fill: '#59657a', fontSize: 12 }} />
-              <YAxis type="category" dataKey="name" width={140} tickLine={false} axisLine={false} tick={{ fill: '#39445a', fontSize: 11 }} />
+              <YAxis type="category" dataKey="name" width={140} interval={0} tickLine={false} axisLine={false} tick={{ fill: '#39445a', fontSize: 11 }} />
               <Tooltip content={<ChartTooltip />} cursor={{ fill: '#f5f4fa' }} />
               <Bar dataKey="revenue" name="Thu nhập vận hành" fill="#6a3ee8" radius={[0, 4, 4, 0]} barSize={18} cursor="pointer" onClick={(item) => item?.payload?.id && setSelectedBranchId(item.payload.id)} />
             </BarChart>
           </ResponsiveContainer> : <p className="executive-empty">{data ? 'Không có dữ liệu cơ sở trong kỳ báo cáo.' : noReportMessage}</p>}
-        </div>
+        </section>
         {selectedBranch && <div className="executive-branch-insight" aria-live="polite">
           <div><strong>{selectedBranch.name}</strong><small>{selectedBranch.code} · {selectedBranch.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm ngừng'}</small></div>
           <span>Thu nhập vận hành <b>{money(selectedBranch.revenue)}</b></span><span>Lượt đặt không hủy <b>{new Intl.NumberFormat('vi-VN').format(selectedBranch.bookings)}</b></span><span>Lấp đầy <b>{percent(selectedBranch.occupancy)}</b></span><span>Chi phí vận hành <b>{money(selectedBranch.cost)}</b></span>
@@ -296,10 +295,10 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
 
       <article className="executive-panel executive-panel-occupancy">
         <PanelHeading title="Tỷ lệ lấp đầy" description="Số giờ phòng có khách · khung 08:00–20:00" trailing={<span className="executive-panel-kicker">BÌNH QUÂN {occupancyAverage == null ? '—' : percent(occupancyAverage)}</span>} />
-        {rankedOccupancy.length ? <PaginatedList as="div" pageSize={10} className="executive-occupancy-list" aria-label="Tỷ lệ lấp đầy từng cơ sở">{rankedOccupancy.map((branch, index) => <div className="executive-occupancy-row" key={branch.id}>
+        {rankedOccupancy.length ? <section className="executive-occupancy-list" aria-label="Tỷ lệ lấp đầy từng cơ sở" tabIndex={0}>{rankedOccupancy.map((branch, index) => <div className="executive-occupancy-row" key={branch.id}>
           <span className="executive-occupancy-rank">{String(index + 1).padStart(2, '0')}</span><span className="executive-occupancy-name" title={branch.name}>{branch.name}<small>{branch.code}</small></span>
           <span className="executive-occupancy-track" aria-hidden="true"><i className={branch.occupancy < occupancyAverage ? 'is-below-average' : ''} style={{ width: `${Math.max(0, Math.min(100, branch.occupancy * 100))}%` }} /></span><strong>{percent(branch.occupancy)}</strong>
-        </div>)}</PaginatedList> : <p className="executive-empty">{data ? 'Chưa có dữ liệu lấp đầy trong kỳ.' : noReportMessage}</p>}
+        </div>)}</section> : <p className="executive-empty">{data ? 'Chưa có dữ liệu lấp đầy trong kỳ.' : noReportMessage}</p>}
       </article>
     </div>
 
