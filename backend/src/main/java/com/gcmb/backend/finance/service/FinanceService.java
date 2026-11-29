@@ -29,6 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class FinanceService {
     // Chi trực tiếp mặc định không chờ Quản lý cấp cao; đổi ngưỡng này nếu nghiệp vụ yêu cầu duyệt.
     private static final BigDecimal DIRECT_EXPENSE_HEAD_OFFICE_APPROVAL_LIMIT = BigDecimal.valueOf(Long.MAX_VALUE);
+    private static final BigDecimal REIMBURSEMENT_APPROVAL_LIMIT = BigDecimal.valueOf(3_000_000L);
     private final FinanceRepository financeRepository;
     private final EquipmentAssetFileStorageService equipmentAssetFileStorageService;
     private final FinancialPeriodService financialPeriodService;
@@ -161,7 +162,7 @@ public class FinanceService {
 
     @Transactional
     public Map<String,Object> createRequest(Identity actor, String kind, UUID categoryId, BigDecimal amount,
-            LocalDate expenseOn, String description, String beneficiaryName, List<UUID> receiptIds) {
+            LocalDate expenseOn, String description, String beneficiaryName, String bankName, List<UUID> receiptIds) {
         UUID branchId=branch(actor);
         if(!"PAYMENT".equals(kind)&&!"REIMBURSEMENT".equals(kind)) bad("Loại đề nghị không hợp lệ.");
         if("REIMBURSEMENT".equals(kind)&&!"BRANCH_MANAGER".equals(actor.role())) forbidden("Chỉ quản lý cơ sở được tạo đề nghị hoàn ứng.");
@@ -200,19 +201,20 @@ public class FinanceService {
         String recognitionMode=(String)category.get("recognition_mode");
         Integer allocationMonths="ALLOCATED".equals(recognitionMode)?((Number)category.get("default_allocation_months")).intValue():null;
         if("ALLOCATED".equals(recognitionMode)) requireWholeVnd(amount);
-        if(expenseOn==null) bad("Vui lòng nhập ngày chi.");
-        financialPeriodService.requireOpen(expenseOn, "tạo đề nghị chi hoặc hoàn ứng");
+        boolean reimbursement = "REIMBURSEMENT".equals(kind);
+        LocalDate requestDate = expenseOn == null && !reimbursement ? LocalDate.now(FinancialPeriodService.ZONE) : expenseOn;
+        if(requestDate==null) bad("Vui lòng nhập ngày đã chi.");
+        financialPeriodService.requireOpen(requestDate, "tạo đề nghị chi hoặc hoàn ứng");
         if(clean(description,1000).isBlank()) bad("Vui lòng nhập nội dung chi.");
         if(clean(beneficiaryName,160).isBlank()) bad("Vui lòng nhập người nhận tiền.");
-        // BR-91, BR-93: chốt ngưỡng tại lúc gửi; hoàn ứng luôn do Kế toán duyệt.
-        BigDecimal approvalLimit = "PAYMENT".equals(kind)
-            ? operatingPolicyService.paymentLimitForNewRequest()
-            : null;
-        String status="PAYMENT".equals(kind)&&amount.compareTo(approvalLimit)>0
+        // Chốt ngưỡng tại lúc gửi, sau khi tính lại tổng tiền phiếu nhập.
+        BigDecimal approvalLimit = reimbursement ? REIMBURSEMENT_APPROVAL_LIMIT : operatingPolicyService.paymentLimitForNewRequest();
+        String status=amount.compareTo(approvalLimit)>0
             ?"WAITING_HEAD_OFFICE":"WAITING_ACCOUNTANT";
         UUID requestId=UUID.randomUUID();
         financeRepository.insertBranchRequest(requestId,code("EXP"),kind,branchId,categoryId,categoryType,
-            recognitionMode,allocationMonths,amount,expenseOn,clean(description,1000),clean(beneficiaryName,160),actor.id(),status,approvalLimit);
+            recognitionMode,allocationMonths,amount,requestDate,clean(description,1000),clean(beneficiaryName,160),
+            clean(bankName,120),actor.id(),status,approvalLimit);
         // BR-92, BR-94: requester lấy từ phiên đăng nhập; liên kết phiếu nhập giữ nguyên chứng cứ khoản chi và chặn dùng lại.
         for(var linked:linkedReceipts.entrySet())
             financeRepository.linkStockReceipt(requestId,linked.getKey(),linked.getValue());
@@ -267,10 +269,13 @@ public class FinanceService {
         String decision=approve?"APPROVED_TO_PAY":"REJECTED";
         if("HEAD_OFFICE_MANAGER".equals(role)) {
             if(!"WAITING_HEAD_OFFICE".equals(status)) conflict("Đề nghị này không chờ quản lý cấp cao xét duyệt.");
-            financeRepository.reviewAsHeadOffice(requestId,decision,actor.id());
+            if(financeRepository.reviewAsHeadOffice(requestId,decision,actor.id())==0)
+                conflict("Đề nghị vừa được xử lý ở phiên khác. Vui lòng tải lại.");
         } else if("ACCOUNTANT".equals(role)) {
             if(!"WAITING_ACCOUNTANT".equals(status)) conflict("Đề nghị này không chờ kế toán xét duyệt.");
-            financeRepository.reviewAsAccountant(requestId,decision,actor.id());
+            if(approve) requireHeadOfficeApprovalForReimbursement(expenseRequest);
+            if(financeRepository.reviewAsAccountant(requestId,decision,actor.id())==0)
+                conflict("Đề nghị vừa được xử lý ở phiên khác. Vui lòng tải lại.");
         } else forbidden("Bạn không có quyền xét duyệt đề nghị chi.");
         if(!approve) financeRepository.releaseStockReceipts(requestId);
         financeRepository.insertHistory(requestId,actor.id(),approve?"APPROVED":"REJECTED",clean(note,1000));
@@ -295,10 +300,19 @@ public class FinanceService {
         financialPeriodService.requireOpen(toLocalDate(expenseRequest.get("expense_on")), "xét duyệt và thanh toán đề nghị chi hoặc hoàn ứng");
         // BR-91: only a request in the accountant queue may be approved and paid in one transaction.
         if(!"WAITING_ACCOUNTANT".equals(expenseRequest.get("status"))) conflict("Đề nghị này không chờ kế toán xét duyệt.");
+        requireHeadOfficeApprovalForReimbursement(expenseRequest);
         int approvedCount=financeRepository.approveWaitingAccountantRequest(requestId,actor.id());
         if(approvedCount==0) conflict("Đề nghị vừa được xử lý ở phiên khác. Vui lòng tải lại.");
         financeRepository.insertHistory(requestId,actor.id(),"APPROVED",clean(note,1000));
         return recordApprovedPayment(actor,requestId,reference,proof,paymentMethod,bankAccount,bankName,allocationMonths,allocationStart,true);
+    }
+
+    private void requireHeadOfficeApprovalForReimbursement(Map<String,Object> expenseRequest) {
+        if("REIMBURSEMENT".equals(expenseRequest.get("kind"))
+                && ((BigDecimal)expenseRequest.get("amount")).compareTo(REIMBURSEMENT_APPROVAL_LIMIT)>0
+                && expenseRequest.get("head_office_reviewed_by")==null) {
+            conflict("Khoản hoàn ứng trên 3.000.000 đ cần quản lý cấp cao duyệt trước khi thanh toán.");
+        }
     }
 
     private Map<String,Object> recordApprovedPayment(Identity actor, UUID requestId, String reference, MultipartFile proof,
@@ -307,6 +321,7 @@ public class FinanceService {
         Map<String,Object> expenseRequest=request(requestId);
         financialPeriodService.requireOpen(toLocalDate(expenseRequest.get("expense_on")), "ghi nhận thanh toán đề nghị chi hoặc hoàn ứng");
         if(!"APPROVED_TO_PAY".equals(expenseRequest.get("status"))) conflict("Chỉ có thể ghi nhận đã thanh toán khi đề nghị đã được phê duyệt và việc thanh toán đã được xác nhận."); // MSG97 / BR-207.
+        requireHeadOfficeApprovalForReimbursement(expenseRequest);
         if(!"BRANCH_MANAGER".equals(expenseRequest.get("origin")) && (proof==null||proof.isEmpty()))
             bad("Vui lòng đính kèm chứng từ hoặc minh chứng cho khoản đề nghị thanh toán."); // MSG95 / BR-90: chi trực tiếp và chi định kỳ.
         if(requireCategoryInvoice&&Boolean.TRUE.equals(expenseRequest.get("invoice_required"))&&attachments(requestId).stream().noneMatch(attachment->"INVOICE".equals(attachment.get("kind"))))

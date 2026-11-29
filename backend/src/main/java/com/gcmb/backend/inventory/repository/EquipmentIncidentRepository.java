@@ -7,6 +7,8 @@
 package com.gcmb.backend.inventory.repository;
 
 import com.gcmb.backend.inventory.dto.EquipmentIncidentDtos.*;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService.StoredFile;
@@ -50,15 +52,17 @@ public class EquipmentIncidentRepository {
         return jdbcTemplate.query("""
             SELECT i.id,i.asset_id,a.code asset_code,a.name asset_name,i.branch_id,b.name branch_name,
               a.room_id,r.code room_code,COALESCE(r.name,a.location_note,'—') location,
-              i.description,i.room_unusable,i.status,i.handling_plan,COALESCE(l.note,i.assessment_note) assessment_note,
+              i.description,i.room_unusable,i.status,i.handling_plan,i.assessment_note,
               i.severity,i.priority,i.expected_completion_on,i.proposed_solution,i.reported_by,
               COALESCE(NULLIF(btrim(e.full_name),''),u.username) reporter_name,i.closed_by,i.closed_at,
               COALESCE(p.vendor_name,i.service_provider) vendor_name,p.actual_cost,p.finished_at::date completed_on,p.outcome,i.created_at,
-              i.service_provider,i.replacement_details,i.estimated_cost
+              i.service_provider,i.replacement_details,i.estimated_cost,l.note latest_progress_note,
+              replacement.id replacement_asset_id,replacement.code replacement_asset_code,replacement.name replacement_asset_name
             FROM gcmb.asset_incident i JOIN gcmb.asset a ON a.id=i.asset_id
             JOIN gcmb.branch b ON b.id=i.branch_id LEFT JOIN gcmb.room r ON r.id=a.room_id
             LEFT JOIN gcmb.user_account u ON u.id=i.reported_by
             LEFT JOIN gcmb.employee e ON e.user_id=u.id
+            LEFT JOIN gcmb.asset replacement ON replacement.id=i.replacement_asset_id AND replacement.branch_id=i.branch_id
             LEFT JOIN LATERAL (SELECT vendor_name,actual_cost,finished_at,outcome FROM gcmb.asset_repair x
               WHERE x.incident_id=i.id ORDER BY x.created_at DESC LIMIT 1) p ON true
             LEFT JOIN LATERAL (SELECT note FROM gcmb.asset_incident_progress x
@@ -78,22 +82,41 @@ public class EquipmentIncidentRepository {
                 rs.getString("priority"), rs.getObject("expected_completion_on", java.time.LocalDate.class),
                 rs.getString("proposed_solution"), rs.getObject("reported_by", UUID.class), rs.getString("reporter_name"),
                 rs.getObject("closed_by", UUID.class), rs.getObject("closed_at", java.time.OffsetDateTime.class),
-                rs.getString("service_provider"), rs.getString("replacement_details"), rs.getBigDecimal("estimated_cost")),
+                rs.getString("service_provider"), rs.getString("replacement_details"), rs.getBigDecimal("estimated_cost"),
+                rs.getObject("replacement_asset_id", UUID.class), rs.getString("replacement_asset_code"),
+                rs.getString("replacement_asset_name"), rs.getString("latest_progress_note")),
             branch, branch, status, status, search, search);
     }
 
-    // UC-70: Tạo sự cố ban đầu ở trạng thái REPORTED và lưu người báo.
+    // UC-70: Lưu báo cáo cùng người báo và trạng thái ban đầu theo vai trò.
     public UUID createIncident(UUID branch, UUID actor, String role, IncidentCommand command) {
         String initialStatus="RECEPTIONIST".equals(role)?"WAITING_APPROVAL":"IN_PROGRESS";
-        UUID id=jdbcTemplate.queryForObject("INSERT INTO gcmb.asset_incident(asset_id,branch_id,reported_by,description,room_unusable,status,severity,priority,expected_completion_on,handling_plan,service_provider,replacement_details,estimated_cost,proposed_solution) SELECT a.id,a.branch_id,?,?,?,?,?,?,?,?,?,?,?,? FROM gcmb.asset a WHERE a.id=? AND a.branch_id=? AND a.active RETURNING id",UUID.class,actor,command.description().trim(),command.roomUnusable(),initialStatus,command.severity(),command.priority(),command.expectedCompletionOn(),command.handlingPlan(),command.serviceProvider().trim(),command.replacementDetails(),command.estimatedCost(),command.proposedSolution(),command.assetId(),branch);
+        String provider = command.serviceProvider();
+        UUID id = jdbcTemplate.queryForObject("""
+            INSERT INTO gcmb.asset_incident(asset_id,branch_id,reported_by,description,room_unusable,status,severity,priority,
+                expected_completion_on,handling_plan,service_provider,replacement_details,estimated_cost,proposed_solution)
+            SELECT a.id,a.branch_id,?,?,?,?,?,?,?,?,?,?,?,? FROM gcmb.asset a
+            WHERE a.id=? AND a.branch_id=? AND a.active RETURNING id
+            """, UUID.class, actor, command.description().trim(), command.roomUnusable(), initialStatus,
+            command.severity(), command.priority(), command.expectedCompletionOn(), command.handlingPlan(),
+            provider == null || provider.isBlank() ? null : provider.trim(), command.replacementDetails(),
+            command.estimatedCost(), command.proposedSolution(), command.assetId(), branch);
         jdbcTemplate.update("INSERT INTO gcmb.asset_incident_progress(incident_id,logged_by,status,note,expected_completion_on) VALUES(?,?,?,?,?)",id,actor,initialStatus,command.description().trim(),command.expectedCompletionOn());
         return id;
     }
 
     public boolean review(UUID branch, UUID actor, UUID id, ReviewCommand command) {
-        String next=command.approved()?"IN_PROGRESS":"REJECTED";
-        int updated=jdbcTemplate.update("UPDATE gcmb.asset_incident SET status=?,assessed_by=?,assessed_at=CURRENT_TIMESTAMP,assessment_note=? WHERE id=? AND branch_id=? AND status IN ('WAITING_APPROVAL','REPORTED')",next,actor,command.note().trim(),id,branch);
-        if(updated>0) jdbcTemplate.update("INSERT INTO gcmb.asset_incident_progress(incident_id,logged_by,status,note,expected_completion_on) SELECT id,?,status,?,expected_completion_on FROM gcmb.asset_incident WHERE id=?",actor,command.note().trim(),id);
+        String next = command.approved() ? "IN_PROGRESS" : "REJECTED";
+        String note = command.note() == null || command.note().isBlank() ? null : command.note().trim();
+        int updated = jdbcTemplate.update("""
+            UPDATE gcmb.asset_incident SET status=?,assessed_by=?,assessed_at=CURRENT_TIMESTAMP,
+                assessment_note=COALESCE(?,assessment_note)
+            WHERE id=? AND branch_id=? AND status IN ('WAITING_APPROVAL','REPORTED')
+            """, next, actor, note, id, branch);
+        if (updated > 0) jdbcTemplate.update("""
+            INSERT INTO gcmb.asset_incident_progress(incident_id,logged_by,status,note,expected_completion_on)
+            SELECT id,?,status,?,expected_completion_on FROM gcmb.asset_incident WHERE id=?
+            """, actor, note == null ? "Đã duyệt báo cáo sự cố." : note, id);
         return updated>0;
     }
     public String incidentPlan(UUID branch, UUID id) { return jdbcTemplate.query("SELECT handling_plan FROM gcmb.asset_incident WHERE id=? AND branch_id=?",resultSet->resultSet.next()?resultSet.getString(1):null,id,branch); }
@@ -116,11 +139,33 @@ public class EquipmentIncidentRepository {
         return updated>0;
     }
 
-    // UC-73 / BR-42, BR-44: Quản lý đánh giá sự cố đang xử lý và chọn sửa chữa hoặc thay thế.
+    // UC-73: Lưu đánh giá, thông tin kế hoạch và nhật ký trong cùng câu lệnh.
     public int assess(UUID branch, UUID actor, UUID id, AssessmentCommand command) {
-        int updated=jdbcTemplate.update("UPDATE gcmb.asset_incident i SET handling_plan=?,assessment_note=?,replacement_asset_id=?,assessed_by=?,assessed_at=CURRENT_TIMESTAMP,status='ASSESSED' WHERE i.id=? AND i.branch_id=? AND i.status='IN_PROGRESS' AND (?<>'REPLACE' OR EXISTS(SELECT 1 FROM gcmb.asset a WHERE a.id=? AND a.branch_id=i.branch_id AND a.active))",command.plan(),command.note().trim(),command.replacementAssetId(),actor,id,branch,command.plan(),command.replacementAssetId());
-        if(updated>0) logProgress(actor,id,"ASSESSED",command.note().trim(),null);
-        return updated;
+        AssessmentPlanningDetails details = command.planningDetails();
+        boolean updateDetails = details != null;
+        String provider = updateDetails && details.serviceProvider() != null ? details.serviceProvider().strip() : "";
+        UUID replacementId = "REPLACE".equals(command.plan()) ? command.replacementAssetId() : null;
+        return jdbcTemplate.update("""
+            WITH assessed AS (
+                UPDATE gcmb.asset_incident i
+                SET handling_plan=?, assessment_note=?, replacement_asset_id=?, assessed_by=?,
+                    assessed_at=CURRENT_TIMESTAMP, status='ASSESSED',
+                    service_provider=CASE WHEN ? THEN ? ELSE i.service_provider END,
+                    expected_completion_on=CASE WHEN ? THEN ? ELSE i.expected_completion_on END,
+                    estimated_cost=CASE WHEN ? THEN ? ELSE i.estimated_cost END
+                WHERE i.id=? AND i.branch_id=? AND i.status IN ('IN_PROGRESS','ASSESSED')
+                  AND (? <> 'REPLACE' OR EXISTS (
+                      SELECT 1 FROM gcmb.asset a WHERE a.id=? AND a.branch_id=i.branch_id AND a.active
+                  ))
+                RETURNING i.id,i.status,i.assessment_note,i.expected_completion_on
+            )
+            INSERT INTO gcmb.asset_incident_progress(incident_id,logged_by,status,note,expected_completion_on)
+            SELECT id,?,status,assessment_note,expected_completion_on FROM assessed
+            """, command.plan(), command.note().strip(), replacementId, actor,
+            updateDetails, provider.isEmpty() ? null : provider,
+            updateDetails, updateDetails ? details.expectedCompletionOn() : null,
+            updateDetails, updateDetails ? details.estimatedCost() : null,
+            id, branch, command.plan(), replacementId, actor);
     }
 
     // BR-43: Khi báo cáo ảnh hưởng khả dụng phòng, chuyển phòng sang bảo trì và lưu lịch sử trạng thái.
@@ -152,8 +197,13 @@ public class EquipmentIncidentRepository {
     }
 
     // UC-74: Tạo yêu cầu nhưng giữ nguyên cơ sở của tài sản đến khi bên nhận xác nhận.
-    public UUID createTransfer(UUID asset, UUID from, UUID to, UUID actor, String reason) {
-        return jdbcTemplate.queryForObject("INSERT INTO gcmb.asset_transfer(asset_id,from_branch_id,to_branch_id,initiated_by,reason,status) SELECT a.id,a.branch_id,?,?,?,'REQUESTED' FROM gcmb.asset a WHERE a.id=? AND a.branch_id=? AND a.active AND a.status<>'IN_TRANSIT' RETURNING id",UUID.class,to,actor,reason.trim(),asset,from);
+    public UUID createTransfer(UUID asset, UUID from, UUID to, UUID actor, String reason, LocalDate transferDate) {
+        return jdbcTemplate.queryForObject("""
+            INSERT INTO gcmb.asset_transfer(asset_id,from_branch_id,to_branch_id,initiated_by,reason,transfer_date,status)
+            SELECT a.id,a.branch_id,?,?,?,?,'REQUESTED' FROM gcmb.asset a
+            WHERE a.id=? AND a.branch_id=? AND a.active AND a.status<>'IN_TRANSIT'
+            RETURNING id
+            """, UUID.class, to, actor, reason.trim(), transferDate, asset, from);
     }
 
     // UC-75: Chỉ nguồn chuyển xác nhận bàn giao, sau đó thiết bị ở trạng thái IN_TRANSIT.
@@ -173,13 +223,42 @@ public class EquipmentIncidentRepository {
             resultSet -> resultSet.next() ? resultSet.getObject(1, UUID.class) : null, id);
     }
 
-    // UC-76: Chuyển cơ sở và vị trí chỉ sau khi nguồn đã bàn giao và đích xác nhận.
+    // UC-76: Chuyển cơ sở, gỡ vị trí cũ và gán phòng nhận nếu có sau hai xác nhận.
     public int receive(UUID id, UUID branch, UUID actor, UUID room) {
-        return jdbcTemplate.update("WITH x AS (UPDATE gcmb.asset_transfer SET status='COMPLETED',received_by=?,received_at=CURRENT_TIMESTAMP,to_room_id=? WHERE id=? AND to_branch_id=? AND status='IN_TRANSIT' AND (CAST(? AS uuid) IS NULL OR EXISTS(SELECT 1 FROM gcmb.room r WHERE r.id=? AND r.branch_id=? AND r.operating_status<>'INACTIVE')) RETURNING asset_id,to_branch_id) UPDATE gcmb.asset a SET branch_id=x.to_branch_id,room_id=?,status='IN_USE' FROM x WHERE a.id=x.asset_id",actor,room,id,branch,room,room,branch,room);
+        return jdbcTemplate.update("""
+            WITH received AS (
+                UPDATE gcmb.asset_transfer t
+                SET status='COMPLETED',received_by=?,received_at=CURRENT_TIMESTAMP,to_room_id=?
+                WHERE t.id=? AND t.to_branch_id=? AND t.status='IN_TRANSIT'
+                  AND (CAST(? AS uuid) IS NULL OR EXISTS (
+                      SELECT 1 FROM gcmb.room r WHERE r.id=? AND r.branch_id=t.to_branch_id AND r.operating_status<>'INACTIVE'
+                  ))
+                RETURNING t.asset_id,t.to_branch_id,t.to_room_id
+            )
+            UPDATE gcmb.asset a
+            SET branch_id=received.to_branch_id,room_id=received.to_room_id,location_note=NULL,status='IN_USE'
+            FROM received WHERE a.id=received.asset_id
+            """, actor, room, id, branch, room, room);
     }
 
-    // UC-74–UC-76: Liệt kê lịch sử và trạng thái điều chuyển theo một trong hai cơ sở liên quan.
+    // UC-74–UC-76: Liệt kê theo cơ sở liên quan hoặc toàn chuỗi khi cấp cao không chọn cơ sở.
     public List<TransferView> transfers(UUID branch) {
-        return jdbcTemplate.query("SELECT t.id,t.asset_id,a.code asset_code,a.name asset_name,t.from_branch_id,f.name from_name,t.to_branch_id,d.name to_name,t.to_room_id,r.code to_room_code,t.reason,t.status,t.created_at FROM gcmb.asset_transfer t JOIN gcmb.asset a ON a.id=t.asset_id JOIN gcmb.branch f ON f.id=t.from_branch_id JOIN gcmb.branch d ON d.id=t.to_branch_id LEFT JOIN gcmb.room r ON r.id=t.to_room_id WHERE t.from_branch_id=? OR t.to_branch_id=? ORDER BY t.created_at DESC",(resultSet, rowNumber) ->new TransferView(resultSet.getObject("id",UUID.class),resultSet.getObject("asset_id",UUID.class),resultSet.getString("asset_code"),resultSet.getString("asset_name"),resultSet.getObject("from_branch_id",UUID.class),resultSet.getString("from_name"),resultSet.getObject("to_branch_id",UUID.class),resultSet.getString("to_name"),resultSet.getObject("to_room_id",UUID.class),resultSet.getString("to_room_code"),resultSet.getString("reason"),resultSet.getString("status"),resultSet.getObject("created_at",java.time.OffsetDateTime.class)),branch,branch);
+        return jdbcTemplate.query("""
+            SELECT t.id,t.asset_id,a.code AS asset_code,a.name AS asset_name,
+                   t.from_branch_id,f.name AS from_name,t.to_branch_id,d.name AS to_name,
+                   t.to_room_id,r.code AS to_room_code,t.reason,t.status,t.created_at,
+                   COALESCE(t.transfer_date,(t.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS transfer_date
+            FROM gcmb.asset_transfer t
+            JOIN gcmb.asset a ON a.id=t.asset_id
+            JOIN gcmb.branch f ON f.id=t.from_branch_id JOIN gcmb.branch d ON d.id=t.to_branch_id
+            LEFT JOIN gcmb.room r ON r.id=t.to_room_id
+            WHERE (?::uuid IS NULL OR t.from_branch_id=? OR t.to_branch_id=?)
+            ORDER BY t.created_at DESC,t.id DESC
+            """, (row, rowNumber) -> new TransferView(row.getObject("id", UUID.class), row.getObject("asset_id", UUID.class),
+                row.getString("asset_code"), row.getString("asset_name"), row.getObject("from_branch_id", UUID.class),
+                row.getString("from_name"), row.getObject("to_branch_id", UUID.class), row.getString("to_name"),
+                row.getObject("to_room_id", UUID.class), row.getString("to_room_code"), row.getString("reason"),
+                row.getString("status"), row.getObject("created_at", OffsetDateTime.class), row.getObject("transfer_date", LocalDate.class)),
+            branch, branch, branch);
     }
 }

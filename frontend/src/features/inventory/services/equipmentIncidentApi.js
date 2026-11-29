@@ -21,7 +21,7 @@ export const equipmentIncidentApi={
  close:(id,note)=>mutate('put',`${root('BRANCH_MANAGER')}/${id}/close`,{note}),
  history:(id,role)=>apiClient.get(`${root(role)}/${id}/progress`).then(response=>response.data),
  document:(id,kind,role)=>apiClient.get(`${root(role)}/${id}/repair-documents/${kind}`,{responseType:'blob'}),
- transfers:(headOffice,branchId)=>apiClient.get(`/${headOffice?'head-office':'branch-management'}/equipment-transfers`,{params:headOffice?{branchId}:{}}).then(response=>response.data),
+ transfers:(headOffice,branchId)=>apiClient.get(`/${headOffice?'head-office':'branch-management'}/equipment-transfers`,{params:branchId?{branchId}:{}}).then(response=>response.data),
  createTransfer:(body)=>mutate('post','/head-office/equipment-transfers',body).then(response=>response.data),
  handover:(id)=>mutate('put',`/branch-management/equipment-transfers/${id}/handover`,{}),
  receive:(id,body)=>mutate('put',`/branch-management/equipment-transfers/${id}/receipt`,body),

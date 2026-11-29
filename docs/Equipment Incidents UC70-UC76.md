@@ -3,12 +3,13 @@
 ## Phạm vi triển khai
 
 - UC70: Lễ tân hoặc quản lý cơ sở báo sự cố cho thiết bị đang hoạt động tại cơ sở được phân quyền.
+- Lễ tân chọn thiết bị, mô tả sự cố, mức độ nghiêm trọng và mức độ khẩn cấp. Có thể đánh dấu phòng không phục vụ được và đính kèm **Ảnh sự cố**. Việc chọn phương án xử lý được thực hiện ở bước đánh giá của quản lý cơ sở.
 - UC71: Quản lý cơ sở ghi kết quả, đơn vị sửa, chi phí thực tế, ngày hoàn tất và tình trạng thiết bị sau sửa chữa.
 - UC72: Tìm kiếm, lọc, xem tiến độ và chi tiết sự cố theo cơ sở.
 - UC73: Quản lý cơ sở chọn sửa chữa, thay thế hoặc không cần xử lý; nhập ghi chú đánh giá. Sự cố ảnh hưởng khả dụng phòng ghi nhận trạng thái phòng bảo trì theo BR-43.
-- UC74: Chỉ quản lý cấp cao tạo yêu cầu điều chuyển giữa hai cơ sở; cơ sở thiết bị chưa đổi tại thời điểm tạo.
+- UC74 — Quản lý cấp cao tạo yêu cầu điều chuyển giữa hai cơ sở và chọn ngày điều chuyển.
 - UC75: Quản lý cơ sở nguồn xác nhận bàn giao; tài sản chuyển sang trạng thái đang vận chuyển.
-- UC76: Quản lý cơ sở đích xác nhận tiếp nhận và vị trí; chỉ khi xác nhận, cơ sở/vị trí thiết bị mới đổi và lịch sử điều chuyển được giữ lại.
+- UC76 — Quản lý cơ sở đích xác nhận tiếp nhận trực tiếp. Xác nhận thành công cập nhật cơ sở của thiết bị và lưu lịch sử điều chuyển.
 
 ## Quy tắc nghiệp vụ
 
@@ -19,31 +20,39 @@
 - `GET /api/v1/branch-management/equipment-incidents` — tìm kiếm/lọc sự cố.
 - `GET /api/v1/branch-management/equipment-incidents/assets` — lựa chọn tài sản đang hoạt động.
 - `POST /api/v1/branch-management/equipment-incidents` — báo sự cố.
-- `PUT /api/v1/branch-management/equipment-incidents/{id}/assessment` — đánh giá và chọn phương án.
+- `POST /api/v1/reception/equipment-incidents` — báo sự cố của lễ tân. Có thể bỏ `expectedCompletionOn`, `estimatedCost`, `serviceProvider`, `handlingPlan`, `replacementDetails` và `proposedSolution` khỏi `command`.
+- `PUT /api/v1/branch-management/equipment-incidents/{id}/review` — duyệt bằng `approved: true`, ghi chú tùy chọn. Với `approved: false`, cần gửi lý do từ chối trong `note`.
+- `PUT /api/v1/branch-management/equipment-incidents/{id}/assessment` — đánh giá và chọn phương án. Có thể gửi thêm `planningDetails` gồm `serviceProvider`, `expectedCompletionOn` (`yyyy-MM-dd`) và `estimatedCost` (số nguyên VND từ 0, tối đa 18 chữ số). Gửi `null` trong nhóm này để xóa giá trị tương ứng. Các ứng dụng bỏ qua `planningDetails` giữ thông tin kế hoạch đã lưu.
 - `PUT /api/v1/branch-management/equipment-incidents/{id}/progress` — bắt đầu xử lý hoặc ghi tiến trình với ghi chú và ngày dự kiến nếu có.
 - `PUT /api/v1/branch-management/equipment-incidents/{id}/close` — xác nhận đóng sự cố với ghi chú bắt buộc.
 - `POST /api/v1/branch-management/equipment-incidents/{id}/repair-outcome` — ghi nhận kết quả sửa chữa, chi phí, ngày hoàn tất và trạng thái sau sửa.
-- `POST /api/v1/head-office/equipment-transfers` — tạo yêu cầu điều chuyển.
-- `GET /api/v1/{branch-management|head-office}/equipment-transfers` — xem phiếu theo cơ sở liên quan.
+- `POST /api/v1/head-office/equipment-transfers` — tạo yêu cầu với `transferDate` dạng `yyyy-MM-dd`. Khi ứng dụng gọi API bỏ qua trường này, hệ thống dùng ngày tạo phiếu theo múi giờ Việt Nam.
+- `GET /api/v1/{branch-management|head-office}/equipment-transfers` — trả danh sách và ngày điều chuyển trong `transferDate`. Phiếu cũ dùng ngày tạo theo múi giờ Việt Nam. Quản lý cơ sở xem phiếu liên quan đến cơ sở của mình. Quản lý cấp cao xem toàn chuỗi khi bỏ qua `branchId`.
 - `PUT /api/v1/branch-management/equipment-transfers/{id}/handover` — xác nhận bàn giao nguồn.
-- `PUT /api/v1/branch-management/equipment-transfers/{id}/receipt` — xác nhận tiếp nhận và phòng đích.
+- `PUT /api/v1/branch-management/equipment-transfers/{id}/receipt` — xác nhận tiếp nhận bằng `{}`. API vẫn nhận `toRoomId` tùy chọn từ ứng dụng cũ nếu phòng thuộc cơ sở đích và chưa ở trạng thái `INACTIVE`.
 
-## Thao tác điều chuyển trên dashboard quản lý cơ sở
+## Tìm kiếm, tạo và tiếp nhận phiếu điều chuyển
 
-- Với phiếu gửi tới cơ sở đang chọn, luôn hiển thị vị trí nhận và nút **Xác nhận tiếp nhận** trong cột Thao tác. Khi phiếu còn `REQUESTED`, nút bị khóa và ghi rõ đang chờ cơ sở nguồn bàn giao; quản lý đích có thể chuẩn bị chọn phòng nhận trước.
-- Sau khi cơ sở nguồn xác nhận bàn giao, danh sách tự cập nhật mỗi 15 giây hoặc khi người dùng quay lại tab. Với phiếu `IN_TRANSIT`, nút tiếp nhận hoạt động khi đã chọn phòng thuộc cơ sở đích.
-- Bấm **Xác nhận tiếp nhận** gọi API UC-76; backend kiểm tra phòng thuộc cơ sở đích và chưa ở trạng thái `INACTIVE`. Chỉ sau khi xác nhận thành công, cơ sở và vị trí của thiết bị mới chuyển sang cơ sở đích.
+- Ở mục **Phiếu điều chuyển**, cả hai vai trò có thể tìm theo mã phiếu, mã hoặc tên thiết bị, tên cơ sở và lý do. Tìm kiếm hỗ trợ chữ tiếng Việt không dấu. Bộ lọc nhận ngày, tháng hoặc năm của ngày điều chuyển và có thể dùng cùng từ khóa.
+- Quản lý cấp cao tạo phiếu với **Ngày điều chuyển**. Form điền sẵn ngày hiện tại theo múi giờ Việt Nam. Ngày trên form và danh sách hiển thị theo `dd/MM/yyyy`.
+- Migration Flyway `V76__equipment_transfer_date.sql` thêm ngày điều chuyển và điền ngày tạo theo múi giờ Việt Nam cho phiếu cũ.
+- Quản lý cơ sở thấy **Từ** và tên cơ sở gửi trên phiếu đến. Phiếu đi hiển thị **Đến** và tên cơ sở nhận. Khi phiếu đến còn `REQUESTED`, nút **Xác nhận tiếp nhận** chờ cơ sở nguồn bàn giao. Khi phiếu chuyển sang `IN_TRANSIT`, quản lý cơ sở có thể xác nhận ngay. Danh sách tự cập nhật mỗi 15 giây hoặc khi người dùng quay lại tab.
+- Tiếp nhận trực tiếp chuyển thiết bị sang cơ sở nhận và xóa phòng cùng ghi chú vị trí cũ của thiết bị. Quản lý cơ sở có thể cập nhật vị trí sau khi nhận trong danh sách thiết bị.
 
 ## Bố cục Thiết bị & sự cố của Quản lý cơ sở
 
 - Danh sách thiết bị, sự cố và điều chuyển hiển thị tối đa 10 bản ghi mỗi trang với khoảng cách dòng gọn. Các bộ lọc co theo chiều rộng màn hình. Bảng có vùng cuộn ngang riêng khi chiều rộng hẹp.
 - Danh sách sự cố trình bày mã sự cố và tên thiết bị. Mở **Chi tiết sự cố** để đọc mô tả. Số bản ghi trong bộ lọc phản ánh cả ngày báo cáo đang chọn.
 
-- **Ghi tiến trình** và **Bắt đầu xử lý** mở cùng một hộp thoại trong ứng dụng. Nhập nội dung bắt buộc và có thể chỉnh ngày dự kiến hoàn tất ngay trong hộp thoại. Ngày hiện tại của sự cố được điền sẵn nếu đã có.
+- **Duyệt báo cáo** thực hiện ngay và hiện thông báo **Duyệt thành công**. Khi báo cáo chưa có phương án, tình trạng thiết bị được cập nhật ở bước đánh giá. Phiếu cũ có phương án vẫn được xử lý theo phương án khi duyệt.
+- Sau khi duyệt, quản lý nhập hoặc chỉnh phương án, ghi chú đánh giá, đơn vị sửa chữa/thay thế, ngày dự kiến và chi phí dự kiến trong cùng khối **Đánh giá và kế hoạch xử lý**. Đơn vị, ngày dự kiến và chi phí dự kiến có thể để trống. Với phương án sửa chữa hoặc thay thế, **Bắt đầu xử lý** chuyển sự cố đã đánh giá sang trạng thái đang xử lý để ghi kết quả.
+- **Chi tiết sự cố** hiển thị nội dung báo cáo, đánh giá và kết quả sửa chữa. Lịch sử thao tác tiếp tục được ghi ở backend và có thể đọc qua API `/progress`.
+- Màn sự cố hiển thị ngày theo `dd/MM/yyyy`. Ngày trong dữ liệu gửi API dùng `yyyy-MM-dd`, mốc thời gian được hiển thị theo múi giờ Việt Nam.
 - **Đóng sự cố** mở hộp thoại xác nhận có mã, thiết bị và trạng thái hiện tại. Quản lý nhập ghi chú trước khi xác nhận. Hệ thống lưu người đóng, thời điểm và ghi chú vào lịch sử.
 - **Hủy** hoặc phím **Esc** quay về chi tiết trước khi gửi. Nếu lưu thất bại, hộp thoại giữ nội dung đã nhập và hiển thị lỗi. Khi lưu thành công, danh sách được cập nhật và hiển thị thông báo xác nhận.
 
 - Mục **Người báo** trong chi tiết hiển thị họ tên từ hồ sơ nhân viên hoặc tên đăng nhập nếu tài khoản chưa có họ tên. API danh sách bổ sung `reporterName` bên cạnh mã tài khoản `reportedBy`.
+- Chi tiết hiển thị ghi chú đánh giá và thiết bị thay thế đã chọn. API danh sách trả `planningDetails` với `estimatedCost` dạng chuỗi VND nguyên để giữ đủ chữ số. Các trường kế hoạch ở cấp ngoài vẫn dùng định dạng cũ. Ghi chú gần nhất lấy từ `latestProgressNote`. Thông tin tài sản thay thế nằm trong `replacementAssetId`, `replacementAssetCode` và `replacementAssetName`.
 
 
 ## Ghi chú
@@ -58,7 +67,7 @@ Migration V37 mở rộng tập trạng thái sự cố để hỗ trợ chờ d
 ## Khuyến nghị vận hành
 
 - Dùng severity để đo hậu quả/khu vực ảnh hưởng; dùng priority để quyết định thứ tự phản hồi theo thời gian. Ví dụ thiết bị hỏng nhẹ nhưng phục vụ phòng sắp check-in có thể severity thấp, priority cao.
-- Khi báo sự cố, nhập ngày dự kiến hoàn tất. Khi ghi tiến trình, cập nhật ngày và ghi chú nếu nhà cung cấp đổi lịch. Có thể để trống ngày khi chưa xác định được lịch. Đừng xóa các mốc cũ khỏi nhật ký.
+- Khi quản lý cơ sở báo sự cố, nhập ngày dự kiến hoàn tất. Khi ghi tiến trình, quản lý có thể cập nhật ngày nếu nhà cung cấp đổi lịch hoặc để trống nếu chưa xác định được lịch. Lịch sử giữ các mốc đã ghi.
 - Mã tài sản được cấp tự động theo [quy tắc UC65–UC69](Equipment%20Assets%20UC65-UC69.md#quy-tắc-cấp-mã-thiết-bị) và giữ nguyên khi điều chuyển. Dùng mã nhóm `EQ-{LOẠI}`.
-- Lễ tân báo cáo, chọn phương án và hạn dự kiến; quản lý cơ sở duyệt/từ chối, cập nhật tiến trình, chi phí, nghiệm thu rồi đóng. Báo cáo có severity `CRITICAL` hoặc priority `URGENT` cần được ưu tiên xử lý ngay và kiểm tra tình trạng phòng liên quan.
+- Lễ tân báo cáo sự cố. Quản lý cơ sở duyệt hoặc từ chối, chọn phương án, cập nhật kết quả và chi phí, rồi đóng sự cố. Báo cáo có severity `CRITICAL` hoặc priority `URGENT` cần được ưu tiên xử lý ngay và kiểm tra tình trạng phòng liên quan.
 

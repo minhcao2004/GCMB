@@ -65,7 +65,7 @@ public class EquipmentIncidentController {
     // UC-75/BR-49: Quản lý cơ sở nguồn xác nhận giao tài sản.
     @PutMapping("/api/v1/branch-management/equipment-transfers/{id}/handover")
     public void handover(@AuthenticationPrincipal Identity actor,@PathVariable UUID id) { mutationAudit.record("CONFIRM_EQUIPMENT_HANDOVER","TRANSFER",id,()->{equipmentIncidentService.handover(actor,id);return id;},x->x); }
-    // UC-76/BR-50/BR-51: Cơ sở đích xác nhận nhận và vị trí mới.
+    // UC-76/BR-50/BR-51: Cơ sở đích xác nhận nhận; vị trí phòng có thể được bổ sung sau.
     @PutMapping("/api/v1/branch-management/equipment-transfers/{id}/receipt")
-    public void receipt(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody TransferReceiptCommand command) { mutationAudit.record("CONFIRM_EQUIPMENT_RECEIPT","TRANSFER",id,()->{equipmentIncidentService.receive(actor,id,command);return id;},x->x); }
+    public void receipt(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody(required=false) TransferReceiptCommand command) { mutationAudit.record("CONFIRM_EQUIPMENT_RECEIPT","TRANSFER",id,()->{equipmentIncidentService.receive(actor,id,command);return id;},x->x); }
 }

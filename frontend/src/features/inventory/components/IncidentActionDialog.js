@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, FormField, Input, Textarea } from '../../../shared/components/Controls';
+import { Button, FormField, Textarea } from '../../../shared/components/Controls';
 import { Modal } from '../../../shared/components/Overlays';
+import { formatDateLabel } from '../../../shared/utils/dateLabel';
+import IncidentDateInput, { incidentDateIso } from './IncidentDateInput';
 import './incident-action-dialog.css';
 
 export default function IncidentActionDialog({ action, incident, statusLabel, busy, error, onClose, onSave }) {
@@ -9,10 +11,9 @@ export default function IncidentActionDialog({ action, incident, statusLabel, bu
   const noteRef = useRef(null);
   const [noteError, setNoteError] = useState('');
   const closing = action === 'close';
-  const starting = !closing && incident?.status === 'ASSESSED';
-  const title = closing ? 'Đóng sự cố' : starting ? 'Bắt đầu xử lý' : 'Ghi tiến trình';
-  const submitLabel = closing ? 'Xác nhận đóng' : starting ? 'Bắt đầu xử lý' : 'Lưu tiến trình';
-  const noteRequired = closing ? 'Vui lòng nhập ghi chú đóng sự cố.' : 'Vui lòng nhập nội dung tiến trình.';
+  const title = closing ? 'Đóng sự cố' : 'Bắt đầu xử lý';
+  const submitLabel = closing ? 'Xác nhận đóng' : 'Bắt đầu xử lý';
+  const noteRequired = closing ? 'Vui lòng nhập ghi chú đóng sự cố.' : 'Vui lòng nhập ghi chú bắt đầu xử lý.';
 
   useEffect(() => {
     const note = noteRef.current;
@@ -41,7 +42,7 @@ export default function IncidentActionDialog({ action, incident, statusLabel, bu
       showNoteError();
       return;
     }
-    onSave(note, fields.get('expectedCompletionOn') || null);
+    onSave(note, incidentDateIso(fields.get('expectedCompletionOn')));
   }
 
   return createPortal(
@@ -75,13 +76,13 @@ export default function IncidentActionDialog({ action, incident, statusLabel, bu
               Sự cố sẽ chuyển sang <strong>Đã đóng</strong>. Ghi chú được lưu trong lịch sử xử lý.
             </p>
           )}
-          <FormField label={closing ? 'Ghi chú đóng sự cố' : 'Nội dung tiến trình'} error={noteError} required>
+          <FormField label={closing ? 'Ghi chú đóng sự cố' : 'Ghi chú bắt đầu xử lý'} error={noteError} required>
             <Textarea
               ref={noteRef}
               name="note"
               rows={4}
               disabled={busy}
-              placeholder={closing ? 'Tóm tắt kết quả hoặc lý do đóng sự cố…' : 'Mô tả công việc đã thực hiện hoặc bước xử lý tiếp theo…'}
+              placeholder={closing ? 'Tóm tắt kết quả hoặc lý do đóng sự cố…' : 'Mô tả công việc sẽ thực hiện…'}
               onChange={() => setNoteError('')}
               onInvalid={(event) => {
                 event.preventDefault();
@@ -91,7 +92,7 @@ export default function IncidentActionDialog({ action, incident, statusLabel, bu
           </FormField>
           {!closing && (
             <FormField label="Ngày dự kiến hoàn tất" hint="Có thể để trống nếu chưa xác định được lịch.">
-              <Input type="date" name="expectedCompletionOn" defaultValue={incident.expectedCompletionOn || ''} disabled={busy} />
+              <IncidentDateInput name="expectedCompletionOn" defaultValue={formatDateLabel(incident.expectedCompletionOn, '')} disabled={busy} />
             </FormField>
           )}
           {error && <p className="ei-error ei-action-error" role="alert">{error}</p>}

@@ -171,14 +171,14 @@ public class InventoryService {
     public StockReceiptResult receive(Identity actor, StockReceiptCommand input, MultipartFile evidence) {
         UUID branchId = writableBranch(actor, "tạo", "phiếu nhập kho");
         StockReceiptCommand command = validateReceipt(input, branchId);
-        StoredEvidence stored = evidence == null ? null : refundEvidenceStorageService.store(evidence, "kho-hang");
-        if (stored != null) cleanupIfRolledBack(stored.objectKey());
+        if (evidence == null || evidence.isEmpty()) throw bad("Vui lòng bổ sung chứng từ nhập hàng.");
+        StoredEvidence stored = refundEvidenceStorageService.store(evidence, "kho-hang");
+        cleanupIfRolledBack(stored.objectKey());
 
         String code = inventoryRepository.nextReceiptCode();
-        UUID receiptId = inventoryRepository.insertReceipt(branchId, code, required(command.supplierName(), "Nhà cung cấp", 200),
-            optional(command.supplierInvoice(), 200, "Tham chiếu mua hàng"), command.receivedAt(), actor.id(),
-            stored == null ? null : stored.objectKey(), stored == null ? null : stored.originalName(),
-            stored == null ? null : stored.mimeType());
+        UUID receiptId = inventoryRepository.insertReceipt(branchId, code, command.supplierName(),
+            command.supplierInvoice(), command.receivedAt(), actor.id(), stored.objectKey(), stored.originalName(),
+            stored.mimeType());
 
         List<UUID> lineIds = new ArrayList<>();
         for (ReceiptLineCommand line : command.items()) {
@@ -263,6 +263,7 @@ public class InventoryService {
         String supplier = required(input.supplierName(), "Nhà cung cấp", 200);
         String invoice = optional(input.supplierInvoice(), 200, "Tham chiếu mua hàng");
         if (input.items() == null || input.items().isEmpty()) throw bad("Thêm ít nhất một mặt hàng vào phiếu nhập.");
+        LocalDate receivedDate = input.receivedAt().atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate();
         Set<UUID> unique = new HashSet<>();
         List<ReceiptLineCommand> lines = new ArrayList<>();
         for (ReceiptLineCommand line : input.items()) {
@@ -273,8 +274,11 @@ public class InventoryService {
             BigDecimal received = quantity(line.quantity(), "Số lượng nhận", false);
             BigDecimal unitCost = money(line.unitCost(), "Đơn giá");
             LocalDate expiryDate = line.expiryDate();
-            if (expiryDate == null) throw bad("Vui lòng bổ sung hạn sử dụng.");
-            if (expiryDate.isBefore(input.receivedAt().atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate())) {
+            String category = item.category().strip();
+            if (expiryDate == null && ("Đồ ăn".equalsIgnoreCase(category) || "Đồ uống".equalsIgnoreCase(category))) {
+                throw bad("Vui lòng bổ sung hạn sử dụng cho mặt hàng " + item.name() + ".");
+            }
+            if (expiryDate != null && expiryDate.isBefore(receivedDate)) {
                 throw bad("Hạn sử dụng không được trước ngày nhận hàng.");
             }
             lines.add(new ReceiptLineCommand(line.inventoryItemId(), received, unitCost, expiryDate));

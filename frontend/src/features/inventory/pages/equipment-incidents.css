@@ -69,9 +69,8 @@
 .equipment-management .ei-drawer header { border-bottom-color: var(--gcmb-color-line); }
 .equipment-management .ei-drawer footer { border-top-color: var(--gcmb-color-line); }
 .equipment-management :where(button, input, select, textarea):focus-visible { outline: 2px solid var(--gcmb-color-info); outline-offset: 2px; }
-.equipment-management .ei-transfer-actions { min-width: 220px; }
-.equipment-management .ei-receipt-action { display: grid; gap: 7px; min-width: 190px; }
-.equipment-management .ei-transfer-actions select { box-sizing: border-box; width: 100%; min-height: 38px; padding: 0 9px; border: 1px solid var(--gcmb-color-line); border-radius: var(--gcmb-radius-control); background: var(--gcmb-color-panel); color: var(--gcmb-color-ink); font: inherit; font-size: 12px; }
+.equipment-management .ei-transfer-actions { min-width: 174px; }
+.equipment-management .ei-receipt-action { display: grid; justify-items: start; gap: 7px; }
 .equipment-management .ei-transfer-actions button { min-height: 40px; padding: 8px 12px; border-color: var(--gcmb-color-primary); border-radius: var(--gcmb-radius-control); background: var(--gcmb-color-primary); color: var(--gcmb-color-on-primary); font-weight: 700; }
 .equipment-management .ei-transfer-actions button:hover:not(:disabled) { border-color: var(--gcmb-color-primary-hover); background: var(--gcmb-color-primary-hover); color: var(--gcmb-color-on-primary-hover); }
 .equipment-management .ei-transfer-actions button:disabled { opacity: .6; cursor: not-allowed; }
@@ -124,3 +123,127 @@
   .equipment-management .ei-transfer-records .ei-table-wrap table { min-width: 780px; }
 }
 @media (max-width: 600px) { .equipment-management .ei-drawer { border-radius: 0; } }
+
+.equipment-management .ei-transfer-form > .ei-transfer-create-fields {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, .7fr);
+}
+.ei-transfer-create-fields > label { min-width: 0; }
+.ei-transfer-create-fields .ei-transfer-reason { grid-column: span 3; }
+.equipment-management .ei-transfer-create-fields .ei-primary { white-space: normal; }
+.ei-transfer-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 200px) auto;
+  align-items: end;
+  gap: 10px 12px;
+  padding: 0 20px 16px;
+}
+.ei-transfer-filters.has-period { grid-template-columns: minmax(0, 1fr) minmax(128px, 180px) minmax(120px, 160px) auto; }
+.ei-transfer-filters label { display: grid; min-width: 0; gap: 6px; color: var(--gcmb-color-text); font-size: 12px; font-weight: 600; }
+.ei-transfer-filters :is(input, select), .equipment-management .ei-transfer-filters .ei-transfer-clear {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid var(--gcmb-color-line);
+  border-radius: var(--gcmb-radius-control);
+  padding: 0 12px;
+  color: var(--gcmb-color-ink);
+  background: var(--gcmb-color-panel);
+  font: 400 13px var(--gcmb-font-family);
+}
+.equipment-management .ei-transfer-filters .ei-transfer-clear { font-weight: 600; white-space: nowrap; cursor: pointer; }
+.equipment-management .ei-transfer-filters .ei-transfer-clear:hover:not(:disabled) { background: var(--gcmb-color-bg); }
+.equipment-management .ei-transfer-filters .ei-transfer-clear:disabled { opacity: .6; cursor: not-allowed; }
+.ei-transfer-filters [aria-invalid="true"] { border-color: var(--gcmb-color-danger); }
+.ei-transfer-filter-error { grid-column: 1 / -1; margin: 0; color: var(--gcmb-color-danger); font-size: 12px; }
+.ei-transfer-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .equipment-management .ei-transfer-form > .ei-transfer-create-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ei-transfer-create-fields .ei-transfer-reason { grid-column: span 1; }
+  .ei-transfer-filters.has-period { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ei-transfer-filters.has-period .ei-transfer-search { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .equipment-management .ei-transfer-form > .ei-transfer-create-fields { grid-template-columns: minmax(0, 1fr); }
+  .ei-transfer-filters, .ei-transfer-filters.has-period { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 14px; }
+  .ei-transfer-filters .ei-transfer-search { grid-column: 1 / -1; }
+  .ei-transfer-filters.has-period .ei-transfer-clear { grid-column: 1 / -1; }
+}
+
+.ei-details-link {
+  display: grid;
+  justify-items: start;
+  min-height: 34px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+  color: var(--gcmb-color-ink);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ei-details-link:hover strong { text-decoration: underline; }
+.ei-details-link:focus-visible { outline: 2px solid var(--gcmb-color-info); outline-offset: 4px; }
+
+.gcmb-ui-dialog.ei-incident-drawer { width: min(780px, 100vw); }
+.ei-incident-drawer .gcmb-ui-dialog__header { padding: 10px 24px; }
+.ei-incident-drawer .gcmb-ui-dialog__title { font-size: 19px; }
+.ei-incident-drawer .gcmb-ui-dialog__body { scroll-padding-block: 16px; background: var(--gcmb-color-bg); }
+.ei-incident-drawer .gcmb-ui-dialog__footer { justify-content: flex-end; flex-wrap: wrap; }
+.ei-incident-drawer .gcmb-ui-dialog__close { width: 44px; height: 44px; }
+.equipment-incidents .ei-incident-drawer .gcmb-ui-button--primary {
+  min-height: 44px;
+  border-color: var(--gcmb-color-primary);
+  color: var(--gcmb-color-on-primary);
+  background: var(--gcmb-color-primary);
+  font-weight: 650;
+}
+.equipment-incidents .ei-incident-drawer .gcmb-ui-button--primary:hover:not(:disabled) {
+  border-color: var(--gcmb-color-primary-hover);
+  color: var(--gcmb-color-on-primary-hover);
+  background: var(--gcmb-color-primary-hover);
+}
+.ei-incident-detail { display: grid; gap: 14px; font-size: 14px; color: var(--gcmb-color-ink); }
+.ei-detail-section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  border: 1px solid var(--gcmb-color-line);
+  border-radius: 14px;
+  padding: clamp(14px, 2.5vw, 20px);
+  background: var(--gcmb-color-panel);
+}
+.ei-detail-identity { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; }
+.ei-detail-identity h3 { margin: 3px 0 0; font-size: clamp(18px, 2.4vw, 24px); line-height: 1.25; overflow-wrap: anywhere; }
+.ei-detail-identity small { color: var(--gcmb-color-text); font-size: 12px; }
+.ei-section-heading h3, .ei-repair-documents h4 { margin: 0; font-size: 15px; line-height: 1.4; }
+.ei-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin: 0; }
+.ei-detail-grid > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.ei-detail-grid dt { color: var(--gcmb-color-text); font-size: 12px; font-weight: 650; }
+.ei-detail-grid dd { margin: 0; overflow-wrap: anywhere; }
+.ei-detail-grid .ei-detail-wide { grid-column: 1 / -1; }
+.ei-detail-text { white-space: pre-wrap; }
+.ei-detail-section .ei-doc-grid { margin-top: 8px; }
+
+.ei-assessment { border-block-start: 3px solid var(--gcmb-color-info); }
+.ei-assessment form { display: grid; gap: 12px; }
+.ei-assessment-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
+.ei-assessment-fields .gcmb-ui-control { min-width: 0; min-height: 44px; }
+.ei-assessment-note { grid-column: 1 / -1; }
+.ei-assessment-replacement { display: grid; grid-column: 1 / -1; justify-items: start; gap: 8px; min-width: 0; }
+.ei-assessment-replacement .gcmb-ui-field { width: 100%; min-width: 0; }
+.ei-assessment-actions { display: flex; justify-content: flex-end; }
+.ei-assessment .ei-error, .ei-incident-detail > .ei-error { margin: 0; }
+.ei-assessment-success { margin: 0; border-radius: 10px; padding: 12px 14px; color: var(--gcmb-color-ink); background: var(--gcmb-color-success-soft); }
+
+.ei-plan-context { border-top: 1px solid var(--gcmb-color-line); padding-top: 12px; }
+
+@media (max-width: 520px) {
+  .gcmb-ui-dialog.ei-incident-drawer { border-radius: 0; }
+  .ei-incident-drawer :is(.gcmb-ui-dialog__header, .gcmb-ui-dialog__body, .gcmb-ui-dialog__footer) { padding: 14px; }
+  .ei-incident-drawer .gcmb-ui-dialog__footer .gcmb-ui-button { flex: 1 1 auto; }
+  .ei-assessment-fields, .ei-detail-section .ei-doc-grid { grid-template-columns: minmax(0, 1fr); }
+  .ei-assessment-actions .gcmb-ui-button { width: 100%; }
+}
