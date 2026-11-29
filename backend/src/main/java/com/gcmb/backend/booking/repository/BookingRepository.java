@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -57,14 +58,14 @@ public class BookingRepository {
     public record ComboRow(UUID id, String code, int version, UUID roomTypeId, String name,
                            int durationMinutes, BigDecimal price, BigDecimal depositRequired,
                            BigDecimal overtimeHourlyPrice, Instant validFrom, Instant validTo,
-                           int includedFnbQuantity, int includedFoodQuantity) {}
+                           int includedFnbQuantity, int includedFoodQuantity, int minuteFrom, int minuteTo) {}
     public record ComboGiftRequirements(int drinkQuantity, int foodQuantity) {}
     public record RoomRow(UUID id, String code, String name, int capacity, String operatingStatus,
                           UUID roomTypeId, String roomTypeName) {}
     public record PricingRule(UUID id, String name, UUID branchId, LocalDate validFrom, LocalDate validTo,
                               String dayKind, LocalDate specificDate, int minuteFrom, int minuteTo,
                               BigDecimal hourlyPrice, BigDecimal overtimeHourlyPrice,
-                              int billingStepMinutes, int priority) {}
+                              int billingStepMinutes, int priority, List<Integer> weekdays) {}
     // Ảnh chụp booking phục vụ các thao tác trong một giao dịch.
     public record BookingRow(UUID id, UUID branchId, UUID roomTypeId, String code, String contactName, String contactPhone, int guestCount,
                              String channel, Instant plannedStart, Instant plannedEnd, Instant actualCheckin,
@@ -158,7 +159,7 @@ public class BookingRepository {
     public List<ComboRow> combos(UUID roomTypeId, UUID branchId) {
         return jdbcTemplate.query("""
             SELECT id,code,version,room_type_id,name,duration_minutes,price,deposit_required,
-                   overtime_hourly_price,valid_from,valid_to,included_fnb_quantity,included_food_quantity
+                   overtime_hourly_price,valid_from,valid_to,included_fnb_quantity,included_food_quantity,minute_from,minute_to
             FROM gcmb.combo c
             WHERE active=true AND room_type_id=? AND (branch_id IS NULL OR branch_id=?) AND (valid_to IS NULL OR valid_to>CURRENT_TIMESTAMP)
             ORDER BY name,version DESC
@@ -173,7 +174,7 @@ public class BookingRepository {
     public ComboRow combo(UUID id, UUID branchId) {
         List<ComboRow> rows = jdbcTemplate.query("""
             SELECT id,code,version,room_type_id,name,duration_minutes,price,deposit_required,
-                   overtime_hourly_price,valid_from,valid_to,included_fnb_quantity,included_food_quantity
+                   overtime_hourly_price,valid_from,valid_to,included_fnb_quantity,included_food_quantity,minute_from,minute_to
             FROM gcmb.combo c WHERE id=? AND active=true AND (branch_id IS NULL OR branch_id=?)
             """, (resultSet, rowNumber) -> combo(resultSet), id, branchId);
         return rows.isEmpty() ? null : rows.get(0);
@@ -185,14 +186,14 @@ public class BookingRepository {
             resultSet.getObject("room_type_id", UUID.class), resultSet.getString("name"), resultSet.getInt("duration_minutes"),
             resultSet.getBigDecimal("price"), resultSet.getBigDecimal("deposit_required"), resultSet.getBigDecimal("overtime_hourly_price"),
             instant(resultSet, "valid_from"), instant(resultSet, "valid_to"), resultSet.getInt("included_fnb_quantity"),
-            resultSet.getInt("included_food_quantity"));
+            resultSet.getInt("included_food_quantity"), resultSet.getInt("minute_from"), resultSet.getInt("minute_to"));
     }
 
     // Lấy các rule giá có thể bao phủ khoảng ngày cần báo giá.
     public List<PricingRule> pricingRules(UUID roomTypeId, UUID branchId, LocalDate startDate, LocalDate endDate) {
         return jdbcTemplate.query("""
             SELECT id,name,branch_id,valid_from,valid_to,day_kind,specific_date,minute_from,minute_to,
-                   hourly_price,overtime_hourly_price,billing_step_minutes,priority
+                   hourly_price,overtime_hourly_price,billing_step_minutes,priority,weekdays
             FROM gcmb.price_rule
             WHERE room_type_id=? AND active=true AND (branch_id=? OR branch_id IS NULL)
               AND valid_from<=? AND (valid_to IS NULL OR valid_to>?)
@@ -205,7 +206,9 @@ public class BookingRepository {
                 resultSet.getObject("valid_to", LocalDate.class), resultSet.getString("day_kind"),
                 resultSet.getObject("specific_date", LocalDate.class), resultSet.getInt("minute_from"), resultSet.getInt("minute_to"),
                 resultSet.getBigDecimal("hourly_price"), resultSet.getBigDecimal("overtime_hourly_price"),
-                resultSet.getInt("billing_step_minutes"), resultSet.getInt("priority")), roomTypeId, branchId,
+                resultSet.getInt("billing_step_minutes"), resultSet.getInt("priority"),
+                Arrays.stream((Object[]) resultSet.getArray("weekdays").getArray())
+                    .map(day -> ((Number) day).intValue()).toList()), roomTypeId, branchId,
                 endDate, startDate, startDate, endDate);
     }
 
@@ -358,9 +361,9 @@ public class BookingRepository {
     }
 
     // Cập nhật dữ liệu liên hệ và giờ hẹn của booking.
-    public void updateBooking(UUID id, String contactName, String contactPhone, Instant start, Instant end, String note) {
-        jdbcTemplate.update("UPDATE gcmb.booking SET contact_name=?,contact_phone=?,planned_start=?,planned_end=?,note=? WHERE id=?",
-            contactName, contactPhone, ts(start), ts(end), note, id);
+    public void updateBooking(UUID id, UUID roomTypeId, String contactName, String contactPhone, Instant start, Instant end, String note) {
+        jdbcTemplate.update("UPDATE gcmb.booking SET room_type_id=?,contact_name=?,contact_phone=?,planned_start=?,planned_end=?,note=? WHERE id=?",
+            roomTypeId, contactName, contactPhone, ts(start), ts(end), note, id);
     }
 
     // Tạo chặng phòng ban đầu khi phòng cụ thể được gán cho booking.
@@ -472,12 +475,12 @@ public class BookingRepository {
             """, ts(stoppedAt), billedMinutes, amount, actorId, meterId);
     }
 
-    // Dịch chặng phòng khi khách check-in sớm và kích hoạt phòng.
+    // Dịch chặng phòng khi khách check-in lệch giờ hẹn và kích hoạt phòng.
     public int shiftAndOccupyAllocation(UUID allocationId, Instant now, Instant startsAt, Instant endsAt) {
         return jdbcTemplate.update("""
             UPDATE gcmb.room_allocation
             SET starts_at=?,ends_at=?,state='OCCUPIED',actual_start=?,
-                change_reason='Khách nhận phòng sớm; khung giờ được dời để giữ nguyên thời lượng'
+                change_reason='Khung giờ được dời theo giờ nhận phòng thực tế để giữ nguyên thời lượng'
             WHERE id=? AND state='RESERVED'
             """, ts(startsAt), ts(endsAt), ts(now), allocationId);
     }
@@ -502,13 +505,14 @@ public class BookingRepository {
 
     // Tạo yêu cầu hoàn cọc chờ xử lý, chưa ghi nhận đã thanh toán.
     public UUID createDepositRefundRequest(UUID branchId, UUID bookingId, UUID depositId, BigDecimal amount,
-            String reason, String beneficiaryName, String bankName, String bankAccount, UUID actorId) {
+            String reason, String beneficiaryName, String bankName, String bankAccount, UUID actorId, UUID checkoutBillId) {
         return jdbcTemplate.queryForObject("""
             INSERT INTO gcmb.refund_request(branch_id,booking_id,deposit_id,kind,amount,reason,
-                                            beneficiary_name,bank_name,bank_account,requested_by,status)
-            VALUES (?,?,?,'DEPOSIT',?,?,?,?,?,?,'REQUESTED')
+                                            beneficiary_name,bank_name,bank_account,requested_by,status,checkout_bill_id)
+            VALUES (?,?,?,'DEPOSIT',?,?,?,?,?,?,'REQUESTED',?)
             RETURNING id
-            """, UUID.class, branchId, bookingId, depositId, amount, reason, beneficiaryName, bankName, bankAccount, actorId);
+            """, UUID.class, branchId, bookingId, depositId, amount, reason, beneficiaryName, bankName, bankAccount, actorId,
+            checkoutBillId);
     }
 
     // Khóa booking thuộc chi nhánh để serialize các cập nhật đồng thời.
@@ -589,6 +593,12 @@ public class BookingRepository {
     public void attachUnassignedCharges(UUID bookingId, UUID allocationId) {
         jdbcTemplate.update("UPDATE gcmb.booking_charge SET allocation_id=? WHERE booking_id=? AND allocation_id IS NULL AND status='ACTIVE'",
             allocationId, bookingId);
+    }
+
+    // Giữ nguyên giá đã chốt khi thay phòng ngay trước check-in.
+    public void moveActiveCharges(UUID previousAllocationId, UUID newAllocationId) {
+        jdbcTemplate.update("UPDATE gcmb.booking_charge SET allocation_id=? WHERE allocation_id=? AND status='ACTIVE'",
+            newAllocationId, previousAllocationId);
     }
 
     // Lấy toàn bộ dòng phí, kể cả dòng đã bị thay thế.
@@ -800,7 +810,9 @@ public class BookingRepository {
         if (Boolean.FALSE.equals(hasDeposit)) where.append(" AND COALESCE(received.amount,0)=0");
         String from = """
             FROM gcmb.booking b
-            LEFT JOIN LATERAL (SELECT a.room_id FROM gcmb.room_allocation a WHERE a.booking_id=b.id ORDER BY a.created_at DESC,a.id DESC LIMIT 1) latest ON true
+            LEFT JOIN LATERAL (SELECT a.room_id FROM gcmb.room_allocation a WHERE a.booking_id=b.id
+                AND (b.status NOT IN ('CONFIRMED','IN_HOUSE') OR a.state IN ('RESERVED','OCCUPIED'))
+                ORDER BY a.created_at DESC,a.id DESC LIMIT 1) latest ON true
              LEFT JOIN gcmb.room r ON r.id=latest.room_id
              LEFT JOIN gcmb.room_type rt ON rt.id=r.room_type_id
              LEFT JOIN gcmb.room_type requested_rt ON requested_rt.id=b.room_type_id
@@ -826,11 +838,11 @@ public class BookingRepository {
                 ) AS amount
             ) received ON true
             """;
-        String sql = "SELECT b.id,b.code,b.contact_name,b.contact_phone,b.guest_count,b.channel," + plannedStart + " AS planned_start,b.planned_end," + actualCheckinExpression("b") + " AS actual_checkin,b.status,latest.room_id,r.code room_code,r.name room_name,COALESCE(rt.name,requested_rt.name) room_type_name,r.operating_status room_operating_status,COALESCE(ch.amount,0) expected_amount,COALESCE(dep.balance,0) deposit_balance,COALESCE(received.amount,0) deposit_received_amount " + from + where + " ORDER BY CASE WHEN b.status='CONFIRMED' THEN 0 ELSE 1 END," + plannedStart + " ASC,b.created_at DESC LIMIT ? OFFSET ?";
+        String sql = "SELECT b.id,b.code,b.contact_name,b.contact_phone,b.guest_count,b.channel," + plannedStart + " AS planned_start,b.planned_end," + actualCheckinExpression("b") + " AS actual_checkin,b.status,latest.room_id,b.room_type_id,r.code room_code,r.name room_name,COALESCE(rt.name,requested_rt.name) room_type_name,r.operating_status room_operating_status,COALESCE(ch.amount,0) expected_amount,COALESCE(dep.balance,0) deposit_balance,COALESCE(received.amount,0) deposit_received_amount " + from + where + " ORDER BY CASE WHEN b.status='CONFIRMED' THEN 0 ELSE 1 END," + plannedStart + " ASC,b.created_at DESC LIMIT ? OFFSET ?";
         params.add(size); params.add((long) page * size);
         return jdbcTemplate.query(sql, (resultSet, rowNumber) -> new BookingDtos.BookingSummary(resultSet.getObject("id", UUID.class), resultSet.getString("code"),
             resultSet.getString("contact_name"), resultSet.getString("contact_phone"), resultSet.getString("channel"), instant(resultSet, "planned_start"),
-            instant(resultSet, "planned_end"), instant(resultSet, "actual_checkin"), resultSet.getString("status"), resultSet.getObject("room_id", UUID.class), resultSet.getString("room_code"),
+            instant(resultSet, "planned_end"), instant(resultSet, "actual_checkin"), resultSet.getString("status"), resultSet.getObject("room_id", UUID.class), resultSet.getObject("room_type_id", UUID.class), resultSet.getString("room_code"),
             resultSet.getString("room_name"), resultSet.getString("room_type_name"), resultSet.getBigDecimal("expected_amount"), resultSet.getBigDecimal("deposit_balance"),
             resultSet.getBigDecimal("deposit_received_amount"),
             resultSet.getInt("guest_count"), resultSet.getString("room_operating_status")), params.toArray());

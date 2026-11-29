@@ -158,24 +158,20 @@ public class FinancialController {
                                                 @RequestParam(required = false) String to,
                                                 @RequestParam(required = false) List<UUID> branchIds,
                                                 @RequestParam(required = false) UUID branchId,
-                                                @RequestParam(defaultValue = "") String costType,
                                                 @RequestParam(required = false) UUID categoryId,
                                                 @RequestParam(defaultValue = "ALLOCATION") String basis,
                                                 @RequestParam(defaultValue = "") String q) {
         requireReportRole(actor);
         List<LocalDate> range = reportDateRange(month, from, to);
         LocalDate start = range.get(0), endExclusive = range.get(1);
-        String type = costType == null ? "" : costType.trim().toUpperCase(java.util.Locale.ROOT);
         String selectedBasis = basis == null ? "ALLOCATION" : basis.trim().toUpperCase(java.util.Locale.ROOT);
         String search = q == null ? "" : q.trim();
-        if (!type.isEmpty() && !List.of("OPEX", "CAPEX").contains(type)) throw bad("Loại chi phí không hợp lệ.");
         if (!List.of("ALLOCATION", "CASH").contains(selectedBasis)) throw bad("Cách xem chi phí không hợp lệ.");
         if (search.length() > 100) throw bad("Từ khóa tìm kiếm chỉ được chứa tối đa 100 ký tự.");
         List<UUID> selectedBranches = monthlyPerformanceService.validateReportBranchIds(branchIds);
         if (selectedBranches.isEmpty() && branchId != null) monthlyPerformanceService.validateReportBranchIds(List.of(branchId));
-        // BR-103/107: mặc định lấy lịch phân bổ, giữ OPEX và CAPEX riêng; CASH dùng ngày thanh toán.
-        List<Map<String, Object>> rows = financialReportRepository.expenseBreakdownRows(selectedBasis, start, endExclusive, selectedBranches,
-            branchId, type, categoryId, search);
+        List<Map<String, Object>> rows = financialReportRepository.expenseBreakdownRows(
+            selectedBasis, start, endExclusive, selectedBranches, branchId, "", categoryId, search);
         List<Map<String, Object>> branches = financialReportRepository.findBranchNames();
         List<Map<String, Object>> categories = financialReportRepository.findExpenseCategories();
         Map<String, Object> result = new LinkedHashMap<>();
@@ -193,19 +189,18 @@ public class FinancialController {
                                                         @RequestParam(required = false) String to,
                                                         @RequestParam UUID branchId,
                                                         @RequestParam UUID categoryId,
-                                                        @RequestParam String costType,
+                                                        @RequestParam(defaultValue = "") String costType,
                                                         @RequestParam(defaultValue = "ALLOCATION") String basis,
                                                         @RequestParam(defaultValue = "") String q) {
         requireReportRole(actor);
         List<LocalDate> range = reportDateRange(month, from, to);
         LocalDate start = range.get(0), endExclusive = range.get(1);
-        String type = costType == null ? "" : costType.trim().toUpperCase(java.util.Locale.ROOT);
         String selectedBasis = basis == null ? "ALLOCATION" : basis.trim().toUpperCase(java.util.Locale.ROOT);
         String search = q == null ? "" : q.trim();
-        if (!List.of("OPEX", "CAPEX").contains(type)) throw bad("Loại chi phí không hợp lệ.");
         if (!List.of("ALLOCATION", "CASH").contains(selectedBasis)) throw bad("Cách xem chi phí không hợp lệ.");
         if (search.length() > 100) throw bad("Từ khóa tìm kiếm chỉ được chứa tối đa 100 ký tự.");
-        List<Map<String, Object>> rows = financialReportRepository.expenseDetailRows(selectedBasis, start, endExclusive, branchId, categoryId, type, search);
+        List<Map<String, Object>> rows = financialReportRepository.expenseDetailRows(
+            selectedBasis, start, endExclusive, branchId, categoryId, costType, search);
         java.util.Set<UUID> requestIds = new java.util.LinkedHashSet<>();
         for (Map<String, Object> row : rows) {
             if ("EXPENSE_REQUEST".equals(row.get("sourceType"))) requestIds.add((UUID) row.get("expenseId"));
@@ -221,7 +216,9 @@ public class FinancialController {
         for (Map<String, Object> row : rows) {
             row.put("attachments", attachmentsByRequest.getOrDefault((UUID) row.get("expenseId"), List.of()));
         }
-        return Map.of("month", month, "basis", selectedBasis, "rows", rows);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("month", month); result.put("basis", selectedBasis); result.put("rows", rows);
+        return result;
     }
 
     @GetMapping("/dashboard-details")
