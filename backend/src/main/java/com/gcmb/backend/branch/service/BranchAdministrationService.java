@@ -115,6 +115,7 @@ public class BranchAdministrationService {
     }
 
     @Transactional
+    // Mở lại cơ sở chỉ áp dụng cho cơ sở đang tạm ngừng.
     public Map<String, Object> reactivate(UUID id) {
         lock(id);
         String current = (String) get(id).get("status");
@@ -126,6 +127,7 @@ public class BranchAdministrationService {
         return get(id);
     }
 
+    // Danh sách ứng viên quản lý cơ sở lấy tài khoản đủ điều kiện phân công.
     public List<Map<String, Object>> managers() {
         return branchRepository.findManagerCandidates();
     }
@@ -188,11 +190,13 @@ public class BranchAdministrationService {
         branchRepository.removeAllManagerAssignments(actorId, userId);
     }
 
+    // Danh sách nhân viên cơ sở hiển thị các phân công hiện hành.
     public List<Map<String, Object>> staff(UUID id) {
         get(id);
         return branchRepository.findCurrentStaff(id);
     }
 
+    // Lịch sử cơ sở lấy các thay đổi và phân công đã ghi nhận.
     public List<Map<String, Object>> history(UUID id) {
         get(id);
         return branchRepository.findHistory(id);

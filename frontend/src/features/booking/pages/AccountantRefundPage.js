@@ -342,6 +342,7 @@ export default function AccountantRefundPage() {
     navigate('/dang-nhap', { replace: true });
   }
 
+  // Ghi nhận hoàn cọc gửi mã giao dịch, chứng từ và thông tin người nhận của yêu cầu đang chọn.
   async function completeRefund(item, externalReference, image, recipient) {
     setMutationError(null);
     setNotice('');

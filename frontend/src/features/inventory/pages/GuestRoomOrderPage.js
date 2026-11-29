@@ -131,6 +131,7 @@ export default function GuestRoomOrderPage() {
     return next;
   });
 
+  // Gửi yêu cầu gọi món qua QR kèm phiên của khách và số lượng từng món.
   const submit = async () => {
     if (!token.current || cartLines.length === 0 || sending) return;
     setSending(true);

@@ -60,6 +60,7 @@ export default function DrawerFundingPanel({ user, refreshKey = 0, onChange }) {
     return () => { active = false; };
   }, [base, branch, filter, version, refreshKey]);
 
+  // Gửi yêu cầu cấp két gồm số tiền, lý do và mã xác nhận của yêu cầu.
   const create = async (event) => {
     event.preventDefault();
     setBusy(true);
@@ -75,6 +76,7 @@ export default function DrawerFundingPanel({ user, refreshKey = 0, onChange }) {
     finally { setBusy(false); }
   };
 
+  // Thanh toán cấp két gửi xác nhận và thông tin chứng từ của yêu cầu đang chọn.
   const settle = async (event) => {
     event.preventDefault();
     if (busy || !confirmed || !hasRecipient(selected) || (!reference.trim() && !proof)) return;

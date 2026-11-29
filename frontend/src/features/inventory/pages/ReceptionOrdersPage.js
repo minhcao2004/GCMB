@@ -196,6 +196,7 @@ export default function ReceptionOrdersPage() {
     finally { setBusy(false); }
   };
 
+  // Thêm món từ lễ tân gửi booking đang sử dụng, danh sách món và người phụ trách.
   const addOrder = async (event) => {
     event.preventDefault();
     if (!bookingId || !employeeId || draftLines.length === 0 || busy) return;

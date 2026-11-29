@@ -64,6 +64,7 @@ public class EquipmentIncidentService {
         catch(org.springframework.dao.EmptyResultDataAccessException e){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Thiết bị không thuộc cơ sở hoặc đã ngừng sử dụng");}
     }
     public List<ProgressView> progress(Identity actor, UUID requested, UUID id) { return equipmentIncidentRepository.progress(branch(actor,requested),id); }
+    // Xem chứng từ sửa chữa lấy hóa đơn hoặc chứng từ chuyển khoản trong phạm vi được quyền xem.
     public com.gcmb.backend.inventory.dto.EquipmentAssetDtos.ImageContent repairAttachment(Identity actor, UUID id, String kind) {
         if (!Set.of("invoice","transfer-proof").contains(kind)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy chứng từ");
         var metadata=equipmentIncidentRepository.repairAttachment(branch(actor,null),id,"invoice".equals(kind)?"invoice":"transfer");
@@ -71,22 +72,26 @@ public class EquipmentIncidentService {
         try { return new com.gcmb.backend.inventory.dto.EquipmentAssetDtos.ImageContent(metadata.originalName(),metadata.mimeType(),equipmentAssetFileStorageService.read(metadata.objectKey())); }
         catch(java.io.IOException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy file chứng từ"); }
     }
+    // Duyệt báo cáo sự cố chuyển sự cố đang chờ sang IN_PROGRESS. Từ chối chuyển sang REJECTED.
     @Transactional public void review(Identity actor, UUID requested, UUID id, ReviewCommand command) {
         UUID branchId=branch(actor,requested,"duyệt","sự cố thiết bị"); manager(actor,"duyệt");
         if(command==null || command.note()==null || command.note().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Ghi chú duyệt hoặc từ chối là bắt buộc");
         if(!equipmentIncidentRepository.review(branchId,actor.id(),id,command)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Sự cố không còn chờ duyệt hoặc không thuộc cơ sở này");
         if(command.approved()) equipmentIncidentRepository.updateAssetForPlan(branchId,id,"REPAIR".equals(equipmentIncidentRepository.incidentPlan(branchId,id))?"REPAIR":"REPLACE");
     }
+    // Đề xuất thêm phương án sự cố lưu nội dung do lễ tân gửi vào tiến trình xử lý.
     @Transactional public void suggest(Identity actor, UUID requested, UUID id, String solution) {
         UUID branchId=branch(actor,requested);
         if(!"RECEPTIONIST".equals(actor.role()) || solution==null || solution.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nhân viên cần nhập phương án đề xuất");
         if(!equipmentIncidentRepository.suggest(branchId,actor.id(),id,solution)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy sự cố đang mở");
     }
+    // Bắt đầu xử lý sự cố đưa ASSESSED về IN_PROGRESS. Ghi tiến trình lưu trạng thái và ghi chú vào lịch sử.
     @Transactional public void progress(Identity actor, UUID requested, UUID id, ProgressCommand command) {
         UUID branchId=branch(actor,requested,"cập nhật tiến độ","sự cố thiết bị"); manager(actor,"cập nhật tiến độ");
         if(command==null || command.note()==null || command.note().isBlank() || command.status()==null || !Set.of("ASSESSED","IN_PROGRESS").contains(command.status())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nhập tiến trình và trạng thái hợp lệ; nghiệm thu chỉ thực hiện qua kết quả sửa chữa");
         if(!equipmentIncidentRepository.progress(branchId,actor.id(),id,command)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Không thể cập nhật sự cố đã đóng hoặc không tồn tại");
     }
+    // Đóng sự cố thiết bị sau nghiệm thu hoặc theo phương án không cần xử lý hay thay thế đã đánh giá.
     @Transactional public void close(Identity actor, UUID requested, UUID id, String note) {
         UUID branchId=branch(actor,requested,"đóng","sự cố thiết bị"); manager(actor,"đóng");
         if(note==null || note.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nhập ghi chú đóng sự cố");

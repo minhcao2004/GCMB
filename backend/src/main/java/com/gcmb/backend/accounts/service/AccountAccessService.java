@@ -60,6 +60,7 @@ public class AccountAccessService {
     }
 
     @Transactional
+    // Phân quyền tài khoản lưu vai trò và phạm vi cơ sở mới, rồi thu hồi phiên đang dùng quyền cũ.
     public AccountView setRole(UUID id, SetRole input, UUID actor) {
         AccountView before = editable(id, actor, "phân quyền");
         UUID roleId = input.role() == null ? null : accountRepository.roleId(input.role());
@@ -216,6 +217,7 @@ public class AccountAccessService {
     }
 
     @Transactional(readOnly = true)
+    // Xem quyền của vai trò lấy danh sách quyền áp dụng cho vai trò đã chọn.
     public List<PermissionView> permissions(String role) {
         if (accountRepository.roleId(role) == null) {
             throw new AuthFailure(400, "role", "Vai trò không hợp lệ");

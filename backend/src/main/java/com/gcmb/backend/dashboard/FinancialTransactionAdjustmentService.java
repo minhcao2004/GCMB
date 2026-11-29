@@ -32,6 +32,7 @@ public class FinancialTransactionAdjustmentService {
         this.fileStorageService = fileStorageService;
     }
 
+    // Điều chỉnh giao dịch ghi bút toán liên kết với giao dịch gốc và lưu lý do cùng chứng từ.
     public Map<String, Object> adjust(Identity actor, UUID transactionId, Object amountSigned, String reasonText,
             MultipartFile evidence) {
         if (actor == null || !"ACCOUNTANT".equals(actor.role()))

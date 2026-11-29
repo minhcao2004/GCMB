@@ -48,6 +48,7 @@ public class FinancialController {
         this.accountantCashFlowService = accountantCashFlowService;
     }
 
+    // Nguồn dữ liệu dashboard kế toán cho các thẻ Tổng thu, Tổng chi và danh sách Giao dịch gần đây.
     @GetMapping("/reports/cash-flow")
     public Map<String, Object> cashFlow(@AuthenticationPrincipal Identity actor, @RequestParam String from,
                                         @RequestParam String to, @RequestParam(required=false) UUID branchId,
@@ -65,6 +66,7 @@ public class FinancialController {
 
     @GetMapping("/reports/source-imports")
     @Transactional(readOnly = true)
+    // Báo cáo kinh doanh theo nguồn trả dữ liệu nhập và, khi xem tất cả nguồn, hóa đơn vận hành đủ điều kiện bổ sung.
     public Map<String, Object> sourceImportReport(@AuthenticationPrincipal Identity actor,
                                                    @RequestParam String from,
                                                    @RequestParam String to,
@@ -100,6 +102,7 @@ public class FinancialController {
             "branchOptions", branches, "rows", rows);
     }
 
+    // Nguồn dữ liệu dashboard cấp cao cho KPI và biểu đồ doanh thu, chi phí, lợi nhuận theo kỳ.
     @GetMapping("/reports/financial-overview")
     @Transactional(readOnly = true)
     public Map<String, Object> financialOverview(@AuthenticationPrincipal Identity actor,
@@ -113,6 +116,7 @@ public class FinancialController {
 
     @GetMapping("/reports/financial-overview/export")
     @Transactional
+    // Xuất báo cáo tài chính theo khoảng ngày, cơ sở và định dạng được chọn.
     public ResponseEntity<byte[]> exportFinancialOverview(@AuthenticationPrincipal Identity actor,
                                                             @RequestParam String from, @RequestParam String to,
                                                             @RequestParam(required = false) List<UUID> branchIds,
@@ -152,6 +156,7 @@ public class FinancialController {
 
     @GetMapping("/reports/expense-breakdown")
     @Transactional(readOnly = true)
+    // Báo cáo chi phí tổng hợp theo bộ lọc hạng mục và cách ghi nhận phân bổ hoặc thực chi.
     public Map<String, Object> expenseBreakdown(@AuthenticationPrincipal Identity actor,
                                                 @RequestParam(required = false) String month,
                                                 @RequestParam(required = false) String from,
@@ -183,6 +188,7 @@ public class FinancialController {
 
     @GetMapping("/reports/expense-breakdown/details")
     @Transactional(readOnly = true)
+    // Chi tiết báo cáo chi phí lấy từng khoản của cơ sở, hạng mục và loại chi đã chọn.
     public Map<String, Object> expenseBreakdownDetails(@AuthenticationPrincipal Identity actor,
                                                         @RequestParam(required = false) String month,
                                                         @RequestParam(required = false) String from,
@@ -270,6 +276,7 @@ public class FinancialController {
 
     @GetMapping("/transactions")
     @Transactional(readOnly = true)
+    // Danh sách giao dịch kế toán tải các bút toán theo tháng và phạm vi cơ sở.
     public List<Map<String, Object>> transactions(@AuthenticationPrincipal Identity actor, @RequestParam String month,
                                                   @RequestParam(required=false) UUID branchId,
                                                   @RequestParam(defaultValue="") String kind,

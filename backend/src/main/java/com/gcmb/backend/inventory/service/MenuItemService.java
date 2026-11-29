@@ -37,6 +37,7 @@ public class MenuItemService {
     }
 
     @Transactional(readOnly = true)
+    // Quản lý thực đơn F&B tải các món thuộc cơ sở đang làm việc.
     public List<MenuItemView> list(Identity actor) {
         return menuItemRepository.list(branch(actor));
     }
@@ -52,11 +53,13 @@ public class MenuItemService {
     }
 
     @Transactional(readOnly = true)
+    // Thực đơn công khai lọc món đang bán theo cơ sở, từ khóa và nhóm món.
     public List<PublicMenuItemView> publicList(UUID branchId, String search, String category) {
         return menuItemRepository.publicList(branchId, search, category);
     }
 
     @Transactional
+    // Thêm món vào thực đơn kiểm tra thông tin, liên kết kho và ảnh trước khi lưu.
     public MenuItemView create(Identity actor, MenuItemCommand input, MultipartFile image) {
         UUID branchId = writableBranch(actor, "tạo món");
         MenuItemCommand command = validate(branchId, input, null);
@@ -75,6 +78,7 @@ public class MenuItemService {
     }
 
     @Transactional
+    // Sửa món trong thực đơn lưu thông tin và xử lý việc thay hoặc gỡ ảnh.
     public MenuItemView update(Identity actor, UUID id, MenuItemCommand input, MultipartFile image) {
         UUID branchId = writableBranch(actor, "cập nhật món");
         MenuItemView existing = menuItemRepository.get(branchId, id);
@@ -100,6 +104,7 @@ public class MenuItemService {
     }
 
     @Transactional
+    // Bật hoặc ngừng bán món thay đổi trạng thái hiển thị trên thực đơn.
     public MenuItemView changeStatus(Identity actor, UUID id, MenuItemStatusCommand command) {
         if (command == null || command.active() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn trạng thái bán hợp lệ.");
@@ -110,6 +115,7 @@ public class MenuItemService {
     }
 
     @Transactional
+    // Xóa món khỏi thực đơn bằng cách ẩn món để giữ dữ liệu đơn đã phát sinh.
     public void delete(Identity actor, UUID id) {
         UUID branchId = writableBranch(actor, "xóa món");
         if (!menuItemRepository.softDelete(branchId, id, actor.id())) throw notFound();

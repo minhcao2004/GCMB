@@ -464,6 +464,7 @@ export default function RoomOverviewPage() {
     [itemId]: Math.max(0, amount),
   }));
 
+  // Gọi món tại phòng gửi món đã chọn và nhân viên phụ trách cho booking đang sử dụng.
   const submitServiceOrder = async (event) => {
     event.preventDefault();
     if (!currentBooking?.id || !orderEmployeeId || orderLines.length === 0 || orderSubmitting) return;
@@ -531,6 +532,7 @@ export default function RoomOverviewPage() {
     'Đã từ chối yêu cầu món.',
   );
 
+  // Đổi phòng, gia hạn và bật hoặc tắt giờ lẻ gọi API tương ứng trên booking đang sử dụng.
   const saveStay = async (action, payload) => {
     if (!currentBooking) return { error: 'Chưa chọn phòng đang sử dụng.' };
     setBusy(true);

@@ -31,6 +31,7 @@ public class AccountingWorkbookService {
   }
 
   @Transactional(readOnly = true)
+  // Xem trước Excel kế toán tổng hợp doanh thu, chi phí và vấn đề đối soát của kỳ đã chọn.
   public Map<String, Object> preview(Identity actor, LocalDate month, String branchIds) {
     requireAccountant(actor);
     YearMonth selectedMonth = validateMonth(month);
@@ -56,6 +57,7 @@ public class AccountingWorkbookService {
   }
 
   @Transactional
+  // Xuất Excel kế toán ghép báo cáo hiệu quả và chi tiết sổ đã ghi theo phạm vi cơ sở.
   public byte[] export(Identity actor, LocalDate month, String branchIds) {
     requireAccountant(actor);
     YearMonth selectedMonth = validateMonth(month);

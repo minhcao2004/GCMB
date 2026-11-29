@@ -54,8 +54,10 @@ public class BranchRoomService {
     public RoomView create(Identity who,RoomCommand command){UUID branch=branch(who,"tạo đối với phòng");RoomCommand valid=validate(command);requireWritable(branch);if(branchRoomRepository.codeExists(branch,valid.code(),null))throw duplicateCode(branch,valid.code(),who);String duplicateReason=duplicateCode(branch,valid.code(),who).getReason();try{return branchRoomRepository.create(branch,valid);}catch(DataIntegrityViolationException e){throw new ResponseStatusException(HttpStatus.CONFLICT,duplicateReason,e);}}
     // BR-173: sửa mã phòng cũng phải giữ tính duy nhất trong phạm vi cơ sở.
     public RoomView update(Identity who,UUID id,RoomCommand command){UUID branch=branch(who,"cập nhật đối với phòng");RoomCommand valid=validate(command);requireWritable(branch);if(branchRoomRepository.codeExists(branch,valid.code(),id))throw duplicateCode(branch,valid.code(),who);String duplicateReason=duplicateCode(branch,valid.code(),who).getReason();try{RoomView v=branchRoomRepository.update(branch,id,valid);if(v==null)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy phòng");return v;}catch(DataIntegrityViolationException e){throw new ResponseStatusException(HttpStatus.CONFLICT,duplicateReason,e);}}
+    // Xóa phòng chỉ thực hiện được khi giữ được dữ liệu nghiệp vụ đang tham chiếu.
     public void delete(Identity who,UUID id){UUID branch=branch(who,"xóa đối với phòng");requireWritable(branch);if(!branchRoomRepository.delete(branch,id))throw new ResponseStatusException(HttpStatus.CONFLICT,"Không thể thực hiện cách xóa này vì sẽ làm mất hoặc thay đổi dữ liệu liên quan. Lịch sử nghiệp vụ và các bản ghi liên quan phải được giữ nguyên.");}
     @Transactional
+    // Đổi trạng thái phòng xử lý các lựa chọn Sẵn sàng, Bảo trì và Ngừng sử dụng.
     public RoomView status(Identity who,UUID id,RoomStatusCommand command){
         UUID branch=branch(who,"thay đổi trạng thái đối với phòng");
         if(command==null||command.status()==null||command.status().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung Trạng thái phòng.");

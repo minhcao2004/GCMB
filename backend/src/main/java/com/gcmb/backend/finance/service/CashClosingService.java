@@ -82,6 +82,7 @@ public class CashClosingService {
       throw conflict("Kỳ tài chính của ngày này đã khóa. Không được thay đổi báo cáo hoặc số dư két.");
   }
 
+  // Xem trước chốt quỹ tải số đầu ngày, thu chi tiền mặt và số dư kỳ vọng.
   public Map<String,Object> preview(Identity actor, LocalDate value) {
     UUID branchId = financeAccess.branch(actor, false);
     LocalDate businessDate = businessDate(value);
@@ -167,6 +168,7 @@ public class CashClosingService {
   }
 
   @SuppressWarnings("unchecked")
+  // Chốt quỹ cuối ngày đối chiếu phiên bản đã xem trước, rồi lưu tiền thực đếm và giải trình nếu có chênh lệch.
   public Map<String,Object> submit(Identity actor, Submit input, MultipartFile evidence) {
     financeAccess.lock();
     UUID branchId=financeAccess.branch(actor,true);
@@ -309,6 +311,7 @@ public class CashClosingService {
       decimal(source.get("cashOut")),decimal(source.get("expected")),movements));
   }
 
+  // Đối soát quỹ kiểm tra chênh lệch đã được xử lý và giao dịch nguồn vẫn khớp với báo cáo.
   public Map<String,Object> reconcile(Identity actor,UUID closingId,Review input) {
     financeAccess.accountant(actor);
     financeAccess.lock();
@@ -334,6 +337,7 @@ public class CashClosingService {
     return detail(actor,closingId);
   }
 
+  // Trả lại báo cáo chốt quỹ để quản lý cơ sở bổ sung giải trình và nộp phiên bản mới.
   public Map<String,Object> returnReport(Identity actor,UUID closingId,Review input) {
     financeAccess.accountant(actor);
     financeAccess.lock();

@@ -113,6 +113,7 @@ public class CheckoutService {
         return depositStatus(actor, bookingId);
     }
 
+    // Xem trước checkout lấy các khoản phải thu và tình trạng cọc của booking trước khi lập hóa đơn.
     public Map<String, Object> preview(Identity actor, UUID bookingId) {
         UUID branchId = branch(actor);
         var booking = bookingRepository.booking(bookingId, branchId);
@@ -159,12 +160,14 @@ public class CheckoutService {
         return result;
     }
 
+    // Danh sách thanh toán tải các hóa đơn gần nhất của cơ sở đang làm việc.
     public List<Map<String, Object>> list(Identity actor) {
         return checkoutRepository.findRecentBills(branch(actor));
     }
 
     // BR-01/13/20/21/22/23/24/141/142/158/160/164/182/185/218/232; UC-41 (BR-125 được theo dõi độc lập trong TaxInvoiceService).
     @Transactional
+    // Lập hóa đơn khi checkout sau khi lễ tân xác nhận đã kiểm tra phòng. Nếu booking đã có bill thì dùng lại bill đó.
     public Map<String, Object> issue(Identity actor, UUID bookingId, Issue input) {
         UUID branchId = branch(actor);
         lockBooking(bookingId, branchId);
@@ -316,6 +319,7 @@ public class CheckoutService {
         return bill(actor, billId);
     }
 
+    // Chi tiết hóa đơn tải trạng thái thanh toán và số còn phải thu của cơ sở hiện tại.
     public Map<String, Object> bill(Identity actor, UUID billId) {
         var rows = checkoutRepository.findBill(billId, branch(actor));
         if (rows.isEmpty()) throw fail(404, "Không tìm thấy bill trong cơ sở của bạn.");
@@ -426,6 +430,7 @@ public class CheckoutService {
     }
 
     @Transactional
+    // Hoàn tất thanh toán và giải phóng phòng khi tiền đã thu, tiền mặt khai báo và cọc áp dụng khớp số phải trả.
     public Map<String, Object> complete(Identity actor, UUID billId) {
         var bill = lockBill(actor, billId);
         if ("SETTLED".equals(bill.get("status"))) return bill(actor, billId);
@@ -553,6 +558,7 @@ public class CheckoutService {
     }
 
     @Transactional
+    // Đối soát thanh toán SePay kiểm tra giao dịch nhận được và ghi nhận khoản thu khớp yêu cầu.
     public void webhook(String authorization, Webhook payload) {
         if (!sePaySettings.authorized(authorization)) throw fail(401, "Chứng thực webhook không hợp lệ.");
         if (payload == null || payload.id() == null || payload.id() <= 0) throw fail(

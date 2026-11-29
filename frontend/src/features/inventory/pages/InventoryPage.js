@@ -253,6 +253,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
     setScreen('adjustment');
   };
 
+  // Thêm hoặc sửa mặt hàng gửi thông tin danh mục, đơn vị và ngưỡng tồn theo biểu mẫu.
   const saveItem = async (event) => {
     event.preventDefault();
     // BR-111, BR-198: món F&B mới cần giá bán nguyên đồng không âm.
@@ -343,6 +344,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
     }
   };
 
+  // Xóa mặt hàng gọi API cho mặt hàng được chọn rồi tải lại tồn kho.
   const deleteItem = async (item) => {
     setBusy(true);
     setError('');
@@ -376,6 +378,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
     ...draft, items: draft.items.length > 1 ? draft.items.filter((line) => line.id !== id) : draft.items,
   }));
 
+  // Nhập kho gửi các dòng hàng của phiếu và chứng từ đính kèm nếu có.
   const submitReceipt = async (event) => {
     event.preventDefault();
     // BR-111, MSG02: từ chối tên nhà cung cấp chỉ chứa khoảng trắng.
@@ -441,6 +444,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
 
   const acknowledgeLatestStock = () => setStaleStock((current) => current ? { ...current, reviewed: true } : null);
 
+  // Điều chỉnh kiểm kê gửi tồn thực đếm cùng phiên bản tồn đã xem.
   const submitAdjustment = async (event) => {
     event.preventDefault();
     if (!canSubmitAdjustment) return;

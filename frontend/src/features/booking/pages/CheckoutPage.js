@@ -143,6 +143,7 @@ export default function CheckoutPage() {
       setBusy(false);
     }
   }
+  // Lập hóa đơn kiểm tra dữ liệu phụ phí trước khi gửi kết quả kiểm tra phòng và số tiền lên API checkout.
   function issue(event) {
     event.preventDefault();
     if (discountError) return;
@@ -197,6 +198,7 @@ export default function CheckoutPage() {
       navigate(`/le-tan/bills/${result.id}`);
     });
   }
+  // Chọn phương thức thanh toán gửi phân bổ tiền mặt và chuyển khoản của hóa đơn.
   function pay(event) {
     event.preventDefault();
     if (method !== 'BANK_TRANSFER' && !Number.isInteger(Number(cashTendered))) {

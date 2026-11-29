@@ -86,6 +86,7 @@ export default function AccountProfileDialog({ onClose }) {
     setForm((old) => ({ ...old, currentPassword: '' }));
   }
 
+  // Cập nhật thông tin tài khoản gửi dữ liệu hồ sơ đã chỉnh sửa lên API hồ sơ.
   async function save(event) {
     event.preventDefault();
     if (!editing || busy) return;
@@ -113,6 +114,7 @@ export default function AccountProfileDialog({ onClose }) {
     }
   }
 
+  // Đổi mật khẩu gửi mật khẩu hiện tại và mật khẩu mới từ hộp thoại tài khoản.
   function change(event) {
     const { name, value } = event.target;
     setForm((old) => ({ ...old, [name]: value }));

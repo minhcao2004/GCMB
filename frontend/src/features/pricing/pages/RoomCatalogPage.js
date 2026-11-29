@@ -180,6 +180,7 @@ export default function RoomCatalogPage() {
       serviceType: room?.serviceType || 'CINEMA'
     });
   };
+  // Lưu hạng phòng, quy tắc giá, giá giờ lẻ hoặc combo theo loại đang sửa.
   const submit = async event => {
     event.preventDefault();
     if (!editor || busy) return;
@@ -232,6 +233,7 @@ export default function RoomCatalogPage() {
       setBusy(false);
     }
   };
+  // Xóa hạng phòng, quy tắc giá hoặc combo dùng API của đúng danh mục đang chọn.
   const remove = async (type, item) => {
     const noun = type === 'room' ? 'hạng phòng' : type === 'rule' ? 'quy tắc giá' : 'combo';
     setBusy(true);

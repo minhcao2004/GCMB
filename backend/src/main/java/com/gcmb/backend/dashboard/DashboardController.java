@@ -24,6 +24,7 @@ public class DashboardController {
         this.monthlyPerformanceService = monthlyPerformanceService;
     }
 
+    // Nguồn dữ liệu dashboard cấp cao cho công suất phòng, booking và cảnh báo vận hành. KPI tài chính đi qua FinancialController.financialOverview().
     @GetMapping("/api/v1/head-office/dashboard")
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")
@@ -62,6 +63,7 @@ public class DashboardController {
         Map<String,Object> report = monthlyPerformanceService.report(actor,start,actor.branchId());
         List<Map<String,Object>> rows = (List<Map<String,Object>>) report.get("results");
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cơ sở.");
+        // Nguồn dữ liệu dashboard cơ sở: KPI vận hành lấy theo hiện trạng, doanh thu lấy theo kỳ báo cáo và kỳ riêng của biểu đồ.
         Map<String, Object> operational = dashboardRepository.branchOperations(actor.branchId());
         List<Map<String,Object>> dailyRevenue = monthlyPerformanceService.dailyRevenue(selectedRevenue.from(), selectedRevenue.to(), actor.branchId());
         Map<String,Object> revenueSummary = revenueSummary(dailyRevenue);
@@ -112,6 +114,7 @@ public class DashboardController {
         return customerSources(period, date, actor.branchId());
     }
 
+    // Nguồn dữ liệu dashboard cho Nguồn khách của cả hai màn quản lý dùng chung truy vấn đếm booking theo kênh.
     private Map<String, Object> customerSources(String period, String date, UUID branchId) {
         CustomerSourceRange range = customerSourceRange(period, date);
         List<Map<String, Object>> sources = dashboardRepository.customerSourceCounts(range.from(), range.toExclusive(), branchId);

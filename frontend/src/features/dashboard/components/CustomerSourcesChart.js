@@ -37,6 +37,7 @@ export default function CustomerSourcesChart({ branchId, headOffice = false, cla
     if (!canQuery) return undefined;
     const controller = new AbortController();
     const path = headOffice ? 'head-office' : 'branch-management';
+    // Nguồn dữ liệu dashboard cho biểu đồ Nguồn khách: API riêng theo vai trò, kỳ xem và cơ sở.
     api.get(`/${path}/dashboard/customer-sources`, {
       params: { period, date, ...(headOffice && scopedBranch ? { branchId: scopedBranch } : {}) },
       headers: !headOffice ? { 'X-GCMB-Branch-Id': scopedBranch } : undefined,
