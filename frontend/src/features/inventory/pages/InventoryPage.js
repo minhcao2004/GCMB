@@ -1,4 +1,5 @@
 /* global BigInt */
+import { normalizeSearch } from '../../../shared/utils/searchText';
 import { formatDateLabel } from '../../../shared/utils/dateLabel';
 import { PaginatedTable } from '../../../shared/components/Pagination';
 import { ToastStack } from '../../../shared/components/Feedback';
@@ -20,8 +21,6 @@ const dateTimeLabel = (value) => value ? new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
 }).format(new Date(value)) : '—';
 const dateLabel = formatDateLabel;
-const normalizeInventorySearch = (value) => value.toLocaleLowerCase('vi-VN').normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 const requiresReceiptExpiry = (category) => ['đồ ăn', 'đồ uống'].includes(category?.trim().toLocaleLowerCase('vi-VN'));
 const trackingLabel = (mode) => mode === 'AUTO_ON_SALE' ? 'Tự trừ khi bán' : 'Theo dõi thủ công';
 const stockLabel = (item) => {
@@ -44,11 +43,11 @@ function InventoryItemPicker({ items, categories, unavailableIds = [], onSelect,
     const dialog = dialogRef.current;
     if (!dialog.open) dialog.showModal();
   }, []);
-  const term = query.trim().toLocaleLowerCase('vi-VN');
+  const term = normalizeSearch(query);
   const visible = items.filter((item) => !unavailableIds.includes(item.id)
     && (category === 'all' || item.category.toLocaleLowerCase('vi-VN') === category.toLocaleLowerCase('vi-VN'))
     && (status === 'all' || item.stockStatus === status)
-    && (!term || `${item.sku} ${item.name} ${item.category}`.toLocaleLowerCase('vi-VN').includes(term)));
+    && (!term || normalizeSearch(`${item.sku} ${item.name} ${item.category}`).includes(term)));
   return <dialog ref={dialogRef} className="inv-item-picker" aria-labelledby="inv-picker-title" onClose={onClose}>
     <div className="inv-picker-heading"><div><h2 id="inv-picker-title">Chọn mặt hàng kho</h2><p>Tìm theo mã hoặc tên, rồi chọn một mặt hàng trong danh sách.</p></div>
       <button type="button" className="inv-button inv-button-quiet" onClick={() => dialogRef.current?.close()}>Đóng</button></div>
@@ -171,9 +170,9 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
 
   const activeItems = useMemo(() => items.filter((item) => item.active), [items]);
   const visibleItems = useMemo(() => {
-    const terms = normalizeInventorySearch(search).split(/\s+/).filter(Boolean);
+    const terms = normalizeSearch(search).split(/\s+/).filter(Boolean);
     return items.filter((item) => {
-      const searchableText = terms.length ? normalizeInventorySearch([item.sku, item.name, item.category, item.unitName].join(' ')) : '';
+      const searchableText = terms.length ? normalizeSearch([item.sku, item.name, item.category, item.unitName].join(' ')) : '';
       const matchesSearch = terms.every((term) => searchableText.includes(term));
       const matchesCategory = category === 'all' || item.category.toLocaleLowerCase('vi-VN') === category.toLocaleLowerCase('vi-VN');
       const matchesStatus = stockStatus === 'all' || item.stockStatus === stockStatus;

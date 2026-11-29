@@ -228,6 +228,7 @@ public class BookingRepository {
             SELECT r.id,r.code,r.name,r.capacity,r.operating_status,r.room_type_id,rt.name AS room_type_name
             FROM gcmb.room r JOIN gcmb.room_type rt ON rt.id=r.room_type_id
             WHERE r.branch_id=? AND r.room_type_id=? AND rt.active=true AND r.operating_status='AVAILABLE'
+              AND NOT gcmb.room_has_blocking_incident(r.id,r.branch_id)
               AND NOT EXISTS (
                 SELECT 1 FROM gcmb.room_allocation a JOIN gcmb.booking b ON b.id=a.booking_id
                 WHERE a.room_id=r.id AND a.state IN ('RESERVED','OCCUPIED')
@@ -252,6 +253,7 @@ public class BookingRepository {
             SELECT r.id,r.code,r.name,r.capacity,r.operating_status,r.room_type_id,rt.name AS room_type_name
             FROM gcmb.room r JOIN gcmb.room_type rt ON rt.id=r.room_type_id
             WHERE r.branch_id=? AND rt.active=true AND r.operating_status='AVAILABLE'
+              AND NOT gcmb.room_has_blocking_incident(r.id,r.branch_id)
               AND NOT EXISTS (
                 SELECT 1 FROM gcmb.room_allocation a JOIN gcmb.booking b ON b.id=a.booking_id
                 WHERE a.room_id=r.id AND a.state IN ('RESERVED','OCCUPIED')
@@ -271,6 +273,7 @@ public class BookingRepository {
             SELECT r.id,r.code,r.name,r.capacity,r.operating_status,r.room_type_id,rt.name AS room_type_name
             FROM gcmb.room r JOIN gcmb.room_type rt ON rt.id=r.room_type_id
             WHERE r.id=? AND r.branch_id=? AND r.operating_status='AVAILABLE' AND rt.active=true
+              AND NOT gcmb.room_has_blocking_incident(r.id,r.branch_id)
             FOR UPDATE OF r
             """, (resultSet, rowNumber) -> new RoomRow(resultSet.getObject("id", UUID.class), resultSet.getString("code"), resultSet.getString("name"),
                 resultSet.getInt("capacity"), resultSet.getString("operating_status"), resultSet.getObject("room_type_id", UUID.class),
@@ -281,7 +284,9 @@ public class BookingRepository {
     // Read a room even when its operating state prevents assignment, so callers can report MSG55.
     public RoomRow lockRoomForValidation(UUID roomId, UUID branchId) {
         List<RoomRow> rows = jdbcTemplate.query("""
-            SELECT r.id,r.code,r.name,r.capacity,r.operating_status,r.room_type_id,rt.name AS room_type_name
+            SELECT r.id,r.code,r.name,r.capacity,r.room_type_id,rt.name AS room_type_name,
+                CASE WHEN r.operating_status='AVAILABLE' AND gcmb.room_has_blocking_incident(r.id,r.branch_id)
+                    THEN 'UNDER_MAINTENANCE' ELSE r.operating_status END AS operating_status
             FROM gcmb.room r JOIN gcmb.room_type rt ON rt.id=r.room_type_id
             WHERE r.id=? AND r.branch_id=? AND rt.active=true
             FOR UPDATE OF r
@@ -297,6 +302,7 @@ public class BookingRepository {
             SELECT r.id,r.code,r.name,r.capacity,r.operating_status,r.room_type_id,rt.name AS room_type_name
             FROM gcmb.room r JOIN gcmb.room_type rt ON rt.id=r.room_type_id
             WHERE r.id=? AND r.branch_id=? AND r.operating_status='AVAILABLE' AND rt.active=true
+              AND NOT gcmb.room_has_blocking_incident(r.id,r.branch_id)
             """, (resultSet, rowNumber) -> new RoomRow(resultSet.getObject("id", UUID.class), resultSet.getString("code"), resultSet.getString("name"),
                 resultSet.getInt("capacity"), resultSet.getString("operating_status"), resultSet.getObject("room_type_id", UUID.class),
                 resultSet.getString("room_type_name")), roomId, branchId);
@@ -802,9 +808,9 @@ public class BookingRepository {
         }
         if (dateTo != null) { where.append(" AND " + plannedStart + "<?"); params.add(ts(dateTo.plusDays(1).atStartOfDay(timezone).toInstant())); }
         if (search != null && !search.isBlank()) {
-            where.append(" AND (b.code ILIKE ? OR b.contact_name ILIKE ? OR COALESCE(b.contact_phone,'') ILIKE ? OR EXISTS (SELECT 1 FROM gcmb.room_allocation a JOIN gcmb.room sr ON sr.id=a.room_id WHERE a.booking_id=b.id AND sr.code ILIKE ?))");
-            String pattern = "%" + search.trim() + "%";
-            params.add(pattern); params.add(pattern); params.add(pattern); params.add(pattern);
+            where.append(" AND (strpos(gcmb.search_fold(concat_ws(' ',b.code,b.contact_name,b.contact_phone)),gcmb.search_fold(?))>0 OR EXISTS (SELECT 1 FROM gcmb.room_allocation a JOIN gcmb.room sr ON sr.id=a.room_id WHERE a.booking_id=b.id AND strpos(gcmb.search_fold(concat_ws(' ',sr.code,sr.name)),gcmb.search_fold(?))>0))");
+            String pattern = search.trim();
+            params.add(pattern); params.add(pattern);
         }
         if (Boolean.TRUE.equals(hasDeposit)) where.append(" AND COALESCE(received.amount,0)>0");
         if (Boolean.FALSE.equals(hasDeposit)) where.append(" AND COALESCE(received.amount,0)=0");
@@ -862,8 +868,8 @@ public class BookingRepository {
         }
         if (dateTo != null) { where.append(" AND " + plannedStart + "<?"); params.add(ts(dateTo.plusDays(1).atStartOfDay(timezone).toInstant())); }
         if (search != null && !search.isBlank()) {
-            where.append(" AND (b.code ILIKE ? OR b.contact_name ILIKE ? OR COALESCE(b.contact_phone,'') ILIKE ? OR EXISTS (SELECT 1 FROM gcmb.room_allocation a JOIN gcmb.room r ON r.id=a.room_id WHERE a.booking_id=b.id AND r.code ILIKE ?))");
-            String pattern = "%" + search.trim() + "%"; params.add(pattern); params.add(pattern); params.add(pattern); params.add(pattern);
+            where.append(" AND (strpos(gcmb.search_fold(concat_ws(' ',b.code,b.contact_name,b.contact_phone)),gcmb.search_fold(?))>0 OR EXISTS (SELECT 1 FROM gcmb.room_allocation a JOIN gcmb.room r ON r.id=a.room_id WHERE a.booking_id=b.id AND strpos(gcmb.search_fold(concat_ws(' ',r.code,r.name)),gcmb.search_fold(?))>0))");
+            String pattern = search.trim(); params.add(pattern); params.add(pattern);
         }
         if (hasDeposit != null) {
             where.append(hasDeposit

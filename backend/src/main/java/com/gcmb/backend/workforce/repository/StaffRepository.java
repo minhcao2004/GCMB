@@ -65,7 +65,7 @@ public class StaffRepository {
         int size
     ) {
         String where =
-            " WHERE (?='' OR strpos(lower(e.full_name),lower(?))>0 OR strpos(lower(e.code),lower(?))>0 OR strpos(COALESCE(e.phone,''),?)>0)" +
+            " WHERE (?='' OR strpos(gcmb.search_fold(e.full_name),gcmb.search_fold(?))>0 OR strpos(gcmb.search_fold(e.code),gcmb.search_fold(?))>0 OR strpos(COALESCE(e.phone,''),?)>0)" +
             " AND (?='' OR e.position=?) AND (?='' OR e.status=?)";
         var args = new ArrayList<Object>(
             Arrays.asList(q, q, q, q, position, position, status, status)

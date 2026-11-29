@@ -4,7 +4,7 @@
 
 Một VPS Ubuntu 24.04 LTS, tối thiểu cấu hình khởi đầu 2 vCPU / 4 GB RAM. Compose chạy ba service: `web` phục vụ React bằng Caddy và chuyển nguyên đường dẫn `/api` đến `backend`; `backend` chạy Java 17 / Spring Boot profile `prod`; `db` chạy PostgreSQL 18. Chỉ web được xuất cổng; backend và database không mở ra Internet. Caddy được dùng để tự cấp/gia hạn HTTPS khi có tên miền.
 
-Bản triển khai thực tế và kết quả kiểm tra: [VPS Deployment 2026-11-13](VPS%20Deployment%202026-11-13.md).
+Bản triển khai hiện tại và kết quả kiểm tra được ghi tại [VPS Deployment 2026-11-29](VPS%20Deployment%202026-11-29.md). Biên bản khởi tạo nằm tại [VPS Deployment 2026-11-13](VPS%20Deployment%202026-11-13.md).
 
 Đây là cấu hình cho một bản demo/test của nhóm, chưa phải cam kết chịu được 30 người thực hiện mọi thao tác cùng lúc. Cần đo tải trên VPS thực tế. Giới hạn RAM container: backend 1536 MB (Java heap tối đa 768 MB), database 768 MB, web 256 MB; phần còn lại dành cho hệ điều hành và khoảng dự phòng. Build có thể dùng thêm RAM ngoài các giới hạn chạy này: build tuần tự và nên thực hiện khi nhóm không test.
 

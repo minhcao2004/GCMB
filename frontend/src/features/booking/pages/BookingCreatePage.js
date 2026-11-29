@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiErrors } from '../../auth/services/authApi';
 import { bookingApi } from '../services/bookingApi';
@@ -14,11 +15,6 @@ function localDate(value = new Date()) {
 // Chuyển ngày và giờ nhập trên máy thành mốc ISO gửi backend.
 function dateTimeIso(date, time) {
   return new Date(`${date}T${time}:00`).toISOString();
-}
-
-function normalizeSearch(value) {
-  return String(value || '').trim().toLocaleLowerCase('vi-VN')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 }
 
 // Bọc nhãn và trường nhập thống nhất trong biểu mẫu.
@@ -62,7 +58,7 @@ export default function BookingCreatePage({ user, options, optionsLoading, optio
   const selectedType = roomTypes.find((item) => item.id === form.roomTypeId) || roomTypes[0] || null;
   const combos = selectedType?.combos || [];
   const selectedCombo = combos.find((item) => item.id === form.comboId) || combos[0] || null;
-  const visibleCombos = combos.filter((combo) => normalizeSearch(combo.name).includes(normalizeSearch(comboSearch)));
+  const visibleCombos = combos.filter((combo) => matchesSearch(combo.name, comboSearch));
   // BR-150: giờ thuê hỗ trợ bước 30 phút để chấp nhận booking 90 phút.
   const parsedHourlyDuration = Number(form.durationHours);
   const hourlyDurationValid = Number.isFinite(parsedHourlyDuration)

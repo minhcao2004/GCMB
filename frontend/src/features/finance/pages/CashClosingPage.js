@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { PaginatedTable, PaginatedList } from '../../../shared/components/Pagination';
 /** Author: HuyDV. UC-98..101 / BR-95..98/208: chốt tiền mặt trong ngày, kế toán đối soát. */
 import { useEffect, useState } from 'react';
@@ -196,7 +197,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
   };
   const cashVariance = preview && actual !== '' ? Number(actual) - Number(preview.expected) : null;
   const needsExplanation = cashVariance !== null && cashVariance !== 0;
-  const shown = rows.filter((row) => (row.branchName + ' ' + row.business_date + ' ' + (row.explanation || '')).toLowerCase().includes(search.toLowerCase()));
+  const shown = rows.filter((row) => matchesSearch(`${row.branchName} ${row.business_date} ${row.explanation || ''}`, search));
   const canCorrect = saved?.status === 'NEEDS_EXPLANATION';
 
   return <section className={`finance-page cash-closing-page${accounting ? ' cash-closing-accountant' : ''}`}>

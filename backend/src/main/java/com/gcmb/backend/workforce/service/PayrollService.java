@@ -10,12 +10,16 @@ import com.gcmb.backend.finance.service.FinanceAccess;
 import com.gcmb.backend.finance.service.FinancialPeriodService;
 import com.gcmb.backend.finance.service.OperatingPolicyService;
 import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService;
+import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService.StoredFile;
 import com.gcmb.backend.workforce.repository.PayrollRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.io.IOException;
 import java.math.*;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
@@ -594,6 +598,12 @@ public class PayrollService {
   // HuyDV: file mới chỉ tồn tại khi toàn bộ lượt ghi nhận lương commit thành công.
   private void savePaymentEvidence(UUID paymentId, MultipartFile proof) {
     if (proof == null) return;
+    var stored = storePaymentEvidence(proof);
+    payrollRepository.insertPaymentEvidence(paymentId, stored.objectKey(), stored.originalName(), stored.mimeType(),
+      stored.byteSize(), stored.sha256());
+  }
+
+  private StoredFile storePaymentEvidence(MultipartFile proof) {
     var stored = evidenceStorage.store(proof, "luong");
     try {
       TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -601,18 +611,25 @@ public class PayrollService {
           if (status != STATUS_COMMITTED) evidenceStorage.deleteQuietly(stored.objectKey());
         }
       });
-      payrollRepository.insertPaymentEvidence(paymentId, stored.objectKey(), stored.originalName(), stored.mimeType(),
-          stored.byteSize(), stored.sha256());
     } catch (RuntimeException failure) {
       evidenceStorage.deleteQuietly(stored.objectKey());
       throw failure;
     }
+    return stored;
   }
 
   // Xem chứng từ trả lương theo khoản thanh toán đã ghi nhận.
   public Map<String, Object> paymentEvidence(Identity actor, UUID paymentId) {
     financeAccess.accountant(actor);
-    var rows = payrollRepository.findPaymentEvidence(paymentId);
+    return readEvidence(payrollRepository.findPaymentEvidence(paymentId));
+  }
+
+  public Map<String, Object> batchEvidence(Identity actor, UUID batchId) {
+    financeAccess.accountant(actor);
+    return readEvidence(payrollRepository.findBatchEvidence(batchId));
+  }
+
+  private Map<String, Object> readEvidence(List<Map<String, Object>> rows) {
     if (rows.isEmpty()) throw new AuthFailure(404, "form", "Không tìm thấy bằng chứng trả lương.");
     var file = rows.get(0);
     try { file.put("bytes", evidenceStorage.read((String) file.get("object_key"))); }
@@ -730,13 +747,25 @@ public class PayrollService {
   // Thanh toán lương theo lô ghi nhận lô chuyển khoản đã thực hiện và tạo bút toán chi cho từng nhân viên.
   public Map<String, Object> payBatch(Identity actor, String value, PaymentBatch command) {
     financeAccess.accountant(actor);
+    return recordBatch(actor, value, command, null);
+  }
+
+  public Map<String, Object> payBatchWithEvidence(Identity actor, String value, PaymentBatch command, MultipartFile proof) {
+    financeAccess.accountant(actor);
+    if (proof == null || proof.isEmpty() || proof.getSize() > 20_000_000L) {
+      throw bad("Vui lòng tải chứng từ lô có dung lượng lớn hơn 0 và tối đa 20 MB.");
+    }
+    return recordBatch(actor, value, command, proof);
+  }
+
+  private Map<String, Object> recordBatch(Identity actor, String value, PaymentBatch command, MultipartFile proof) {
     if (command == null || command.requestId() == null || command.paymentDate() == null
         || command.paymentDate().isBefore(LocalDate.of(2000, 1, 1))
         || command.paymentDate().isAfter(LocalDate.now(ZONE))) {
       throw bad("Vui lòng nhập ngày chuyển khoản hợp lệ, không sau ngày hôm nay.");
     }
-    String bankName = batchText(command.bankName(), "Ngân hàng chuyển");
-    String reference = batchText(command.reference(), "Mã giao dịch lô");
+    String bankName = proof == null ? batchText(command.bankName(), "Ngân hàng chuyển") : null;
+    String reference = proof == null ? batchText(command.reference(), "Mã giao dịch lô") : null;
     BatchSelection selection = command.selection();
     Set<UUID> employeeIds = batchEmployeeIds(selection);
 
@@ -750,9 +779,10 @@ public class PayrollService {
       var existing = recorded.get(0);
       if (!periodId.equals(existing.get("payroll_period_id")) || !selection.branchId().equals(existing.get("branch_id"))
           || !command.paymentDate().toString().equals(existing.get("payment_date").toString())
-          || !bankName.equals(existing.get("bank_name")) || !reference.equals(existing.get("external_reference"))
+          || !Objects.equals(bankName, existing.get("bank_name")) || !Objects.equals(reference, existing.get("external_reference"))
           || !actor.id().equals(existing.get("created_by"))
-          || !employeeIds.equals(new HashSet<>(payrollRepository.findBatchEmployees(batchId)))) {
+          || !employeeIds.equals(new HashSet<>(payrollRepository.findBatchEmployees(batchId)))
+          || (proof != null && !sameBatchEvidence(batchId, proof))) {
         throw conflict("Mã yêu cầu đã được dùng cho lô khác. Vui lòng kiểm tra lịch sử thanh toán.");
       }
       return Map.of("batchId", batchId, "count", employeeIds.size());
@@ -765,6 +795,17 @@ public class PayrollService {
     LocalDate paymentDate = command.paymentDate();
     var outflow = prepareOutflow(null, total, paymentDate);
     payrollRepository.insertPaymentBatch(batchId, periodId, selection.branchId(), paymentDate, bankName, reference, actor.id());
+    var audit = new LinkedHashMap<String, Object>(Map.of("payrollMonth", value, "paymentDate", paymentDate,
+      "employeeIds", selection.employeeIds(), "total", total));
+    if (proof != null) {
+      var stored = storePaymentEvidence(proof);
+      payrollRepository.insertBatchEvidence(batchId, stored.objectKey(), stored.originalName(), stored.mimeType(),
+        stored.byteSize(), stored.sha256());
+      audit.put("evidenceName", stored.originalName());
+    } else {
+      audit.put("bankName", bankName);
+      audit.put("reference", reference);
+    }
     Timestamp paidAt = Timestamp.from(paymentDate.atStartOfDay(ZONE).toInstant());
     for (var entry : entries) {
       UUID paymentId = UUID.randomUUID();
@@ -774,11 +815,22 @@ public class PayrollService {
       payrollRepository.insertPayrollOutflow(UUID.randomUUID(), outflow.periodId(), paymentDate,
         false, paymentId, actor.id(), outflow.accountId(), selection.branchId(), amount);
     }
-    financeAccess.audit(actor, selection.branchId(), batchId, "RECORD_SALARY_PAYMENT_BATCH", null,
-      Map.of("payrollMonth", value, "paymentDate", paymentDate, "bankName", bankName, "reference", reference,
-        "employeeIds", selection.employeeIds(), "total", total));
+    financeAccess.audit(actor, selection.branchId(), batchId, "RECORD_SALARY_PAYMENT_BATCH", null, audit);
     increment(payrollPeriod);
     return Map.of("batchId", batchId, "count", entries.size());
+  }
+
+  private boolean sameBatchEvidence(UUID batchId, MultipartFile proof) {
+    var evidence = payrollRepository.findBatchEvidence(batchId);
+    if (evidence.isEmpty() || ((Number) evidence.get(0).get("byte_size")).longValue() != proof.getSize()) return false;
+    try {
+      var digest = MessageDigest.getInstance("SHA-256").digest(proof.getBytes());
+      return HexFormat.of().formatHex(digest).equals(evidence.get(0).get("sha256"));
+    } catch (IOException failure) {
+      throw bad("Không đọc được chứng từ lô. Vui lòng chọn lại tệp.");
+    } catch (NoSuchAlgorithmException failure) {
+      throw new IllegalStateException("SHA-256 unavailable", failure);
+    }
   }
 
   private static String batchText(String value, String label) {

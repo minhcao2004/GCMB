@@ -1,3 +1,4 @@
+import { normalizeSearch } from '../../../shared/utils/searchText';
 import { PaginatedList } from '../../../shared/components/Pagination';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ToastStack } from '../../../shared/components/Feedback';
@@ -18,11 +19,6 @@ import '../styles/rooms.css';
 function errorText(error) {
   const errors = apiErrors(error);
   return errors.form || Object.values(errors)[0] || 'Không tải được dữ liệu phòng.';
-}
-
-function normalizeOrderSearch(value) {
-  return String(value || '').trim().toLocaleLowerCase('vi-VN')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 }
 
 function clockTime(date) {
@@ -307,11 +303,11 @@ export default function RoomOverviewPage() {
 
   const floors = [...new Set(rooms.map((room) => floorOf(room.code)).filter(Boolean))].sort();
   const visible = useMemo(() => rooms.filter((room) => {
-    const keyword = search.trim().toLocaleLowerCase('vi-VN');
+    const keyword = normalizeSearch(search);
     return (floor === 'all' || floorOf(room.code) === floor)
       && (status === 'all' || room.status === status)
       && (tier === 'all' || room.roomTypeName === tier)
-      && (!keyword || [room.code, room.name, room.booking?.contactName, room.booking?.code].some((part) => String(part || '').toLocaleLowerCase('vi-VN').includes(keyword)));
+      && (!keyword || [room.code, room.name, room.booking?.contactName, room.booking?.code].some((part) => normalizeSearch(part).includes(keyword)));
   }), [rooms, floor, status, tier, search]);
   const counts = Object.fromEntries(['vacant', 'reserved', 'occupied', 'maintenance', 'inactive'].map((key) => [key, rooms.filter((room) => room.status === key).length]));
   const timezone = options?.timezone || 'Asia/Ho_Chi_Minh';
@@ -368,10 +364,10 @@ export default function RoomOverviewPage() {
   const elapsedSeconds = Number.isFinite(checkinMs) ? Math.max(0, Math.floor((clockEndMs - checkinMs) / 1000)) : null;
   const elapsedText = elapsedSeconds == null ? '—' : [Math.floor(elapsedSeconds / 3600), Math.floor(elapsedSeconds % 3600 / 60), elapsedSeconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
   const visibleOrderMenu = useMemo(() => {
-    const keyword = normalizeOrderSearch(orderSearch);
+    const keyword = normalizeSearch(orderSearch);
     return orderMenu.filter((item) => (
-      (orderCategory === 'all' || normalizeOrderSearch(item.category) === normalizeOrderSearch(orderCategory))
-      && (!keyword || normalizeOrderSearch(item.name).includes(keyword))
+      (orderCategory === 'all' || normalizeSearch(item.category) === normalizeSearch(orderCategory))
+      && (!keyword || normalizeSearch(item.name).includes(keyword))
     ));
   }, [orderMenu, orderSearch, orderCategory]);
   // BR-117: chỉ gửi món có số lượng dương; tìm kiếm/lọc không loại bỏ món đã chọn.

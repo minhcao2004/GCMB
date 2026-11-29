@@ -1,3 +1,4 @@
+import { normalizeSearch } from '../../../shared/utils/searchText';
 import { PaginatedTable } from '../../../shared/components/Pagination';
 /**
  * Copyright (c) 2026 SEP490-G12.
@@ -20,7 +21,6 @@ const err = (error) => error.response?.data?.detail || error.response?.data?.mes
 const filterLabels = { ALL: 'Tất cả ngày', DAY: 'Theo ngày', MONTH: 'Theo tháng', YEAR: 'Theo năm' };
 const dayLabel = (item) => formatDateLabel(item.transferDate || item.createdAt);
 const transferCode = (item) => `DC-${item.id.slice(0, 8).toUpperCase()}`;
-const normalizeSearch = (value) => value.toLocaleLowerCase('vi-VN').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 
 function datePrefix(period, value) {
   if (period === 'DAY') return incidentDateIso(value);

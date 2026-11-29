@@ -62,7 +62,9 @@ public class MenuItemService {
     // Thêm món vào thực đơn kiểm tra thông tin, liên kết kho và ảnh trước khi lưu.
     public MenuItemView create(Identity actor, MenuItemCommand input, MultipartFile image) {
         UUID branchId = writableBranch(actor, "tạo món");
+        menuItemRepository.lockCatalog(branchId);
         MenuItemCommand command = validate(branchId, input, null);
+        requireDistinctItem(branchId, command, null);
         StoredImage stored = store(image);
         try {
             MenuItemView created = menuItemRepository.create(branchId, command, stored);
@@ -81,9 +83,11 @@ public class MenuItemService {
     // Sửa món trong thực đơn lưu thông tin và xử lý việc thay hoặc gỡ ảnh.
     public MenuItemView update(Identity actor, UUID id, MenuItemCommand input, MultipartFile image) {
         UUID branchId = writableBranch(actor, "cập nhật món");
+        menuItemRepository.lockCatalog(branchId);
         MenuItemView existing = menuItemRepository.get(branchId, id);
         if (existing == null) throw notFound();
         MenuItemCommand command = validate(branchId, input, existing.inventoryItemId());
+        requireDistinctItem(branchId, command, existing);
         StoredImage stored = store(image);
         boolean removeImage = stored == null && Boolean.TRUE.equals(command.removeImage());
         ImageAsset oldImage = menuItemRepository.image(branchId, id, false);
@@ -178,6 +182,23 @@ public class MenuItemService {
         }
         return new MenuItemCommand(name, category, kind, inventoryId, input.salePrice(), input.active(),
             description, input.removeImage());
+    }
+
+    private void requireDistinctItem(UUID branchId, MenuItemCommand command, MenuItemView existing) {
+        UUID newInventory = command.inventoryItemId();
+        boolean packaged = "PACKAGED".equals(command.kind());
+        if (existing != null && Objects.equals(existing.inventoryItemId(), newInventory)) newInventory = null;
+        if (menuItemRepository.hasDuplicate(branchId, existing == null ? null : existing.id(), command.name(),
+                existing == null ? null : existing.name(), newInventory)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Tên món hoặc mặt hàng kho đã có trong thực đơn. Vui lòng cập nhật món hiện có.");
+        }
+        boolean unchangedUnlinkedName = existing != null && !"PACKAGED".equals(existing.kind())
+            && menuItemRepository.sameName(existing.name(), command.name());
+        if (!packaged && !unchangedUnlinkedName && menuItemRepository.matchesInventory(branchId, command.name())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Mặt hàng này đã có trong kho. Vui lòng chọn loại Hàng hóa đóng gói và liên kết mặt hàng kho.");
+        }
     }
 
     private String required(String value, String field, int maxLength) {

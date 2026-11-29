@@ -208,7 +208,12 @@ public class CheckoutRepository {
     }
 
     public void releaseRoomAfterCheckout(UUID roomId, UUID branchId, String previousStatus, UUID actorId) {
-        jdbcTemplate.update("UPDATE gcmb.room SET operating_status='AVAILABLE',status_reason='Khách đã checkout',expected_ready_at=NULL WHERE id=?", roomId);
+        int changed = jdbcTemplate.update("""
+            UPDATE gcmb.room SET status_reason='Khách đã checkout',expected_ready_at=NULL
+            WHERE id=? AND branch_id=? AND operating_status='AVAILABLE'
+              AND NOT gcmb.room_has_blocking_incident(id,branch_id)
+            """, roomId, branchId);
+        if (changed == 0) return;
         jdbcTemplate.update("""
             INSERT INTO gcmb.room_operating_status_history(room_id,branch_id,previous_status,new_status,reason,changed_by)
             VALUES (?, ?, ?, 'AVAILABLE','Khách đã checkout',?)

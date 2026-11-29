@@ -116,6 +116,11 @@ public class TaxInvoiceService {
     public Map<String, Object> create(Identity actor, UUID bookingId, Request input) {
         authorize(actor, true); // Lễ tân tiếp nhận yêu cầu của khách và gửi kế toán.
         var bookingRow = booking(actor, bookingId, true);
+        if (!taxInvoiceRepository.hasSettledBill(bookingId)) throw new AuthFailure(
+            409,
+            "form",
+            "Chỉ gửi được yêu cầu hóa đơn thuế sau khi thanh toán hoàn tất."
+        );
         if (input == null) throw new AuthFailure(
             400,
             "form",

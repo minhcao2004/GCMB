@@ -15,7 +15,7 @@ import DirectExpenseDialog from '../components/DirectExpenseDialog';
 import RecurringExpensesTab from '../components/RecurringExpensesTab';
 import { calculateExpenseAllocation } from '../utils/expenseAllocation';
 
-const statusName = { WAITING_CONFIRMATION:'Chờ kế toán xác nhận', RECEIVED:'Đã nhận', WAITING_ACCOUNTANT:'Chờ kế toán duyệt', WAITING_HEAD_OFFICE:'Chờ quản lý cấp cao duyệt', APPROVED_TO_PAY:'Đã duyệt · chờ thanh toán', REJECTED:'Từ chối', PAID:'Đã thanh toán' };
+const statusName = { WAITING_CONFIRMATION:'Chờ kế toán xác nhận', RECEIVED:'Đã nhận', WAITING_ACCOUNTANT:'Chờ kế toán duyệt', WAITING_HEAD_OFFICE:'Chờ quản lý cấp cao duyệt', APPROVED_TO_PAY:'Đã duyệt · chờ thanh toán', REJECTED:'Từ chối', PAID:'Đã thanh toán', RECIPIENT_UPDATED:'Đã bổ sung thông tin nhận tiền' };
 const requestStatusOptions = ['WAITING_ACCOUNTANT','WAITING_HEAD_OFFICE','APPROVED_TO_PAY'];
 const headOfficeRequestStatusOptions = ['WAITING_HEAD_OFFICE','WAITING_ACCOUNTANT','APPROVED_TO_PAY','REJECTED','PAID'];
 const reimbursementApprovalLimit = 3_000_000;
@@ -96,13 +96,18 @@ const kindLabel=(item)=>item.kind==='INVOICE'?'Hóa đơn':item.kind==='PAYMENT_
   </>;
 }
 
-function RequestTable({ rows, role, busy, onReview, onPay, paymentForms, setPaymentForms, requestFiles, setRequestFiles, onUploadRequestFile, historyLabel, compact=false, pageSize=5, resetKey }) {
+const hasRecipient = (row) => [row.beneficiary_name, row.bank_name, row.bank_account]
+  .every((value) => Boolean(value?.trim()));
+
+function RequestTable({ rows, role, busy, onReview, onPay, paymentForms, setPaymentForms, requestFiles, setRequestFiles,
+    onUploadRequestFile, onFillRecipient, actorId, historyLabel, compact=false, pageSize=5, resetKey }) {
   const [expandedAllocation, setExpandedAllocation] = useState(null);
   const tableLabel = historyLabel || (compact ? 'Đề nghị chờ xử lý của kế toán' : 'Đề nghị thanh toán và hoàn ứng');
   return <div className={`finance-table-wrap${historyLabel || compact ? ' finance-history-table' : ''}${compact ? ' finance-accountant-request-table' : ''}`} role="region" aria-label={tableLabel} tabIndex={0}><PaginatedTable pageSize={pageSize} resetKey={resetKey} paginationLabel={`Phân trang ${tableLabel.toLocaleLowerCase('vi')}`}><thead><tr><th scope="col">{compact?'Cơ sở':'Mã · Cơ sở'}</th><th scope="col">Ngày · Hạng mục</th><th scope="col">{compact?'Nội dung':'Nội dung · Lịch sử'}</th><th scope="col">Số tiền</th><th scope="col">Người nhận · Cách chi</th><th scope="col">Trạng thái</th><th scope="col">Chứng từ / thao tác</th></tr></thead><tbody>
     {rows.map((row)=>{
       const form = paymentForms[row.id] || {};
       const proofRequired = row.origin !== 'BRANCH_MANAGER';
+      const recipientMissing = !proofRequired && !hasRecipient(row);
       const months = form.allocationMonths ?? row.allocation_months ?? '';
       const startMonth = form.allocationStart ?? monthValue(row.expense_on);
       const allocated = row.recognition_mode === 'ALLOCATED';
@@ -117,16 +122,29 @@ function RequestTable({ rows, role, busy, onReview, onPay, paymentForms, setPaym
       <td data-label="Ngày · Hạng mục">{localDate(row.expense_on)}<small>{row.category_name}</small>{allocated&&<small><button type="button" className="finance-allocation-toggle" aria-expanded={expandedAllocation===row.id} onClick={()=>setExpandedAllocation(expandedAllocation===row.id?null:row.id)}>Phân bổ {row.allocation_months} tháng</button></small>}
         {allocated&&expandedAllocation===row.id&&<div className="finance-allocation-detail"><PaginatedTable pageSize={10}><thead><tr><th>Tháng</th><th>Số tiền</th></tr></thead><tbody>{(row.allocations||[]).map((line)=><tr key={line.id}><td>{monthLabel(line.period_month)}</td><td>{money(line.amount)}</td></tr>)}</tbody></PaginatedTable></div>}
       </td>
-      <td data-label={compact?'Nội dung':'Nội dung · Lịch sử'}>{row.description}{!compact&&<><small>Gửi bởi {row.requested_by_name}</small>{row.stockReceipts?.map((receipt)=><small key={receipt.code}>{receipt.receipt_name ? `${receipt.receipt_name} · ${receipt.code}` : `Phiếu nhập ${receipt.code}`} · {receipt.supplier_name} · {money(receipt.amount)}</small>)}{historyLabel && historyEvents.length ? <details className="finance-history-details"><summary>Lịch sử xử lý ({historyEvents.length} bước)</summary>{historyEvents}</details> : historyEvents}</>}</td>
+      <td data-label={compact?'Nội dung':'Nội dung · Lịch sử'}>{row.description || (row.kind === 'REIMBURSEMENT' ? 'Hoàn ứng tiền đã chi' : '—')}{!compact&&<><small>Gửi bởi {row.requested_by_name}</small>{row.stockReceipts?.map((receipt)=><small key={receipt.code}>{receipt.receipt_name ? `${receipt.receipt_name} · ${receipt.code}` : `Phiếu nhập ${receipt.code}`} · {receipt.supplier_name} · {money(receipt.amount)}</small>)}{historyLabel && historyEvents.length ? <details className="finance-history-details"><summary>Lịch sử xử lý ({historyEvents.length} bước)</summary>{historyEvents}</details> : historyEvents}</>}</td>
       <td data-label="Số tiền"><strong>{money(row.amount)}</strong></td>
       <td data-label="Người nhận · Cách chi">
         {row.beneficiary_name}
         <small>{row.status === 'PAID' ? `Đã chi: ${paymentMethodName[row.paid_payment_method] || 'Chưa khai báo'}` : 'Chưa thanh toán'}</small>
         {row.status === 'PAID' && row.paid_payment_method === 'BANK' && <small>{row.bank_name} · {row.bank_account}</small>}
-        {row.status !== 'PAID' && row.bank_name && <small>Ngân hàng nhận: {row.bank_name}</small>}
+        {row.status !== 'PAID' && (row.bank_name || row.bank_account) &&
+          <small>{[row.bank_name, row.bank_account].filter(Boolean).join(' · ')}</small>}
       </td>
       <td data-label="Trạng thái"><span className={`finance-status ${row.status.toLowerCase()}`}>{statusName[row.status]}</span>{row.paid_at&&<small>{localDateTime(row.paid_at)}</small>}</td>
       <td data-label="Chứng từ / thao tác">{historyLabel && row.attachments?.length ? <details className="finance-history-details"><summary>Chứng từ ({row.attachments.length})</summary><Attachments rows={row.attachments}/></details> : <Attachments rows={row.attachments}/>}
+        {role === 'BRANCH_MANAGER' && row.requested_by === actorId && recipientMissing
+          && !['PAID','REJECTED'].includes(row.status) && <details className="finance-history-details">
+            <summary>Bổ sung thông tin nhận tiền</summary>
+            <form className="finance-pay-form" onSubmit={(event) => onFillRecipient(event,row.id)}>
+              {row.kind === 'REIMBURSEMENT' ? <small>Dùng thông tin ngân hàng trong hồ sơ của bạn.</small> : <>
+                <small>Người nhận tiền · {row.beneficiary_name}</small>
+                {!row.bank_name?.trim() && <label>Ngân hàng người nhận<input name="bankName" required maxLength="120"/></label>}
+                {!row.bank_account?.trim() && <label>Số tài khoản người nhận<input name="bankAccount" required maxLength="80"/></label>}
+              </>}
+              <button disabled={busy}>Lưu thông tin nhận tiền</button>
+            </form>
+          </details>}
         {missingDocumentKinds.length > 0 && <details className="finance-history-details finance-missing-docs">
           <summary>Bổ sung chứng từ</summary>
           {missingDocumentKinds.map((kind)=><form key={kind} className="finance-pay-form" onSubmit={(event)=>onUploadRequestFile(event,row.id,kind)}>
@@ -139,13 +157,15 @@ function RequestTable({ rows, role, busy, onReview, onPay, paymentForms, setPaym
         {role==='ACCOUNTANT'&&row.status==='WAITING_ACCOUNTANT'&&<div className="finance-actions"><button disabled={busy} onClick={()=>onReview(row,true)}>Duyệt</button><button disabled={busy} onClick={()=>onReview(row,false)}>Từ chối</button></div>}
         {role==='ACCOUNTANT'&&row.status==='APPROVED_TO_PAY'&&<form className="finance-pay-form" onSubmit={(event)=>onPay(event,row.id)}>
           <label>Trả bằng phương thức *<select required value={selectedPaymentMethod} onChange={(event)=>setPaymentForms({...paymentForms,[row.id]:{...form,paymentMethod:event.target.value}})}><option value="">Chọn cách trả</option><option value="CASH">Tiền mặt</option><option value="BANK">Tiền tài khoản</option></select></label>
-          {selectedPaymentMethod === 'BANK' && <><input required aria-label="Số tài khoản người nhận" placeholder="Số tài khoản người nhận" maxLength="80" value={form.bankAccount ?? row.bank_account ?? ''} onChange={(event)=>setPaymentForms({...paymentForms,[row.id]:{...form,bankAccount:event.target.value}})}/><input required aria-label="Ngân hàng người nhận" placeholder="Ngân hàng người nhận" maxLength="120" value={form.bankName ?? row.bank_name ?? ''} onChange={(event)=>setPaymentForms({...paymentForms,[row.id]:{...form,bankName:event.target.value}})}/></>}
+          {selectedPaymentMethod === 'BANK' && <><input required aria-label="Số tài khoản người nhận" placeholder="Số tài khoản người nhận" maxLength="80" readOnly={!proofRequired || Boolean(row.bank_account?.trim())} value={form.bankAccount ?? row.bank_account ?? ''} onChange={(event)=>setPaymentForms({...paymentForms,[row.id]:{...form,bankAccount:event.target.value}})}/><input required aria-label="Ngân hàng người nhận" placeholder="Ngân hàng người nhận" maxLength="120" readOnly={!proofRequired || Boolean(row.bank_name?.trim())} value={form.bankName ?? row.bank_name ?? ''} onChange={(event)=>setPaymentForms({...paymentForms,[row.id]:{...form,bankName:event.target.value}})}/></>}
+          {selectedPaymentMethod === 'BANK' && recipientMissing &&
+            <small role="status">Quản lý đã gửi cần bổ sung thông tin nhận tiền.</small>}
           <input placeholder={selectedPaymentMethod === 'CASH' ? 'Mã phiếu chi (nếu có)' : 'Mã giao dịch (nếu có)'} value={paymentForms[row.id]?.reference||''} onChange={(event)=>setPaymentForms({...paymentForms,[row.id]:{...paymentForms[row.id],reference:event.target.value}})}/>
           {allocated&&<ExpenseAllocationFields amount={row.amount} months={months} startMonth={startMonth}
             onMonthsChange={(value)=>setPaymentForms({...paymentForms,[row.id]:{...paymentForms[row.id],allocationMonths:value}})}
             onStartMonthChange={(value)=>setPaymentForms({...paymentForms,[row.id]:{...paymentForms[row.id],allocationStart:value}})} disabled={busy}/>}
           <input aria-label={`${selectedPaymentMethod === 'CASH' ? 'Chứng từ chi tiền mặt' : 'Chứng từ chuyển khoản đã thanh toán'}${proofRequired ? '' : ' (không bắt buộc)'}`} required={proofRequired} type="file" accept={fileAccept} onChange={(event)=>setPaymentForms({...paymentForms,[row.id]:{...paymentForms[row.id],proof:event.target.files?.[0]||null}})}/>
-          <small>{proofRequired ? 'Chứng từ thanh toán thực tế' : 'Chứng từ thanh toán (không bắt buộc)'}, tối đa 20 MB.</small><button disabled={busy||!allocationValid}>Ghi nhận đã thanh toán</button>
+          <small>{proofRequired ? 'Chứng từ thanh toán thực tế' : 'Chứng từ thanh toán (không bắt buộc)'}, tối đa 20 MB.</small><button disabled={busy||!allocationValid||(selectedPaymentMethod === 'BANK' && recipientMissing)}>Ghi nhận đã thanh toán</button>
         </form>}
       </td>
     </tr>})}
@@ -210,7 +230,7 @@ function FinanceWorkspace({ user, onPolicies }) {
   const [reviewDialog,setReviewDialog]=useState(null);
   const busyRef=useRef(false); busyRef.current=busy;
   const [requestKind,setRequestKind]=useState('PAYMENT');
-  const [request,setRequest]=useState({categoryId:'',amount:'',expenseOn:today(),description:'',beneficiaryName:'',bankName:'',invoice:null,transferProof:null});
+  const [request,setRequest]=useState({categoryId:'',amount:'',description:'',beneficiaryName:'',bankAccount:'',bankName:'',invoice:null,transferProof:null});
   const [selectedReceiptIds,setSelectedReceiptIds]=useState([]);
   const [requestFiles,setRequestFiles]=useState({}); const [fund,setFund]=useState({amount:'50000000',sentOn:today(),reference:'',proof:null});
   const [fundFiles,setFundFiles]=useState({}); const [paymentForms,setPaymentForms]=useState({});
@@ -285,8 +305,11 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
       categoryId: request.categoryId,
       amount: requestAmount,
       description: request.description,
-      beneficiaryName: request.beneficiaryName,
-      ...(isReimbursement ? { expenseOn: request.expenseOn, receiptIds: selectedReceiptIds } : { bankName: request.bankName.trim() }),
+      ...(isReimbursement ? { receiptIds: selectedReceiptIds } : {
+        beneficiaryName: request.beneficiaryName.trim(),
+        bankAccount: request.bankAccount.trim(),
+        bankName: request.bankName.trim(),
+      }),
     };
     setBusy(true);
     setError('');
@@ -308,7 +331,8 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
           uploadErrors.push(`Chứng từ: ${message(e)}`);
         }
       }
-      setRequest({ ...request, amount: '', description: '', bankName: '', invoice: null, transferProof: null });
+      setRequest({ ...request, amount: '', description: '', beneficiaryName: '', bankAccount: '',
+        bankName: '', invoice: null, transferProof: null });
       setSelectedReceiptIds([]);
       formElement.reset();
       await reload();
@@ -323,6 +347,15 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
     }
   }
   async function uploadRequestDoc(event,id,kind){event.preventDefault();const key=`${id}:${kind}`;const file=requestFiles[key];if(!file){setError('Chọn tệp chứng từ trước khi tải lên.');return;}await act(()=>financeApi.uploadRequestAttachment(id,kind,file),'Đã lưu chứng từ trên hệ thống.');setRequestFiles({...requestFiles,[key]:null});}
+  async function fillRequestRecipient(event, id) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    await act(() => financeApi.fillRequestRecipient(id, {
+      bankAccount: values.get('bankAccount'),
+      bankName: values.get('bankName'),
+    }), 'Đã bổ sung thông tin nhận tiền.');
+  }
+
   function chooseRequestKind(kind) {
     setRequestKind(kind);
     if (kind === 'PAYMENT') {
@@ -377,6 +410,7 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
   const isReimbursement = requestKind === 'REIMBURSEMENT';
   const usingStockReceipts = isReimbursement && selectedReceiptIds.length > 0;
   const requestAmount = usingStockReceipts ? selectedReceiptTotal : request.amount;
+  const recipient = data?.reimbursementRecipient;
   const reimbursementNeedsApproval = isReimbursement && Number(requestAmount) > reimbursementApprovalLimit;
   const accountantExpenseTabs=[['requests','Đề nghị thanh toán và hoàn ứng'],['recurring','Chi định kỳ'],['drawer','Cấp tiền két'],['history','Lịch sử thanh toán và hoàn ứng'],['categories','Hạng mục chi phí']];
   const headOfficeTabs=[['fund','Cấp quỹ'],['expense_requests','Đề nghị thanh toán và hoàn ứng']];
@@ -482,16 +516,23 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
               <MoneyInput required min="1" readOnly={usingStockReceipts} value={requestAmount} onValueChange={(amount)=>setRequest({...request,amount})}/>
             </label>
             {selectedRequestCategory?.recognition_mode==='ALLOCATED'&&<p className="finance-category-hint wide">Dự kiến phân bổ {selectedRequestCategory.default_allocation_months} tháng. Kế toán xác nhận khi thanh toán.</p>}
-            <label>Người nhận tiền *
-              <input required maxLength="160" value={request.beneficiaryName} onChange={(event)=>setRequest({...request,beneficiaryName:event.target.value})}/>
-            </label>
-            {isReimbursement ? <label>Ngày đã chi *
-              <input required type="date" value={request.expenseOn} onChange={(event)=>setRequest({...request,expenseOn:event.target.value})}/>
-            </label> : <label>Ngân hàng người nhận
-              <input maxLength="120" value={request.bankName} onChange={(event)=>setRequest({...request,bankName:event.target.value})}/>
-            </label>}
-            <label className="wide">Nội dung/hạng mục mua *
-              <textarea required maxLength="1000" rows="2" value={request.description} onChange={(event)=>setRequest({...request,description:event.target.value})}/>
+            {isReimbursement ? <p className="finance-category-hint wide">
+              {recipient?.beneficiaryName && recipient.bankName && recipient.bankAccount
+                ? <>Tài khoản nhận hoàn ứng từ hồ sơ của bạn · <strong>{recipient.beneficiaryName}</strong> · {recipient.bankName} · {recipient.bankAccount}</>
+                : 'Cập nhật tên chủ tài khoản, ngân hàng và số tài khoản trong Thông tin tài khoản để gửi hoàn ứng.'}
+            </p> : <>
+              <label>Người nhận tiền *
+                <input required maxLength="160" value={request.beneficiaryName} onChange={(event)=>setRequest({...request,beneficiaryName:event.target.value})}/>
+              </label>
+              <label>Ngân hàng người nhận *
+                <input required maxLength="120" value={request.bankName} onChange={(event)=>setRequest({...request,bankName:event.target.value})}/>
+              </label>
+              <label>Số tài khoản người nhận *
+                <input required maxLength="80" value={request.bankAccount} onChange={(event)=>setRequest({...request,bankAccount:event.target.value})}/>
+              </label>
+            </>}
+            <label className="wide">Nội dung/hạng mục mua{isReimbursement ? ' (không bắt buộc)' : ' *'}
+              <textarea required={!isReimbursement} maxLength="1000" rows="2" value={request.description} onChange={(event)=>setRequest({...request,description:event.target.value})}/>
             </label>
           </div>
           <div className="finance-branch-request-documents" role="group" aria-labelledby="finance-branch-documents-title">
@@ -522,7 +563,7 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
             <span><strong>{closedRequests.length}</strong> đã đóng</span>
           </div>
         </div>
-        <RequestTable rows={requests} role={role} busy={busy} onReview={review} onPay={pay} paymentForms={paymentForms} setPaymentForms={setPaymentForms} requestFiles={requestFiles} setRequestFiles={setRequestFiles} onUploadRequestFile={uploadRequestDoc} historyLabel="Lịch sử đề nghị và khoản chi"/>
+        <RequestTable rows={requests} role={role} busy={busy} onReview={review} onPay={pay} paymentForms={paymentForms} setPaymentForms={setPaymentForms} requestFiles={requestFiles} setRequestFiles={setRequestFiles} onUploadRequestFile={uploadRequestDoc} onFillRecipient={fillRequestRecipient} actorId={user.id} historyLabel="Lịch sử đề nghị và khoản chi"/>
       </section>
     </>}
     {reviewDialog&&<div className="finance-confirm-backdrop" role="presentation" onMouseDown={(event)=>{if(event.target===event.currentTarget&&!busy)setReviewDialog(null);}}>
@@ -532,12 +573,13 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
         <p>{!reviewDialog.approve ? 'Đề nghị sẽ bị từ chối và lưu vào lịch sử xử lý.' : role==='ACCOUNTANT' ? 'Duyệt và ghi nhận chi trả trong cùng một lần xác nhận.' : 'Sau khi duyệt, đề nghị sẽ chuyển sang kế toán để thanh toán.'}</p>
         <form className={reviewDialog.approve&&role==='ACCOUNTANT'?'finance-review-payment-form':''} onSubmit={confirmReview}>
           <label>{reviewDialog.approve?'Ghi chú duyệt (không bắt buộc)':'Lý do từ chối *'}<textarea rows={reviewDialog.approve&&role==='ACCOUNTANT'?2:3} required={!reviewDialog.approve} maxLength="1000" value={reviewDialog.note} onChange={(event)=>setReviewDialog({...reviewDialog,note:event.target.value})}/></label>
-          {reviewDialog.approve&&role==='ACCOUNTANT'&&<fieldset className="finance-review-payment-fields"><legend>Thông tin chi trả</legend><label className="finance-review-payment-method">Trả bằng phương thức *<select required name="paymentMethod" value={reviewDialog.payment.paymentMethod} onChange={(event)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,paymentMethod:event.target.value}})}><option value="">Chọn cách trả</option><option value="CASH">Tiền mặt</option><option value="BANK">Tiền tài khoản</option></select></label>{reviewDialog.payment.paymentMethod==='BANK'&&<><label>Số tài khoản người nhận *<input required name="bankAccount" maxLength="80" value={reviewDialog.payment.bankAccount} onChange={(event)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,bankAccount:event.target.value}})}/></label><label>Ngân hàng người nhận *<input required name="bankName" maxLength="120" value={reviewDialog.payment.bankName} onChange={(event)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,bankName:event.target.value}})}/></label></>}<label className="finance-review-payment-reference">{reviewDialog.payment.paymentMethod==='CASH'?'Mã phiếu chi (nếu có)':'Mã giao dịch (nếu có)'}<input name="reference" maxLength="200" value={reviewDialog.payment.reference} onChange={(event)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,reference:event.target.value}})}/></label>{reviewDialog.row.recognition_mode==='ALLOCATED'&&<ExpenseAllocationFields amount={reviewDialog.row.amount} months={reviewDialog.payment.allocationMonths} startMonth={reviewDialog.payment.allocationStart} onMonthsChange={(value)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,allocationMonths:value}})} onStartMonthChange={(value)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,allocationStart:value}})} disabled={busy}/>}<label className="finance-review-payment-proof">
+          {reviewDialog.approve&&role==='ACCOUNTANT'&&<fieldset className="finance-review-payment-fields"><legend>Thông tin chi trả</legend><label>Người nhận tiền<input readOnly value={reviewDialog.row.beneficiary_name || ''}/></label><label className="finance-review-payment-method">Trả bằng phương thức *<select required name="paymentMethod" value={reviewDialog.payment.paymentMethod} onChange={(event)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,paymentMethod:event.target.value}})}><option value="">Chọn cách trả</option><option value="CASH">Tiền mặt</option><option value="BANK">Tiền tài khoản</option></select></label>{reviewDialog.payment.paymentMethod==='BANK'&&<><label>Số tài khoản người nhận *<input required name="bankAccount" maxLength="80" readOnly={reviewDialog.row.origin === 'BRANCH_MANAGER' || Boolean(reviewDialog.row.bank_account?.trim())} value={reviewDialog.payment.bankAccount} onChange={(event)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,bankAccount:event.target.value}})}/></label><label>Ngân hàng người nhận *<input required name="bankName" maxLength="120" readOnly={reviewDialog.row.origin === 'BRANCH_MANAGER' || Boolean(reviewDialog.row.bank_name?.trim())} value={reviewDialog.payment.bankName} onChange={(event)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,bankName:event.target.value}})}/></label></>}{reviewDialog.payment.paymentMethod === 'BANK' && reviewDialog.row.origin === 'BRANCH_MANAGER' && !hasRecipient(reviewDialog.row) && <p className="finance-error" role="status">Quản lý đã gửi cần bổ sung thông tin nhận tiền.</p>}<label className="finance-review-payment-reference">{reviewDialog.payment.paymentMethod==='CASH'?'Mã phiếu chi (nếu có)':'Mã giao dịch (nếu có)'}<input name="reference" maxLength="200" value={reviewDialog.payment.reference} onChange={(event)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,reference:event.target.value}})}/></label>{reviewDialog.row.recognition_mode==='ALLOCATED'&&<ExpenseAllocationFields amount={reviewDialog.row.amount} months={reviewDialog.payment.allocationMonths} startMonth={reviewDialog.payment.allocationStart} onMonthsChange={(value)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,allocationMonths:value}})} onStartMonthChange={(value)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,allocationStart:value}})} disabled={busy}/>}<label className="finance-review-payment-proof">
             Chứng từ thanh toán (không bắt buộc)
             <input name="proof" type="file" accept={fileAccept} onChange={(event)=>setReviewDialog({...reviewDialog,payment:{...reviewDialog.payment,proof:event.target.files?.[0]||null}})}/>
             <small>{reviewDialog.payment.proof?reviewDialog.payment.proof.name:'Ảnh hoặc PDF · tối đa 20 MB'}</small>
           </label></fieldset>}
-          <div className="finance-confirm-actions"><button type="button" disabled={busy} onClick={()=>setReviewDialog(null)}>Hủy</button><button type="submit" className={reviewDialog.approve?'confirm-approve':'confirm-reject'} disabled={busy}>{busy?'Đang lưu…':reviewDialog.approve&&role==='ACCOUNTANT'?'Xác nhận duyệt và chi trả':reviewDialog.approve?'Xác nhận duyệt':'Xác nhận từ chối'}</button></div>
+          <div className="finance-confirm-actions"><button type="button" disabled={busy} onClick={()=>setReviewDialog(null)}>Hủy</button><button type="submit" className={reviewDialog.approve?'confirm-approve':'confirm-reject'} disabled={busy || (reviewDialog.approve && role === 'ACCOUNTANT' && reviewDialog.payment.paymentMethod === 'BANK'
+            && reviewDialog.row.origin === 'BRANCH_MANAGER' && !hasRecipient(reviewDialog.row))}>{busy?'Đang lưu…':reviewDialog.approve&&role==='ACCOUNTANT'?'Xác nhận duyệt và chi trả':reviewDialog.approve?'Xác nhận duyệt':'Xác nhận từ chối'}</button></div>
         </form>
       </section>
     </div>}

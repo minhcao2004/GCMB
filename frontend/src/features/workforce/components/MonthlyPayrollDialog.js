@@ -122,7 +122,7 @@ export default function MonthlyPayrollDialog({
                     <td>{!row.attendanceId ? 'Chưa ghi nhận' : row.status === 'ABSENT' ? 'Vắng mặt' : 'Đi làm'}</td>
                     <td>{row.attendanceId ? hoursLabel(row.workedMinutes) : '—'}</td>
                     <td className="monthly-note">{row.note || '—'}{row.openIssues > 0 && <small>{row.openIssues} phản ánh chưa xử lý</small>}</td>
-                    <td><button type="button" disabled={busy} onClick={() => onDaily(row.workDate)}>Xem ngày</button></td>
+                    <td><button type="button" disabled={busy} onClick={() => onDaily(row.workDate, employee)}>Xem ngày</button></td>
                   </tr>
                 ))}</tbody>
               </PaginatedTable>

@@ -3,6 +3,7 @@
  * Created: 27/10/2026
  * Description: Lịch tuần 7 ngày × 4 ca; UC-83–86, BR-53, BR-60, BR-177.
  */
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { useEffect, useRef, useState } from 'react';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { apiErrors } from '../../auth/services/authApi';
@@ -143,7 +144,7 @@ export default function ShiftSchedulePage({ user, branchScope, readOnly = false 
   const matchesSlot = (slot, people) => {
     if (
       search &&
-      !people.some((person) => `${person.fullName} ${person.code}`.toLowerCase().includes(search.toLowerCase()))
+      !people.some((person) => matchesSearch(`${person.fullName} ${person.code}`, search))
     )
       return false;
     if (filter === 'UNPUBLISHED') return !slot;

@@ -251,7 +251,7 @@ export default function AttendanceDialog({
                           {rowItem.openIssues > 0 && <small>{rowItem.openIssues} phản ánh chưa xử lý</small>}
                         </td>
                         <td>
-                          <button type="button" onClick={() => onDaily(rowItem.workDate)}>
+                          <button type="button" onClick={() => onDaily(rowItem.workDate, dialog.employee)}>
                             Xem ngày
                           </button>
                         </td>

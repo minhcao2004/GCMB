@@ -171,20 +171,19 @@
   .ei-transfer-filters.has-period .ei-transfer-clear { grid-column: 1 / -1; }
 }
 
-.ei-details-link {
-  display: grid;
-  justify-items: start;
+.equipment-incidents .ei-table-wrap .ei-details-link {
   min-height: 34px;
   border: 0;
-  border-radius: 6px;
   padding: 0;
   color: var(--gcmb-color-ink);
   background: transparent;
   font: inherit;
+  font-weight: 650;
   text-align: left;
+  white-space: normal;
   cursor: pointer;
 }
-.ei-details-link:hover strong { text-decoration: underline; }
+.ei-details-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ei-details-link:focus-visible { outline: 2px solid var(--gcmb-color-info); outline-offset: 4px; }
 
 .gcmb-ui-dialog.ei-incident-drawer { width: min(780px, 100vw); }
@@ -219,6 +218,8 @@
 .ei-detail-identity h3 { margin: 3px 0 0; font-size: clamp(18px, 2.4vw, 24px); line-height: 1.25; overflow-wrap: anywhere; }
 .ei-detail-identity small { color: var(--gcmb-color-text); font-size: 12px; }
 .ei-section-heading h3, .ei-repair-documents h4 { margin: 0; font-size: 15px; line-height: 1.4; }
+.ei-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.ei-section-heading + .gcmb-ui-button { justify-self: start; }
 .ei-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin: 0; }
 .ei-detail-grid > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
 .ei-detail-grid dt { color: var(--gcmb-color-text); font-size: 12px; font-weight: 650; }
@@ -228,13 +229,13 @@
 .ei-detail-section .ei-doc-grid { margin-top: 8px; }
 
 .ei-assessment { border-block-start: 3px solid var(--gcmb-color-info); }
-.ei-assessment form { display: grid; gap: 12px; }
+.ei-detail-section form { display: grid; gap: 12px; }
 .ei-assessment-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
 .ei-assessment-fields .gcmb-ui-control { min-width: 0; min-height: 44px; }
 .ei-assessment-note { grid-column: 1 / -1; }
 .ei-assessment-replacement { display: grid; grid-column: 1 / -1; justify-items: start; gap: 8px; min-width: 0; }
 .ei-assessment-replacement .gcmb-ui-field { width: 100%; min-width: 0; }
-.ei-assessment-actions { display: flex; justify-content: flex-end; }
+.ei-assessment-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .ei-assessment .ei-error, .ei-incident-detail > .ei-error { margin: 0; }
 .ei-assessment-success { margin: 0; border-radius: 10px; padding: 12px 14px; color: var(--gcmb-color-ink); background: var(--gcmb-color-success-soft); }
 

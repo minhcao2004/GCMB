@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { PaginatedTable, Pagination } from '../../../shared/components/Pagination';
 import { ToastStack } from '../../../shared/components/Feedback';
 /**
@@ -114,9 +115,9 @@ export default function RoomCatalogPage() {
   useEffect(() => {
     refresh();
   }, []);
-  const visibleRooms = useMemo(() => rooms.filter(room => `${room.code} ${room.name}`.toLowerCase().includes(query.toLowerCase()) && (service === 'ALL' || room.serviceType === service) && matchesStatus(room.active, statusFilter)), [rooms, query, service, statusFilter]);
-  const visibleRules = useMemo(() => rules.filter(rule => (!roomFilterId || rule.roomTypeId === roomFilterId) && (service === 'ALL' || rooms.find(room => room.id === rule.roomTypeId)?.serviceType === service) && matchesStatus(rule.active, statusFilter) && `${rule.code} ${rule.name} ${rule.roomTypeName}`.toLowerCase().includes(query.toLowerCase())), [rules, roomFilterId, service, statusFilter, rooms, query]);
-  const visibleCombos = useMemo(() => prices.filter(price => price.kind === 'COMBO' && (!roomFilterId || price.roomTypeId === roomFilterId) && (service === 'ALL' || rooms.find(room => room.id === price.roomTypeId)?.serviceType === service) && matchesStatus(price.active, statusFilter) && `${price.code} ${price.name} ${price.roomTypeName} ${price.description}`.toLowerCase().includes(query.toLowerCase())), [prices, roomFilterId, service, statusFilter, rooms, query]);
+  const visibleRooms = useMemo(() => rooms.filter(room => matchesSearch(`${room.code} ${room.name}`, query) && (service === 'ALL' || room.serviceType === service) && matchesStatus(room.active, statusFilter)), [rooms, query, service, statusFilter]);
+  const visibleRules = useMemo(() => rules.filter(rule => (!roomFilterId || rule.roomTypeId === roomFilterId) && (service === 'ALL' || rooms.find(room => room.id === rule.roomTypeId)?.serviceType === service) && matchesStatus(rule.active, statusFilter) && matchesSearch(`${rule.code} ${rule.name} ${rule.roomTypeName}`, query)), [rules, roomFilterId, service, statusFilter, rooms, query]);
+  const visibleCombos = useMemo(() => prices.filter(price => price.kind === 'COMBO' && (!roomFilterId || price.roomTypeId === roomFilterId) && (service === 'ALL' || rooms.find(room => room.id === price.roomTypeId)?.serviceType === service) && matchesStatus(price.active, statusFilter) && matchesSearch(`${price.code} ${price.name} ${price.roomTypeName} ${price.description}`, query)), [prices, roomFilterId, service, statusFilter, rooms, query]);
   useEffect(() => {
     setPage(0);
   }, [query, service, statusFilter, rooms]);

@@ -198,16 +198,32 @@ public class FinanceRepository {
 
     // ---- Đề nghị chi / hoàn ứng ----
 
+    public Map<String,Object> findReimbursementRecipient(UUID userId) {
+        return jdbcTemplate.queryForList("""
+            SELECT COALESCE(NULLIF(btrim(bank_holder),''),full_name) AS beneficiary_name,bank_name,bank_account
+            FROM gcmb.employee WHERE user_id=?
+            """, userId).stream().findFirst().orElseGet(Map::of);
+    }
+
+    public int fillRequestRecipient(UUID id, UUID branchId, UUID userId, String beneficiary, String account, String bank) {
+        return jdbcTemplate.update("""
+            UPDATE gcmb.finance_expense_request SET beneficiary_name=?,bank_account=?,bank_name=?
+            WHERE id=? AND branch_id=? AND requested_by=? AND origin='BRANCH_MANAGER'
+              AND status NOT IN ('PAID','REJECTED')
+              AND (btrim(beneficiary_name)='' OR btrim(bank_account)='' OR btrim(bank_name)='')
+            """, beneficiary, account, bank, id, branchId, userId);
+    }
+
     public void insertBranchRequest(UUID requestId, String code, String kind, UUID branchId, UUID categoryId, String categoryType,
                                     String recognitionMode, Integer allocationMonths, BigDecimal amount, LocalDate expenseOn,
-                                    String description, String beneficiaryName, String bankName, UUID requestedBy,
+                                    String description, String beneficiaryName, String bankAccount, String bankName, UUID requestedBy,
                                     String status, BigDecimal approvalLimit) {
         jdbcTemplate.update("""
             INSERT INTO gcmb.finance_expense_request(id,code,kind,branch_id,category_id,category_type,recognition_mode,allocation_months,
               origin,amount,expense_on,description,beneficiary_name,bank_account,bank_name,requested_by,status,approval_threshold_amount)
             VALUES(?,?,?,?,?,?,?,?::integer,'BRANCH_MANAGER',?,?,?,?,?,?,?,?,?)
             """, requestId, code, kind, branchId, categoryId, categoryType, recognitionMode, allocationMonths, amount, expenseOn,
-            description, beneficiaryName, "", bankName, requestedBy, status, approvalLimit);
+            description, beneficiaryName, bankAccount, bankName, requestedBy, status, approvalLimit);
     }
 
     public void insertDirectExpense(UUID requestId, String code, UUID branchId, UUID categoryId, Object costType, String recognitionMode,

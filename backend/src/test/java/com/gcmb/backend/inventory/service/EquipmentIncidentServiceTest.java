@@ -14,10 +14,12 @@ import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.inventory.dto.EquipmentIncidentDtos.AssessmentCommand;
 import com.gcmb.backend.inventory.dto.EquipmentIncidentDtos.AssessmentPlanningDetails;
 import com.gcmb.backend.inventory.dto.EquipmentIncidentDtos.IncidentCommand;
+import com.gcmb.backend.inventory.dto.EquipmentIncidentDtos.RepairCommand;
 import com.gcmb.backend.inventory.dto.EquipmentIncidentDtos.ReviewCommand;
 import com.gcmb.backend.inventory.repository.EquipmentIncidentRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -37,7 +39,7 @@ class EquipmentIncidentServiceTest {
         UUID incidentId = UUID.randomUUID();
         when(jdbc.queryForObject(anyString(), eq(UUID.class), eq(actor.id()), eq("Máy chiếu mất tín hiệu"),
             eq(false), eq("WAITING_APPROVAL"), eq("MEDIUM"), eq("NORMAL"), isNull(), isNull(),
-            isNull(), isNull(), isNull(), isNull(), eq(assetId), eq(branchId))).thenReturn(incidentId);
+            isNull(), isNull(), isNull(), isNull(), eq(false), eq(assetId), eq(branchId))).thenReturn(incidentId);
 
         assertEquals(incidentId, service.create(actor, null, command(null), null));
         verify(jdbc).update(anyString(), eq(incidentId), eq(actor.id()), eq("WAITING_APPROVAL"),
@@ -50,7 +52,7 @@ class EquipmentIncidentServiceTest {
 
         var missingDate = assertThrows(ResponseStatusException.class, () -> service.create(actor, null, command(null), null));
         var managerCommand = new IncidentCommand(assetId, "Máy chiếu mất tín hiệu", false, "MEDIUM", "NORMAL",
-            LocalDate.of(2026, 12, 4), "REPAIR", null, null, null, null);
+            today().plusDays(4), "REPAIR", null, null, null, null);
         var missingProvider = assertThrows(ResponseStatusException.class, () -> service.create(actor, null, managerCommand, null));
 
         assertEquals(HttpStatus.BAD_REQUEST, missingDate.getStatusCode());
@@ -86,14 +88,14 @@ class EquipmentIncidentServiceTest {
     void assessmentStoresPlanFieldsWithAnExactCost() {
         Identity actor = actor("BRANCH_MANAGER");
         UUID incidentId = UUID.randomUUID();
-        LocalDate due = LocalDate.of(2026, 12, 5);
+        LocalDate due = today().plusDays(5);
         BigDecimal cost = new BigDecimal("999999999999999999");
         var mapper = new ObjectMapper();
         var assessment = mapper.readValue("""
             {"plan":"REPAIR","note":"Kiểm tra thiết bị","planningDetails":{
-                "serviceProvider":"  Điện máy A  ","expectedCompletionOn":"2026-12-05","estimatedCost":"999999999999999999"
+                "serviceProvider":"  Điện máy A  ","expectedCompletionOn":"%s","estimatedCost":"999999999999999999"
             }}
-            """, AssessmentCommand.class);
+            """.formatted(due), AssessmentCommand.class);
         when(jdbc.update(anyString(), eq("REPAIR"), eq("Kiểm tra thiết bị"), isNull(), eq(actor.id()),
             eq(true), eq("Điện máy A"), eq(true), eq(due), eq(true), eq(cost),
             eq(incidentId), eq(branchId), eq("REPAIR"), isNull(), eq(actor.id()))).thenReturn(1);
@@ -114,6 +116,26 @@ class EquipmentIncidentServiceTest {
             () -> service.assess(actor("BRANCH_MANAGER"), null, UUID.randomUUID(), assessment));
 
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+    }
+
+    @Test
+    void rejectsPastPlansAndFutureRepairDates() {
+        var assessment = new AssessmentCommand("REPAIR", "Kiểm tra thiết bị", null,
+            new AssessmentPlanningDetails(null, today().minusDays(1), null));
+        Identity manager = actor("BRANCH_MANAGER");
+        UUID incident = UUID.randomUUID();
+        var planError = assertThrows(ResponseStatusException.class,
+            () -> service.assess(manager, null, incident, assessment));
+        assertEquals("Ngày dự kiến hoàn thành phải từ hôm nay trở đi.", planError.getReason());
+
+        var repair = new RepairCommand("Điện máy A", "Đã thay dây", BigDecimal.ZERO, today().plusDays(1), "IN_USE");
+        var repairError = assertThrows(ResponseStatusException.class,
+            () -> service.repair(manager, null, incident, repair, null, null));
+        assertEquals("Ngày hoàn tất sửa chữa không được sau hôm nay.", repairError.getReason());
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
     }
 
     private Identity actor(String role) {

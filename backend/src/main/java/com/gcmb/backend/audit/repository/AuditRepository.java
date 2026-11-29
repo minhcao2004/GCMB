@@ -89,10 +89,10 @@ public class AuditRepository {
     ) {
         StringBuilder where = new StringBuilder(
             """
-                WHERE strpos(lower(concat_ws(' ',employee.full_name,actor.username,
+                WHERE strpos(gcmb.search_fold(concat_ws(' ',employee.full_name,actor.username,
                     target.username,target_employee.full_name,booking.contact_name,payroll_employee.code,payroll_employee.full_name,CAST(a.entity_id AS text),
                     a.after_data->>'fullName',a.before_data->>'fullName',a.after_data->>'contact_name',a.before_data->>'contact_name',
-                    a.after_data->>'username',a.after_data->>'code',a.after_data->>'name',a.before_data->>'code',a.before_data->>'name')),lower(?))>0
+                    a.after_data->>'username',a.after_data->>'code',a.after_data->>'name',a.before_data->>'code',a.before_data->>'name')),gcmb.search_fold(?))>0
                 """
         );
         List<Object> args = new ArrayList<>();

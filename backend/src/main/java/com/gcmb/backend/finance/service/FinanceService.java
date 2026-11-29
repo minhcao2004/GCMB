@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -57,7 +58,42 @@ public class FinanceService {
     public Map<String,Object> branchSummary(Identity actor) {
         UUID branchId = branch(actor);
         return Map.of("categories", categories(true), "requests", requests(branchId),
-            "stockReceipts", financeRepository.findUnclaimedStockReceipts(branchId));
+            "stockReceipts", financeRepository.findUnclaimedStockReceipts(branchId),
+            "reimbursementRecipient", reimbursementRecipient(actor));
+    }
+
+    private Map<String,String> reimbursementRecipient(Identity actor) {
+        var profile = financeRepository.findReimbursementRecipient(actor.id());
+        return Map.of(
+            "beneficiaryName", clean(Objects.toString(profile.get("beneficiary_name"),""),160),
+            "bankAccount", clean(Objects.toString(profile.get("bank_account"),""),80),
+            "bankName", clean(Objects.toString(profile.get("bank_name"),""),120));
+    }
+
+    @Transactional
+    public Map<String,Object> fillRequestRecipient(Identity actor, UUID id, String bankAccount, String bankName) {
+        UUID branchId = branch(actor);
+        var existing = request(id);
+        if (!branchId.equals(existing.get("branch_id")) || !actor.id().equals(existing.get("requested_by"))
+                || !"BRANCH_MANAGER".equals(existing.get("origin"))) {
+            forbidden("Chỉ quản lý đã gửi đề nghị được bổ sung thông tin nhận tiền.");
+        }
+        financialPeriodService.requireOpen(toLocalDate(existing.get("expense_on")), "bổ sung thông tin nhận tiền");
+        String beneficiary = clean((String)existing.get("beneficiary_name"),160);
+        String account = preferStored((String)existing.get("bank_account"),bankAccount,80);
+        String bank = preferStored((String)existing.get("bank_name"),bankName,120);
+        if ("REIMBURSEMENT".equals(existing.get("kind"))) {
+            var profile = reimbursementRecipient(actor);
+            beneficiary = profile.get("beneficiaryName");
+            account = profile.get("bankAccount");
+            bank = profile.get("bankName");
+        }
+        if (beneficiary.isBlank() || account.isBlank() || bank.isBlank())
+            bad("Cần đủ tên người nhận, ngân hàng và số tài khoản để bổ sung thông tin chuyển khoản.");
+        if (financeRepository.fillRequestRecipient(id,branchId,actor.id(),beneficiary,account,bank)==0)
+            conflict("Đề nghị đã có đủ thông tin nhận tiền hoặc đã kết thúc.");
+        financeRepository.insertHistory(id,actor.id(),"RECIPIENT_UPDATED","Đã bổ sung thông tin nhận tiền.");
+        return request(id);
     }
 
     public List<Map<String,Object>> fundTransfers() {
@@ -162,10 +198,19 @@ public class FinanceService {
 
     @Transactional
     public Map<String,Object> createRequest(Identity actor, String kind, UUID categoryId, BigDecimal amount,
-            LocalDate expenseOn, String description, String beneficiaryName, String bankName, List<UUID> receiptIds) {
+            LocalDate expenseOn, String description, String beneficiaryName, String bankAccount, String bankName, List<UUID> receiptIds) {
         UUID branchId=branch(actor);
         if(!"PAYMENT".equals(kind)&&!"REIMBURSEMENT".equals(kind)) bad("Loại đề nghị không hợp lệ.");
-        if("REIMBURSEMENT".equals(kind)&&!"BRANCH_MANAGER".equals(actor.role())) forbidden("Chỉ quản lý cơ sở được tạo đề nghị hoàn ứng.");
+        boolean reimbursement = "REIMBURSEMENT".equals(kind);
+        if(reimbursement) {
+            if(!"BRANCH_MANAGER".equals(actor.role())) forbidden("Chỉ quản lý cơ sở được tạo đề nghị hoàn ứng.");
+            var recipient = reimbursementRecipient(actor);
+            if(recipient.values().stream().anyMatch(String::isBlank))
+                bad("Vui lòng cập nhật tên chủ tài khoản, ngân hàng và số tài khoản trong Thông tin tài khoản trước khi gửi hoàn ứng.");
+            beneficiaryName=recipient.get("beneficiaryName");
+            bankAccount=recipient.get("bankAccount");
+            bankName=recipient.get("bankName");
+        }
         Map<UUID,BigDecimal> linkedReceipts=new LinkedHashMap<>();
         if(receiptIds!=null&&!receiptIds.isEmpty()) {
             if(!"REIMBURSEMENT".equals(kind)) bad("Chỉ chọn phiếu nhập cho đề nghị hoàn ứng tiền đã chi.");
@@ -201,11 +246,9 @@ public class FinanceService {
         String recognitionMode=(String)category.get("recognition_mode");
         Integer allocationMonths="ALLOCATED".equals(recognitionMode)?((Number)category.get("default_allocation_months")).intValue():null;
         if("ALLOCATED".equals(recognitionMode)) requireWholeVnd(amount);
-        boolean reimbursement = "REIMBURSEMENT".equals(kind);
-        LocalDate requestDate = expenseOn == null && !reimbursement ? LocalDate.now(FinancialPeriodService.ZONE) : expenseOn;
-        if(requestDate==null) bad("Vui lòng nhập ngày đã chi.");
+        LocalDate requestDate = expenseOn == null ? LocalDate.now(FinancialPeriodService.ZONE) : expenseOn;
         financialPeriodService.requireOpen(requestDate, "tạo đề nghị chi hoặc hoàn ứng");
-        if(clean(description,1000).isBlank()) bad("Vui lòng nhập nội dung chi.");
+        if(!reimbursement&&clean(description,1000).isBlank()) bad("Vui lòng nhập nội dung chi.");
         if(clean(beneficiaryName,160).isBlank()) bad("Vui lòng nhập người nhận tiền.");
         // Chốt ngưỡng tại lúc gửi, sau khi tính lại tổng tiền phiếu nhập.
         BigDecimal approvalLimit = reimbursement ? REIMBURSEMENT_APPROVAL_LIMIT : operatingPolicyService.paymentLimitForNewRequest();
@@ -214,7 +257,7 @@ public class FinanceService {
         UUID requestId=UUID.randomUUID();
         financeRepository.insertBranchRequest(requestId,code("EXP"),kind,branchId,categoryId,categoryType,
             recognitionMode,allocationMonths,amount,requestDate,clean(description,1000),clean(beneficiaryName,160),
-            clean(bankName,120),actor.id(),status,approvalLimit);
+            clean(bankAccount,80),clean(bankName,120),actor.id(),status,approvalLimit);
         // BR-92, BR-94: requester lấy từ phiên đăng nhập; liên kết phiếu nhập giữ nguyên chứng cứ khoản chi và chặn dùng lại.
         for(var linked:linkedReceipts.entrySet())
             financeRepository.linkStockReceipt(requestId,linked.getKey(),linked.getValue());
@@ -328,8 +371,17 @@ public class FinanceService {
             bad("Hạng mục này bắt buộc có hóa đơn. Vui lòng tải hóa đơn trước khi thanh toán.");
         // BR-90, BR-207: chỉ ghi cách chi thực tế sau khi kế toán xác nhận thanh toán.
         String actualMethod=paymentMethod(paidPaymentMethod);
-        String actualBankAccount="BANK".equals(actualMethod)?clean(bankAccount!=null?bankAccount:(String)expenseRequest.get("bank_account"),80):"";
-        String actualBankName="BANK".equals(actualMethod)?clean(bankName!=null?bankName:(String)expenseRequest.get("bank_name"),120):"";
+        boolean branchRequest = "BRANCH_MANAGER".equals(expenseRequest.get("origin"));
+        if (branchRequest && "BANK".equals(actualMethod)
+                && (clean((String)expenseRequest.get("bank_account"),80).isBlank()
+                    || clean((String)expenseRequest.get("bank_name"),120).isBlank()
+                    || clean((String)expenseRequest.get("beneficiary_name"),160).isBlank())) {
+            bad("Đề nghị chưa đủ thông tin nhận tiền. Quản lý cơ sở đã gửi cần bổ sung trước khi chuyển khoản.");
+        }
+        String storedAccount=clean((String)expenseRequest.get("bank_account"),80);
+        String storedBankName=clean((String)expenseRequest.get("bank_name"),120);
+        String actualBankAccount="BANK".equals(actualMethod)&&storedAccount.isBlank()?clean(bankAccount,80):storedAccount;
+        String actualBankName="BANK".equals(actualMethod)&&storedBankName.isBlank()?clean(bankName,120):storedBankName;
         if("BANK".equals(actualMethod)&&(actualBankAccount.isBlank()||actualBankName.isBlank()))
             bad("Vui lòng nhập số tài khoản và ngân hàng trước khi xác nhận chuyển khoản.");
 
@@ -565,6 +617,10 @@ public class FinanceService {
         return method;
     }
     private static String clean(String value,int maxLength) { String trimmed=value==null?"":value.trim(); return trimmed.length()>maxLength?trimmed.substring(0,maxLength):trimmed; }
+    private static String preferStored(String stored, String supplied, int maxLength) {
+        String value = clean(stored,maxLength);
+        return value.isBlank() ? clean(supplied,maxLength) : value;
+    }
     private static void bad(String message){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,message);}
     private static void forbidden(String message){throw new ResponseStatusException(HttpStatus.FORBIDDEN,message);}
     private static void conflict(String message){throw new ResponseStatusException(HttpStatus.CONFLICT,message);}

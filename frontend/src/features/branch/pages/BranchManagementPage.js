@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { PaginatedTable, Pagination, PaginatedList } from '../../../shared/components/Pagination';
 /**
  * Copyright (c) 2026 SEP490-G12.
@@ -183,14 +184,10 @@ export default function BranchManagementPage({ onAccounts, initialBranchId = '',
   const visible = branches.filter(
     (branch) =>
       (status === 'ALL' || branch.status === status) &&
-      `${branch.code} ${branch.branchName} ${branch.address}`
-        .toLocaleLowerCase('vi')
-        .includes(query.trim().toLocaleLowerCase('vi'))
+      matchesSearch(`${branch.code} ${branch.branchName} ${branch.address}`, query)
   );
   const managerOptions = (managers || []).filter((manager) =>
-    `${manager.fullName} ${manager.employeeCode || ''} ${manager.username}`
-      .toLocaleLowerCase('vi')
-      .includes(managerQuery.trim().toLocaleLowerCase('vi'))
+    matchesSearch(`${manager.fullName} ${manager.employeeCode || ''} ${manager.username}`, managerQuery)
   );
 
   return (

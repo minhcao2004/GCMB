@@ -75,6 +75,38 @@ public class MenuItemRepository {
         return Boolean.TRUE.equals(active);
     }
 
+    public void lockCatalog(UUID branchId) {
+        jdbcTemplate.query("SELECT pg_advisory_xact_lock(hashtext(?), hashtext('menu-catalog'))",
+            resultSet -> {}, branchId.toString());
+    }
+
+    public boolean hasDuplicate(UUID branchId, UUID excludedId, String name, String previousName, UUID inventoryId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+            SELECT EXISTS (
+                SELECT 1 FROM gcmb.menu_item
+                WHERE branch_id=? AND deleted_at IS NULL AND id IS DISTINCT FROM ?::uuid
+                  AND (inventory_item_id=? OR (
+                       gcmb.search_fold(name)=gcmb.search_fold(?)
+                       AND gcmb.search_fold(name) IS DISTINCT FROM gcmb.search_fold(?)
+                  ))
+            )
+            """, Boolean.class, branchId, excludedId, inventoryId, name, previousName));
+    }
+
+    public boolean matchesInventory(UUID branchId, String name) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+            SELECT EXISTS (
+                SELECT 1 FROM gcmb.inventory_item WHERE branch_id=? AND
+                    (gcmb.search_fold(name)=gcmb.search_fold(?) OR gcmb.search_fold(sku)=gcmb.search_fold(?))
+            )
+            """, Boolean.class, branchId, name, name));
+    }
+
+    public boolean sameName(String first, String second) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+            "SELECT gcmb.search_fold(?) = gcmb.search_fold(?)", Boolean.class, first, second));
+    }
+
     public boolean activeBranch(UUID branchId) {
         Boolean active = jdbcTemplate.queryForObject("SELECT EXISTS(SELECT 1 FROM gcmb.branch WHERE id=? AND status='ACTIVE')",
             Boolean.class, branchId);
@@ -140,7 +172,7 @@ public class MenuItemRepository {
             JOIN gcmb.branch b ON b.id=m.branch_id AND b.status='ACTIVE'
             LEFT JOIN gcmb.stock_balance sb ON sb.inventory_item_id=m.inventory_item_id
             WHERE m.branch_id=? AND m.deleted_at IS NULL AND m.active=true
-                AND (?='' OR strpos(lower(m.name || ' ' || m.category),lower(?))>0)
+                AND (?='' OR strpos(gcmb.search_fold(concat_ws(' ',m.code,m.name,m.category,m.description)),gcmb.search_fold(?))>0)
                 AND (?='' OR lower(m.category)=lower(?))
             ORDER BY lower(m.category),lower(m.name),m.code
             """, (resultSet, row) -> new PublicMenuItemView(resultSet.getObject("id", UUID.class), resultSet.getString("name"),

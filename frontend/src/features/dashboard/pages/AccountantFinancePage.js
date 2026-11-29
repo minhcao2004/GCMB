@@ -118,13 +118,22 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
   }, [reportKey, reportsOnly]);
   const currentOperatingReport = operatingReport?.key === reportKey ? operatingReport.report : null;
 
-  function selectTab(next) {
+  function selectTab(next, nextMonth = month) {
     setTab(next);
     const params = reportsOnly ? new URLSearchParams(searchParams) : new URLSearchParams();
     if (next === 'report') params.delete('tab');
     else params.set('tab', next);
+    if (next === 'periods' || next === 'transactions') params.set('month', nextMonth);
     setSearchParams(params, { replace: true });
     setError('');
+  }
+
+  function viewPeriodTransactions(periodMonth) {
+    setMonth(periodMonth);
+    setAdjusting(null);
+    setTransactionKind('');
+    setTransactionQuery('');
+    selectTab('transactions', periodMonth);
   }
 
   useEffect(() => {
@@ -284,6 +293,8 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
       await api.post(`/accounting/financial-periods/${periodAction.month}/${periodAction.action}`,
         { confirmed: true, ...(reopening ? { reason: note } : { note }) },
         { headers: { [csrf.headerName]: csrf.token } });
+      setMonth(periodAction.month);
+      selectTab('periods', periodAction.month);
       setPeriodAction(null);
       setPeriodNotice(`Đã ${reopening ? 'mở lại' : 'khóa'} kỳ ${formatMonth(periodAction.month)}.`);
       setRevision((value) => value + 1);
@@ -379,7 +390,7 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
   const content = <section className="performance-dashboard accountant-finance" aria-labelledby="finance-title">
     <header className={`finance-heading${tab === 'report' ? ' finance-heading--report' : ''}`}>
       <div className="finance-heading-copy">{tab === 'report' && <span className="finance-heading-eyebrow">KẾ TOÁN · BÁO CÁO</span>}<h1 id="finance-title">Tài chính &amp; báo cáo</h1></div>
-      {tab !== 'report' && <div className="finance-filters" aria-label="Kỳ báo cáo"><label className="finance-month">Tháng<input aria-label="Chọn tháng báo cáo" type="month" value={month} max={currentVnMonth()} onChange={(event) => { if (event.target.value) setMonth(event.target.value); }} /></label></div>}
+      {tab !== 'report' && <div className="finance-filters" aria-label="Kỳ báo cáo"><label className="finance-month">Tháng<input aria-label="Chọn tháng báo cáo" type="month" value={month} max={currentVnMonth()} onChange={(event) => { if (event.target.value) { setMonth(event.target.value); setAdjusting(null); selectTab(tab, event.target.value); } }} /></label></div>}
     </header>
     {tab === 'report' && <div className={`finance-report-filters${reportsOnly ? ' finance-report-filters--business' : ''}`} aria-label="Bộ lọc báo cáo">
       {reportsOnly && <label className="finance-report-filter-field">Xem theo<select value={reportPeriod} onChange={(event) => updateReportPeriod(event.target.value)}>
@@ -440,7 +451,7 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
     {!reportsOnly && tab === 'periods' && !loading && !error && <>
       {periodNotice && <p className="finance-state" role="status">{periodNotice}</p>}
       <section className="finance-period-readiness" aria-labelledby="period-readiness-title">
-        <div className="finance-close-head"><div className="finance-close-title"><span>KỲ TÀI CHÍNH</span><h2 id="period-readiness-title">Chốt kỳ {formatMonth(month)}</h2><p>Rà soát điều kiện trước khi khóa sổ.</p></div>
+        <div className="finance-close-head"><div className="finance-close-title"><span>KỲ TÀI CHÍNH</span><h2 id="period-readiness-title">Chốt kỳ {formatMonth(month)}{periodReadiness?.status ? ` · ${periodStatusLabel[periodReadiness.status]}` : ''}</h2><p>{periodReadiness?.status === 'CLOSED' ? 'Mở lại kỳ để ghi điều chỉnh vào tháng này.' : <>Để mở một kỳ đã khóa, chọn kỳ đó trong <a href="#finance-periods-title">danh sách kỳ tài chính</a>.</>}</p></div>
           <div className="finance-close-summary" aria-label="Tình trạng điều kiện chốt kỳ">
             <div><span>Điều kiện đạt</span><strong>{readinessLoading ? '…' : periodReadiness ? `${periodReadiness.checks.filter((item) => item.passed).length}/${periodReadiness.checks.length}` : '—'}</strong></div>
             <div><span>Chưa đạt</span><strong>{readinessLoading ? '…' : periodReadiness ? periodReadiness.checks.filter((item) => !item.passed).length : '—'}</strong></div>
@@ -450,6 +461,13 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
               : <button type="button" disabled={busy || user?.readOnly || readinessLoading || !periodReadiness?.canClose} onClick={() => choosePeriodAction('close', month)}>Khóa kỳ</button>}
           </div>
         </div>
+        {periodReadiness?.status === 'OPEN' && <div className="finance-period-actions">
+          <button type="button" onClick={() => viewPeriodTransactions(month)}>Xem giao dịch kỳ này</button>
+          {periodReadiness.unreconciledCashClosings > 0 && <button type="button" onClick={() => {
+            const { from, to } = monthDateRange(month);
+            navigate(`/ke-toan/chot-quy?from=${from}&to=${to}&status=UNRECONCILED`);
+          }}>Xem phiếu chờ đối soát</button>}
+        </div>}
         {periodReadiness?.earlyCloseEnabled && <p className="finance-period-early-close-warning" role="status">{EARLY_CLOSE_WARNING}</p>}
         {readinessLoading && <p role="status">Đang kiểm tra điều kiện…</p>}
         {periodReadiness && <>
@@ -459,8 +477,14 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
       </section>
       <section className="finance-period-history" aria-labelledby="finance-periods-title">
         <div><h2 id="finance-periods-title">Danh sách kỳ tài chính</h2></div>
-        <DataTable caption="Danh sách kỳ tài chính" columns={['Kỳ', 'Trạng thái', 'Phiếu chốt quỹ chưa đối soát', 'Người khóa', 'Thời điểm khóa', 'Ghi chú']} numericColumns={[2]} rows={rows}
-          values={(row) => [formatMonth(String(row.month).slice(0, 7)), periodStatusLabel[row.status], row.unreconciledClosings, row.closedBy || '—', formatPeriodTime(row.closedAt), row.closeNote || '—']} />
+        <DataTable caption="Danh sách kỳ tài chính" columns={['Kỳ', 'Trạng thái', 'Phiếu chốt quỹ chưa đối soát', 'Người khóa', 'Thời điểm khóa', 'Ghi chú', 'Thao tác']} numericColumns={[2]} rows={rows}
+          values={(row) => {
+            const periodMonth = String(row.month).slice(0, 7);
+            return [formatMonth(periodMonth), periodStatusLabel[row.status], row.unreconciledClosings, row.closedBy || '—', formatPeriodTime(row.closedAt), row.closeNote || '—',
+              row.status === 'CLOSED'
+                ? <button type="button" disabled={busy || user?.readOnly} onClick={() => choosePeriodAction('reopen', periodMonth)}>Mở lại kỳ</button>
+                : <button type="button" onClick={() => viewPeriodTransactions(periodMonth)}>Xem giao dịch</button>];
+          }} />
       </section>
       <section className="finance-period-history" aria-labelledby="finance-period-history-title">
         <div><h2 id="finance-period-history-title">Lịch sử khóa và mở kỳ</h2></div>
@@ -508,9 +532,9 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
         <label className="finance-month">Loại giao dịch<select value={transactionKind} onChange={(e) => setTransactionKind(e.target.value)}><option value="">Tất cả</option>{Object.entries(transactionKindLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select></label>
         <label className="finance-month">Tìm giao dịch<input value={transactionQuery} onChange={(e) => setTransactionQuery(e.target.value)} placeholder="Lý do, mã giao dịch, cơ sở" /></label>
       </div>
-      <DataTable className="finance-transactions-panel" caption={`Giao dịch tháng ${formatMonth(month)}`} columns={['Ngày ghi sổ', 'Kỳ gốc', 'Cơ sở', 'Loại', 'Lý do', 'Tiền gốc', 'Tổng điều chỉnh', 'Sau điều chỉnh', 'Chi tiết điều chỉnh', 'Thao tác']} numericColumns={[5, 6, 7]} rows={transactionRows} values={(row) => [formatDate(row.bookingDate), formatMonth(String(row.periodMonth).slice(0, 7)), row.branchName || 'Toàn chuỗi', transactionKindLabels[row.kind] || 'Khác', row.reason, money(row.originalAmount), money(row.adjustmentAmount), money(row.amount), row.adjustmentCount ? <details><summary>{row.adjustmentCount} lần</summary><PaginatedList as="ul" pageSize={5}>{parseAdjustments(row.adjustments).map((item, i) => <li key={`${row.id}-${i}`}><strong>{money(item.amount)}</strong> · {item.reason}<br />Người ghi: {item.createdBy || 'Hệ thống'} · {formatDate(item.createdAt?.slice(0, 10))}<br />Ghi vào kỳ {formatMonth(String(item.periodMonth).slice(0, 7))}{row.periodStatus === 'CLOSED' ? ` · Kỳ gốc ${formatMonth(String(row.periodMonth).slice(0, 7))} đã khóa` : ''}{item.attachments?.map((file) => <div key={file.id}><button type="button" disabled={busy} onClick={() => downloadEvidence(file)}>Chứng từ: {file.name}</button></div>)}</li>)}</PaginatedList></details> : '—', row.kind !== 'TRANSFER' && row.kind !== 'OPENING' && row.kind !== 'ADJUSTMENT' && Number(row.entryCount) === 1 ? <button type="button" aria-expanded={adjusting?.id === row.id} onClick={() => { setAdjusting(row); setAmount(''); setReason(''); setEvidence(null); setAdjustmentConfirmed(false); }}>Điều chỉnh</button> : '—']} />
+      <DataTable className="finance-transactions-panel" caption={`Giao dịch tháng ${formatMonth(month)}`} columns={['Ngày ghi sổ', 'Kỳ gốc', 'Cơ sở', 'Loại', 'Lý do', 'Tiền gốc', 'Tổng điều chỉnh', 'Sau điều chỉnh', 'Chi tiết điều chỉnh', 'Thao tác']} numericColumns={[5, 6, 7]} rows={transactionRows} values={(row) => [formatDate(row.bookingDate), formatMonth(String(row.periodMonth).slice(0, 7)), row.branchName || 'Toàn chuỗi', transactionKindLabels[row.kind] || 'Khác', row.reason, money(row.originalAmount), money(row.adjustmentAmount), money(row.amount), row.adjustmentCount ? <details><summary>{row.adjustmentCount} lần</summary><PaginatedList as="ul" pageSize={5}>{parseAdjustments(row.adjustments).map((item, i) => <li key={`${row.id}-${i}`}><strong>{money(item.amount)}</strong> · {item.reason}<br />Người ghi: {item.createdBy || 'Hệ thống'} · {formatDate(item.createdAt?.slice(0, 10))}<br />Ghi vào kỳ {formatMonth(String(item.periodMonth).slice(0, 7))}{row.periodStatus === 'CLOSED' ? ` · Kỳ gốc ${formatMonth(String(row.periodMonth).slice(0, 7))} đã khóa` : ''}{item.attachments?.map((file) => <div key={file.id}><button type="button" disabled={busy} onClick={() => downloadEvidence(file)}>Chứng từ: {file.name}</button></div>)}</li>)}</PaginatedList></details> : '—', row.kind !== 'TRANSFER' && row.kind !== 'OPENING' && row.kind !== 'ADJUSTMENT' && Number(row.entryCount) === 1 ? row.periodStatus === 'CLOSED' ? 'Kỳ đã khóa' : <button type="button" disabled={busy || user?.readOnly} aria-expanded={adjusting?.id === row.id} onClick={() => { setAdjusting(row); setAmount(''); setReason(''); setEvidence(null); setAdjustmentConfirmed(false); }}>Điều chỉnh</button> : '—']} />
       {rows.length > 0 && <Pagination page={currentTransactionPage - 1} pageSize={TRANSACTIONS_PER_PAGE} total={rows.length} onPageChange={(page) => setTransactionPage(page + 1)} label="Phân trang giao dịch" />}
-      {adjusting && <form ref={adjustmentFormRef} className="finance-adjust-form" onSubmit={submitAdjustment}><h2>Điều chỉnh giao dịch gốc</h2><p>{adjusting.reason} · {formatDate(adjusting.bookingDate)} · kỳ gốc {formatMonth(String(adjusting.periodMonth).slice(0, 7))}{adjusting.periodStatus === 'CLOSED' ? ' (đã khóa)' : ''}</p><p>Giá trị hiện tại sau các điều chỉnh: {money(adjusting.amount)}. Số dương ghi tăng quỹ, số âm ghi giảm quỹ. Tổng sau điều chỉnh được về 0 nhưng không đổi chiều thu/chi.</p><label>Số tiền điều chỉnh (VND)<MoneyInput name="adjustmentAmount" allowNegative   value={amount} onValueChange={value => setAmount(value)} required /></label><label>Lý do<textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required /></label><label>Chứng từ minh chứng (không bắt buộc)<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" onChange={(e) => setEvidence(e.target.files?.[0] || null)} /></label><p>Sau điều chỉnh: {amount ? money(Number(adjusting.amount) + Number(amount)) : money(adjusting.amount)} · {reason || 'Chưa có lý do'}</p><label className="finance-confirm"><input type="checkbox" checked={adjustmentConfirmed} onChange={(e) => setAdjustmentConfirmed(e.target.checked)} /> Tôi xác nhận ghi điều chỉnh riêng cho giao dịch gốc.</label><button type="submit" disabled={busy || !adjustmentConfirmed}>Xác nhận ghi điều chỉnh</button><button type="button" disabled={busy} onClick={() => setAdjusting(null)}>Hủy</button></form>}
+      {adjusting && <form ref={adjustmentFormRef} className="finance-adjust-form" onSubmit={submitAdjustment}><h2>Điều chỉnh giao dịch gốc</h2><p>{adjusting.reason} · {formatDate(adjusting.bookingDate)} · kỳ gốc {formatMonth(String(adjusting.periodMonth).slice(0, 7))}</p><p>Bút toán ghi vào kỳ gốc đang mở.</p><p>Giá trị hiện tại sau các điều chỉnh: {money(adjusting.amount)}. Số dương ghi tăng quỹ, số âm ghi giảm quỹ. Tổng sau điều chỉnh được về 0 nhưng không đổi chiều thu/chi.</p><label>Số tiền điều chỉnh (VND)<MoneyInput name="adjustmentAmount" signed value={amount} onValueChange={value => setAmount(value)} required /></label><label>Lý do<textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required /></label><label>Chứng từ minh chứng (không bắt buộc)<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" onChange={(e) => setEvidence(e.target.files?.[0] || null)} /></label><p>Sau điều chỉnh: {amount ? money(Number(adjusting.amount) + Number(amount)) : money(adjusting.amount)} · {reason || 'Chưa có lý do'}</p><label className="finance-confirm"><input type="checkbox" checked={adjustmentConfirmed} onChange={(e) => setAdjustmentConfirmed(e.target.checked)} /> Tôi xác nhận ghi điều chỉnh riêng cho giao dịch gốc.</label><button type="submit" disabled={busy || !adjustmentConfirmed}>Xác nhận ghi điều chỉnh</button><button type="button" disabled={busy} onClick={() => setAdjusting(null)}>Hủy</button></form>}
     </>}
     {!reportsOnly && tab === 'export' && <><RevenueSummary totals={revenueSummary} /><section className="finance-export"><h2>Xuất dữ liệu kế toán</h2><p>Tệp CSV gồm các dòng sổ tiền và một dòng tổng hợp doanh thu vận hành được đánh dấu riêng. Việc xuất không thay đổi giao dịch.</p><label>Phạm vi dữ liệu<select value={scope} onChange={(e) => setScope(e.target.value)}><option value="ALL">Tất cả dòng tiền</option><option value="INFLOW">Tiền vào</option><option value="OUTFLOW">Tiền ra</option></select></label><button type="button" disabled={busy} onClick={download}>{busy ? 'Đang tạo tệp…' : 'Tải tệp CSV'}</button></section></>}
   </section>;

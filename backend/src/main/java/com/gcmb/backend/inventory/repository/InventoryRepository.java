@@ -201,9 +201,8 @@ public class InventoryRepository {
         if (to != null) { sql.append(" AND COALESCE(m.occurred_at,sr.received_at,m.created_at)<=?"); args.add(Timestamp.from(to)); }
         if (kind != null) { sql.append(" AND m.kind=?"); args.add(kind); }
         if (search != null && !search.isBlank()) {
-            sql.append(" AND (m.reason ILIKE ? OR COALESCE(sr.code,'') ILIKE ? OR COALESCE(u.username,'') ILIKE ? OR COALESCE(e.full_name,'') ILIKE ?)");
-            String term = "%" + search.trim() + "%";
-            args.add(term); args.add(term); args.add(term); args.add(term);
+            sql.append(" AND strpos(gcmb.search_fold(concat_ws(' ',m.reason,sr.code,u.username,e.full_name)),gcmb.search_fold(?))>0");
+            args.add(search.trim());
         }
         sql.append(" ORDER BY COALESCE(m.occurred_at,sr.received_at,m.created_at) DESC,m.created_at DESC,m.id DESC LIMIT 500");
         return jdbcTemplate.query(sql.toString(), InventoryRepository::mapMovement, args.toArray());

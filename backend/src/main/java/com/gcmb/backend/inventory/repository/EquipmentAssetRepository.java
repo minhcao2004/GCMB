@@ -56,11 +56,10 @@ public class EquipmentAssetRepository {
         return jdbcTemplate.query(SELECT + """
             WHERE a.branch_id=? AND (CAST(? AS uuid) IS NULL OR a.room_id=?)
               AND (?='' OR a.status=?) AND (CAST(? AS boolean) IS NULL OR a.active=?)
-              AND (?='' OR a.code ILIKE '%'||?||'%' OR a.name ILIKE '%'||?||'%' OR c.name ILIKE '%'||?||'%'
-                   OR COALESCE(r.code,'') ILIKE '%'||?||'%' OR COALESCE(a.location_note,'') ILIKE '%'||?||'%')
+              AND (?='' OR strpos(gcmb.search_fold(concat_ws(' ',a.code,a.name,c.name,r.code,r.name,a.location_note)),gcmb.search_fold(?))>0)
             ORDER BY a.code
             """, this::map, branchId, roomId, roomId, status, status, active, active,
-            search, search, search, search, search, search);
+            search, search);
     }
 
     // UC-65/67: Trả các nhóm/phòng dùng được tại cơ sở; giữ lựa chọn hiện tại để sửa hồ sơ lịch sử.

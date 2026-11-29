@@ -9,6 +9,7 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 import java.nio.charset.StandardCharsets;
 
@@ -167,10 +168,16 @@ public class PayrollController {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(payrollService.paymentHistory(actor, month, branchId));
   }
 
-  @PostMapping("/accounting/payroll/{month}/payment-batches")
+  @PostMapping(value="/accounting/payroll/{month}/payment-batches", consumes=MediaType.APPLICATION_JSON_VALUE)
   public Map<String, Object> payBatch(@AuthenticationPrincipal Identity actor,
       @PathVariable String month, @RequestBody PaymentBatch command) {
     return payrollService.payBatch(actor, month, command);
+  }
+
+  @PostMapping(value="/accounting/payroll/{month}/payment-batches", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+  public Map<String, Object> payBatchWithEvidence(@AuthenticationPrincipal Identity actor,
+      @PathVariable String month, @RequestPart PaymentBatch command, @RequestPart MultipartFile proof) {
+    return payrollService.payBatchWithEvidence(actor, month, command, proof);
   }
 
   @PostMapping("/accounting/payroll/{month}/payment-batches/export")
@@ -182,7 +189,15 @@ public class PayrollController {
 
   @GetMapping("/accounting/payroll/payments/{id}/evidence")
   public ResponseEntity<byte[]> paymentEvidence(@AuthenticationPrincipal Identity actor, @PathVariable UUID id) {
-    var file = payrollService.paymentEvidence(actor, id);
+    return evidenceResponse(payrollService.paymentEvidence(actor, id));
+  }
+
+  @GetMapping("/accounting/payroll/payment-batches/{id}/evidence")
+  public ResponseEntity<byte[]> batchEvidence(@AuthenticationPrincipal Identity actor, @PathVariable UUID id) {
+    return evidenceResponse(payrollService.batchEvidence(actor, id));
+  }
+
+  private ResponseEntity<byte[]> evidenceResponse(Map<String, Object> file) {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore())
       .header("X-Content-Type-Options", "nosniff")
       .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()

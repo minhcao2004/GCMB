@@ -72,8 +72,8 @@ public class AccountRepository {
 
     public AccountPage list(String q, String role, UUID branch, String status, int page, int size) {
         String where =
-            " WHERE (strpos(lower(u.username || ' ' || u.email || ' ' || " +
-            "COALESCE(e.full_name,'')),lower(?))>0) AND (?='' OR r.code=?) AND (?='' OR u.status=?)";
+            " WHERE (strpos(gcmb.search_fold(u.username || ' ' || u.email || ' ' || " +
+            "COALESCE(e.full_name,'')),gcmb.search_fold(?))>0) AND (?='' OR r.code=?) AND (?='' OR u.status=?)";
         var args = new java.util.ArrayList<Object>(List.of(q, role, role, status, status));
         if (branch != null) {
             where +=

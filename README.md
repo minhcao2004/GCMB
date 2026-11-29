@@ -388,6 +388,7 @@ Run commands from the corresponding project directory.
 Thông báo lịch ca (08/11/2026): mở chi tiết/phân công, mở chấm công, mở chỉnh lịch hoặc đổi tuần/cơ sở sẽ xóa thông báo thành công của thao tác trước. Đóng hộp thoại không hiển thị thành công và không gọi API phân công. Thông báo mới chỉ được đặt sau khi API lưu thành công. File ảnh hưởng: `ShiftSchedulePage.js`. Không thêm file test theo yêu cầu; bốn kiểm tra hồi quy đã chạy đạt trước khi xóa file test tạm.
 
 - **Ghi nhận chấm công** hiển thị mỗi nhân viên một hàng với bốn cột **Nhân viên**, **Đi làm**, **Vắng mặt** và **Ghi chú**. Mở từ lịch ca hoặc từ một bản ghi trong ngày sẽ hiện toàn bộ phân công cùng ca. Nút ghi nhận trên trang ngày hiện các phân công trong ngày. Hộp thoại bỏ dropdown chọn người và tiền công ca tạm tính.
+- Từ **Chi tiết công và lương**, nút **Xem ngày** mở ngày của ca và giới hạn bảng công cùng hộp thoại ghi nhận vào nhân viên đã chọn. Nút **Xem tất cả nhân viên** bỏ giới hạn trong ngày đang xem.
 - Chọn trạng thái và ghi chú riêng từng người, sau đó bấm **Lưu chấm công** một lần để lưu các hàng đã nhập hoặc sửa. Dòng đã chốt công hoặc chưa đến giờ bắt đầu ca chỉ xem. Phản ánh vẫn được xử lý theo từng phân công. Việc chốt bảng công tháng vẫn yêu cầu xác nhận.
 - Sau khi tháng và các ca trong tháng đã kết thúc, QLCS có thể bấm **Chốt công tháng** để khóa kỳ công chung của cơ sở khi mọi nhân viên đã chốt công, kể cả khi tất cả đã được chốt sớm từ tháng trước. Nếu còn thiếu, màn hình báo mã nhân viên, tên và việc cần xử lý. Thao tác chốt theo người vẫn có thể thực hiện dần.
 - `POST /api/v1/branch-management/attendance/month/{month}/close` nhận `employeeIds: []` để chốt kỳ công chung. Backend kiểm tra tháng đã kết thúc, mọi nhân viên đã chốt và không còn công thiếu, công không hợp lệ hoặc phản ánh đang mở, đồng thời đối chiếu `revision` và xác nhận của QLCS. API bảng công tháng trả thêm `canClosePeriod` và `periodCloseBlockReason` phục vụ nút chốt kỳ chung.
@@ -529,14 +530,20 @@ Hợp nhất giao diện (25/10/2026): `BookingManagementPage` giữ khung chi t
 - Màn Checkout hiển thị từng khoảng giờ, đơn giá, tiền phát sinh và ô xác nhận bắt buộc; có nút **Cập nhật tiền phòng**. Khi lập bill gặp 409, tải lại preview và bỏ chọn xác nhận để lễ tân kiểm tra lại. Cần triển khai frontend/backend cùng nhau. Không thêm migration; không tính lại hóa đơn đã lập.
 - File ảnh hưởng: `CheckoutDtos.java`, `BookingService.java`, `CheckoutService.java`, `CheckoutPage.js`. Các file test tạo trong đợt sửa này đã được xóa theo yêu cầu; giữ nguyên các test có sẵn.
 
+### Tìm kiếm và tạo món F&B
+
+- Các ô tìm kiếm tra trên nội dung tiếng Việt và tiếng Anh đã lưu, bỏ qua dấu tiếng Việt và chữ hoa/thường. Ví dụ `tran minh chau` tìm được **Trần Minh Châu**, còn `EPSON` tìm được **Epson**.
+- Mỗi mặt hàng kho chỉ liên kết với một món chưa bị xóa tại cùng cơ sở. Khi thêm hoặc đổi tên món, hệ thống chặn tên đã có trong thực đơn. Món chế biến hoặc dịch vụ trùng tên hay mã với mặt hàng kho cần được tạo dưới loại **Hàng hóa** và liên kết kho. Các món đã tồn tại vẫn giữ lịch sử sử dụng.
+
 ### Giảm giá theo phần trăm khi checkout
 
-- Trước khi lập hóa đơn, Lễ tân nhập mức giảm giá đã được duyệt từ 0% đến 100%, tối đa hai chữ số thập phân. Mức giảm áp dụng trên tổng tiền phòng, F&B và phụ phí, làm tròn tiền giảm đến đồng theo HALF_UP. Hệ thống trừ cọc khỏi tổng sau giảm giá rồi làm tròn khoản còn phải thu đến nghìn đồng. Nếu cọc vượt tổng sau giảm, Lễ tân cần xử lý cọc trước khi lập hóa đơn.
+- Trước khi lập hóa đơn, Lễ tân nhập mức giảm giá đã được duyệt ở cột chi tiết, ngay sau mục **Phụ phí**. Mức giảm từ 0% đến 100%, tối đa hai chữ số thập phân, áp dụng trên tổng tiền phòng, F&B và phụ phí. Hệ thống làm tròn tiền giảm đến đồng theo HALF_UP, trừ cọc khỏi tổng sau giảm giá rồi làm tròn khoản còn phải thu đến nghìn đồng. Nếu cọc vượt tổng sau giảm, Lễ tân cần xử lý cọc trước khi lập hóa đơn.
 - `POST /api/v1/reception/bookings/{id}/checkout` nhận thêm `discountPercent` tùy chọn, mặc định 0%. Backend tính lại giảm giá và đối chiếu số phải thu trước khi lưu. Chi tiết bill và hóa đơn thuế trả thêm `grossAmount` và `discountAmount`. Trường `amount` là tổng sau giảm giá. Lịch sử lập bill ghi tỷ lệ và tiền giảm giá. Triển khai frontend và backend cùng nhau để dùng ô giảm giá.
 
-### Phiếu tính tiền in từ màn Thanh toán
+### Phiếu tính tiền và yêu cầu hóa đơn thuế từ màn Thanh toán
 
 - Lễ tân mở chi tiết bill đã thanh toán và chọn **In hóa đơn**. Trình duyệt in mẫu phiếu đen trắng cho giấy nhiệt 80 mm với logo GenZ, tên và hotline của cơ sở lập bill. Chọn khổ 80 mm trong cài đặt máy in.
+- Khi bill đã tất toán (`SETTLED`), Lễ tân có thể chọn **Yêu cầu hóa đơn thuế** bên cạnh nút in. API trả HTTP 409 nếu gửi yêu cầu mới trước khi tất toán. Các yêu cầu đã gửi vẫn có thể tra cứu và xử lý.
 - API chi tiết bill trả thêm `branchName`, `branchPhone` và `branchTimezone` từ cơ sở trên hóa đơn. Phiếu in dùng giờ vào/ra theo múi giờ cơ sở, các dòng hàng đã chốt, chiết khấu, làm tròn và số tiền theo từng phương thức, gồm cọc đã áp dụng. Tổng cộng bằng tổng sau chiết khấu cộng điều chỉnh làm tròn.
 
 ### Tạo tài khoản và thông báo theo Expected UT (02/11/2026)

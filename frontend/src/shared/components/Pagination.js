@@ -7,13 +7,17 @@ function contentKey(value) {
   return `${value.key ?? ''}:${Children.toArray(value.props.children).map(contentKey).join('|')}`;
 }
 
-export function usePagination(items, pageSize = 10, resetKey = '') {
-  const signature = `${pageSize}:${resetKey}:${items.map((item) =>
+export function usePagination(items, pageSize = 10, resetKey = '', keepPageOnUpdate = false) {
+  const itemSignature = keepPageOnUpdate ? '' : items.map((item) =>
     isValidElement(item) ? contentKey(item) : item?.id ?? item?.code ?? JSON.stringify(item),
-  ).join('|')}`;
+  ).join('|');
+  const signature = `${pageSize}:${resetKey}:${itemSignature}`;
   const [position, setPosition] = useState({ signature, page: 0 });
   const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
   const page = position.signature === signature ? Math.min(position.page, pageCount - 1) : 0;
+  if (keepPageOnUpdate && (position.signature !== signature || position.page !== page)) {
+    setPosition({ signature, page });
+  }
   const setPage = (value) => setPosition({
     signature,
     page: Math.max(0, Math.min(value, pageCount - 1)),
@@ -41,12 +45,12 @@ export function Pagination({ page, pageSize = 10, total, onPageChange, disabled 
   </nav>;
 }
 
-export function PaginatedTable({ children, pageSize = 10, resetKey = '', paginationLabel,
+export function PaginatedTable({ children, pageSize = 10, resetKey = '', paginationLabel, keepPageOnUpdate = false,
   ...props }) {
   const sections = Children.toArray(children);
   const body = sections.find((section) => isValidElement(section) && section.type === 'tbody');
   const rows = Children.toArray(body?.props.children);
-  const pagination = usePagination(rows, pageSize, resetKey);
+  const pagination = usePagination(rows, pageSize, resetKey, keepPageOnUpdate);
   return <>
     <table {...props}>{sections.map((section) => section === body
       ? cloneElement(section, {}, pagination.items) : section)}</table>

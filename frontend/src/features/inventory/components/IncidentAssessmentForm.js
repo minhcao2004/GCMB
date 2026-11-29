@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, FormField, Input, Select, Textarea } from '../../../shared/components/Controls';
 import MoneyInput from '../../../shared/components/MoneyInput';
-import { formatDateLabel } from '../../../shared/utils/dateLabel';
-import IncidentDateInput, { incidentDateIso } from './IncidentDateInput';
+import { incidentToday } from './IncidentDateInput';
 import { equipmentIncidentApi } from '../services/equipmentIncidentApi';
 
 export default function IncidentAssessmentForm({ incident, busy, error, onSave }) {
@@ -41,7 +40,7 @@ export default function IncidentAssessmentForm({ incident, busy, error, onSave }
       replacementAssetId: replacement?.id || null,
       planningDetails: {
         serviceProvider: fields.serviceProvider.value.trim() || null,
-        expectedCompletionOn: incidentDateIso(fields.expectedCompletionOn.value),
+        expectedCompletionOn: fields.expectedCompletionOn.value || null,
         estimatedCost: estimatedCost === '' ? null : String(estimatedCost),
       },
     }, replacement);
@@ -64,7 +63,8 @@ export default function IncidentAssessmentForm({ incident, busy, error, onSave }
           <Input name="serviceProvider" maxLength={200} disabled={busy} defaultValue={incident.serviceProvider || ''} />
         </FormField>
         <FormField label="Ngày dự kiến hoàn thành">
-          <IncidentDateInput name="expectedCompletionOn" disabled={busy} defaultValue={formatDateLabel(incident.expectedCompletionOn, '')} />
+          <Input name="expectedCompletionOn" type="date" min={incidentToday()} disabled={busy}
+            defaultValue={incident.expectedCompletionOn || ''} />
         </FormField>
         <FormField label="Chi phí dự kiến (₫)">
           <MoneyInput className="gcmb-ui-control" value={estimatedCost} onValueChange={setEstimatedCost} disabled={busy} />

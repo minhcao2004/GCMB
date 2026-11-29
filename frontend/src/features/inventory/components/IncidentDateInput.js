@@ -1,6 +1,10 @@
 import { Input } from '../../../shared/components/Controls';
 import { formatDateLabel } from '../../../shared/utils/dateLabel';
 
+export function incidentToday() {
+  return incidentDateIso(formatDateLabel(new Date().toISOString()));
+}
+
 export function incidentDateIso(value) {
   const parts = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value || '');
   if (!parts || parts[3] === '0000') return null;

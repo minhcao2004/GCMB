@@ -307,17 +307,6 @@ export default function CheckoutPage() {
           </div>
           <button onClick={() => navigate('/le-tan/phong')}>‹ Về phòng</button>
         </header>
-        {data?.bookingId && (
-          <section className="co-card">
-            <h2>Yêu cầu hóa đơn thuế</h2>
-            <button
-              type="button"
-              onClick={() => navigate(`/le-tan/hoa-don-thue?booking=${data.bookingId}`)}
-            >
-              Ghi nhận / theo dõi yêu cầu hóa đơn
-            </button>
-          </section>
-        )}
         {error && (
           <div className="co-error" role="alert">
             {error}
@@ -509,6 +498,23 @@ export default function CheckoutPage() {
                 ))}
                 <small>Chỉ thêm phụ phí khi có lý do.</small>
               </section>
+              <section className="co-card co-discount-field">
+                <label htmlFor="co-discount-percent">Giảm giá (%)</label>
+                <input
+                  id="co-discount-percent"
+                  name="discountPercent"
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={discountInput}
+                  disabled={user.readOnly || busy}
+                  aria-invalid={Boolean(discountError)}
+                  aria-describedby="co-discount-help"
+                  onChange={(event) => setDiscountInput(event.target.value)}
+                />
+                <small id="co-discount-help" role={discountError ? 'alert' : undefined}>
+                  {discountError || 'Nhập tỷ lệ giảm giá đã được duyệt.'}
+                </small>
+              </section>
               <section className="co-card">
                 <h2>4 Tình trạng phòng</h2>
                 <label className="co-inspection">
@@ -541,23 +547,6 @@ export default function CheckoutPage() {
             </div>
             <aside className="co-card co-summary">
               <h2>Tóm tắt thanh toán</h2>
-              <div className="co-discount-field">
-                <label htmlFor="co-discount-percent">Giảm giá (%)</label>
-                <input
-                  id="co-discount-percent"
-                  name="discountPercent"
-                  inputMode="decimal"
-                  placeholder="0"
-                  value={discountInput}
-                  disabled={user.readOnly || busy}
-                  aria-invalid={Boolean(discountError)}
-                  aria-describedby="co-discount-help"
-                  onChange={(event) => setDiscountInput(event.target.value)}
-                />
-                <small id="co-discount-help" role={discountError ? 'alert' : undefined}>
-                  {discountError || 'Nhập tỷ lệ giảm giá đã được duyệt.'}
-                </small>
-              </div>
               <Summary
                 lines={data.lines}
                 extra={extra}
@@ -613,7 +602,7 @@ export default function CheckoutPage() {
                 {settled ? (
                   <>
                     <div className="co-success">
-                      Đã hoàn tất hóa đơn. Phòng đã trở về Trống và sẵn sàng nhận khách tiếp theo.
+                      Đã hoàn tất hóa đơn và ghi nhận trả phòng.
                     </div>
                     {refundAmount > 0 && (
                       <p className="co-warning" role="status">
@@ -623,7 +612,14 @@ export default function CheckoutPage() {
                           : 'Chờ hoàn cọc'} · {formatVnd(refundAmount)}
                       </p>
                     )}
-                    <button type="button" onClick={() => window.print()}>In hóa đơn</button>
+                    <div className="co-settled-actions">
+                      <button type="button" onClick={() => window.print()}>In hóa đơn</button>
+                      {data.bookingId && (
+                        <button type="button" onClick={() => navigate(`/le-tan/hoa-don-thue?booking=${data.bookingId}`)}>
+                          Yêu cầu hóa đơn thuế
+                        </button>
+                      )}
+                    </div>
                     <CheckoutPrintReceipt data={data} fallbackBranchName={user.branchName} />
                   </>
                 ) : paymentDue === 0 && !planned ? (

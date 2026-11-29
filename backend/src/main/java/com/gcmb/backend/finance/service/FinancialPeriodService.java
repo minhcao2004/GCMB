@@ -135,7 +135,8 @@ public class FinancialPeriodService {
             allowEarlyClose ? "Chế độ demo đang bật; các điều kiện khác vẫn bắt buộc." : "Chỉ khóa sau khi đã sang tháng tiếp theo."));
         // BR-99: demo chỉ bỏ qua điều kiện kết thúc tháng; đối soát tiền mặt vẫn bắt buộc.
         checks.add(check("cashReconciliation", "Đối soát tiền mặt", cashPending,
-            "Tính các phiếu chưa đối soát và ngày, quỹ có phát sinh dòng tiền nhưng chưa có phiếu đối soát."));
+            String.format("%d phiếu đã lập còn chờ đối soát hoặc bổ sung. %d ngày/quỹ có phát sinh tiền mặt chưa có phiếu.",
+                unreconciledCount, missingActivityClosings)));
         checks.add(check("attendance", "Chốt công tháng", attendancePending,
             "Mỗi cơ sở đang hoạt động cần có kỳ công đã chốt."));
         checks.add(check("payroll", "Chốt bảng lương", payrollPending,
@@ -151,6 +152,7 @@ public class FinancialPeriodService {
         result.put("status", periodStatus);
         result.put("earlyCloseEnabled", allowEarlyClose);
         result.put("checks", checks);
+        result.put("unreconciledCashClosings", unreconciledCount);
         result.put("canClose", "OPEN".equals(periodStatus) && checks.stream().allMatch(item -> Boolean.TRUE.equals(item.get("passed"))));
         result.put("cashCalendarLimitation", "Không có lịch ngày bắt buộc chốt quỹ; hệ thống kiểm tra các ngày/quỹ có phát sinh dòng tiền và các phiếu đã tạo.");
         return result;

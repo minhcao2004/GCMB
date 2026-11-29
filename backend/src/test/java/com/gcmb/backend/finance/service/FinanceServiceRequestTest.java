@@ -12,6 +12,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -26,7 +28,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.gcmb.backend.auth.dto.Identity;
+import com.gcmb.backend.finance.repository.CashClosingRepository;
 import com.gcmb.backend.finance.repository.FinanceRepository;
+import tools.jackson.databind.json.JsonMapper;
 
 class FinanceServiceRequestTest {
     private final FinanceRepository repository = mock(FinanceRepository.class);
@@ -47,6 +51,31 @@ class FinanceServiceRequestTest {
     }
 
     @Test
+    void accountantReconcilesAnOpenHistoricalCashClosing() {
+        UUID closingId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        LocalDate date = LocalDate.of(2026, 2, 12);
+        var cash = mock(CashClosingRepository.class);
+        when(cash.findClosing(closingId)).thenAnswer(call -> List.of(new HashMap<>(Map.of(
+            "id", closingId, "business_date", java.sql.Date.valueOf(date), "branch_id", branchId, "source_snapshot", "{}"))));
+        when(cash.findCurrentReport(closingId)).thenReturn(List.of(Map.of("revision", 1, "state", "SUBMITTED", "payload", """
+            {"variance":0,"source":{"opening":0,"cashIn":120000,"cashOut":0,"expected":120000,
+             "movements":[{"id":"cash-1","kind":"CHECKOUT","time":"2026-02-12T10:00:00.000Z","amount":120000,"description":"Tiền mặt"}]}}
+            """)));
+        when(cash.findActiveDrawerAccounts(branchId)).thenReturn(List.of(accountId));
+        when(cash.findBranchTimezone(branchId)).thenReturn("Asia/Ho_Chi_Minh");
+        when(cash.findCashMovementsBefore(eq(accountId), eq(branchId), any())).thenReturn(List.of(Map.of(
+            "id", "cash-1", "kind", "CHECKOUT", "time", Timestamp.from(Instant.parse("2026-02-12T10:00:00Z")),
+            "amount", new BigDecimal("120000.00"), "description", "Tiền mặt")));
+        var closing = new CashClosingService(cash, mock(FinanceAccess.class), JsonMapper.builder().build(), null, periods);
+
+        closing.reconcile(accountant, closingId, new CashClosingService.Review(true, "Đã đối chiếu"));
+
+        verify(periods).requireOpen(date, "thay đổi báo cáo hoặc số dư két");
+        verify(cash).markClosingReconciled(closingId);
+    }
+
+    @Test
     void paymentWithoutExpenseDateUsesVietnamDateAndPersistsBank() {
         BigDecimal policyLimit = new BigDecimal("5000000");
         BigDecimal amount = new BigDecimal("3500000");
@@ -55,12 +84,12 @@ class FinanceServiceRequestTest {
         when(repository.findRequest(any())).thenReturn(Optional.of(new HashMap<>()));
 
         service.createRequest(manager, "PAYMENT", categoryId, amount, null, "Sửa điều hòa",
-            "Nhà cung cấp", " Vietcombank ", null);
+            "Nhà cung cấp", " 00102030 ", " Vietcombank ", null);
 
         verify(periods).requireOpen(eq(today), anyString());
         verify(repository).insertBranchRequest(any(), anyString(), eq("PAYMENT"), eq(branchId), eq(categoryId),
             eq("OPEX"), eq("IMMEDIATE"), isNull(), eq(amount), eq(today), eq("Sửa điều hòa"),
-            eq("Nhà cung cấp"), eq("Vietcombank"), eq(manager.id()), eq("WAITING_ACCOUNTANT"), eq(policyLimit));
+            eq("Nhà cung cấp"), eq("00102030"), eq("Vietcombank"), eq(manager.id()), eq("WAITING_ACCOUNTANT"), eq(policyLimit));
     }
 
     @ParameterizedTest
@@ -68,14 +97,35 @@ class FinanceServiceRequestTest {
     void reimbursementUsesStrictThresholdRegardlessOfPaymentPolicy(String amountText, String status) {
         BigDecimal amount = new BigDecimal(amountText);
         when(repository.findRequest(any())).thenReturn(Optional.of(new HashMap<>()));
+        when(repository.findReimbursementRecipient(manager.id())).thenReturn(Map.of(
+            "beneficiary_name", "CHU TAI KHOAN", "bank_account", "0001234", "bank_name", "MB"));
 
-        service.createRequest(manager, "REIMBURSEMENT", categoryId, amount, expenseDate, "Sửa điều hòa",
-            "Quản lý cơ sở", null, null);
+        service.createRequest(manager, "REIMBURSEMENT", categoryId, amount, null, null,
+            "Người khác", "99999", "Ngân hàng khác", null);
 
         verify(repository).insertBranchRequest(any(), anyString(), eq("REIMBURSEMENT"), eq(branchId), eq(categoryId),
-            eq("OPEX"), eq("IMMEDIATE"), isNull(), eq(amount), eq(expenseDate), eq("Sửa điều hòa"),
-            eq("Quản lý cơ sở"), eq(""), eq(manager.id()), eq(status), eq(new BigDecimal("3000000")));
+            eq("OPEX"), eq("IMMEDIATE"), isNull(), eq(amount), eq(LocalDate.now(FinancialPeriodService.ZONE)), eq(""),
+            eq("CHU TAI KHOAN"), eq("0001234"), eq("MB"), eq(manager.id()), eq(status), eq(new BigDecimal("3000000")));
         verifyNoInteractions(policies);
+    }
+
+    @Test
+    void paysBankTransferUsingRecipientSnapshotEvenWhenTheCallerSuppliesDifferentDetails() {
+        UUID requestId = UUID.randomUUID();
+        Map<String,Object> request = highReimbursement("APPROVED_TO_PAY");
+        request.put("head_office_reviewed_by", headOffice.id());
+        request.put("beneficiary_name", "CHU TAI KHOAN");
+        request.put("bank_account", "0001234");
+        request.put("bank_name", "MB");
+        when(repository.findRequest(requestId)).thenReturn(Optional.of(request));
+        when(repository.accountantFundBalance()).thenReturn(new BigDecimal("4000000"));
+        when(repository.markRequestPaid(requestId, accountant.id(), "", "BANK", "0001234", "MB", null, null)).thenAnswer(call -> {
+            request.put("status", "PAID");
+            return 1;
+        });
+
+        assertEquals("PAID", service.pay(accountant, requestId, "", null, "BANK", "99999", "Ngân hàng khác", null, null).get("status"));
+        verify(repository).markRequestPaid(requestId, accountant.id(), "", "BANK", "0001234", "MB", null, null);
     }
 
     @Test

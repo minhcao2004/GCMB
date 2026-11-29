@@ -192,7 +192,7 @@ public class FinancialReportRepository {
             args.add(branchId); args.add(branchId);
         }
         branchFilter += " AND (?='' OR cost_type=?) AND (?::uuid IS NULL OR category_id=?)"
-            + " AND (?='' OR concat_ws(' ',cost_type,category_name,branch_name,expense_code,description,payment_reference) ILIKE '%'||?||'%')";
+            + " AND (?='' OR strpos(gcmb.search_fold(concat_ws(' ',cost_type,category_name,branch_name,expense_code,description,payment_reference)),gcmb.search_fold(?))>0)";
         args.add(type); args.add(type); args.add(categoryId); args.add(categoryId); args.add(search); args.add(search);
         return jdbcTemplate.queryForList(paidExpensesCte(basis) + """
         SELECT cost_type "class",cost_type "costType",category_id "categoryId",category_name "categoryName",
@@ -232,7 +232,7 @@ public class FinancialReportRepository {
         FROM paid_expenses
         WHERE recognition_date>=? AND recognition_date<?
           AND branch_id=? AND category_id=? AND (?='' OR cost_type=?)
-          AND (?='' OR concat_ws(' ',cost_type,category_name,branch_name,expense_code,description,payment_reference) ILIKE '%'||?||'%')
+          AND (?='' OR strpos(gcmb.search_fold(concat_ws(' ',cost_type,category_name,branch_name,expense_code,description,payment_reference)),gcmb.search_fold(?))>0)
         ORDER BY recognition_date DESC,paid_at DESC,expense_code
         """, start, endExclusive, branchId, categoryId, type, type, search, search);
     }
@@ -327,16 +327,17 @@ public class FinancialReportRepository {
         SELECT * FROM transaction_rows
         WHERE (?::uuid IS NULL OR "branchId"=?::uuid)
           AND (?='' OR kind=?)
-          AND (?='' OR lower(concat_ws(' ',reason,kind,id::text,"branchName")) LIKE '%'||lower(?)||'%')
+          AND (?='' OR strpos(gcmb.search_fold(concat_ws(' ',reason,kind,id::text,"branchName")),gcmb.search_fold(?))>0)
         ORDER BY "occurredAt" DESC,id
         """, monthStart, monthEnd, monthStart, monthEnd, branchId, branchId, kind, kind, search, search);
     }
 
     public List<Map<String, Object>> lockTransactionForAdjustment(UUID transactionId) {
         return jdbcTemplate.queryForList("""
-        SELECT t.kind,t.adjusts_transaction_id,t.booking_date,p.status period_status
+        SELECT t.kind,t.adjusts_transaction_id,t.booking_date::text booking_date,
+          t.period_id,p.status period_status,p.month::text period_month
         FROM gcmb.financial_transaction t JOIN gcmb.financial_period p ON p.id=t.period_id
-        WHERE t.id=? FOR UPDATE OF t
+        WHERE t.id=? FOR UPDATE OF t,p
         """, transactionId);
     }
 
@@ -349,13 +350,6 @@ public class FinancialReportRepository {
         SELECT COALESCE(sum(e.amount_signed),0) FROM gcmb.financial_transaction t
         JOIN gcmb.financial_entry e ON e.transaction_id=t.id WHERE t.adjusts_transaction_id=?
         """, BigDecimal.class, transactionId);
-    }
-
-    // Tạo kỳ của tháng nếu chưa có rồi khóa kỳ đó; trả rỗng khi kỳ đã chốt.
-    public List<UUID> lockOpenPeriod(LocalDate periodMonth) {
-        jdbcTemplate.update("INSERT INTO gcmb.financial_period(\"month\",status) VALUES (?,'OPEN') ON CONFLICT(\"month\") DO NOTHING", periodMonth);
-        return jdbcTemplate.query("SELECT id FROM gcmb.financial_period WHERE \"month\"=? AND status='OPEN' FOR UPDATE",
-            (resultSet, rowNumber) -> resultSet.getObject(1, UUID.class), periodMonth);
     }
 
     public void insertAdjustment(UUID adjustmentId, UUID periodId, LocalDate bookingDate, UUID originalId, String reason, UUID actorId) {

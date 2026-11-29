@@ -735,7 +735,9 @@ export default function BookingManagementPage() {
   const [detailsOpen, setDetailsOpen] = useState(() => Boolean(location.state?.bookingId));
   const [modalDetails, setModalDetails] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(max-width: 999px)').matches));
   const rowFocusRef = useRef(null);
-  const pendingSelectionRef = useRef('');
+  const tableScrollRef = useRef(null);
+  const pendingSelectionRef = useRef(location.state?.bookingId || '');
+  const pageTargetRef = useRef('');
   const [detail, setDetail] = useState(null);
   const [notice, setNotice] = useState('');
   const [noticeKind, setNoticeKind] = useState('success');
@@ -810,6 +812,7 @@ export default function BookingManagementPage() {
         setHasLoadedRows(true);
         setListError('');
         if (pendingFound) {
+          pageTargetRef.current = pendingId;
           setSelectedId(pendingId);
           setDetailsOpen(true);
         } else {
@@ -854,15 +857,24 @@ export default function BookingManagementPage() {
     if (roomTier !== 'all' && !(item.roomTypeName || item.roomName || '').toLocaleLowerCase('vi-VN').includes(roomTier.toLocaleLowerCase('vi-VN'))) return false;
     return true;
   }), [rows, activeFilter, roomTier]);
-  const bookingPageSize = 5;
+  const bookingPageSize = 10;
   const bookingPageCount = Math.max(1, Math.ceil(visibleRows.length / bookingPageSize));
   const currentBookingPage = Math.min(bookingPage, bookingPageCount - 1);
   const pageRows = visibleRows.slice(currentBookingPage * bookingPageSize, (currentBookingPage + 1) * bookingPageSize);
   useEffect(() => { setBookingPage(0); }, [selectedDate, search, activeFilter, roomTier]);
   useEffect(() => {
-    const index = visibleRows.findIndex((item) => item.id === selectedId);
+    setBookingPage((page) => Math.min(page, bookingPageCount - 1));
+  }, [bookingPageCount]);
+  useEffect(() => {
+    const target = pageTargetRef.current;
+    if (!target) return;
+    pageTargetRef.current = '';
+    const index = visibleRows.findIndex((item) => item.id === target);
     if (index >= 0) setBookingPage(Math.floor(index / bookingPageSize));
-  }, [selectedId, visibleRows]);
+  }, [visibleRows]);
+  useEffect(() => {
+    if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0;
+  }, [currentBookingPage, selectedDate, search, activeFilter, roomTier]);
 
   useEffect(() => {
     if (!hasLoadedRows || listLoading) return;
@@ -1039,7 +1051,7 @@ export default function BookingManagementPage() {
     </section>
       <div className={`booking-content-grid${detailsOpen ? ' has-details' : ''}`}>
       <section className="booking-table-card" aria-label="Danh sách booking">
-        <div className="booking-table-scroll"><table className="booking-table">
+        <div className="booking-table-scroll" ref={tableScrollRef}><table className="booking-table">
           <thead><tr><th>Mã booking</th><th>Giờ hẹn</th><th>Khách hàng / SĐT</th><th>Hạng / Phòng</th><th>Cọc đã nhận</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>{pageRows.map((item) => {
             const selectedRow = item.id === selected?.id;

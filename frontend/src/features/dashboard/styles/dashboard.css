@@ -467,6 +467,33 @@
 .finance-period-readiness .finance-close-summary>button { min-height: 42px; padding: 9px 16px; border-radius: 9px; color: #fff; background: #8f0e5a; font-size: 13px; box-shadow: 0 4px 10px rgb(143 14 90 / 14%); }
 .finance-period-readiness .finance-close-summary>button:hover:not(:disabled) { background: #720b47; }
 .finance-period-readiness .finance-close-summary>button:disabled { background: #aab3c0; box-shadow: none; cursor: not-allowed; }
+.finance-period-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.finance-period-actions > button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border: 1px solid var(--finance-line);
+  border-radius: 8px;
+  background: var(--gcmb-color-panel, #fff);
+  color: var(--finance-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.finance-period-actions > button:hover {
+  border-color: var(--finance-accent);
+  background: var(--finance-accent-soft);
+}
+.finance-period-actions > button:focus-visible {
+  outline: 2px solid var(--finance-info);
+  outline-offset: 2px;
+}
 .finance-period-checks { gap: 9px; margin-top: 18px; }
 .finance-period-checks li { grid-template-columns: 96px minmax(0,1fr) auto; gap: 10px 14px; padding: 13px 14px; border: 1px solid #e9edf2; border-radius: 11px; background: #fbfcfd; }
 .finance-period-checks li.is-pending { border-color: #f0d9a9; background: #fffaf0; }

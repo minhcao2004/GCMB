@@ -105,7 +105,7 @@ public class FinancialPeriodRepository {
     public long countCashActivityWithoutClosing(LocalDate start, LocalDate end) {
         return count("""
             SELECT count(*) FROM (
-              SELECT DISTINCT e.account_id,e.branch_id,t.booking_date
+              SELECT DISTINCT e.account_id,t.booking_date
               FROM gcmb.financial_entry e JOIN gcmb.financial_transaction t ON t.id=e.transaction_id
               JOIN gcmb.financial_account a ON a.id=e.account_id AND a.kind='CASH_DRAWER'
               WHERE t.booking_date>=? AND t.booking_date<?

@@ -13,16 +13,16 @@ import { Drawer } from '../../../shared/components/Overlays';
 import { formatDateLabel } from '../../../shared/utils/dateLabel';
 import MoneyInput from '../../../shared/components/MoneyInput';
 import apiClient from '../../../api/client';
-import IncidentActionDialog from '../components/IncidentActionDialog';
 import IncidentAssessmentForm from '../components/IncidentAssessmentForm';
-import IncidentDateInput, { incidentDateIso } from '../components/IncidentDateInput';
+import IncidentRepairForm from '../components/IncidentRepairForm';
+import IncidentDateInput, { incidentDateIso, incidentToday } from '../components/IncidentDateInput';
 import {equipmentIncidentApi} from '../services/equipmentIncidentApi';
 import './equipment-incidents.css';
 import './equipment-harmony.css';
 const blank={assetId:'',description:'',roomUnusable:false,severity:'MEDIUM',priority:'NORMAL'};
 const severityLabels={LOW:'Thấp',MEDIUM:'Trung bình',HIGH:'Cao',CRITICAL:'Nghiêm trọng'};
 const priorityLabels={LOW:'Thấp',NORMAL:'Bình thường',HIGH:'Cao',URGENT:'Khẩn cấp'};
-const labels={REPORTED:'Chờ duyệt',WAITING_APPROVAL:'Chờ duyệt',REJECTED:'Bị từ chối',ASSESSED:'Đã duyệt',IN_PROGRESS:'Đang xử lý',VERIFIED:'Hoàn tất chờ đóng',CLOSED:'Đã đóng'};
+const labels={REPORTED:'Chờ duyệt',WAITING_APPROVAL:'Chờ duyệt',REJECTED:'Bị từ chối',ASSESSED:'Đã duyệt',IN_PROGRESS:'Đang xử lý',VERIFIED:'Đã lưu kết quả',CLOSED:'Đã hoàn tất'};
 const planLabels = { REPAIR: 'Sửa chữa', REPLACE: 'Thay thế', NO_ACTION: 'Không cần xử lý' };
 const pendingStatuses = ['WAITING_APPROVAL', 'REPORTED'];
 const clockLabel = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -40,31 +40,42 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
  const [rows,setRows]=useState([]),[assets,setAssets]=useState([]),[search,setSearch]=useState(''),[status,setStatus]=useState(''),[date,setDate]=useState('');
  const [mode,setMode]=useState(''),[selected,setSelected]=useState(null),[form,setForm]=useState(blank),[busy,setBusy]=useState(false),[assetsLoading,setAssetsLoading]=useState(false),[error,setError]=useState('');
  const [branches,setBranches]=useState([]),[branchId,setBranchId]=useState(headOffice?(initialBranchId||''):user?.branchId||''),[repairDocs,setRepairDocs]=useState({}),[repairDocsLoading,setRepairDocsLoading]=useState(false);
- const [incidentAction, setIncidentAction] = useState(null);
- const [actionError, setActionError] = useState('');
  const [notice, setNotice] = useState('');
  const [assessmentNotice, setAssessmentNotice] = useState('');
+ const [editingAssessment, setEditingAssessment] = useState(false);
+ const [repairOpen, setRepairOpen] = useState(false);
+ const listRequest = useRef(0);
  const searchRef = useRef(null);
  const role=headOffice?'HEAD_OFFICE_MANAGER':user?.role;
  const isBranchManager = role === 'BRANCH_MANAGER';
  const isReceptionist = role === 'RECEPTIONIST';
  const canReview = isBranchManager && pendingStatuses.includes(selected?.status);
  const canAssess = isBranchManager && ['IN_PROGRESS', 'ASSESSED'].includes(selected?.status);
- const canStartRepair = isBranchManager && selected?.status === 'ASSESSED' && ['REPAIR', 'REPLACE'].includes(selected.handlingPlan);
- const canRecordRepair = isBranchManager && selected?.status === 'IN_PROGRESS' && ['REPAIR', 'REPLACE'].includes(selected.handlingPlan);
- const canCloseIncident = isBranchManager && (selected?.status === 'VERIFIED'
-   || (selected?.status === 'ASSESSED' && ['NO_ACTION', 'REPLACE'].includes(selected.handlingPlan)));
+ const hasAssessment = Boolean(selected?.assessmentNote && selected?.handlingPlan);
+ const showAssessmentForm = canAssess && (!hasAssessment || editingAssessment);
+ const canRecordRepair = canAssess && hasAssessment && ['REPAIR', 'REPLACE'].includes(selected.handlingPlan);
+ const hasSavedRepair = Boolean(selected?.repairVersion || selected?.outcome || selected?.actualCost != null);
+ const canEditRepair = isBranchManager && Boolean(selected?.repairVersion) && ['VERIFIED', 'CLOSED'].includes(selected.status);
  const filteredRows = incidentDateIso(date) ? rows.filter((row) => formatDateLabel(row.createdAt) === date) : rows;
  useEffect(()=>{if(headOffice)apiClient.get('/head-office/branches').then(response=>setBranches(response.data||[])).catch(e=>setError(errorText(e)))},[headOffice]);
  // UC-72: Tải kết quả tìm kiếm/lọc theo cơ sở và trạng thái được chọn.
- const load=useCallback(async()=>{try{const params={search,status};if(headOffice&&branchId)params.branchId=branchId;setRows(await equipmentIncidentApi.list(params,role))}catch(e){setError(errorText(e))}},[search,status,headOffice,branchId,role]);
+ const load = useCallback(async () => {
+   const request = ++listRequest.current;
+   try {
+     const params = { search, status, ...(headOffice && branchId ? { branchId } : {}) };
+     const incidents = await equipmentIncidentApi.list(params, role);
+     if (request === listRequest.current) setRows(incidents);
+   } catch (e) {
+     if (request === listRequest.current) setError(errorText(e));
+   }
+ }, [search, status, headOffice, branchId, role]);
  useEffect(()=>{load()},[load]);
  useEffect(() => {
-   if (notice) searchRef.current?.focus({ preventScroll: true });
- }, [notice]);
+   if (notice && !selected) searchRef.current?.focus({ preventScroll: true });
+ }, [notice, selected]);
  useEffect(()=>{if(headOffice&&initialBranchId)setBranchId(initialBranchId)},[headOffice,initialBranchId]);
  useEffect(()=>{if(initialIncidentId){const incident=rows.find(row=>String(row.id)===String(initialIncidentId));if(incident)setSelected(incident)}},[initialIncidentId,rows]);
- useEffect(()=>{let active=true;const urls=[];setRepairDocs({});if(!selected?.id||!selected?.outcome){setRepairDocsLoading(false);return()=>{active=false}}setRepairDocsLoading(true);Promise.all(['invoice','transfer-proof'].map(async kind=>{try{const response=await equipmentIncidentApi.document(selected.id,kind,role);if(!active)return;const url=URL.createObjectURL(response.data);urls.push(url);setRepairDocs(current=>({...current,[kind]:{url,mimeType:response.data.type,name:kind==='invoice'?'Hóa đơn sửa chữa':'Chứng từ chuyển khoản'}}))}catch{if(active)setRepairDocs(current=>({...current,[kind]:{error:true,name:kind==='invoice'?'Hóa đơn sửa chữa':'Chứng từ chuyển khoản'}}))}})).finally(()=>{if(active)setRepairDocsLoading(false)});return()=>{active=false;urls.forEach(URL.revokeObjectURL)}},[selected?.id,selected?.outcome,role]);
+ useEffect(()=>{let active=true;const urls=[];setRepairDocs({});if(!selected?.id||!hasSavedRepair){setRepairDocsLoading(false);return()=>{active=false}}setRepairDocsLoading(true);Promise.all(['invoice','transfer-proof'].map(async kind=>{try{const response=await equipmentIncidentApi.document(selected.id,kind,role);if(!active)return;const url=URL.createObjectURL(response.data);urls.push(url);setRepairDocs(current=>({...current,[kind]:{url,mimeType:response.data.type,name:kind==='invoice'?'Hóa đơn sửa chữa':'Chứng từ chuyển khoản'}}))}catch{if(active)setRepairDocs(current=>({...current,[kind]:{error:true,name:kind==='invoice'?'Hóa đơn sửa chữa':'Chứng từ chuyển khoản'}}))}})).finally(()=>{if(active)setRepairDocsLoading(false)});return()=>{active=false;urls.forEach(url=>URL.revokeObjectURL(url))}},[selected?.id,selected?.repairVersion,hasSavedRepair,role]);
  // UC-70/BR-41: Chỉ cho chọn tài sản đang hoạt động thuộc cơ sở phiên hiện tại.
  const openCreate = () => {
    setMode('create');
@@ -87,6 +98,10 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
      const { evidence, ...command } = form;
      if (!isReceptionist) {
        command.expectedCompletionOn = incidentDateIso(command.expectedCompletionOn);
+       if (command.expectedCompletionOn && command.expectedCompletionOn < incidentToday()) {
+         setError('Ngày dự kiến hoàn thành phải từ hôm nay trở đi.');
+         return;
+       }
        command.estimatedCost = command.estimatedCost === '' ? null : Number(command.estimatedCost);
      }
      await equipmentIncidentApi.create(command, evidence, role);
@@ -98,15 +113,17 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
      setBusy(false);
    }
  };
- async function submitRepair(event) {
-   event.preventDefault();
+ async function submitRepair(command, invoice, transferProof) {
+   if (busy) return;
    setBusy(true);
    setError('');
    try {
-     const { invoice, transferProof, completedOn, ...command } = form;
-     await equipmentIncidentApi.repair(selected.id, { ...command, completedOn: incidentDateIso(completedOn) }, invoice, transferProof);
-     setMode('');
-     setSelected(null);
+     const { data } = canEditRepair
+       ? await equipmentIncidentApi.updateRepair(selected.id, selected.repairVersion, command, invoice, transferProof)
+       : await equipmentIncidentApi.repair(selected.id, command, invoice, transferProof);
+     setRepairOpen(false);
+     setSelected({ ...selected, ...command, ...data, status: canEditRepair ? selected.status : 'VERIFIED' });
+     setNotice(canEditRepair ? 'Đã cập nhật kết quả sửa chữa.' : 'Lưu kết quả thành công.');
      await load();
    } catch (requestError) {
      setError(errorText(requestError));
@@ -124,11 +141,13 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
      await equipmentIncidentApi.assess(selected.id, command);
      setSelected({
        ...selected, ...command.planningDetails, planningDetails: command.planningDetails,
-       handlingPlan: command.plan, assessmentNote: command.note, status: 'ASSESSED',
+       handlingPlan: command.plan, assessmentNote: command.note, status: command.plan === 'NO_ACTION' ? 'CLOSED' : 'ASSESSED',
        replacementAssetId: command.replacementAssetId,
        replacementAssetCode: replacement?.code, replacementAssetName: replacement?.name,
      });
-     setAssessmentNotice('Đã lưu đánh giá và kế hoạch xử lý.');
+     setAssessmentNotice(command.plan === 'NO_ACTION' ? 'Lưu kết quả thành công.' : 'Đã lưu đánh giá và kế hoạch xử lý.');
+     setEditingAssessment(false);
+     setRepairOpen(['REPAIR', 'REPLACE'].includes(command.plan));
      void load();
    } catch (requestError) {
      setError(errorText(requestError));
@@ -170,47 +189,23 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
 
  function openDetails(incident) {
    setError('');
+   setNotice('');
    setAssessmentNotice('');
+   setEditingAssessment(false);
+   setRepairOpen(false);
    setSelected(incident);
  }
 
- function openIncidentAction(action) {
-   setActionError('');
-   setNotice('');
-   setIncidentAction(action);
- }
-
- async function saveIncidentAction(note, expectedCompletionOn) {
-   setBusy(true);
-   setActionError('');
-   const closing = incidentAction === 'close';
-   try {
-     if (closing) {
-       await equipmentIncidentApi.close(selected.id, note);
-     } else {
-       await equipmentIncidentApi.progress(selected.id, { status: 'IN_PROGRESS', note, expectedCompletionOn });
-     }
-     setIncidentAction(null);
-     setSelected(null);
-     setError('');
-     setNotice(closing ? 'Đã đóng sự cố.' : 'Đã bắt đầu xử lý sự cố.');
-     void load();
-   } catch (requestError) {
-     setActionError(errorText(requestError));
-   } finally {
-     setBusy(false);
-   }
- }
  const branchName=headOffice?(branchId?(branches.find(branch=>(branch.id||branch.branchId)===branchId)?.name||branches.find(branch=>(branch.id||branch.branchId)===branchId)?.branchName||'Cơ sở đã chọn'):'Tất cả cơ sở'):user?.branchName||'Cơ sở được phân quyền';
  return <div className="equipment-incidents"><div className="ei-heading"><div><h1>Sự cố thiết bị</h1></div>{!headOffice&&<button type="button" className="ei-primary" onClick={openCreate}>＋ Báo sự cố</button>}</div>
  <section className="ei-filters"><label>Tìm kiếm<input ref={searchRef} placeholder="Tìm mã, thiết bị hoặc nội dung..." value={search} onChange={e=>setSearch(e.target.value)}/></label><label>Trạng thái<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(labels).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>{headOffice&&<label>Cơ sở<select value={branchId} onChange={e=>setBranchId(e.target.value)}><option value="">Tất cả cơ sở</option>{branches.map(branch=><option key={branch.id||branch.branchId} value={branch.id||branch.branchId}>{branch.name||branch.branchName}</option>)}</select></label>}<label>Ngày báo cáo<IncidentDateInput value={date} onDateChange={setDate} /></label><small>Phạm vi: {branchName} · {filteredRows.length} bản ghi</small></section>
  {error&&!mode&&<p className="ei-error" role="alert">{error}</p>}
  <div className="ei-table-wrap">
-   <PaginatedTable pageSize={5}>
-     <thead><tr><th>Mã / thiết bị</th>{headOffice && <th>Cơ sở</th>}<th>Vị trí</th><th>Mức độ / Ưu tiên</th><th>Chi phí</th><th>Đơn vị sửa chữa/thay thế</th><th>Thời gian</th><th>Trạng thái</th></tr></thead>
+   <PaginatedTable pageSize={15} keepPageOnUpdate resetKey={JSON.stringify([search, status, date, branchId])} paginationLabel="Phân trang sự cố">
+     <thead><tr><th>Thiết bị</th>{headOffice && <th>Cơ sở</th>}<th>Vị trí</th><th>Mức độ / Ưu tiên</th><th>Chi phí</th><th>Đơn vị sửa chữa/thay thế</th><th>Thời gian</th><th>Trạng thái</th></tr></thead>
      <tbody>
        {filteredRows.map((incident) => <tr key={incident.id} onClick={() => openDetails(incident)}>
-         <td><button type="button" className="ei-details-link"><strong>{incident.id?.slice(0, 8).toUpperCase()}</strong><small>{incident.assetCode} · {incident.assetName}</small></button></td>
+         <td><button type="button" className="ei-details-link" onClick={(event) => { event.stopPropagation(); openDetails(incident); }}>{incident.assetName}</button></td>
          {headOffice && <td>{incident.branchName}</td>}
          <td>{incident.roomCode || incident.location || '—'}</td>
          <td>{severityLabels[incident.severity] || '—'} / {priorityLabels[incident.priority] || '—'}
@@ -228,7 +223,7 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
    </PaginatedTable>
  </div>
  <p className="ei-footnote">Lịch sử sự cố được lưu cùng thiết bị · {headOffice ? 'Đang xem sự cố của mọi cơ sở' : 'Chỉ thao tác trong cơ sở được phân quyền'}</p>
- {mode&&<div className="ei-overlay" onMouseDown={e=>e.target===e.currentTarget&&setMode('')}><aside className="ei-drawer"><header><div><h2>{mode==='create'?'Báo sự cố thiết bị':'Ghi kết quả sửa chữa'}</h2><p>{branchName}</p></div><button onClick={()=>setMode('')} aria-label="Đóng">×</button></header><form onSubmit={mode==='create'?submit:submitRepair}><div className="ei-fields">{mode === 'create' ? <>
+ {mode === 'create' && <div className="ei-overlay" onMouseDown={e=>e.target===e.currentTarget&&setMode('')}><aside className="ei-drawer"><header><div><h2>Báo sự cố thiết bị</h2><p>{branchName}</p></div><button onClick={()=>setMode('')} aria-label="Đóng">×</button></header><form onSubmit={submit}><div className="ei-fields">
    <label>Thiết bị *
      <select required disabled={assetsLoading || !assets.length} value={form.assetId} onChange={e => setForm({ ...form, assetId: e.target.value })}>
        <option value="">Chọn thiết bị</option>
@@ -283,7 +278,7 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
      <input type="checkbox" checked={form.roomUnusable} onChange={e => setForm({ ...form, roomUnusable: e.target.checked })} />
      Sự cố khiến phòng không thể phục vụ
    </label>
- </>:<><label>Đơn vị sửa chữa *<input required value={form.vendorName||''} onChange={e=>setForm({...form,vendorName:e.target.value})}/></label><label>Ngày hoàn tất *<IncidentDateInput required value={form.completedOn} onDateChange={completedOn => setForm({ ...form, completedOn })} /></label><label>Chi phí thực tế *<MoneyInput  min="0"  required value={form.actualCost??''} onValueChange={value =>setForm({...form,actualCost:value})}/></label><label>Tình trạng thiết bị *<select required value={form.assetCondition||''} onChange={e=>setForm({...form,assetCondition:e.target.value})}><option value="">Chọn tình trạng</option><option value="IN_USE">Sẵn sàng sử dụng</option><option value="BROKEN">Chưa khắc phục</option><option value="REPAIRING">Cần sửa tiếp</option></select></label><label className="wide">Kết quả sửa chữa *<textarea required rows="4" value={form.outcome||''} onChange={e=>setForm({...form,outcome:e.target.value})}/></label><label>Hóa đơn sửa chữa *<input type="file" required accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={e=>setForm({...form,invoice:e.target.files?.[0]||null})}/><small>Ảnh hoặc PDF, tối đa 20 MB</small></label><label>Chứng từ chuyển khoản *<input type="file" required accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={e=>setForm({...form,transferProof:e.target.files?.[0]||null})}/><small>Ảnh hoặc PDF, tối đa 20 MB</small></label></>}</div>{error&&<p className="ei-error" role="alert">{error}</p>}<footer><button type="button" onClick={()=>setMode('')}>Quay lại</button><button className="ei-primary" disabled={busy||(mode==='create'&&(assetsLoading||!assets.length))}>{busy?'Đang lưu…':mode==='create'?'Gửi báo cáo':'Lưu kết quả'}</button></footer></form></aside></div>}
+</div>{error&&<p className="ei-error" role="alert">{error}</p>}<footer><button type="button" onClick={()=>setMode('')}>Quay lại</button><button className="ei-primary" disabled={busy||assetsLoading||!assets.length}>{busy?'Đang lưu…':'Gửi báo cáo'}</button></footer></form></aside></div>}
 
 
  {selected && !mode && <Drawer
@@ -291,24 +286,18 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
    title="Chi tiết sự cố"
    className="ei-incident-drawer"
    closeDisabled={busy}
-   onClose={() => setSelected(null)}
+   onClose={() => { setSelected(null); setNotice(''); }}
    footer={<>
-     {isReceptionist && selected.status !== 'CLOSED' && <Button variant="secondary" disabled={busy} onClick={suggestPlan}>Đề xuất thêm</Button>}
+     {isReceptionist && !['CLOSED', 'VERIFIED', 'REJECTED'].includes(selected.status) && <Button variant="secondary" disabled={busy} onClick={suggestPlan}>Đề xuất thêm</Button>}
      {canReview && <>
        <Button loading={busy} onClick={() => reviewReport(true)}>{busy ? 'Đang lưu…' : 'Duyệt báo cáo'}</Button>
        <Button variant="secondary" disabled={busy} onClick={() => reviewReport(false)}>Từ chối</Button>
      </>}
-     {canStartRepair && <Button disabled={busy} onClick={() => openIncidentAction('start')}>Bắt đầu xử lý</Button>}
-     {canCloseIncident && <Button disabled={busy} onClick={() => openIncidentAction('close')}>Đóng sự cố</Button>}
-     {canRecordRepair && <Button variant="secondary" disabled={busy} onClick={() => {
-       setError('');
-       setForm({ vendorName: selected.serviceProvider || '', outcome: '', actualCost: '', completedOn: '', assetCondition: '' });
-       setMode('repair');
-     }}>Cập nhật kết quả / chi phí</Button>}
-     <Button variant="secondary" disabled={busy} onClick={() => setSelected(null)}>Đóng</Button>
+     <Button variant="secondary" disabled={busy} onClick={() => { setSelected(null); setNotice(''); }}>Đóng</Button>
    </>}
  >
    <div className="ei-incident-detail">
+     {notice && <p className="ei-assessment-success" role="status">{notice}</p>}
      <section className="ei-detail-section" aria-labelledby="ei-report-title">
        <header className="ei-detail-identity">
          <div>
@@ -322,39 +311,52 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
          <div><dt>Mức độ / Ưu tiên</dt><dd>{severityLabels[selected.severity] || '—'} / {priorityLabels[selected.priority] || '—'}</dd></div>
          <div><dt>Ngày báo cáo</dt><dd>{incidentDateTime(selected.createdAt)}</dd></div>
          <div><dt>Người báo</dt><dd>{selected.reporterName || '—'}</dd></div>
+         {selected.roomUnusable && <div><dt>Ảnh hưởng</dt><dd>Phòng không thể phục vụ</dd></div>}
          <div className="ei-detail-wide"><dt>Mô tả</dt><dd className="ei-detail-text">{selected.description}</dd></div>
        </dl>
      </section>
-     {!canAssess && error && <p className="ei-error" role="alert">{error}</p>}
+     {!showAssessmentForm && !repairOpen && error && <p className="ei-error" role="alert">{error}</p>}
      <section className={`ei-detail-section${canAssess ? ' ei-assessment' : ''}`} aria-labelledby="ei-plan-title">
-       <header className="ei-section-heading"><h3 id="ei-plan-title">Đánh giá và kế hoạch xử lý</h3></header>
+       <header className="ei-section-heading">
+         <h3 id="ei-plan-title">Đánh giá và kế hoạch xử lý</h3>
+         {canAssess && hasAssessment && !showAssessmentForm && <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setError(''); setEditingAssessment(true); setRepairOpen(false); }}>Sửa đánh giá</Button>}
+       </header>
        {assessmentNotice && <p className="ei-assessment-success" role="status">{assessmentNotice}</p>}
-       {canAssess ? <IncidentAssessmentForm key={selected.id} incident={selected} busy={busy} error={error} onSave={saveAssessment} /> : <dl className="ei-detail-grid">
+       {showAssessmentForm ? <IncidentAssessmentForm key={selected.id} incident={selected} busy={busy} error={error} onSave={saveAssessment} /> : <dl className="ei-detail-grid">
          <div><dt>Phương án xử lý</dt><dd>{planLabels[selected.handlingPlan] || 'Chưa có phương án'}</dd></div>
          <div><dt>Ngày dự kiến hoàn thành</dt><dd>{formatDateLabel(selected.expectedCompletionOn)}</dd></div>
          <div><dt>Đơn vị sửa chữa/thay thế</dt><dd>{selected.serviceProvider || 'Chưa phân công'}</dd></div>
          <div><dt>Chi phí dự kiến</dt><dd>{plannedCost(selected) == null ? '—' : incidentMoney(plannedCost(selected))}</dd></div>
          <div className="ei-detail-wide"><dt>Đánh giá</dt><dd className="ei-detail-text">{selected.assessmentNote || 'Chưa đánh giá'}</dd></div>
        </dl>}
-       {((!canAssess && selected.replacementAssetName) || selected.replacementDetails || selected.proposedSolution || selected.closedBy) && <dl className="ei-detail-grid ei-plan-context">
-         {((!canAssess && selected.replacementAssetName) || selected.replacementDetails) && <div className="ei-detail-wide">
+       {((!showAssessmentForm && selected.replacementAssetName) || selected.replacementDetails || selected.proposedSolution) && <dl className="ei-detail-grid ei-plan-context">
+         {((!showAssessmentForm && selected.replacementAssetName) || selected.replacementDetails) && <div className="ei-detail-wide">
            <dt>Thông tin thiết bị thay thế</dt>
-           {!canAssess && selected.replacementAssetName && <dd>{selected.replacementAssetCode} · {selected.replacementAssetName}</dd>}
+           {!showAssessmentForm && selected.replacementAssetName && <dd>{selected.replacementAssetCode} · {selected.replacementAssetName}</dd>}
            {selected.replacementDetails && <dd className="ei-detail-text">{selected.replacementDetails}</dd>}
          </div>}
          {selected.proposedSolution && <div className="ei-detail-wide"><dt>Đề xuất</dt><dd className="ei-detail-text">{selected.proposedSolution}</dd></div>}
-         {selected.closedBy && <div className="ei-detail-wide"><dt>Người đóng</dt><dd>{selected.closedBy.slice(0, 8)}{selected.closedAt && ' · ' + incidentDateTime(selected.closedAt)}</dd></div>}
        </dl>}
      </section>
-     {(selected.outcome || selected.actualCost != null) && <section className="ei-detail-section" aria-labelledby="ei-repair-title">
-       <header className="ei-section-heading"><h3 id="ei-repair-title">Kết quả sửa chữa</h3></header>
+     {(hasSavedRepair || (canRecordRepair && !showAssessmentForm)) && <section className="ei-detail-section" aria-labelledby="ei-repair-title">
+       <header className="ei-section-heading">
+         <h3 id="ei-repair-title">Kết quả sửa chữa</h3>
+         {canEditRepair && !repairOpen && <Button variant="secondary" size="sm" disabled={busy} onClick={() => {
+           setError(''); setNotice(''); setRepairOpen(true);
+         }}>Sửa kết quả</Button>}
+       </header>
+       {repairOpen ? <IncidentRepairForm key={selected.id} incident={selected} editing={canEditRepair} busy={busy} error={error}
+         onSave={submitRepair} onClose={() => { setError(''); setRepairOpen(false); }} />
+         : hasSavedRepair ? <>
        <dl className="ei-detail-grid">
          <div><dt>Ngày hoàn tất</dt><dd>{formatDateLabel(selected.completedOn)}</dd></div>
          <div><dt>Chi phí thực tế</dt><dd>{selected.actualCost == null ? '—' : incidentMoney(selected.actualCost)}</dd></div>
          {selected.vendorName && <div><dt>Đơn vị sửa chữa</dt><dd>{selected.vendorName}</dd></div>}
+         {['IN_USE', 'REPAIRING', 'BROKEN'].includes(selected.assetCondition) && <div><dt>Tình trạng thiết bị</dt>
+           <dd>{selected.assetCondition === 'IN_USE' ? 'Sẵn sàng sử dụng' : 'Cần sửa tiếp'}</dd></div>}
          {selected.outcome && <div className="ei-detail-wide"><dt>Kết quả</dt><dd className="ei-detail-text">{selected.outcome}</dd></div>}
        </dl>
-       {selected.outcome && <div className="ei-repair-documents">
+       <div className="ei-repair-documents">
          <h4>Chứng từ sửa chữa</h4>
          <div className="ei-doc-grid">{['invoice', 'transfer-proof'].map((kind) => {
            const doc = repairDocs[kind];
@@ -367,22 +369,12 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
              </> : <small>{repairDocsLoading ? 'Đang tải chứng từ…' : doc?.error ? 'Không tải được chứng từ' : 'Chưa có chứng từ'}</small>}
            </div>;
          })}</div>
-       </div>}
+       </div>
+       </> : <Button disabled={busy} onClick={() => { setError(''); setRepairOpen(true); }}>Cập nhật kết quả sửa chữa</Button>}
      </section>}
    </div>
  </Drawer>}
- {isBranchManager && (
-   <IncidentActionDialog
-     action={incidentAction}
-     incident={selected}
-     statusLabel={labels[selected?.status] || selected?.status}
-     busy={busy}
-     error={actionError}
-     onClose={() => setIncidentAction(null)}
-     onSave={saveIncidentAction}
-   />
- )}
- <ToastStack notice={notice} error={!selected && !mode ? error : ''} onCloseError={() => setError('')} onCloseNotice={() => setNotice('')} />
+ <ToastStack notice={selected ? '' : notice} error={!selected && !mode ? error : ''} onCloseError={() => setError('')} onCloseNotice={() => setNotice('')} />
 
  </div>
 }

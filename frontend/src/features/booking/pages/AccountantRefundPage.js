@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { Pagination, usePagination } from '../../../shared/components/Pagination';
@@ -308,8 +309,8 @@ export default function AccountantRefundPage() {
   }, [items, branchId, from, to, invalidRange]);
   const visibleItems = useMemo(() => scopedItems.filter((item) => {
     const matchesFilter = filter === 'all' || (filter === 'open' ? openStatuses.has(item.status) : item.status === 'PAID');
-    const searchText = `${item.bookingCode} ${item.branchName || ''} ${item.customerName} ${item.phone || ''} ${item.bankName} ${item.bankAccount}`.toLocaleLowerCase('vi');
-    return matchesFilter && searchText.includes(search.trim().toLocaleLowerCase('vi'));
+    const searchText = `${item.bookingCode} ${item.branchName || ''} ${item.customerName} ${item.phone || ''} ${item.bankName} ${item.bankAccount}`;
+    return matchesFilter && matchesSearch(searchText, search);
   }), [scopedItems, filter, search]);
   const refundPagination = usePagination(visibleItems, REFUND_PAGE_SIZE, JSON.stringify([filter, search, branchId, from, to]));
   const selected = visibleItems.find((item) => item.id === selectedId) || refundPagination.items[0] || null;

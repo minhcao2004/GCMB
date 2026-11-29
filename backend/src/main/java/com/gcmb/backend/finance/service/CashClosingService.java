@@ -82,8 +82,7 @@ public class CashClosingService {
   }
 
   private void requireOpenPeriod(LocalDate businessDate) {
-    if (cashClosingRepository.isPeriodClosed(businessDate.withDayOfMonth(1)))
-      throw conflict("Kỳ tài chính của ngày này đã khóa. Không được thay đổi báo cáo hoặc số dư két.");
+    financialPeriodService.requireOpen(businessDate,"thay đổi báo cáo hoặc số dư két");
   }
 
   // Xem trước chốt quỹ tải số đầu ngày, thu chi tiền mặt và số dư kỳ vọng.
@@ -320,10 +319,10 @@ public class CashClosingService {
       var movement=(Map<?,?>)value;
       // PostgreSQL jsonb reorders object keys; compare cash fields in a fixed order.
       movements.add(Arrays.asList(movement.get("id"),movement.get("kind"),movement.get("time"),
-        decimal(movement.get("amount")),movement.get("description")));
+        decimal(movement.get("amount")).stripTrailingZeros(),movement.get("description")));
     }
-    return objectMapper.writeValueAsString(List.of(decimal(source.get("opening")),decimal(source.get("cashIn")),
-      decimal(source.get("cashOut")),decimal(source.get("expected")),movements));
+    return objectMapper.writeValueAsString(List.of(decimal(source.get("opening")).stripTrailingZeros(),decimal(source.get("cashIn")).stripTrailingZeros(),
+      decimal(source.get("cashOut")).stripTrailingZeros(),decimal(source.get("expected")).stripTrailingZeros(),movements));
   }
 
   // Đối soát quỹ kiểm tra chênh lệch đã được xử lý và giao dịch nguồn vẫn khớp với báo cáo.
@@ -332,7 +331,7 @@ public class CashClosingService {
     financeAccess.lock();
     var current=detail(actor,closingId);
     if(!"SUBMITTED".equals(current.get("status"))) throw conflict("Chỉ được đối soát báo cáo đang chờ kế toán.");
-    LocalDate businessDate=((java.sql.Date)current.get("business_date")).toLocalDate();
+    LocalDate businessDate=LocalDate.parse((String)current.get("business_date"));
     requireOpenPeriod(businessDate);
     if(!input.resolved()) throw bad("Chưa thể xác nhận đã đối soát vì chênh lệch chưa được giải quyết. Vui lòng kiểm tra và ghi nhận kết luận xử lý.");
     if(((Number)current.get("report_version")).intValue()>0) {
@@ -358,7 +357,7 @@ public class CashClosingService {
     financeAccess.lock();
     var current=detail(actor,closingId);
     if(!"SUBMITTED".equals(current.get("status"))) throw conflict("Chỉ được trả lại báo cáo đang chờ đối soát.");
-    requireOpenPeriod(((java.sql.Date)current.get("business_date")).toLocalDate());
+    requireOpenPeriod(LocalDate.parse((String)current.get("business_date")));
     String note=text(input.conclusion(),"Nội dung cần bổ sung",false);
     if(((Number)current.get("report_version")).intValue()==0) {
       var payload=new LinkedHashMap<String,Object>();

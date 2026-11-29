@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { Pagination } from '../../../shared/components/Pagination';
 import { useEffect, useState } from 'react';
 import api from '../../../api/client';
@@ -174,9 +175,9 @@ export default function ImportedSourceReport({ range, branchId, reportTotals, fi
       : reportType === 'cost' ? ledgerExpenses : [...allRows, ...ledgerExpenses];
   const filteredRows = rowsByType.filter((row) => {
     const haystack = [row.sourceKey, row.invoiceNumber, row.branchName, row.sourceSheet, row.recordType, row.paymentMethod, row.room, row.reason]
-      .filter(Boolean).join(' ').toLocaleLowerCase('vi');
+      .filter(Boolean).join(' ');
     return row.businessDate >= range.from && row.businessDate <= range.to
-      && haystack.includes(query.trim().toLocaleLowerCase('vi'));
+      && matchesSearch(haystack, query);
   });
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const safePage = Math.min(page, pageCount);
