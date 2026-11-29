@@ -164,6 +164,7 @@ public class BranchAdministrationService {
     }
 
     @Transactional
+    // Màn phân quyền gửi toàn bộ danh sách cơ sở. Việc gán mới và thu hồi diễn ra trong cùng giao dịch.
     public void replaceAccountManagers(UUID userId, List<UUID> branchIds, UUID actorId) {
         branchRepository.lockManagerAssignments();
         String actorRole = branchRepository.findRoleCode(actorId);

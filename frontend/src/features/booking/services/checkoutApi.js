@@ -17,6 +17,7 @@ async function post(path, data) {
 
 export const checkoutApi = {
   list: async () => (await api.get('/reception/bills')).data,
+  // CheckoutController dùng GET để xem báo giá và POST cùng đường dẫn để lập bill sau khi lễ tân xác nhận.
   preview: async (id) => (await api.get(`/reception/bookings/${id}/checkout`)).data,
   issue: (id, data) => post(`/bookings/${id}/checkout`, data),
   bill: async (id) => (await api.get(`/reception/bills/${id}`)).data,

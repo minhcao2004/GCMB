@@ -68,6 +68,7 @@ export default function AttendancePage({
         setError('');
       }
       try {
+        // Màn chấm công tháng tải thêm tổng hợp lương của cơ sở. Lỗi phần lương được hiển thị riêng.
         const [result, salaries] = await Promise.all([
           monthly ? attendanceApi.monthly(month, branchScope) : attendanceApi.daily(date, branchScope),
           monthly ? financeApi.get(`/branch-management/payroll/${month}/summary`, {}, branchScope)

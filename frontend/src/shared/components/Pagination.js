@@ -11,6 +11,7 @@ export function usePagination(items, pageSize = 10, resetKey = '', keepPageOnUpd
   const itemSignature = keepPageOnUpdate ? '' : items.map((item) =>
     isValidElement(item) ? contentKey(item) : item?.id ?? item?.code ?? JSON.stringify(item),
   ).join('|');
+  // Bộ lọc hoặc kích thước trang đổi sẽ về trang đầu. keepPageOnUpdate giữ trang khi danh sách được nạp lại.
   const signature = `${pageSize}:${resetKey}:${itemSignature}`;
   const [position, setPosition] = useState({ signature, page: 0 });
   const pageCount = Math.max(1, Math.ceil(items.length / pageSize));

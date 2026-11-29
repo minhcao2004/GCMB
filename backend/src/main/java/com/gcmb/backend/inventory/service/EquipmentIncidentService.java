@@ -182,6 +182,7 @@ public class EquipmentIncidentService {
         if(command.completedOn().isAfter(LocalDate.now(TRANSFER_TIME_ZONE))) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Ngày hoàn tất sửa chữa không được sau hôm nay.");
         if(command.assetCondition()==null || !Set.of("IN_USE","REPAIRING").contains(command.assetCondition())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Chọn Sẵn sàng sử dụng hoặc Cần sửa tiếp.");
 
+        // Lần nghiệm thu đầu và lần sửa kết quả dùng chung kiểm tra nghiệp vụ. Khi sửa, gửi phiên bản kết quả để phát hiện thay đổi đồng thời.
         boolean editing=version!=null;
         String status=equipmentIncidentRepository.lockIncidentForRepair(branchId,id);
         if(status==null) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy sự cố trong cơ sở.");

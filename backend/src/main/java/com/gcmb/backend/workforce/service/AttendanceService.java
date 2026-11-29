@@ -228,6 +228,7 @@ public class AttendanceService {
         if (selected.isEmpty() && !Boolean.TRUE.equals(current.get("canClosePeriod"))) {
             throw new AuthFailure(409, "form", (String) current.get("periodCloseBlockReason"));
         }
+        // Chốt công theo danh sách nhân viên đã chọn. Điều kiện đóng cả kỳ được kiểm tra riêng từ tổng hợp tháng.
         var ids = new LinkedHashSet<>(selected);
         if (ids.size() != selected.size() || ids.contains(null)) throw bad(
             "employeeIds", "Danh sách nhân viên không hợp lệ."

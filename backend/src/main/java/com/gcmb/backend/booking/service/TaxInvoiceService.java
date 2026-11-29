@@ -116,6 +116,7 @@ public class TaxInvoiceService {
     public Map<String, Object> create(Identity actor, UUID bookingId, Request input) {
         authorize(actor, true); // Lễ tân tiếp nhận yêu cầu của khách và gửi kế toán.
         var bookingRow = booking(actor, bookingId, true);
+        // Nút yêu cầu hóa đơn thuế trên CheckoutPage chỉ dùng được sau khi bill đã tất toán. API kiểm tra lại tại đây.
         if (!taxInvoiceRepository.hasSettledBill(bookingId)) throw new AuthFailure(
             409,
             "form",

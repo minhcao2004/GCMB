@@ -64,6 +64,7 @@ export default function HeadOfficeDashboard({ user, busy, onLogout, onProfile })
   const activeTab = location.pathname === catalogPath
     ? 'Phòng & bảng giá'
     : tabs.includes(requestedTab) && requestedTab !== 'Phòng & bảng giá' ? requestedTab : 'Tổng quan';
+  // Lưu mục quản lý trên URL để có thể quay lại đúng màn hình sau khi tải lại hoặc bấm Back.
   const selectTab = (tab) => {
     const params = new URLSearchParams(location.search);
     if (tab === 'Tổng quan' || tab === 'Phòng & bảng giá') params.delete('screen');

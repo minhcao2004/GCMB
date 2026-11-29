@@ -63,6 +63,7 @@ public class MutationAudit {
         if (authentication == null || !(authentication.getPrincipal() instanceof Identity actor)) {
             throw new IllegalStateException("Business audit requires an authenticated actor");
         }
+        // Chụp dữ liệu trước và sau trong cùng giao dịch để nhật ký chỉ phản ánh thay đổi đã lưu.
         return transactionTemplate.execute(status -> {
             String before = snapshot(type, id);
             T result = operation.get();

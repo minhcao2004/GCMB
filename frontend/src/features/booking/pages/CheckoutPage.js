@@ -174,6 +174,7 @@ export default function CheckoutPage() {
           overtimeConfirmed,
           overtimeAmount: data.overtimeAmount,
           unservedConfirmed,
+          // Gửi lại mốc thời gian và mã báo giá đã hiển thị để server kiểm tra lúc lập bill.
           quotedAt: data.checkoutAt,
           quoteToken: data.quoteToken,
           payableAmount: paymentDue,

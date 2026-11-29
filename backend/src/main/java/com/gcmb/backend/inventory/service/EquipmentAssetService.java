@@ -105,6 +105,7 @@ public class EquipmentAssetService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiết bị mới phải được tạo trước khi chuyển hoặc ngừng sử dụng");
         CodeSeries series = equipmentAssetRepository.codeSeries(authorizedBranch);
         if (series == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cơ sở để tạo thiết bị.");
+        // Mã nhập trên form dùng để khởi tạo dãy của cơ sở. Sau đó số tiếp theo lấy từ bộ đếm đã lưu.
         BigInteger startingNumber = series.lastNumber() == null
             ? firstCodeNumber(command.code(), series.prefix()) : series.lastNumber().add(BigInteger.ONE);
         try {

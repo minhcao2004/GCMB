@@ -89,6 +89,7 @@ export default function ShiftSchedulePage({ user, branchScope, readOnly = false 
     setPreparing(true);
     setError('');
     try {
+      // Nạp lại tuần đích ngay trước khi mở hộp thoại xếp ca để thao tác trên dữ liệu mới nhất.
       const result = await shiftApi.weekly(targetWeek, branchScope);
       setDialog({ type: 'publish', data: result, focusSlot });
     } catch (e) {

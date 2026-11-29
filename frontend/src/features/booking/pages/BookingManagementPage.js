@@ -747,6 +747,7 @@ export default function BookingManagementPage() {
   const [cancelError, setCancelError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Điểm mở khung chi tiết từ danh sách booking. Các thao tác sửa và check-in điều hướng theo bookingId.
   const openBookingDetails = (id, row) => {
     rowFocusRef.current = row?.querySelector('.booking-row-action') || row;
     setSelectedId(id);

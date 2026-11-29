@@ -91,6 +91,7 @@ export default function BranchManagerDashboard({ user, busy, onLogout, onProfile
     return () => { active = false; window.removeEventListener('focus', load); };
   }, [user.id, user.branchId]);
 
+  // Đổi cơ sở trên phiên trước rồi cập nhật danh tính dùng để tải dữ liệu của các mục quản lý.
   const selectBranch = async (event) => {
     const branchId = event.target.value;
     if (branchId === user.branchId || switching) return;

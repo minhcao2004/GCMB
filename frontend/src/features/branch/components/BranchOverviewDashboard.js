@@ -147,6 +147,7 @@ export default function BranchOverviewDashboard({ user }) {
     const month = reportRange.from.slice(0, 7);
     const params = {
       month,
+      // API nhận hai kỳ riêng cho chỉ số tổng quan và biểu đồ doanh thu.
       scopePeriod,
       scopeFrom: reportRange.from,
       scopeTo: reportRange.to,

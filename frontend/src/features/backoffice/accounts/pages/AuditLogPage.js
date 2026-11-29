@@ -306,6 +306,7 @@ export default function AuditLogPage({ onAccounts }) {
           accountAccessApi.actions(),
         ]);
         if (active) {
+          // Nếu số bản ghi giảm sau khi tải lại, đưa người dùng về trang cuối còn dữ liệu.
           const lastPage = Math.max(0, Math.ceil(result.total / 5) - 1);
           if (filters.page > lastPage) setFilters((old) => ({ ...old, page: lastPage }));
           setPage(result);

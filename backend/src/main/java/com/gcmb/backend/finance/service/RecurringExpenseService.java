@@ -136,6 +136,7 @@ public class RecurringExpenseService {
         Map<String,Object> request=financeService.recordRecurringExpensePayment(actor,id,branchId,(UUID)row.get("category_id"),
             dueDate,day(row.get("period_month")),amount,(BigDecimal)row.get("default_amount"),
             (String)row.get("beneficiary_name"),(String)row.get("bank_account"),(String)row.get("bank_name"),reason,proof,invoice);
+        // Lưu mã đề nghị chi trên kỳ định kỳ để truy từ lịch thanh toán về giao dịch đã ghi.
         int updated=recurringExpenseRepository.markPeriodPaid(id,amount,request.get("id"));
         if(updated==0) conflict("Kỳ chi vừa được xử lý ở phiên khác. Vui lòng tải lại.");
         Map<String,Object> result=period(id);

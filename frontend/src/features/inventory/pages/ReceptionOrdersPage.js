@@ -133,6 +133,7 @@ export default function ReceptionOrdersPage() {
       if (knownIds === null) {
         knownPendingOrderIds.current = new Set(pendingOrders.map((order) => order.id));
       } else {
+        // So với các đơn đã thấy để mỗi đơn QR mới chỉ được tính một lần vào thông báo.
         const newOrders = pendingOrders.filter((order) => !knownIds.has(order.id));
         pendingOrders.forEach((order) => knownIds.add(order.id));
         if (newOrders.length > 0) {

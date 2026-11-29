@@ -143,6 +143,7 @@ export default function AccountantDashboard() {
     if (!user) return undefined;
     let active = true;
     setError('');
+    // Dữ liệu hiển thị trong lúc tải lại được lưu theo tài khoản, kỳ báo cáo, cơ sở và kiểu so sánh.
     const cacheKey = staleKey('accountant-cash-flow', user.id, from, to, branchId, compare);
     const cached = readStale(cacheKey);
     if (cached) {

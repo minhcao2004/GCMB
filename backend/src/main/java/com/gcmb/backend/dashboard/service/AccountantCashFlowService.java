@@ -38,6 +38,7 @@ public class AccountantCashFlowService {
         if (!List.of("previous-day", "previous-month", "previous-year").contains(compare)) {
             throw FinanceAccess.bad("Kỳ so sánh không hợp lệ.");
         }
+        // Kỳ hiện tại và kỳ đối chiếu dùng cùng cách tính dòng tiền và cùng phạm vi cơ sở.
         var prior = MonthlyPerformanceService.comparisonRange(from, to, compare);
         var currentRows = rows(from, to, branchId);
         return Map.of("rows", currentRows, "current", totals(currentRows),

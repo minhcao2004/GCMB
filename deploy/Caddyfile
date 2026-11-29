@@ -8,6 +8,7 @@
 
     handle {
         root * /srv
+        # Đường dẫn màn hình React được xử lý từ index.html khi người dùng mở trực tiếp hoặc tải lại.
         try_files {path} /index.html
         file_server
     }

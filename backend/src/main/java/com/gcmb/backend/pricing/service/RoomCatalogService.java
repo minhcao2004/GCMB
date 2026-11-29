@@ -153,6 +153,7 @@ public class RoomCatalogService {
         if (minuteTo <= minuteFrom) throw bad("Khung giờ áp dụng không hợp lệ.");
         requireNoPriceOverlap(command.roomTypeId(), replacedId, command.validFrom(), command.validTo(),
             minuteFrom, minuteTo, command.weekdays());
+        // Sửa quy tắc giá bằng cách tạo phiên bản mới để giữ được bản giá đã dùng trước đó.
         if (replacedId != null) roomCatalogRepository.deactivatePriceRule(replacedId);
         UUID id = UUID.randomUUID();
         roomCatalogRepository.insertPriceRule(id, code, roomCatalogRepository.nextPriceRuleVersion(code),

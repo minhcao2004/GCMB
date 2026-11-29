@@ -118,6 +118,7 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
    setBusy(true);
    setError('');
    try {
+     // Dùng phiên bản hiện tại khi sửa kết quả nghiệm thu để API phát hiện cập nhật từ người khác.
      const { data } = canEditRepair
        ? await equipmentIncidentApi.updateRepair(selected.id, selected.repairVersion, command, invoice, transferProof)
        : await equipmentIncidentApi.repair(selected.id, command, invoice, transferProof);

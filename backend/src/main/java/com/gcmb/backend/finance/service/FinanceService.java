@@ -335,6 +335,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Kế toán duyệt và ghi khoản chi trong một giao dịch. Khoản hoàn ứng vượt ngưỡng cần Quản lý cấp cao duyệt trước.
     public Map<String,Object> approveAndPay(Identity actor, UUID requestId, String note, String reference, MultipartFile proof,
             String paymentMethod, String bankAccount, String bankName,
             Integer allocationMonths, LocalDate allocationStart) {

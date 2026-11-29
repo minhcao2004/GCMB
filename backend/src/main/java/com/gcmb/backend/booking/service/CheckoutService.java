@@ -199,6 +199,7 @@ public class CheckoutService {
         );
         // BR-164/170/215: chốt theo báo giá server đã ký, tối đa 5 phút để lễ tân đọc và xác nhận.
         // Không so với tiền chạy từng giây lúc POST vì sẽ khiến mọi báo giá vừa xem đều bị lệch.
+        // Giao diện CheckoutPage gửi lại mốc checkoutAt và quoteToken nhận từ API xem trước.
         Instant quotedAt = input.quotedAt();
         Instant now = Instant.now();
         if (

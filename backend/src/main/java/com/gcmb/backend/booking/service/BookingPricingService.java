@@ -132,6 +132,7 @@ public class BookingPricingService {
                     .thenComparingInt(PricingRule::priority)
                     .thenComparingInt(rule -> specificity(rule.dayKind())))
                 .orElseThrow(() -> new BookingFailure(409, "plannedStart", "Không có phòng hoặc mức giá phù hợp với lựa chọn hiện tại. Vui lòng thay đổi thời gian, hạng phòng hoặc hình thức thuê."));
+            // Một lượt thuê có thể đi qua nhiều khung giá. Gộp các đoạn liền kề khi vẫn dùng cùng quy tắc.
             Instant nextBoundary = nextBoundary(cursor, end, date, minute, rules, timezone);
             if (!segments.isEmpty() && segments.get(segments.size() - 1).rule().id().equals(selected.id())) {
                 Segment previous = segments.remove(segments.size() - 1);

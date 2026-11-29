@@ -62,6 +62,7 @@ public class AccountAccessService {
     @Transactional
     // Phân quyền tài khoản lưu vai trò và phạm vi cơ sở mới, rồi thu hồi phiên đang dùng quyền cũ.
     public AccountView setRole(UUID id, SetRole input, UUID actor) {
+        // Đổi vai trò quản lý và phạm vi cơ sở đi qua cùng luồng phân công với màn Quản lý cơ sở.
         AccountView before = editable(id, actor, "phân quyền");
         UUID roleId = input.role() == null ? null : accountRepository.roleId(input.role());
         if (roleId == null) {

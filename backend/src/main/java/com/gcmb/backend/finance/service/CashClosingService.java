@@ -189,6 +189,7 @@ public class CashClosingService {
     LocalDate businessDate=businessDate(input.date());
     requireOpenPeriod(businessDate);
     var preview=source(branchId,businessDate);
+    // Đối chiếu phiên bản giao dịch nguồn để báo cáo chốt quỹ khớp với số liệu quản lý vừa xem.
     if(!Objects.equals(input.revision(),preview.get("revision")))
       throw conflict("Giao dịch nguồn đã thay đổi. Vui lòng tải lại và kiểm tra trước khi gửi báo cáo.");
     var existing=(List<Map<String,Object>>)preview.get("existing");

@@ -164,6 +164,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
         const body = new FormData();
         body.append('command', new Blob([JSON.stringify({
           date, actual: Number(actual), explanation,
+          // Gửi phiên bản giao dịch nguồn và phiên bản báo cáo để kiểm tra số liệu chưa đổi từ lúc mở form.
           revision: preview.revision, reportVersion: saved?.report_version,
         })], { type: 'application/json' }));
         if (evidence) body.append('evidence', evidence);

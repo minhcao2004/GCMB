@@ -774,6 +774,7 @@ public class PayrollService {
     if (payrollPeriod == null) throw conflict("Chưa có bảng lương.");
     Object periodId = payrollPeriod.get("id");
     UUID batchId = command.requestId();
+    // Gửi lại cùng mã lô trả kết quả cũ khi thông tin khớp, tránh ghi thêm bút toán chi lương.
     var recorded = payrollRepository.findPaymentBatch(batchId);
     if (!recorded.isEmpty()) {
       var existing = recorded.get(0);

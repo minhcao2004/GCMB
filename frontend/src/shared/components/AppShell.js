@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+// Mỗi vai trò có một tuỳ chọn thu gọn thanh bên riêng trong trình duyệt.
 function readCollapsed(audience) {
   try {
     return window.localStorage.getItem(`gcmb:${audience}:sidebar-collapsed`) === 'true';

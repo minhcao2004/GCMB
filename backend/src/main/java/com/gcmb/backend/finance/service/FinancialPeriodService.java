@@ -72,6 +72,7 @@ public class FinancialPeriodService {
         LocalDate start = firstOfMonth(month);
         boolean monthEnded = periodEnded(start);
         if (!monthEnded && !allowEarlyClose) throw new AuthFailure(409, "form", "Chỉ có thể khóa kỳ sau khi tháng đã kết thúc.");
+        // Khi cho phép chốt sớm, ghi nhận riêng trường hợp kỳ chưa hết tháng để tra trong lịch sử khóa kỳ.
         boolean earlyClose = allowEarlyClose && !monthEnded;
         financialPeriodRepository.ensurePeriod(start);
         UUID periodId = financialPeriodRepository.lockPeriodIdForUpdate(start);

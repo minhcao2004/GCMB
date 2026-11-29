@@ -64,6 +64,7 @@ public class DashboardRepository {
         return operational;
     }
 
+    // Truy vấn Nguồn khách dùng chung cho Tổng quan cấp cao và Tổng quan cơ sở.
     public List<Map<String, Object>> customerSourceCounts(LocalDate from, LocalDate toExclusive, UUID branchId) {
         return reportCache.get("DashboardRepository.customerSourceCounts", () -> customerSourceCountsQuery(from, toExclusive, branchId), from, toExclusive, branchId);
     }

@@ -84,6 +84,7 @@ export default function GuestRoomOrderPage() {
       if (!forceNew) {
         try { savedToken = window.sessionStorage.getItem(sessionKey(normalizedCode)) || ''; } catch { savedToken = ''; }
       }
+      // Thử phiên QR lưu theo mã phòng trước. Server trả 401 khi cần mở lại phiên.
       if (savedToken) {
         try {
           const current = await foodOrderApi.roomMenu(normalizedCode, savedToken);

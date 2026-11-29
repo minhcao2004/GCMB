@@ -75,6 +75,7 @@ export default function PayrollPage() {
   const paid = rows.filter((row) => row.paid);
   const paidTotal = paid.reduce((sum, row) => sum + Number(row.net_amount), 0);
   const eligible = branch ? rows.filter(canBatch) : [];
+  // Giữ nhân viên đủ điều kiện trong lô khi đổi từ khóa hoặc trạng thái lọc. Đổi tháng hoặc cơ sở sẽ xóa lựa chọn.
   const selected = branch ? branchRows.filter((row) => selectedIds.includes(row.employee_id) && canBatch(row)) : [];
   const selectedTotal = selected.reduce((sum, row) => sum + Number(row.net_amount), 0);
   const allEligibleSelected = Boolean(eligible.length) && eligible.every((row) => selectedIds.includes(row.employee_id));
