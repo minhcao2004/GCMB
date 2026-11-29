@@ -42,6 +42,7 @@ public class PayrollService {
     return payrollRepository.findPayableBranchEmployees(branch);
   }
 
+  // Cập nhật đơn giá lương theo giờ từ ngày hiệu lực. Chặn thay đổi nếu ảnh hưởng bảng lương đã gửi.
   public void branchHourly(Identity actor, Hourly input) {
     financeAccess.lock();
     UUID branch = financeAccess.branch(actor, true);
@@ -186,6 +187,7 @@ public class PayrollService {
     return Map.of("wage", PayrollCalculator.rounded(wageMinutes), "minutes", minutes);
   }
 
+  // Chốt lương cơ sở dùng cùng phép tính với bước xem trước và kiểm tra lại phiên bản khi gửi.
   public Map<String, Object> branchSettlement(Identity actor, String value, BranchSettlement input, boolean send) {
     if (send) financeAccess.lock();
     UUID branch = financeAccess.branch(actor, send);
@@ -397,6 +399,7 @@ public class PayrollService {
     throw legacyPayrollDenied(actor);
   }
 
+  // Bảng lương kế toán tải kết quả theo tháng và thông tin cần thiết để ghi nhận chi trả.
   public Map<String, Object> view(Identity actor, String value) {
     financeAccess.accountant(actor);
     LocalDate monthStart = month(value);
@@ -487,6 +490,7 @@ public class PayrollService {
         "QLCS đặt đơn giá và chốt lương tại cơ sở. Kế toán chỉ tiếp nhận bảng lương đã gửi, xuất và ghi nhận thanh toán.");
   }
 
+  // Số tiền có thể ứng lương dựa trên tiền công đã tích lũy và khoản đã ứng trong kỳ.
   public Map<String, Object> available(Identity actor, String value, UUID employee) {
     financeAccess.accountant(actor);
     var payrollPeriod = period(month(value), false);
@@ -508,6 +512,7 @@ public class PayrollService {
     );
   }
 
+  // Ghi nhận ứng lương kiểm tra hạn mức còn lại và ghi bút toán chi từ quỹ kế toán.
   public Map<String, Object> advance(Identity actor, String value, Pay input) {
     financeAccess.accountant(actor);
     financeAccess.lock();
@@ -590,6 +595,7 @@ public class PayrollService {
     }
   }
 
+  // Xem chứng từ trả lương theo khoản thanh toán đã ghi nhận.
   public Map<String, Object> paymentEvidence(Identity actor, UUID paymentId) {
     financeAccess.accountant(actor);
     var rows = payrollRepository.findPaymentEvidence(paymentId);
@@ -604,6 +610,7 @@ public class PayrollService {
     return pay(actor, value, input, Map.of());
   }
 
+  // Thanh toán lương từng nhân viên ghi nhận kết quả trả lương và lưu chứng từ nếu được gửi kèm.
   public Map<String, Object> pay(Identity actor, String value, Payments input, Map<String, MultipartFile> proofs) {
     financeAccess.accountant(actor);
     financeAccess.lock();
@@ -690,6 +697,7 @@ public class PayrollService {
   }
 
   @Transactional(readOnly = true)
+  // Lịch sử trả lương lọc các lần ghi nhận theo tháng và cơ sở.
   public List<Map<String, Object>> paymentHistory(Identity actor, String value, UUID branchId) {
     financeAccess.accountant(actor);
     LocalDate monthStart = month(value);
@@ -698,12 +706,14 @@ public class PayrollService {
       Timestamp.from(monthStart.plusMonths(1).atStartOfDay(ZONE).toInstant()), branchId);
   }
 
+  // Xuất danh sách chuyển lương lấy thông tin người nhận từ đúng lô nhân viên đã chọn.
   public List<Map<String, Object>> exportBatchRecipients(Identity actor, String value, BatchSelection selection) {
     financeAccess.accountant(actor);
     financeAccess.lock();
     return batchEntries(period(month(value), false), selection, batchEmployeeIds(selection));
   }
 
+  // Thanh toán lương theo lô ghi nhận lô chuyển khoản đã thực hiện và tạo bút toán chi cho từng nhân viên.
   public Map<String, Object> payBatch(Identity actor, String value, PaymentBatch command) {
     financeAccess.accountant(actor);
     if (command == null || command.requestId() == null || command.paymentDate() == null
@@ -835,6 +845,7 @@ public class PayrollService {
     return export(actor, value, null);
   }
 
+  // Xuất bảng lương tháng giới hạn dữ liệu theo cơ sở nếu người dùng chọn.
   public List<Map<String, Object>> export(Identity actor, String value, UUID branch) {
     var result = view(actor, value);
     @SuppressWarnings("unchecked")

@@ -111,6 +111,7 @@ export default function PayrollPage() {
     setRevision((value) => value + 1);
   }
 
+  // Xuất bảng lương tải tệp Excel của tháng và cơ sở đang chọn.
   async function exportPayroll() {
     setExporting(true);
     setError('');

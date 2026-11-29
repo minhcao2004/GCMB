@@ -51,6 +51,7 @@ public class FinancialPeriodService {
     }
 
     @Transactional(readOnly = true)
+    // Kiểm tra trước khi khóa kỳ trả danh sách điều kiện đã đạt và công việc còn tồn.
     public Map<String, Object> readiness(Identity actor, LocalDate month) {
         accountant(actor);
         LocalDate start = firstOfMonth(month);
@@ -58,6 +59,7 @@ public class FinancialPeriodService {
     }
 
     @Transactional
+    // Khóa kỳ tài chính kiểm tra lại các điều kiện sau khi khóa bản ghi kỳ, trước khi chuyển sang CLOSED.
     public Map<String, Object> close(Identity actor, LocalDate month, boolean confirmed, String note) {
         accountant(actor);
         if (!confirmed) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng xác nhận khóa kỳ tài chính.");
@@ -137,6 +139,7 @@ public class FinancialPeriodService {
     }
 
     @Transactional
+    // Xử lý giao dịch SePay chưa khớp lưu kết quả và ghi chú đối soát.
     public Map<String, Object> resolveSePayException(Identity actor, UUID transactionId, String note) {
         accountant(actor);
         if (transactionId == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Giao dịch ngoại lệ không hợp lệ.");

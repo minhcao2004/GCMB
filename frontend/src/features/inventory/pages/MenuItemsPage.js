@@ -342,6 +342,7 @@ export default function MenuItemsPage({ user, menuSeedId, onMenuSeedConsumed, on
     setReviewingSave(true);
   };
 
+  // Thêm hoặc sửa món F&B gửi thông tin món, liên kết kho và ảnh nếu có.
   const saveItem = async () => {
     if (!draft || saving) return;
     setSaving(true);
@@ -409,6 +410,7 @@ export default function MenuItemsPage({ user, menuSeedId, onMenuSeedConsumed, on
     setPendingStatus(null);
   };
 
+  // Bật hoặc ngừng bán món sau khi xác nhận rồi cập nhật trạng thái trên danh sách.
   const applyStatusChange = async () => {
     if (!selected || !pendingStatus || busyId) return;
     const active = pendingStatus.active;
@@ -429,6 +431,7 @@ export default function MenuItemsPage({ user, menuSeedId, onMenuSeedConsumed, on
     }
   };
 
+  // Xóa món đã xác nhận khỏi thực đơn đang quản lý.
   const deleteItem = async () => {
     if (!selected || busyId) return;
     const deletedId = selected.id;

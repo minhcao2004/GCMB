@@ -70,6 +70,7 @@ public class ShiftService {
         return date;
     }
 
+    // Lịch ca tuần lấy các ca của cơ sở theo tuần được chọn.
     public Map<String, Object> weekly(Identity actor, LocalDate date) {
         var branch = scope(actor, false, false);
         LocalDate target = week(date, branch);
@@ -165,6 +166,7 @@ public class ShiftService {
         return result;
     }
 
+    // Mở ca hoặc đóng ca trong lịch tuần. Backend giữ nguyên các ca đã ghi công.
     public Map<String, Object> publish(Identity actor, Availability input) {
         var branch = scope(actor, true, true);
         LocalDate current = currentWeek(branch);
@@ -276,6 +278,7 @@ public class ShiftService {
         return weekly(actor, targetWeek, branch);
     }
 
+    // Đăng ký ca làm kiểm tra số chỗ còn lại và lịch trùng trước khi lưu phân ca.
     public Map<String, Object> register(Identity actor, UUID shift) {
         if (actor == null || !"RECEPTIONIST".equals(actor.role())) throw denied();
         var branch = scope(actor, true, false);
@@ -357,6 +360,7 @@ public class ShiftService {
         return weekly(actor, date.with(DayOfWeek.MONDAY), branch);
     }
 
+    // Đổi người làm ca kiểm tra người thay thế và phân ca hiện tại trước khi cập nhật.
     public Map<String, Object> replace(Identity actor, UUID assignment, Replacement input) {
         var branch = scope(actor, true, true);
         if (input == null || input.employeeId() == null) throw bad(

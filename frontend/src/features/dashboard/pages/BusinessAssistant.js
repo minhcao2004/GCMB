@@ -149,6 +149,7 @@ export default function BusinessAssistant({ user }) {
     setSize({ width: Math.max(320, Math.min(window.innerWidth - (window.innerWidth - rect.right) - 12, width)),
       height: Math.max(360, Math.min(window.innerHeight - (window.innerHeight - rect.bottom) - 12, height)) });
   };
+  // Hỏi trợ lý kinh doanh gửi câu hỏi kèm tháng, cơ sở và các lượt trao đổi cần giữ ngữ cảnh.
   const submit = async (event) => {
     event.preventDefault();
     const question = draft.trim();

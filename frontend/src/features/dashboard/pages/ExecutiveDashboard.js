@@ -156,6 +156,7 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
     };
     // Hiện ngay số liệu lần trước (nếu có) trong lúc tải bản mới ở nền.
     if (cached) { apply(cached); setLoading(false); } else { setLoading(true); setData(null); }
+    // Nguồn dữ liệu dashboard cấp cao: ba API lần lượt trả công suất phòng và cảnh báo, đề nghị chi chờ duyệt, số liệu tài chính.
     Promise.allSettled([
       api.get('/head-office/dashboard', { params: { month: operationsMonth, ...(reportBranchId ? { branchId: reportBranchId } : {}) } }),
       api.get('/head-office/finance/requests/pending'),

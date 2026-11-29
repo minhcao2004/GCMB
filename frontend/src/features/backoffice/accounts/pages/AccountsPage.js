@@ -290,6 +290,7 @@ function CreateAccountDrawer({ branchScope, options, onClose, onCreated, onView 
     });
     setErrors((old) => ({ ...old, [key]: '', ...(key === 'employeeId' ? { email: '', role: '', branchId: '' } : {}), form: '' }));
   };
+  // Tạo tài khoản gửi thông tin đăng nhập, vai trò và cơ sở đã chọn.
   const submit = async (event) => {
     event.preventDefault();
     if (busy) return;

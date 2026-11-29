@@ -31,6 +31,7 @@ public class AccountProfileService {
     }
 
     @Transactional(readOnly = true)
+    // Thông tin tài khoản tải hồ sơ của người đang đăng nhập và kiểm tra tài khoản còn hoạt động.
     public Profile view(UUID actor) {
         try {
             Profile profile = accountProfileRepository.find(actor);

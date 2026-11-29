@@ -68,6 +68,7 @@ public class DrawerFundingService {
     return row;
   }
 
+  // Bổ sung thông tin nhận tiền cấp két từ hồ sơ của quản lý đã gửi yêu cầu.
   public Map<String,Object> completeRecipient(Identity actor,UUID fundingId) {
     financeAccess.lock();
     boolean accounting="ACCOUNTANT".equals(actor.role());
@@ -88,6 +89,7 @@ public class DrawerFundingService {
     return publicRow(drawerFundingRepository.getFunding(fundingId));
   }
 
+  // Yêu cầu cấp két chỉ được tạo khi két đã về 0 và chưa có yêu cầu đang chờ.
   public Map<String,Object> request(Identity actor,Request input) {
     financeAccess.lock();
     UUID branchId=financeAccess.branch(actor,true);
@@ -122,6 +124,7 @@ public class DrawerFundingService {
     return pay(actor,fundingId,input,null);
   }
 
+  // Thanh toán cấp két chuyển cùng khoản tiền từ quỹ kế toán sang két cơ sở.
   public Map<String,Object> pay(Identity actor,UUID fundingId,Payment input,MultipartFile proof) {
     financeAccess.accountant(actor);
     financeAccess.lock(); // Same lock as expense and payroll payments; one shared fund cannot be overspent.
@@ -161,6 +164,7 @@ public class DrawerFundingService {
     return publicRow(drawerFundingRepository.getFunding(fundingId));
   }
 
+  // Từ chối cấp két đóng yêu cầu đang chờ và lưu lý do.
   public Map<String,Object> reject(Identity actor,UUID fundingId,Payment input) {
     financeAccess.accountant(actor);
     financeAccess.lock();

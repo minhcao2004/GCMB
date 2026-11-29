@@ -56,6 +56,7 @@ public class InventoryService {
     }
 
     @Transactional(readOnly = true)
+    // Danh sách hàng tồn kho tải mặt hàng và số tồn ở cơ sở hiện tại.
     public List<InventoryItemView> list(Identity actor) {
         return inventoryRepository.list(branch(actor));
     }
@@ -90,6 +91,7 @@ public class InventoryService {
     }
 
     @Transactional
+    // Sửa mặt hàng kho kiểm tra liên kết thực đơn trước khi ngừng sử dụng.
     public InventoryItemView update(Identity actor, UUID id, InventoryItemCommand input) {
         UUID branchId = writableBranch(actor, "cập nhật", "mặt hàng kho");
         LockedItem existing = inventoryRepository.lockItem(branchId, id);
@@ -114,6 +116,7 @@ public class InventoryService {
     }
 
     @Transactional
+    // Xóa mặt hàng kho kiểm tra trạng thái hiện tại và các món đang liên kết.
     public void delete(Identity actor, UUID id) {
         UUID branchId = writableBranch(actor, "xóa", "mặt hàng kho");
         LockedItem existing = inventoryRepository.lockItem(branchId, id);
@@ -126,6 +129,7 @@ public class InventoryService {
     }
 
     @Transactional(readOnly = true)
+    // Lịch sử xuất nhập tồn lọc biến động của từng mặt hàng theo khoảng thời gian và loại giao dịch.
     public List<StockMovementView> history(Identity actor, UUID itemId, java.time.Instant from,
                                           java.time.Instant to, String requestedKind, String search) {
         UUID branchId = branch(actor);
@@ -221,6 +225,7 @@ public class InventoryService {
     }
 
     @Transactional(readOnly = true)
+    // Xem chứng từ biến động kho xác minh mặt hàng và phiếu thuộc cơ sở có quyền truy cập.
     public EvidenceContent evidence(Identity actor, UUID itemId, UUID movementId) {
         UUID branchId = branch(actor);
         EvidenceRow row = inventoryRepository.evidence(branchId, itemId, movementId);

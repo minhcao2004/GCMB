@@ -97,6 +97,7 @@ public class ShiftCashHandoverService {
   }
 
   @Transactional(readOnly=true)
+  // Bàn giao tiền mặt theo ca hiển thị các mốc bàn giao và những hồ sơ cần xử lý.
   public Map<String,Object> overview(Identity actor, LocalDate input) {
     UUID branchId=branch(actor,false);
     ZoneId zone=zone(branchId);
@@ -139,6 +140,7 @@ public class ShiftCashHandoverService {
     return Map.of("date",businessDate.toString(),"shifts",shifts,"pending",pending);
   }
 
+  // Bàn giao ca ghi số tiền kiểm đếm của lễ tân giao ca.
   public Map<String,Object> dispatch(Identity actor, Receive input) {
     return recordCount(actor,input,true);
   }
@@ -191,6 +193,7 @@ public class ShiftCashHandoverService {
     return result;
   }
 
+  // Xử lý chênh lệch bàn giao ca lưu kết luận của quản lý cơ sở.
   public Map<String,Object> resolve(Identity actor, UUID recordId, Resolution input) {
     financeAccess.lock();
     UUID branchId=financeAccess.branch(actor,true);

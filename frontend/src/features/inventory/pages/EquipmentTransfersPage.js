@@ -77,6 +77,7 @@ export default function EquipmentTransfersPage({ user, headOffice = false }) {
     equipmentAssetApi.list(true, source, { active: true }).then(setAssets).catch((cause) => setError(err(cause)));
   }, [headOffice, source]);
 
+  // Tạo yêu cầu điều chuyển thiết bị gửi tài sản, cơ sở đích và lý do điều chuyển.
   const create = async (event) => {
     event.preventDefault();
     setBusy(true);

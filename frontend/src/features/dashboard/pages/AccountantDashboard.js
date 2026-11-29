@@ -132,6 +132,7 @@ export default function AccountantDashboard() {
     let active = true;
     setRefundsFailed(false);
     setRefunds(null);
+    // Nguồn dữ liệu dashboard kế toán cho Hoàn cọc: DepositAccountingController.refundRequests() tải hàng chờ toàn chuỗi.
     api.get('/accounting/deposits/refund-requests').then(({ data }) => { if (active) setRefunds(data.items || []); })
       .catch(() => { if (active) setRefundsFailed(true); });
 
@@ -149,6 +150,7 @@ export default function AccountantDashboard() {
       setOverview({ key: scopeKey, data: cached });
     }
     const params = { from, to, ...(branchId && { branchId }) };
+    // Nguồn dữ liệu dashboard kế toán: báo cáo dòng tiền cho Tổng thu, Tổng chi và Giao dịch gần đây. API chốt quỹ trả số phiếu chưa đối soát.
     Promise.allSettled([
       api.get('/accounting/reports/cash-flow', { params: { ...params, compare } }),
       api.get('/accounting/cash-closing/unreconciled-count', { params }),

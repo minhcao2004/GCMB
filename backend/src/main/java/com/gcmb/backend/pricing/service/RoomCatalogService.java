@@ -112,6 +112,7 @@ public class RoomCatalogService {
     }
 
     @Transactional
+    // Thêm quy tắc giá kiểm tra mã đang dùng trước khi lưu khung giá.
     public PriceRuleView createPriceRule(PriceRuleCommand command) {
         validatePriceRule(command);
         roomCatalogRepository.lockPriceRuleChanges();
@@ -124,6 +125,7 @@ public class RoomCatalogService {
     }
 
     @Transactional
+    // Sửa quy tắc giá giữ mã hiện có và cập nhật cấu hình áp dụng.
     public PriceRuleView updatePriceRule(UUID id, PriceRuleCommand command) {
         validatePriceRule(command);
         roomCatalogRepository.lockPriceRuleChanges();
@@ -134,6 +136,7 @@ public class RoomCatalogService {
     }
 
     @Transactional
+    // Xóa quy tắc giá dùng chung xử lý xung đột khi quy tắc còn được dữ liệu nghiệp vụ tham chiếu.
     public void deletePriceRule(UUID id) {
         try {
             if (roomCatalogRepository.deleteSharedPriceRule(id) == 0) throw missing("Không tìm thấy quy tắc giá.");
@@ -197,6 +200,7 @@ public class RoomCatalogService {
     }
 
     @Transactional
+    // Thêm giá giờ lẻ hoặc combo theo hạng phòng. Kiểm tra trùng giá giờ lẻ đang áp dụng hoặc trùng mã combo.
     public PriceCatalogItem createPrice(String kind, UUID roomTypeId, PriceCommand command) {
         validatePrice(kind, command);
         if ("COMBO".equals(kind) && (roomTypeId == null || command.roomTypeId() == null)) throw bad("Vui lòng bổ sung Hạng áp dụng.");
@@ -232,6 +236,7 @@ public class RoomCatalogService {
     }
 
     @Transactional
+    // Sửa giá giờ lẻ hoặc combo ngừng phiên bản cũ rồi tạo phiên bản áp dụng mới.
     public PriceCatalogItem updatePrice(String kind, UUID id, PriceCommand command) {
         validatePrice(kind, command);
         if ("HOURLY".equals(kind)) {
@@ -250,6 +255,7 @@ public class RoomCatalogService {
     }
 
     @Transactional
+    // Xóa combo chỉ thành công khi dữ liệu nghiệp vụ không còn tham chiếu combo đó.
     public void deletePrice(String kind, UUID id) {
         if (!"COMBO".equals(kind)) throw bad("Chỉ hỗ trợ xóa combo tại chức năng này.");
         price(id, kind);

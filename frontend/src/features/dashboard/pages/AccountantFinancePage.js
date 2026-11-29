@@ -236,6 +236,7 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
     return () => { live = false; };
   }, [reportsOnly, user?.role, tab, month, revision]);
 
+  // Khóa kỳ tài chính gửi xác nhận và ghi chú cho kỳ đang chọn.
   async function closePeriod(periodMonth) {
     setBusy(true); setError('');
     try {
@@ -262,6 +263,7 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
     finally { setBusy(false); }
   }
 
+  // Đối soát giao dịch SePay gửi kết quả xử lý của giao dịch chưa khớp đang chọn.
   async function resolveSePayException() {
     if (!resolutionTarget || !resolutionNote.trim()) return;
     setBusy(true); setError('');
@@ -286,6 +288,7 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
     finally { setBusy(false); }
   }
 
+  // Xuất dữ liệu kế toán tải CSV theo tháng và phạm vi dòng tiền đang chọn.
   async function download() {
     setBusy(true); setError('');
     try {

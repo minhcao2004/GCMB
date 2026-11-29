@@ -45,6 +45,7 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
  const submitAction=async e=>{e.preventDefault();setBusy(true);setError('');try{if(mode==='assess')await equipmentIncidentApi.assess(selected.id,form);else {const {invoice,transferProof,...command}=form;await equipmentIncidentApi.repair(selected.id,command,invoice,transferProof)}setMode('');setSelected(null);await load()}catch(x){setError(errorText(x))}finally{setBusy(false)}};
  const quickAction=async(type)=>{const note=window.prompt(type==='suggest'?'Đề xuất phương án xử lý:':type==='approve'?'Ghi chú duyệt:':type==='reject'?'Lý do từ chối:':'Ghi nhận tiến trình:');if(!note?.trim())return;const expected=type==='progress'?window.prompt('Ngày dự kiến hoàn tất (YYYY-MM-DD):',selected.expectedCompletionOn||''):selected.expectedCompletionOn;try{if(type==='approve'||type==='reject')await equipmentIncidentApi.review(selected.id,type==='approve',note);else if(type==='suggest')await equipmentIncidentApi.suggest(selected.id,note);else await equipmentIncidentApi.progress(selected.id,{status:'IN_PROGRESS',note,expectedCompletionOn:expected||null});setSelected(null);await load()}catch(e){setError(errorText(e))}};
 
+ // Đóng sự cố gửi ghi chú đóng mặc định và tải lại danh sách sau khi backend xác nhận.
  const closeIncident = async () => {
    if (busy || !canCloseIncident) return;
    setBusy(true);

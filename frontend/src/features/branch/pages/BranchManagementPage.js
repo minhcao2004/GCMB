@@ -137,6 +137,7 @@ export default function BranchManagementPage({ onAccounts, initialBranchId = '',
     setModal(kind);
   }
 
+  // Quản lý cơ sở gửi API thêm, sửa, đổi trạng thái hoặc phân công quản lý theo hộp thoại đang mở.
   async function save(event) {
     event.preventDefault();
     if (busy) return;

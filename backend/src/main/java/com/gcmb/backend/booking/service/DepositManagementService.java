@@ -45,6 +45,7 @@ public class DepositManagementService {
     }
 
     @Transactional(readOnly = true)
+    // Quản lý tiền cọc tra cứu booking theo ngày, bộ lọc và phạm vi cơ sở.
     public DepositDtos.DepositPage list(Identity identity, LocalDate dateFrom, LocalDate dateTo,
                                          String requestedStatus, String requestedMethod, String requestedSearch,
                                          int page, int size) {
@@ -67,11 +68,13 @@ public class DepositManagementService {
     }
 
     @Transactional(readOnly = true)
+    // Chọn booking hoàn cọc chỉ hiển thị các booking đủ điều kiện tại cơ sở của lễ tân.
     public List<DepositDtos.RefundableBooking> eligibleRefundBookings(Identity identity) {
         return depositRepository.eligibleRefundBookings(branch(identity).id());
     }
 
     @Transactional(readOnly = true)
+    // Chi tiết tiền cọc tải số dư và thông tin xử lý cọc của booking.
     public DepositDtos.DepositDetail detail(Identity identity, UUID bookingId) {
         BranchScope branch = branch(identity);
         DepositDtos.DepositItem item = depositRepository.item(branch.id(), bookingId);
@@ -85,6 +88,7 @@ public class DepositManagementService {
     }
 
     @Transactional
+    // Tạo yêu cầu hoàn cọc khóa booking để kiểm tra số dư và các yêu cầu đang xử lý trước khi lưu.
     public DepositDtos.RefundRequestResult createRefundRequest(Identity identity, DepositDtos.CreateRefundRequest request) {
         financialPeriodService.requireOpen(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")), "tạo yêu cầu hoàn cọc");
         if (request == null || request.bookingId() == null)
@@ -123,6 +127,7 @@ public class DepositManagementService {
     }
 
     @Transactional(readOnly = true)
+    // Danh sách yêu cầu hoàn cọc của kế toán lấy hồ sơ từ tất cả cơ sở.
     public DepositDtos.RefundRequestQueue refundRequests(Identity identity) {
         requireAccountant(identity);
         return new DepositDtos.RefundRequestQueue("Tất cả cơ sở", depositRepository.refundRequestsForAccounting());
@@ -204,6 +209,7 @@ public class DepositManagementService {
     }
 
     @Transactional(readOnly = true)
+    // Xem chứng từ hoàn cọc kiểm tra phạm vi của lễ tân trước khi trả tệp.
     public DepositDtos.RefundEvidenceContent refundEvidence(Identity identity, UUID requestId) {
         BranchScope branch = branch(identity);
         RefundEvidenceRow evidence = depositRepository.refundEvidence(branch.id(), requestId);
@@ -213,6 +219,7 @@ public class DepositManagementService {
     }
 
     @Transactional(readOnly = true)
+    // Xem chứng từ hoàn cọc trên màn kế toán áp dụng quyền toàn chuỗi.
     public DepositDtos.RefundEvidenceContent accountingRefundEvidence(Identity identity, UUID requestId) {
         requireAccountant(identity);
         return evidenceContent(depositRepository.refundEvidenceForAccounting(requestId));

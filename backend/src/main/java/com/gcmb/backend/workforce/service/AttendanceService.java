@@ -38,6 +38,7 @@ public class AttendanceService {
     }
 
     @Transactional(readOnly = true)
+    // Chấm công theo ngày tải ca, nhân viên và các bản ghi công hiện có của cơ sở.
     public Map<String, Object> daily(Identity actor, LocalDate date) {
         var branch = shiftService.scope(actor, false, true); // BR-59, BR-61 / MSG24: quản lý cơ sở.
         ZoneId zone = ZoneId.of((String) branch.get("timezone"));
@@ -57,6 +58,7 @@ public class AttendanceService {
     }
 
     @Transactional(readOnly = true)
+    // Bảng công tháng tổng hợp công và tình trạng chốt của cơ sở đang quản lý.
     public Map<String, Object> monthly(Identity actor, String month) {
         var branch = shiftService.scope(actor, false, true);
         return summary(actor.branchId(), branch, month(month, branch));
@@ -98,6 +100,7 @@ public class AttendanceService {
         return result;
     }
 
+    // Ghi nhận công thực tế theo phân ca. Bản ghi này là đầu vào để chốt công và tính lương.
     public Map<String, Object> record(Identity actor, UUID assignment, RecordCommand input) {
         var branch = shiftService.scope(actor, true, true); // BR-177 / MSG43, khóa chung với lịch ca.
         var row = attendanceRepository.row(actor.branchId(), assignment);

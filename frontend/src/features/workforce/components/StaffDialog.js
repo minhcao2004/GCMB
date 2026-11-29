@@ -142,6 +142,7 @@ export default function StaffDialog({
       setBusy(false);
     }
   }
+  // Quản lý hồ sơ nhân viên gửi thao tác đang chọn như thêm, sửa, đổi trạng thái, phân công hoặc điều chuyển.
   async function submit(event) {
     event.preventDefault();
     if (sending.current || busy || conflict) return;

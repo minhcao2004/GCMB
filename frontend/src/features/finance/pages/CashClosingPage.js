@@ -132,6 +132,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     setRequestId(crypto.randomUUID());
     setFullSweep(false);
   };
+  // Chốt quỹ cuối ngày gửi số thực đếm và phiên bản báo cáo. Tab Nộp tiền gửi khoản nộp khỏi két qua API riêng.
   const submit = async (event) => {
     event.preventDefault();
     if (!confirm) { setConfirm(true); return; }
@@ -169,6 +170,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     } catch (e) { setError(message(e)); setConfirm(false); }
     finally { setBusy(false); }
   };
+  // Đối soát quỹ gửi kết luận xác nhận hoặc yêu cầu quản lý cơ sở bổ sung báo cáo.
   const review = async (returned) => {
     setBusy(true);
     setError('');

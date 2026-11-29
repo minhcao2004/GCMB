@@ -64,6 +64,7 @@ export default function RecurringExpensesTab({ branches, categories, busy, revis
     setDraft((before) => ({ ...before, [field]: value }));
   }
 
+  // Lưu mẫu chi định kỳ gửi lịch chi, hạng mục và thông tin người nhận.
   async function save(event) {
     event.preventDefault();
     if (busy) return;
@@ -87,6 +88,7 @@ export default function RecurringExpensesTab({ branches, categories, busy, revis
     } else setFailed(true);
   }
 
+  // Bỏ qua kỳ chi định kỳ gửi lý do cho kỳ đã chọn.
   async function skip(event) {
     event.preventDefault();
     if (busy || !reason.trim()) return;

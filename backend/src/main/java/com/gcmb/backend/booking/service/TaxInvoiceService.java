@@ -87,6 +87,7 @@ public class TaxInvoiceService {
     }
 
     @Transactional(readOnly = true)
+    // Danh sách yêu cầu hóa đơn thuế giới hạn kết quả theo vai trò và cơ sở.
     public List<Map<String, Object>> list(Identity actor) {
         authorize(actor, false);
         return taxInvoiceRepository.findRequestsInScope(actor.role(), actor.branchId());
@@ -203,12 +204,14 @@ public class TaxInvoiceService {
     }
 
     @Transactional(readOnly = true)
+    // Thông báo hóa đơn thuế đếm yêu cầu chưa đọc của kế toán.
     public Map<String, Object> unread(Identity actor) {
         authorize(actor, false);
         if (!"ACCOUNTANT".equals(actor.role())) throw denied();
         return Map.of("count", taxInvoiceRepository.countUnread(actor.id()));
     }
 
+    // Đánh dấu đã đọc yêu cầu hóa đơn thuế cho tài khoản kế toán hiện tại.
     public void read(Identity actor, UUID bookingId) {
         authorize(actor, false);
         if (!"ACCOUNTANT".equals(actor.role())) throw denied();

@@ -50,6 +50,7 @@ export function PayrollBatchDialog({ month, branch, rows, version, onClose, onRe
     }
   }
 
+  // Thanh toán lương theo lô gửi ngày, ngân hàng và mã giao dịch khi bấm Ghi nhận trong hộp thoại Lô chuyển khoản lương.
   async function record(event) {
     event.preventDefault();
     if (action || !reviewed) return;
@@ -139,6 +140,7 @@ export function PayrollResultDialog({ entry, employees, month, version, onClose,
     setReviewed(false);
   }
 
+  // Thanh toán lương từng nhân viên gửi kết quả và chứng từ qua payments. Ghi nhận ứng lương gửi qua advance.
   async function submit(event) {
     event.preventDefault();
     if (busy || (!isAdvance && !reviewed)) return;

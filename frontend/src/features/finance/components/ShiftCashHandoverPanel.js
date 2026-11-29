@@ -79,6 +79,7 @@ export default function ShiftCashHandoverPanel({ user, manager = false, readOnly
     setError('');
     setNotice('');
   };
+  // Bàn giao hoặc nhận tiền theo ca gửi số thực đếm vào API tương ứng với vai trò trong ca.
   const save = async (event) => {
     event.preventDefault();
     if (!selected || !confirmed || actual === '' || busy || readOnly) return;
