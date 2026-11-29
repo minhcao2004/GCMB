@@ -12,12 +12,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const net = require('node:net');
 const http = require('node:http');
-const { parseEnv } = require('node:util');
-const { spawn } = require('node:child_process');
+const { parseEnv, promisify } = require('node:util');
+const { execFile, spawn } = require('node:child_process');
 
 const frontend = path.resolve(__dirname, '..');
 const backend = path.resolve(frontend, '..', 'backend');
 const localConfig = path.join(backend, '.env');
+const runFile = promisify(execFile);
 const children = new Set();
 let stopping = false;
 
@@ -34,6 +35,56 @@ function readConfig() {
   const missing = required.filter((key) => !env[key]);
   if (missing.length) throw new Error(`Thiếu cấu hình trong backend/.env: ${missing.join(', ')}. Sao chép backend/.env.example thành backend/.env và điền mật khẩu database.`);
   return env;
+}
+
+// Trên Windows, pg_ctl có thể không đọc được trạng thái của một tiến trình ở phiên khác.
+async function windowsListenerPid(port) {
+  const { stdout } = await runFile('netstat.exe', ['-ano', '-p', 'TCP'], { windowsHide: true, timeout: 5000 });
+  const listener = stdout.split(/\r?\n/).map((line) => line.trim().split(/\s+/)).find(([protocol, local, peer]) =>
+    protocol === 'TCP' && peer === '0.0.0.0:0' && (local === `127.0.0.1:${port}` || local === `0.0.0.0:${port}`));
+  return listener ? Number(listener.at(-1)) : null;
+}
+
+async function waitForLocalPostgres(pgCtl, port, logFile) {
+  const executable = process.platform === 'win32' ? 'pg_isready.exe' : 'pg_isready';
+  const pgIsReady = path.join(path.dirname(pgCtl), executable);
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    try {
+      await runFile(pgIsReady, ['-h', '127.0.0.1', '-p', String(port), '-t', '2'], { cwd: backend, windowsHide: true, timeout: 3000 });
+      return;
+    } catch (error) {
+      if (error.code !== 1 && error.code !== 2 && !error.killed) {
+        throw new Error('Không kiểm tra được kết nối bằng pg_isready. Kiểm tra bộ công cụ PostgreSQL cạnh pg_ctl.');
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error(`Cụm PostgreSQL giữ cổng 127.0.0.1:${port} nhưng chưa nhận kết nối sau 30 giây. Xem log tại ${logFile}.`);
+}
+
+async function startWindowsPostgres(pgCtl, dataPath, logFile, port) {
+  // Start-Process mở console riêng cho cả pg_ctl lẫn các tiến trình PostgreSQL con.
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    $arguments = '-D "{0}" -l "{1}" -o "-h 127.0.0.1 -p {2}" -w -t 30 start' -f $env:GCMB_PG_DATA_ARG, $env:GCMB_PG_LOG_ARG, $env:GCMB_PG_PORT_ARG
+    $process = Start-Process -FilePath $env:GCMB_PG_CTL_ARG -WorkingDirectory (Get-Location).Path -ArgumentList $arguments -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit(35000)) { exit 1 }
+    exit $process.ExitCode
+  `;
+  try {
+    await runFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      cwd: backend,
+      windowsHide: true,
+      timeout: 40000,
+      env: { ...process.env, GCMB_PG_CTL_ARG: pgCtl, GCMB_PG_DATA_ARG: dataPath, GCMB_PG_LOG_ARG: logFile, GCMB_PG_PORT_ARG: String(port) },
+    });
+    return 0;
+  } catch (error) {
+    if (error.stderr?.trim()) console.error(error.stderr.trim());
+    if (!Number.isInteger(error.code)) throw new Error('Không chạy được PowerShell để khởi động PostgreSQL.');
+    return error.code;
+  }
 }
 
 // Chỉ tự bật cụm PostgreSQL đã được cấu hình cho môi trường local.
@@ -57,6 +108,8 @@ async function startLocalPostgres(config) {
     throw new Error(`Không tìm thấy cụm PostgreSQL tại ${dataPath}. Kiểm tra GCMB_LOCAL_PGDATA.`);
   }
 
+  const windows = process.platform === 'win32';
+  const logFile = `${dataPath}.log`;
   const runPgCtl = (args) => new Promise((resolve, reject) => {
     const child = spawn(pgCtl, ['-D', dataPath, ...args], {
       cwd: backend,
@@ -67,19 +120,26 @@ async function startLocalPostgres(config) {
     child.once('exit', resolve);
   });
   const status = await runPgCtl(['status']);
-  if (status === 0) {
-    const pidFile = fs.readFileSync(path.join(dataPath, 'postmaster.pid'), 'utf8').split(/\r?\n/);
+  if (status !== 0 && status !== 3) throw new Error(`Không kiểm tra được cụm PostgreSQL (mã ${status}). Kiểm tra quyền truy cập ${dataPath}.`);
+
+  const listenerPid = windows && status === 3 ? await windowsListenerPid(port) : null;
+  if (status === 0 || listenerPid !== null) {
+    const pidPath = path.join(dataPath, 'postmaster.pid');
+    const pidFile = fs.existsSync(pidPath) ? fs.readFileSync(pidPath, 'utf8').split(/\r?\n/) : [];
+    if (listenerPid !== null && Number(pidFile[0]) !== listenerPid) {
+      throw new Error(`Cổng 127.0.0.1:${port} đang được tiến trình PID ${listenerPid} sử dụng. Kiểm tra DB_URL và GCMB_LOCAL_PGDATA.`);
+    }
     if (Number(pidFile[3]) !== port || pidFile[5] !== '127.0.0.1') {
       throw new Error(`Cụm PostgreSQL đang chạy với địa chỉ khác 127.0.0.1:${port}. Kiểm tra URL JDBC và cấu hình cụm.`);
     }
+    await waitForLocalPostgres(pgCtl, port, logFile);
     return;
   }
-  // pg_ctl status trả mã 3 khi cụm đã dừng.
-  if (status !== 3) throw new Error(`Không kiểm tra được cụm PostgreSQL (mã ${status}). Kiểm tra quyền truy cập ${dataPath}.`);
 
-  const logFile = `${dataPath}.log`;
   console.log(`[GenZ] Đang khởi động PostgreSQL tại 127.0.0.1:${port}…`);
-  const started = await runPgCtl(['-l', logFile, '-o', `-h 127.0.0.1 -p ${port}`, '-w', '-t', '30', 'start']);
+  const started = windows
+    ? await startWindowsPostgres(pgCtl, dataPath, logFile, port)
+    : await runPgCtl(['-l', logFile, '-o', `-h 127.0.0.1 -p ${port}`, '-w', '-t', '30', 'start']);
   if (started !== 0) {
     throw new Error(`Không khởi động được PostgreSQL (mã ${started}). Xem log tại ${logFile}.`);
   }
