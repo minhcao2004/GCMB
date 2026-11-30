@@ -774,10 +774,10 @@ function MenuItemEditor({ mode, draft, branchName, categories, inventoryOptions,
           <label htmlFor="menu-item-image">Ảnh món</label>
           <div className="menu-upload-field">
             <input id="menu-item-image" className="menu-upload-input" type="file" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf"
-              onChange={onImage} />
+              onChange={onImage} title="Chọn ảnh hoặc tài liệu" />
             {previewUrl ? <div className="menu-upload-preview">
               {isPdf ? <a href={previewUrl} target="_blank" rel="noreferrer">Mở tệp {previewName || 'đã tải lên'}</a>
-                : <img src={previewUrl} alt={previewName ? `Xem trước ${previewName}` : 'Ảnh món hiện tại'} />}
+                : <img src={previewUrl} alt="Ảnh món" />}
               <div className="menu-upload-actions">
                 <label className="menu-upload-change" htmlFor="menu-item-image">Thay ảnh / tài liệu</label>
                 <button type="button" onClick={onRemoveImage}>Gỡ tệp</button>
@@ -802,7 +802,7 @@ function MenuItemEditor({ mode, draft, branchName, categories, inventoryOptions,
           {draft.kind === 'PACKAGED' && <><dt>Liên kết kho</dt><dd>{inventory ? `${inventory.sku} · ${inventory.name}` : 'Chưa chọn'}</dd></>}
           <dt>Tình trạng bán</dt><dd>{draft.active ? 'Sẵn bán' : 'Ngừng bán'}</dd>
           {draft.description.trim() && <><dt>Mô tả</dt><dd>{draft.description.trim()}</dd></>}
-          <dt>Tệp</dt><dd>{imageFile ? imageFile.name : draft.removeImage ? 'Đã gỡ tệp hiện tại' : previewName || 'Không có'}</dd>
+          <dt>Tệp</dt><dd>{previewUrl ? (isPdf ? 'Tệp PDF' : <img className="gcmb-attachment-input__preview" src={previewUrl} alt="Ảnh món" />) : draft.removeImage ? 'Đã gỡ tệp hiện tại' : 'Không có'}</dd>
         </dl>
         <p>Đơn hàng và lịch sử bán đã ghi nhận vẫn giữ nguyên thông tin tại thời điểm bán.</p>
       </section>}

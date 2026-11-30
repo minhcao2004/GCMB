@@ -22,7 +22,9 @@ export default function MonthlyPayrollDialog({
     penalty: String(financial?.penalty ?? 0),
     reason: financial?.reason || '',
   };
-  const rows = data.rows.filter((row) => row.employeeId === employee.employeeId);
+  const rows = data.rows
+    .filter((row) => row.employeeId === employee.employeeId)
+    .sort((left, right) => Number(Boolean(left.attendanceId)) - Number(Boolean(right.attendanceId)));
   const editable = !readOnly && !financial?.ready;
   const body = {
     employeeId: employee.employeeId,
@@ -111,7 +113,7 @@ export default function MonthlyPayrollDialog({
             <div><dt>Ca vắng</dt><dd>{employee.absences}</dd></div>
             <div><dt>Công tháng</dt><dd>{employee.closed ? 'Đã chốt' : 'Chưa chốt'}</dd></div>
           </dl>
-          <details className="monthly-attendance-detail" open={rows.some((row) => row.note)}>
+          <details className="monthly-attendance-detail" open={rows.some((row) => !row.attendanceId || row.note)}>
             <summary>Ca làm và ghi chú chấm công ({rows.length})</summary>
             <div className="attendance-table-scroll">
               <PaginatedTable pageSize={5} className="attendance-table">

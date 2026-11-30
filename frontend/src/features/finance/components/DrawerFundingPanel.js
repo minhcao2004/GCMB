@@ -1,3 +1,4 @@
+import AttachmentInput, { AttachmentAction } from '../../../shared/components/AttachmentInput';
 import { Drawer } from '../../../shared/components/Overlays';
 import { PaginatedTable } from '../../../shared/components/Pagination';
 /** Author: HuyDV. QLCS requests 500k..1m cash; accountant records the actual payment. */
@@ -196,7 +197,7 @@ export default function DrawerFundingPanel({ user, refreshKey = 0, onChange }) {
             <label>Mã giao dịch<input required={!proof} maxLength={200} value={reference} onChange={(event) => {
               setReference(event.target.value); setConfirmed(false);
             }}/></label>
-            <label>Minh chứng (ảnh hoặc PDF)<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.heic,.heif"
+            <label>Minh chứng (ảnh hoặc PDF)<AttachmentInput file={proof} accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.heic,.heif"
               onChange={(event) => {
                 const file = event.target.files?.[0] || null;
                 setConfirmed(false);
@@ -232,7 +233,7 @@ export default function DrawerFundingPanel({ user, refreshKey = 0, onChange }) {
           <td>{accounting ? <span className={'finance-status ' + statusTone[row.status]}>{statusLabel[row.status]}</span> : statusLabel[row.status]}{row.processed_at && <small>{dateTimeLabel(row.processed_at)} · {row.processedBy}</small>}</td>
           <td>
             {row.payment_reference && <p>Mã giao dịch: {row.payment_reference}</p>}
-            {row.hasEvidence && <button type="button" disabled={busy} onClick={() => downloadEvidence(row)}>Tải minh chứng · {row.evidence_original_name}</button>}
+            {row.hasEvidence && <AttachmentAction label="Tải minh chứng" filename={row.evidence_original_name} path={!branch ? base + '/' + row.id + '/evidence' : undefined} disabled={busy} onClick={() => downloadEvidence(row)} />}
             {!accounting && row.status === 'REQUESTED' && !hasRecipient(row) && row.requested_by === data.requesterId && (
               <button type="button" disabled={busy || user.readOnly} onClick={() => completeRecipient(row)}>Bổ sung thông tin nhận tiền</button>
             )}

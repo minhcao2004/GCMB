@@ -1,3 +1,4 @@
+import AttachmentInput, { AttachmentAction } from '../../../shared/components/AttachmentInput';
 import { matchesSearch } from '../../../shared/utils/searchText';
 import { PaginatedTable, PaginatedList } from '../../../shared/components/Pagination';
 /** Author: HuyDV. UC-98..101 / BR-95..98/208: chốt tiền mặt trong ngày, kế toán đối soát. */
@@ -274,7 +275,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
             {cashVariance !== null && <Difference label="Chênh lệch tiền mặt" value={cashVariance} />}
             {needsExplanation && <p className="finance-warning" role="alert">Tiền kiểm đếm chênh lệch {Math.abs(cashVariance).toLocaleString('vi-VN')} đ so với số tiền dự kiến. Vui lòng kiểm tra lại và nhập lý do chênh lệch trước khi xác nhận chốt quỹ.</p>}
             <label>Giải trình {needsExplanation ? '*' : '(không bắt buộc)'}<textarea required={needsExplanation} maxLength={2000} value={explanation} onChange={(e) => { setExplanation(e.target.value); setConfirm(false); }} /></label>
-            <label>Minh chứng (không bắt buộc)<input key={date + '-' + refresh} type="file" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={(e) => { setEvidence(e.target.files[0] || null); setConfirm(false); }} /><small>Tối đa 20 MB. Ảnh hoặc PDF.</small></label>
+            <label>Minh chứng (không bắt buộc)<AttachmentInput file={evidence} key={date + '-' + refresh} accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={(e) => { setEvidence(e.target.files[0] || null); setConfirm(false); }} /><small>Tối đa 20 MB. Ảnh hoặc PDF.</small></label>
             {confirm && <p className="finance-info">Xác nhận gửi tiền mặt thực đếm {vnd(actual)} cho kế toán đối soát?</p>}
             <ConfirmButtons confirm={confirm} busy={busy} cancel={() => setConfirm(false)} label="Gửi kế toán đối soát" />
           </fieldset>}
@@ -299,10 +300,10 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
         <Line label="Tiền mặt thực đếm" value={detail.actual_closing} />
         <Difference label="Chênh lệch tiền mặt" value={detail.variance} />
         <p>Giải trình: {detail.explanation || 'Không có.'}</p>
-        {detail.evidence.map((evidenceFile) => <button key={evidenceFile.revision} onClick={async () => {
+        {detail.evidence.map((evidenceFile) => <AttachmentAction label={"Tải minh chứng phiên bản " + (evidenceFile.revision || "cũ")} filename={evidenceFile.name} path={!branch ? base + "/" + detail.id + "/evidence?revision=" + evidenceFile.revision : undefined} key={evidenceFile.revision} onClick={async () => {
           try { await api.download(base + '/' + detail.id + '/evidence?revision=' + evidenceFile.revision, evidenceFile.name, branch); }
           catch (e) { setError(message(e)); }
-        }}>Minh chứng phiên bản {evidenceFile.revision || 'cũ'}: {evidenceFile.name}</button>)}
+        }} />)}
         <details><summary>Giao dịch nguồn lúc gửi</summary><MovementTable rows={detail.source.movements || []} /></details>
         {detail.versions?.length > 1 && <details><summary>Lịch sử các phiên bản báo cáo</summary>{<PaginatedList pageSize={5}>{detail.versions.map((version) => <div key={version.revision} className="finance-info">
           <strong>Phiên bản {version.revision} · {version.username} · {dateTimeLabel(version.submitted_at)}</strong>

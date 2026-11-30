@@ -1,3 +1,4 @@
+import { AttachmentAction, isImageAttachment } from '../../../shared/components/AttachmentInput';
 import { normalizeSearch } from '../../../shared/utils/searchText';
 import { useEffect, useState } from 'react';
 import { Modal } from '../../../shared/components/Overlays';
@@ -76,7 +77,7 @@ export default function PayrollPaymentHistory({ month, onMonthChange, branchId, 
         </tr></thead>
         <tbody>{visible.map((group) => <tr key={group.key}>
           <td>{dateText(group.payment_date)}</td>
-          <td><strong>{group.external_reference || group.batch_evidence_name || '—'}</strong>
+          <td><strong>{group.external_reference || (isImageAttachment(undefined, group.batch_evidence_name) ? 'Có chứng từ lô' : group.batch_evidence_name) || '—'}</strong>
             <small>{group.batch_id ? [group.bank_name, `${group.recipients.length} người`].filter(Boolean).join(' · ') : group.employee_name}</small></td>
           <td>{group.branch_name || '—'}</td><td>{monthText(group.payroll_month)}</td>
           <td className="accountant-payroll-number">{vnd(group.total)}</td>
@@ -105,10 +106,8 @@ export default function PayrollPaymentHistory({ month, onMonthChange, branchId, 
       {selected.failure_reason && <p>{selected.failure_reason}</p>}
       {downloadError && <p className="finance-error" role="alert">{downloadError}</p>}
       {selected.batch_evidence_name && <div className="accountant-payroll-export-line">
-        <p>{selected.batch_evidence_name}</p>
-        <button type="button" onClick={() => downloadProof(`payment-batches/${selected.batch_id}`, selected.batch_evidence_name)}>
-          Tải chứng từ lô
-        </button>
+        {!isImageAttachment(undefined, selected.batch_evidence_name) && <p>{selected.batch_evidence_name}</p>}
+        <AttachmentAction label="Tải chứng từ lô" filename={selected.batch_evidence_name} path={payrollApiPath + '/payment-batches/' + selected.batch_id + '/evidence'} onClick={() => downloadProof('payment-batches/' + selected.batch_id, selected.batch_evidence_name)} />
       </div>}
       <div className="finance-table-wrap accountant-payroll-scroll">
         <PaginatedTable pageSize={10} paginationLabel="Phân trang chi tiết thanh toán lương">
@@ -116,7 +115,7 @@ export default function PayrollPaymentHistory({ month, onMonthChange, branchId, 
           <tbody>{selected.recipients.map((person) => <tr key={person.id}>
             <td><strong>{person.employee_name}</strong><small>{person.employee_code}</small></td>
             <td className="accountant-payroll-number">{vnd(person.amount)}</td>
-            <td>{person.evidence_name ? <button type="button" onClick={() => downloadProof(`payments/${person.id}`, person.evidence_name)}>Tải chứng từ</button> : '—'}</td>
+            <td>{person.evidence_name ? <AttachmentAction label="Tải chứng từ" filename={person.evidence_name} path={payrollApiPath + '/payments/' + person.id + '/evidence'} onClick={() => downloadProof('payments/' + person.id, person.evidence_name)} /> : '—'}</td>
           </tr>)}</tbody>
         </PaginatedTable>
       </div>

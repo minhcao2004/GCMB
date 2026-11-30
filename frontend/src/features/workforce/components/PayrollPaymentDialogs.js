@@ -1,3 +1,4 @@
+import AttachmentInput from '../../../shared/components/AttachmentInput';
 import { useEffect, useState } from 'react';
 import { Modal } from '../../../shared/components/Overlays';
 import { PaginatedTable } from '../../../shared/components/Pagination';
@@ -112,7 +113,7 @@ export function PayrollBatchDialog({ month, branch, rows, version, onClose, onRe
         <label>Ngày thanh toán<input type="date" required min="2000-01-01" max={today()} value={paymentDate}
           onChange={(event) => { setPaymentDate(event.target.value); setReviewed(false); }}/></label>
         <label><span id="payroll-batch-proof-label">Chứng từ chuyển khoản</span>
-          <input type="file" required accept={proofAccept} aria-labelledby="payroll-batch-proof-label"
+          <AttachmentInput file={proof} required accept={proofAccept} aria-labelledby="payroll-batch-proof-label"
           aria-describedby="payroll-batch-proof-hint"
           onChange={(event) => {
             const result = validateProof(event.currentTarget);
@@ -207,7 +208,7 @@ export function PayrollResultDialog({ entry, employees, month, version, onClose,
         </select></label>
         <label>Mã chứng từ / tham chiếu<input required={payment.result === 'PAID' && !proof}
           maxLength={200} value={payment.reference} onChange={(event) => update('reference', event.target.value)}/></label>
-        {!isAdvance && <label>Chứng từ (tùy chọn)<input type="file" accept={proofAccept} onChange={(event) => {
+        {!isAdvance && <label>Chứng từ (tùy chọn)<AttachmentInput file={proof} accept={proofAccept} onChange={(event) => {
           const result = validateProof(event.currentTarget);
           setProof(result.file);
           setError(result.error);

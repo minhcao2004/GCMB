@@ -1,3 +1,4 @@
+import AttachmentInput from '../../../shared/components/AttachmentInput';
 import { PaginatedTable } from '../../../shared/components/Pagination';
 import MoneyInput from '../../../shared/components/MoneyInput';
 import { ToastStack } from '../../../shared/components/Feedback';
@@ -225,7 +226,7 @@ export default function EquipmentAssetsPage({ user, headOffice = false }) {
               {statuses.filter(([key]) => key !== 'IN_TRANSIT' || key === form.status).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select></label>
             <label className="ea-image-label">Ảnh thiết bị
-              <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={chooseImage} />
+              <AttachmentInput file={imageFile} showPreview={false} accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={chooseImage} />
               <small>JPEG, PNG, WebP, HEIC, HEIF hoặc PDF · tối đa 20 MB</small>
               {imagePreview && (imageMime === 'application/pdf' ? <a href={imagePreview} target="_blank" rel="noreferrer">Xem file đã chọn</a> : <img src={imagePreview} alt="Ảnh thiết bị" />)}
             </label>
