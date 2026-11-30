@@ -91,7 +91,7 @@ public class BookingController {
     }
 
     @GetMapping("/booking-options")
-    // GET: trả lựa chọn hạng phòng và combo cho lễ tân.
+    // GET: trả lựa chọn hạng phòng và combo cho BookingController.create()lễ tân.
     public BookingDtos.BookingOptions options(@AuthenticationPrincipal Identity identity) {
         return bookingService.options(identity);
     }
