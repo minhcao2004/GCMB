@@ -46,7 +46,8 @@ Các test case còn dựa trên quy tắc cũ cần được rà soát riêng; c
 ## Đặt phòng theo giờ, combo và đổi phòng
 
 - BR-153 và MSG62 áp dụng khung giờ bắt đầu được cấu hình cho combo theo múi giờ của cơ sở. Giờ bắt đầu nằm trong khung, kể cả khung qua nửa đêm. Giờ kết thúc có thể nằm ngoài khung. Màn gia hạn dùng danh sách combo phù hợp do backend trả về.
-- Theo BR-151, đặt phòng tính giờ cho phép thời lượng dưới một giờ và vẫn giới hạn tối đa 24 giờ. Giao diện tạo, sửa và nhận khách vãng lai nhập số giờ tương ứng với số phút nguyên. Ví dụ, 0,5 giờ tương ứng 30 phút. Bước làm tròn tiền thuê lấy từ quy tắc giá.
+- Theo BR-151, màn tạo booking tính giờ nhận từ 0,5 đến 24 giờ, theo bước 30 phút. Màn sửa và nhận khách vãng lai nhận thời lượng tương ứng với số phút nguyên từ 1 phút đến 24 giờ, bao gồm các booking cũ có thời lượng lẻ theo phút.
+- Báo giá tính giờ lấy thời lượng của từng khung nhân với đơn giá theo giờ, rồi làm tròn tiền lên đồng cho từng khung. Ví dụ, cùng đơn giá 106.000 ₫/giờ, 30 phút là 53.000 ₫, 90 phút là 159.000 ₫ và 150 phút là 265.000 ₫. Tiền cọc dựa trên báo giá mới. Combo dùng giá và thời lượng của gói. Giá đã lưu tiếp tục dùng khi sửa booking cùng hạng phòng.
 - Khi đổi phòng, lễ tân phải chọn nguyên nhân. Trường **Lý do cụ thể** có thể bỏ trống và chấp nhận tối đa 1.000 ký tự. Backend lưu lý do dạng rỗng hoặc chỉ có khoảng trắng thành `null`.
 
 ## Ghi nhận nhập hàng

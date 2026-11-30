@@ -99,7 +99,7 @@ export default function BookingEditDialog({ bookingId, timezone, onClose, onUpda
       setRooms([]);
       setQuote(null);
       setRoomError(formReady && !periodValid ? form?.pricingMode === 'HOURLY'
-        ? 'Thời lượng tính giờ phải là số giờ nguyên từ 1 đến 24; giờ nhận phải ở tương lai.'
+        ? 'Thời lượng tính giờ phải tương ứng số phút nguyên từ 1 phút đến 24 giờ. Giờ nhận phải ở tương lai.'
         : 'Giờ nhận phải ở tương lai; thời lượng từ 1 phút đến 24 giờ và giờ trả phải sau giờ nhận.' : '');
       return undefined;
     }
@@ -259,8 +259,8 @@ if (!periodValid) return setFormError(
           <button type="button" className={form.pricingMode === 'COMBO' ? 'is-selected' : ''} onClick={() => changeMode('COMBO')}>Combo</button>
         </div>
         {form.pricingMode === 'HOURLY' ? <label className="booking-form-field booking-edit-combo"><span>Thời lượng thuê (giờ)</span>
-          <input type="number" name="durationHours" min="1" max="24" step="1" inputMode="numeric" value={form.durationHours} onChange={change} aria-invalid={!hourlyDurationValid} />
-          {!hourlyDurationValid && <small className="booking-inline-error">Nhập số giờ nguyên từ 1 đến 24.</small>}
+          <input type="number" name="durationHours" min="0" max="24" step="any" inputMode="decimal" required value={form.durationHours} onChange={change} aria-invalid={!hourlyDurationValid} />
+          {!hourlyDurationValid && <small className="booking-inline-error">Thời lượng phải tương ứng số phút nguyên từ 1 phút đến 24 giờ.</small>}
         </label> : <label className="booking-form-field booking-edit-combo"><span>Combo sử dụng</span>
           <select name="comboId" value={form.comboId} onChange={changeCombo}>
             {!form.comboId && <option value="">Chọn combo</option>}
