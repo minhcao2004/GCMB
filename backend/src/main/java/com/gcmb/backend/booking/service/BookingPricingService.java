@@ -41,7 +41,7 @@ public class BookingPricingService {
         }
         if (!"HOURLY".equals(normalizedMode)) throw new BookingFailure(400, "pricingMode", "Hình thức tính giá không hợp lệ");
         if (comboId != null) throw new BookingFailure(400, "comboId", "Không chọn combo khi tính giá theo giờ");
-        var result = hourlyQuote(roomTypeId, branchId, timezone, start, end);
+        var result = hourlyQuote(roomTypeId, branchId, timezone, start, end, false);
         return new BookingDtos.PriceQuote(result.pricingMode(), result.expectedAmount(), depositFor(result.expectedAmount()), result.charges());
     }
 
@@ -99,11 +99,6 @@ public class BookingPricingService {
         return minute >= combo.minuteFrom() && minute < combo.minuteTo();
     }
 
-    // BR-13: chia khoảng theo price rule và lưu snapshot của từng phần giá đã chốt.
-    private BookingDtos.PriceQuote hourlyQuote(UUID roomTypeId, UUID branchId, ZoneId timezone, Instant start, Instant end) {
-        return hourlyQuote(roomTypeId, branchId, timezone, start, end, false);
-    }
-
     // BR-169/170: miễn phí nếu tổng thời gian quá hạn không quá 5 phút; sau đó tính theo số giây thực tế.
     public List<BookingDtos.ChargeLine> overstay(UUID roomTypeId, UUID branchId, ZoneId timezone, Instant start, Instant end) {
         if (!end.isAfter(start) || Duration.between(start, end).compareTo(Duration.ofMinutes(5)) <= 0) return List.of();
@@ -115,7 +110,7 @@ public class BookingPricingService {
         return rate.multiply(BigDecimal.valueOf(Math.max(0, seconds))).divide(BigDecimal.valueOf(3600), 0, RoundingMode.CEILING);
     }
 
-    private BookingDtos.PriceQuote hourlyQuote(UUID roomTypeId, UUID branchId, ZoneId timezone, Instant start, Instant end, boolean actual) {
+    private BookingDtos.PriceQuote hourlyQuote(UUID roomTypeId, UUID branchId, ZoneId timezone, Instant start, Instant end, boolean overstay) {
         LocalDate firstDate = start.atZone(timezone).toLocalDate();
         LocalDate lastDate = end.minusNanos(1).atZone(timezone).toLocalDate();
         List<PricingRule> rules = bookingRepository.pricingRules(roomTypeId, branchId, firstDate, lastDate);
@@ -145,26 +140,19 @@ public class BookingPricingService {
 
         List<BookingDtos.ChargeLine> charges = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
-        // Mỗi đoạn áp dụng bước làm tròn của chính rule đó; đồng hồ giờ lẻ dùng cách tính khác.
+        // BR-215: báo giá theo thời lượng trong từng khung giá, cùng cách tính với checkout.
         for (Segment segment : segments) {
             long seconds = Duration.between(segment.start(), segment.end()).getSeconds();
-            long actualMinutes = Math.max(1, (seconds + 59) / 60);
-            long step = segment.rule().billingStepMinutes();
-            long billedMinutes = ((actualMinutes + step - 1) / step) * step;
-            BigDecimal quantity = BigDecimal.valueOf(billedMinutes).divide(BigDecimal.valueOf(60), 3, RoundingMode.HALF_UP);
-            BigDecimal amount = segment.rule().hourlyPrice().multiply(BigDecimal.valueOf(billedMinutes))
-                .divide(BigDecimal.valueOf(60), 0, RoundingMode.HALF_UP);
-            if (actual) {
-                quantity = BigDecimal.valueOf(seconds).divide(BigDecimal.valueOf(3600), 3, RoundingMode.UP);
-                amount = actualAmount(segment.rule().hourlyPrice(), seconds);
-            }
+            if (!overstay && seconds == 0) seconds = 1;
+            BigDecimal quantity = BigDecimal.valueOf(seconds).divide(BigDecimal.valueOf(3600), 3, RoundingMode.UP);
+            BigDecimal amount = actualAmount(segment.rule().hourlyPrice(), seconds);
             Map<String, Object> snapshot = new LinkedHashMap<>();
             snapshot.put("pricingMode", "HOURLY"); snapshot.put("ruleName", segment.rule().name());
             snapshot.put("ruleId", segment.rule().id().toString()); snapshot.put("from", segment.start().toString());
-            snapshot.put("to", segment.end().toString()); snapshot.put("actualMinutes", actualMinutes);
-            snapshot.put("billedMinutes", billedMinutes); snapshot.put("billingStepMinutes", step);
+            snapshot.put("to", segment.end().toString());
             snapshot.put("hourlyPrice", segment.rule().hourlyPrice());
-            if (actual) { snapshot.put("billedSeconds", seconds); snapshot.put("billing", "ACTUAL_SECONDS_BR170"); }
+            snapshot.put("billedSeconds", seconds);
+            snapshot.put("billing", overstay ? "ACTUAL_SECONDS_BR170" : "ACTUAL_SECONDS_BR215");
             charges.add(new BookingDtos.ChargeLine("ROOM", segment.rule().name(), quantity,
                 segment.rule().hourlyPrice(), amount, segment.rule().id(), null, snapshot));
             total = total.add(amount);
