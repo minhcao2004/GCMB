@@ -29,7 +29,7 @@ const navigation = [
   ['Ca làm việc', 'shifts'],
   ['Bàn giao tiền mặt', 'handover'],
   ['Hóa đơn thuế', 'tax'],
-  ['Thanh toán', 'payments'], ['Báo sự cố', 'issues'],
+  ['Thanh toán', 'payments'], ['Tiền cọc', 'deposit'], ['Báo sự cố', 'issues'],
 ];
 const accountingNavigation = [
   { label: 'Tổng quan', items: [['Tổng quan tài chính', 'overview'], ['Báo cáo & thống kê', 'report']] },
