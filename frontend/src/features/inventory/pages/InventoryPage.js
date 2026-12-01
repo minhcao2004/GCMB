@@ -1,3 +1,4 @@
+import AttachmentInput, { AttachmentAction, isImageAttachment } from '../../../shared/components/AttachmentInput';
 /* global BigInt */
 import { normalizeSearch } from '../../../shared/utils/searchText';
 import { formatDateLabel } from '../../../shared/utils/dateLabel';
@@ -544,17 +545,18 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
     }}>Thêm vào F&amp;B</button>
   </div>;
   const receiptEvidenceRequired = screen === 'receipt';
+  const evidenceIsImage = isImageAttachment(evidence?.type, evidence?.name);
   const attachmentField = <div className="inv-field inv-evidence-field">
     <label htmlFor="inventory-evidence">Chứng từ {receiptEvidenceRequired ? '*' : <span className="inv-optional">Không bắt buộc</span>}</label>
-    <input ref={evidenceInputRef} id="inventory-evidence" type="file" required={receiptEvidenceRequired}
+    <AttachmentInput file={evidence} showPreview={false} ref={evidenceInputRef} id="inventory-evidence" required={receiptEvidenceRequired}
       aria-describedby="inventory-evidence-hint" disabled={receiptEvidenceRequired && busy}
       accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" onChange={(event) => setEvidence(event.target.files?.[0] || null)} />
     <small id="inventory-evidence-hint">JPG, PNG hoặc PDF · Tối đa 20 MB</small>
     {evidence && <div className="inv-evidence-preview">
-      {evidence.type.startsWith('image/') && evidenceUrl
-        ? <img src={evidenceUrl} alt={`Xem trước ${evidence.name}`} />
-        : <span className="inv-file-mark" aria-hidden="true">PDF</span>}
-      <span title={evidence.name}>{evidence.name}</span>
+      {evidenceIsImage && evidenceUrl
+        ? <img src={evidenceUrl} alt="Ảnh chứng từ đã chọn" />
+        : <span className="inv-file-mark" aria-hidden="true">{evidenceIsImage ? "Ảnh" : "PDF"}</span>}
+      {!evidenceIsImage && <span title={evidence.name}>{evidence.name}</span>}
       <button type="button" className="inv-text-button" disabled={receiptEvidenceRequired && busy} onClick={() => {
         evidenceInputRef.current.value = '';
         setEvidence(null);
@@ -580,7 +582,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
         <thead><tr><th>Thời gian</th><th>Nguồn</th><th>Nhà cung cấp</th><th>Hạn sử dụng</th><th>Biến động</th><th>Tồn sau</th><th>Người ghi</th></tr></thead>
         <tbody>{movements.map((movement) => <tr key={movement.id}>
           <td className="inv-strong">{dateTimeLabel(movement.occurredAt)}</td>
-          <td><strong>{movement.source}</strong>{movement.reason && <small className="inv-cell-note">{movement.reason}</small>}{movement.evidenceUrl && <button type="button" className="inv-text-button inv-evidence-link" onClick={() => openMovementEvidence(movement)}>Xem chứng từ · {movement.evidenceName}</button>}</td>
+          <td><strong>{movement.source}</strong>{movement.reason && <small className="inv-cell-note">{movement.reason}</small>}{movement.evidenceUrl && <AttachmentAction className="inv-text-button inv-evidence-link" label="Xem chứng từ" filename={movement.evidenceName} path={selectedId ? '/branch-management/inventory/items/' + selectedId + '/movements/' + movement.id + '/evidence' : undefined} onClick={() => openMovementEvidence(movement)} />}</td>
           <td>{movement.supplierName || '—'}</td>
           <td>{dateLabel(movement.expiryDate)}</td>
           <td className={Number(movement.quantityDelta) > 0 ? 'inv-positive' : 'inv-negative'}>{Number(movement.quantityDelta) > 0 ? '+' : ''}{formatQuantity(movement.quantityDelta)} {selectedItem?.unitName || ''}</td>

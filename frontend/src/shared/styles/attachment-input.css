@@ -1,0 +1,74 @@
+.gcmb-attachment-input {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  gap: 6px;
+}
+
+.gcmb-attachment-input__picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--gcmb-color-line);
+  border-radius: 8px;
+  background: var(--gcmb-color-panel);
+  color: var(--gcmb-color-ink);
+  font-weight: 600;
+}
+
+.gcmb-attachment-input__picker:hover {
+  background: var(--gcmb-color-info-soft);
+}
+
+.gcmb-attachment-input__picker:focus-within {
+  outline: 2px solid var(--gcmb-color-info);
+  outline-offset: 2px;
+}
+
+.gcmb-attachment-input__picker:has(input:disabled) {
+  opacity: .6;
+}
+
+.gcmb-attachment-input__picker > input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.gcmb-attachment-input__picker > input:disabled {
+  cursor: default;
+}
+
+.gcmb-attachment-input__preview {
+  display: block;
+  max-width: 100%;
+  width: 112px;
+  height: 76px;
+  object-fit: contain;
+  border: 1px solid var(--gcmb-color-line);
+  border-radius: 6px;
+  background: var(--gcmb-color-panel);
+}
+
+.gcmb-attachment-fallback {
+  color: var(--gcmb-color-text);
+  overflow-wrap: anywhere;
+}
+
+.gcmb-attachment-action--image img {
+  display: block;
+  width: 84px;
+  height: 54px;
+  max-width: 100%;
+  object-fit: cover;
+  border-radius: 4px;
+}

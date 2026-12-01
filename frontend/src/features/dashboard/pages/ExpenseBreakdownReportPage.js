@@ -1,3 +1,4 @@
+import FinanceAttachments from '../../finance/components/FinanceAttachments';
 import { PaginatedTable } from '../../../shared/components/Pagination';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -28,12 +29,10 @@ export default function ExpenseBreakdownReportPage({ initialUser = null }) {
   const [dataKey, setDataKey] = useState('');
   const [details, setDetails] = useState([]);
   const [expanded, setExpanded] = useState(null);
-  const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
   const [detailsError, setDetailsError] = useState('');
   const [loading, setLoading] = useState(false);
   const [detailsLoading, setDetailsLoading] = useState(false);
-  const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [revision, setRevision] = useState(0);
 
@@ -138,28 +137,9 @@ export default function ExpenseBreakdownReportPage({ initialUser = null }) {
     return () => { active = false; };
   }, [expanded, month, from, to, hasDateRange, basis, query]);
 
-  useEffect(() => {
-    if (!preview) return undefined;
-    const dismiss = (event) => event.key === 'Escape' && setPreview(null);
-    window.addEventListener('keydown', dismiss);
-    return () => {
-      window.removeEventListener('keydown', dismiss);
-      URL.revokeObjectURL(preview.url);
-    };
-  }, [preview]);
-
   const totals = useMemo(() => (currentData?.rows || []).reduce((sum, row) => ({
     amount: sum.amount + (Number(row.amount) || 0), count: sum.count + (Number(row.paymentCount) || 0),
   }), { amount: 0, count: 0 }), [currentData]);
-
-  async function viewEvidence(file) {
-    setEvidenceBusy(true); setError('');
-    try {
-      const { data: blob } = await api.get(`/finance/attachments/${file.id}`, { responseType: 'blob' });
-      setPreview({ name: file.name, url: URL.createObjectURL(blob), type: blob.type });
-    } catch (e) { setError(errorText(e)); }
-    finally { setEvidenceBusy(false); }
-  }
 
   async function logout() {
     setLogoutBusy(true);
@@ -228,14 +208,13 @@ export default function ExpenseBreakdownReportPage({ initialUser = null }) {
                 <tbody>{details.map((item) => <tr key={`${item.sourceType}:${item.expenseId}:${item.recognitionDate}`}>
                   <td>{allocationBasis ? item.recognitionDate?.split('-').reverse().join('/') : dateTime(item.paidAt)}</td><td>{item.expenseCode}</td><td>{item.kind === 'REIMBURSEMENT' ? 'Hoàn ứng' : item.origin==='ACCOUNTANT_DIRECT'?'Chi trực tiếp':'Thanh toán'}</td>
                   <td>{item.description || '—'}{item.paymentReference && <small className="expense-report-reference">Mã tham chiếu: {item.paymentReference}</small>}</td><td className="expense-report-number">{money(item.amount)}</td>
-                  <td>{item.attachments?.length ? <div className="expense-report-evidence">{item.attachments.map((file) => <button key={file.id} type="button" disabled={evidenceBusy} onClick={() => viewEvidence(file)}>{evidenceBusy ? 'Đang mở…' : `Xem ${file.kind === 'INVOICE' ? 'hóa đơn' : 'chứng từ thanh toán'} · ${file.name}`}</button>)}</div> : '—'}</td>
+                  <td>{item.attachments?.length ? <FinanceAttachments rows={item.attachments} /> : '—'}</td>
                 </tr>)}</tbody></PaginatedTable></div>}
             </div>
           </td></tr>}
         </Fragment>;
       })}</tbody>
     </PaginatedTable></div>}
-    {preview && <div className="expense-report-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(null); }}><section className="expense-report-preview" role="dialog" aria-modal="true" aria-labelledby="expense-preview-title"><header><h2 id="expense-preview-title">{preview.name}</h2><button type="button" autoFocus onClick={() => setPreview(null)}>Đóng</button></header>{preview.type?.startsWith('image/') ? <img src={preview.url} alt={preview.name} /> : <iframe src={preview.url} title={preview.name} /> }<a href={preview.url} download={preview.name}>Tải chứng từ</a></section></div>}
   </section>;
 
   if (isHeadOfficeManager) return content;

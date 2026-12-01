@@ -1,3 +1,4 @@
+import AttachmentInput from '../../../shared/components/AttachmentInput';
 import { useState } from 'react';
 import { Button, FormField, Input, Select, Textarea } from '../../../shared/components/Controls';
 import MoneyInput from '../../../shared/components/MoneyInput';
@@ -45,10 +46,10 @@ export default function IncidentRepairForm({ incident, editing, busy, error, onS
         <Textarea name="outcome" rows={3} disabled={busy} defaultValue={incident.outcome || ''} />
       </FormField>
       <FormField label="Hóa đơn sửa chữa" hint={editing && incident.hasInvoice ? 'Để trống để giữ hóa đơn hiện tại.' : 'Ảnh hoặc PDF, tối đa 20 MB.'} required={!editing || !incident.hasInvoice}>
-        <Input type="file" name="invoice" accept={documentTypes} disabled={busy} />
+        <AttachmentInput name="invoice" accept={documentTypes} disabled={busy} />
       </FormField>
       <FormField label="Chứng từ chuyển khoản" hint={editing && incident.hasTransferProof ? 'Để trống để giữ chứng từ hiện tại.' : 'Ảnh hoặc PDF, tối đa 20 MB.'} required={!editing || !incident.hasTransferProof}>
-        <Input type="file" name="transferProof" accept={documentTypes} disabled={busy} />
+        <AttachmentInput name="transferProof" accept={documentTypes} disabled={busy} />
       </FormField>
     </div>
     {error && <p className="ei-error" role="alert">{error}</p>}

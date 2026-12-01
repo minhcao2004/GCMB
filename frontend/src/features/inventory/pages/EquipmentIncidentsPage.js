@@ -1,3 +1,4 @@
+import AttachmentInput from '../../../shared/components/AttachmentInput';
 /* global BigInt */
 import { PaginatedTable } from '../../../shared/components/Pagination';
 /**
@@ -271,7 +272,7 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
    </label>}
    <label>
      <span>{isReceptionist ? 'Ảnh sự cố' : 'Ảnh/chứng cứ'}</span>
-     <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf"
+     <AttachmentInput file={form.evidence ?? null} accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf"
        aria-describedby="ei-report-evidence-hint" onChange={e => setForm({ ...form, evidence: e.target.files?.[0] || null })} />
      <small id="ei-report-evidence-hint">Tối đa 20 MB{!isReceptionist && ' · tối đa 5 ảnh mỗi báo cáo'}</small>
    </label>
