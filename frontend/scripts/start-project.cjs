@@ -60,12 +60,9 @@ async function startLocalPostgres(config) {
   const runPgCtl = (args) => new Promise((resolve, reject) => {
     const child = spawn(pgCtl, ['-D', dataPath, ...args], {
       cwd: backend,
-      // Tách PostgreSQL khỏi tín hiệu Ctrl+C của terminal trên Windows.
-      detached: process.platform === 'win32',
-      stdio: ['ignore', 'ignore', 'pipe'],
+      stdio: ['ignore', 'ignore', 'inherit'],
       windowsHide: true,
     });
-    child.stderr.pipe(process.stderr, { end: false });
     child.once('error', () => reject(new Error('Không chạy được pg_ctl. Kiểm tra GCMB_LOCAL_PG_CTL và quyền chạy chương trình.')));
     child.once('exit', resolve);
   });
@@ -182,11 +179,10 @@ async function main() {
     JAVA_TOOL_OPTIONS: `${config.JAVA_TOOL_OPTIONS || ''} -Djava.io.tmpdir="${temporary}" -Dspring.devtools.restart.enabled=false`.trim(),
   };
   console.log('[GenZ] Đang khởi động backend và kết nối PostgreSQL…');
-  // Development startup only needs application classes; compile tests with Maven's test goal.
   if (process.platform === 'win32') {
-    launch(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'mvnw.cmd -Dmaven.test.skip=true spring-boot:run'], { cwd: backend, env: backendEnv }, 'Backend');
+    launch(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'mvnw.cmd spring-boot:run'], { cwd: backend, env: backendEnv }, 'Backend');
   } else {
-    launch('sh', ['./mvnw', '-Dmaven.test.skip=true', 'spring-boot:run'], { cwd: backend, env: backendEnv }, 'Backend');
+    launch('sh', ['./mvnw', 'spring-boot:run'], { cwd: backend, env: backendEnv }, 'Backend');
   }
   const deadline = Date.now() + 180000;
   while (!stopping && Date.now() < deadline) {

@@ -1,9 +1,17 @@
 package com.gcmb.backend;
 
-/** Plain Java entry point for tester-operated UT; no test framework or automatic verdict. */
-public final class BackendApplicationTests {
-    private BackendApplicationTests() {}
-    public static void main(String[] args) throws Exception {
-        com.gcmb.backend.manual.all.AllManualRunner.main(args);
-    }
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+@SpringBootTest
+@ActiveProfiles("auth-test")
+@EnabledIfEnvironmentVariable(named = "AUTH_TEST_DB_URL", matches = ".+")
+class BackendApplicationTests {
+
+	@Test
+	void contextLoads() {
+	}
+
 }
