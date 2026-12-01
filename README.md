@@ -266,7 +266,7 @@ npm ci
 npm start
 ```
 
-Open **http://localhost:3000/dang-nhap**. For the [restored local database on port 55433](docs/Local%20Database%20Reset%202026-11-13.md#bản-dump-vận-hành-10-tháng-23112026), the launcher can start the existing PostgreSQL cluster when `GCMB_LOCAL_PGDATA` and `GCMB_LOCAL_PG_CTL` are set in `backend/.env`.
+Open **http://localhost:3000/dang-nhap**. The consolidated Windows development database uses the PostgreSQL service at `127.0.0.1:5432/gcmb`. See the [local V83 cutover record](docs/Flyway%20V66-V67%20Compatibility.md#database-local-hợp-nhất-tại-cổng-5432-01122026) for its Flyway locations. If you run a separate restored cluster, the launcher can start it when `GCMB_LOCAL_PGDATA` and `GCMB_LOCAL_PG_CTL` are set in `backend/.env`.
 
 If you already started Spring Boot in step 3, run `npm.cmd run start:frontend` on Windows or `npm run start:frontend` on macOS/Linux. Use `frontend/.env.local` with `REACT_APP_API_BASE_URL=http://localhost:8080/api/v1` if you need to set the API URL for that standalone frontend.
 
