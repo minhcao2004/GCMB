@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiErrors } from '../../auth/services/authApi';
 import { bookingApi } from '../services/bookingApi';
@@ -14,11 +15,6 @@ function localDate(value = new Date()) {
 // Chuyển ngày và giờ nhập trên máy thành mốc ISO gửi backend.
 function dateTimeIso(date, time) {
   return new Date(`${date}T${time}:00`).toISOString();
-}
-
-function normalizeSearch(value) {
-  return String(value || '').trim().toLocaleLowerCase('vi-VN')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 }
 
 // Bọc nhãn và trường nhập thống nhất trong biểu mẫu.
@@ -62,11 +58,11 @@ export default function BookingCreatePage({ user, options, optionsLoading, optio
   const selectedType = roomTypes.find((item) => item.id === form.roomTypeId) || roomTypes[0] || null;
   const combos = selectedType?.combos || [];
   const selectedCombo = combos.find((item) => item.id === form.comboId) || combos[0] || null;
-  const visibleCombos = combos.filter((combo) => normalizeSearch(combo.name).includes(normalizeSearch(comboSearch)));
-  // BR-150: giờ thuê hỗ trợ bước 30 phút để chấp nhận booking 90 phút.
+  const visibleCombos = combos.filter((combo) => matchesSearch(combo.name, comboSearch));
+  // Thời lượng đặt trước tăng theo bước 30 phút, bắt đầu từ nửa giờ.
   const parsedHourlyDuration = Number(form.durationHours);
   const hourlyDurationValid = Number.isFinite(parsedHourlyDuration)
-    && parsedHourlyDuration >= 1 && parsedHourlyDuration <= 24
+    && parsedHourlyDuration >= 0.5 && parsedHourlyDuration <= 24
     && Number.isInteger(parsedHourlyDuration * 2);
   const durationMinutes = form.pricingMode === 'COMBO' ? Number(selectedCombo?.durationMinutes || 120) : hourlyDurationValid ? Number(form.durationHours) * 60 : null;
   const plannedStart = useMemo(() => {
@@ -108,7 +104,7 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
     ? 'Thời gian bắt đầu của booking đặt trước không được ở quá khứ. Vui lòng chọn lại thời gian.'
     : 'Nhập ngày hợp lệ và giờ theo định dạng HH:mm, từ 00:00 đến 23:59.');
   if (guestCountError) bookingBlockers.push(guestCountError);
-  if (!pricingSelectionValid) bookingBlockers.push(form.pricingMode === 'COMBO' ? 'Chọn một combo dịch vụ.' : 'Nhập thời lượng thuê từ 1 đến 24 giờ, theo bước 0,5 giờ.');
+  if (!pricingSelectionValid) bookingBlockers.push(form.pricingMode === 'COMBO' ? 'Chọn một combo dịch vụ.' : 'Nhập thời lượng thuê từ 0,5 đến 24 giờ, theo bước 0,5 giờ.');
   if (!loadingAvailability && !availableRooms.some((room) => room.capacity >= guestCount)) {
     bookingBlockers.push(availabilityError ? 'Không xác nhận được phòng trống; hãy đổi lịch hoặc hạng phòng để thử lại.' : 'Đổi thời gian hoặc hạng phòng để tìm phòng trống.');
   }
@@ -309,9 +305,9 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
               </div>
             </dialog>
           </div> : <Field label="Thời lượng thuê (giờ)" className={showDurationError ? 'is-invalid' : ''}>
-            <input type="number" name="durationHours" min="1" max="24" step="0.5" inputMode="decimal" required value={form.durationHours} onChange={change} onBlur={() => markTouched('durationHours')} aria-invalid={showDurationError} aria-describedby="booking-duration-help" />
+            <input type="number" name="durationHours" min="0.5" max="24" step="0.5" inputMode="decimal" required value={form.durationHours} onChange={change} onBlur={() => markTouched('durationHours')} aria-invalid={showDurationError} aria-describedby="booking-duration-help" />
             <small id="booking-duration-help" className={showDurationError ? 'booking-field-error' : 'booking-field-hint'} aria-live={showDurationError ? 'polite' : undefined}>
-              {showDurationError ? 'Thời lượng phải tương ứng số phút nguyên từ 1 phút đến 24 giờ.' : 'Ví dụ: nhập 0,5 giờ để đặt 30 phút.'}
+              {showDurationError ? 'Nhập thời lượng từ 0,5 đến 24 giờ, theo bước 0,5 giờ.' : 'Ví dụ: nhập 0,5 giờ để đặt 30 phút.'}
             </small>
           </Field>}
           {showComboError && <small className="booking-field-error booking-combo-error" role="status">Hãy chọn một combo đang áp dụng cho hạng phòng này.</small>}

@@ -1,4 +1,4 @@
-package com.gcmb.backend.dashboard;
+package com.gcmb.backend.dashboard.service;
 
 import com.gcmb.backend.audit.service.MutationAudit;
 import com.gcmb.backend.auth.dto.Identity;
@@ -17,7 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-// Ghi bút toán điều chỉnh cho giao dịch thu/chi gốc: không sửa giao dịch cũ, ghi vào kỳ đang mở hiện tại.
+// Ghi bút toán riêng khi kỳ gốc đang mở.
 public class FinancialTransactionAdjustmentService {
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999999999999");
 
@@ -43,12 +43,16 @@ public class FinancialTransactionAdjustmentService {
         StoredFile[] stored = new StoredFile[1];
         try {
             UUID adjustmentId = mutationAudit.record("ADJUST_FINANCIAL_TRANSACTION", "FINANCIAL_TRANSACTION", null, () -> {
-                Map<String, Object> entry = requireAdjustableEntry(transactionId, amount);
+                Map<String, Object> original = lockOriginalTransaction(transactionId);
+                if (!"OPEN".equals(original.get("period_status")))
+                    throw conflict("Kỳ gốc đã khóa. Vui lòng mở lại kỳ trước khi điều chỉnh giao dịch.");
+                Map<String, Object> entry = requireAdjustableEntry(transactionId, original, amount);
                 LocalDate today = LocalDate.now(FinancialPeriodService.ZONE);
-                List<UUID> openPeriods = financialReportRepository.lockOpenPeriod(today.withDayOfMonth(1));
-                if (openPeriods.isEmpty()) throw conflict("Kỳ hiện tại đã khóa. Không thể ghi điều chỉnh vào kỳ đã chốt.");
+                LocalDate originalDate = LocalDate.parse((String) original.get("booking_date"));
+                LocalDate originalMonth = LocalDate.parse((String) original.get("period_month"));
+                LocalDate bookingDate = originalMonth.equals(today.withDayOfMonth(1)) ? today : originalDate;
                 UUID newId = UUID.randomUUID();
-                financialReportRepository.insertAdjustment(newId, openPeriods.get(0), today, transactionId, reason, actor.id());
+                financialReportRepository.insertAdjustment(newId, (UUID) original.get("period_id"), bookingDate, transactionId, reason, actor.id());
                 financialReportRepository.insertEntry(newId, entry.get("account_id"), entry.get("branch_id"), amount);
                 if (evidence != null && !evidence.isEmpty()) {
                     stored[0] = fileStorageService.store(evidence, "thu-chi");
@@ -64,11 +68,14 @@ public class FinancialTransactionAdjustmentService {
         }
     }
 
-    // Chỉ điều chỉnh giao dịch gốc có đúng một dòng sổ tiền; tổng sau điều chỉnh không được đổi chiều thu/chi.
-    private Map<String, Object> requireAdjustableEntry(UUID transactionId, BigDecimal amount) {
+    private Map<String, Object> lockOriginalTransaction(UUID transactionId) {
         List<Map<String, Object>> locked = financialReportRepository.lockTransactionForAdjustment(transactionId);
         if (locked.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch cần điều chỉnh.");
-        Map<String, Object> original = locked.get(0);
+        return locked.get(0);
+    }
+
+    // Chỉ điều chỉnh giao dịch gốc có đúng một dòng sổ tiền; tổng sau điều chỉnh không được đổi chiều thu/chi.
+    private Map<String, Object> requireAdjustableEntry(UUID transactionId, Map<String, Object> original, BigDecimal amount) {
         if ("ADJUSTMENT".equals(original.get("kind")) || original.get("adjusts_transaction_id") != null)
             throw bad("Chỉ được điều chỉnh giao dịch gốc, không thể điều chỉnh một bút toán điều chỉnh.");
         List<Map<String, Object>> entries = financialReportRepository.findEntries(transactionId);

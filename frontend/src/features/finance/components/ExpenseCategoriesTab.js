@@ -1,3 +1,4 @@
+import { normalizeSearch } from '../../../shared/utils/searchText';
 import { useState } from 'react';
 import { Drawer } from '../../../shared/components/Overlays';
 import { PaginatedTable } from '../../../shared/components/Pagination';
@@ -18,10 +19,10 @@ export default function ExpenseCategoriesTab({ categories, busy, error, onSave, 
   const [groupFilter, setGroupFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('ACTIVE');
   const [query, setQuery] = useState('');
-  const needle = query.trim().toLocaleLowerCase('vi-VN');
+  const needle = normalizeSearch(query);
   const visible = categories.filter((item) => (!groupFilter || item.category_group === groupFilter)
     && (statusFilter === 'ALL' || (statusFilter === 'ACTIVE') === Boolean(item.active))
-    && (!needle || `${item.code} ${item.name} ${groupName[item.category_group] || ''}`.toLocaleLowerCase('vi-VN').includes(needle)))
+    && (!needle || normalizeSearch(`${item.code} ${item.name} ${groupName[item.category_group] || ''}`).includes(needle)))
     .sort((left, right) => left.name.localeCompare(right.name, 'vi'));
 
   function openEditor(item) {

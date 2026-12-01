@@ -95,6 +95,13 @@ public class ShiftCashHandoverRepository {
             branchId, Date.valueOf(businessDate), shiftNumber);
     }
 
+    public BigDecimal remittedSinceDispatch(UUID branchId, Timestamp handedAt, Timestamp until) {
+        return jdbcTemplate.queryForObject("""
+            SELECT COALESCE(sum(amount),0) FROM gcmb.cash_drawer_remittance
+            WHERE branch_id=? AND occurred_at>=? AND occurred_at<?
+            """, BigDecimal.class, branchId, handedAt, until);
+    }
+
     public void insertRecord(boolean dispatch, UUID recordId, UUID branchId, LocalDate businessDate, int shiftNumber,
                              BigDecimal expectedAmount, BigDecimal actualAmount, String sourceRevision, String sourceSnapshot,
                              String note, String status, UUID actorId) {

@@ -1,4 +1,5 @@
 import { PaginatedTable } from '../../../shared/components/Pagination';
+import { normalizeSearch } from '../../../shared/utils/searchText';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MoneyInput from '../../../shared/components/MoneyInput';
@@ -166,10 +167,10 @@ export default function MenuItemsPage({ user, menuSeedId, onMenuSeedConsumed, on
   }, [restoreFocus]);
 
   const visibleItems = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase('vi-VN');
+    const term = normalizeSearch(search);
     return items.filter((item) => {
-      const matchesSearch = !term || [item.code, item.name, item.category, item.description, item.inventoryName, item.inventorySku]
-        .filter(Boolean).join(' ').toLocaleLowerCase('vi-VN').includes(term);
+      const matchesSearch = !term || normalizeSearch([item.code, item.name, item.category, item.description, item.inventoryName, item.inventorySku]
+        .filter(Boolean).join(' ')).includes(term);
       const matchesCategory = category === 'all'
         || item.category?.toLocaleLowerCase('vi-VN') === category.toLocaleLowerCase('vi-VN');
       const matchesStatus = status === 'all' || (status === 'active' ? item.active : !item.active);
@@ -332,6 +333,20 @@ export default function MenuItemsPage({ user, menuSeedId, onMenuSeedConsumed, on
     // BR-111, MSG02: hàng hóa phải chọn mặt hàng kho đã có.
     if (draft.kind === 'PACKAGED' && !draft.inventoryItemId) {
       setError('Vui lòng bổ sung mặt hàng kho.');
+      return;
+    }
+    const existing = items.find((item) => item.id === editorItemId);
+    const name = normalizeSearch(draft.name);
+    if (items.some((item) => item.id !== editorItemId
+      && ((name !== normalizeSearch(existing?.name) && name === normalizeSearch(item.name))
+        || (draft.kind === 'PACKAGED' && draft.inventoryItemId !== existing?.inventoryItemId
+          && draft.inventoryItemId === item.inventoryItemId)))) {
+      setError('Tên món hoặc mặt hàng kho đã có trong thực đơn. Vui lòng cập nhật món hiện có.');
+      return;
+    }
+    if (draft.kind !== 'PACKAGED' && !(existing && existing.kind !== 'PACKAGED' && normalizeSearch(existing.name) === name)
+      && inventoryOptions.some((item) => [item.name, item.sku].some((value) => normalizeSearch(value) === name))) {
+      setError('Mặt hàng này đã có trong kho. Vui lòng chọn loại Hàng hóa và liên kết mặt hàng kho.');
       return;
     }
     if (draft.description.length > 1000) {
@@ -589,7 +604,10 @@ export default function MenuItemsPage({ user, menuSeedId, onMenuSeedConsumed, on
           draft={draft}
           branchName={user.branchName || 'được phân quyền'}
           categories={categories}
-          inventoryOptions={inventoryOptions}
+          inventoryOptions={inventoryOptions.filter((option) => (
+            option.id === items.find((item) => item.id === editorItemId)?.inventoryItemId
+              || !items.some((item) => item.inventoryItemId === option.id)
+          ))}
           imageFile={imageFile}
           imagePreview={imagePreview}
           reviewing={reviewingSave}
@@ -705,7 +723,7 @@ function MenuItemEditor({ mode, draft, branchName, categories, inventoryOptions,
             </select>
           </label>
           {mode === 'create' && <p className="menu-inventory-note" role="note">
-            Chọn mặt hàng đã tạo trong kho để điền tên và danh mục. Nếu chưa có, hãy tạo mặt hàng tại Quản lý kho trước.
+            Chọn mặt hàng kho chưa có trong thực đơn để điền tên và danh mục.
           </p>}
         </>}
 
@@ -756,10 +774,10 @@ function MenuItemEditor({ mode, draft, branchName, categories, inventoryOptions,
           <label htmlFor="menu-item-image">Ảnh món</label>
           <div className="menu-upload-field">
             <input id="menu-item-image" className="menu-upload-input" type="file" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf"
-              onChange={onImage} />
+              onChange={onImage} title="Chọn ảnh hoặc tài liệu" />
             {previewUrl ? <div className="menu-upload-preview">
               {isPdf ? <a href={previewUrl} target="_blank" rel="noreferrer">Mở tệp {previewName || 'đã tải lên'}</a>
-                : <img src={previewUrl} alt={previewName ? `Xem trước ${previewName}` : 'Ảnh món hiện tại'} />}
+                : <img src={previewUrl} alt="Ảnh món" />}
               <div className="menu-upload-actions">
                 <label className="menu-upload-change" htmlFor="menu-item-image">Thay ảnh / tài liệu</label>
                 <button type="button" onClick={onRemoveImage}>Gỡ tệp</button>
@@ -784,7 +802,7 @@ function MenuItemEditor({ mode, draft, branchName, categories, inventoryOptions,
           {draft.kind === 'PACKAGED' && <><dt>Liên kết kho</dt><dd>{inventory ? `${inventory.sku} · ${inventory.name}` : 'Chưa chọn'}</dd></>}
           <dt>Tình trạng bán</dt><dd>{draft.active ? 'Sẵn bán' : 'Ngừng bán'}</dd>
           {draft.description.trim() && <><dt>Mô tả</dt><dd>{draft.description.trim()}</dd></>}
-          <dt>Tệp</dt><dd>{imageFile ? imageFile.name : draft.removeImage ? 'Đã gỡ tệp hiện tại' : previewName || 'Không có'}</dd>
+          <dt>Tệp</dt><dd>{previewUrl ? (isPdf ? 'Tệp PDF' : <img className="gcmb-attachment-input__preview" src={previewUrl} alt="Ảnh món" />) : draft.removeImage ? 'Đã gỡ tệp hiện tại' : 'Không có'}</dd>
         </dl>
         <p>Đơn hàng và lịch sử bán đã ghi nhận vẫn giữ nguyên thông tin tại thời điểm bán.</p>
       </section>}

@@ -685,6 +685,7 @@
 .finance-receipt-option:hover,.finance-receipt-option:has(input:checked) { background:var(--gcmb-color-primary-soft,#fdecf5); }
 .finance-request-panel .finance-form .finance-receipt-option input[type=checkbox] { width:18px; min-width:18px; height:18px; min-height:18px; margin:0; padding:0; accent-color:var(--finance-accent,#bd287b); }
 .finance-receipt-option span { display:grid; gap:3px; min-width:0; }
+.finance-receipt-option strong { overflow-wrap:anywhere; }
 .finance-receipt-option strong,.finance-receipt-option b { font-size:12px; font-variant-numeric:tabular-nums; }
 .finance-receipt-option small { overflow-wrap:anywhere; font-weight:400; }
 .finance-receipt-empty { padding:12px 8px; }
@@ -693,24 +694,101 @@
 .finance-request-panel .finance-form input[readonly] { background:var(--gcmb-color-bg,#f8fafc); cursor:default; }
 @media(max-width:600px) { .finance-receipt-option b { grid-column:2 / -1; justify-self:end; } }
 
-/* Keep the branch request workspace readable inside the manager shell. */
 .branch-manager-dashboard .finance-page-branch-expenses {
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
-  max-inline-size: 60rem;
-  padding: 20px 24px 32px;
+  max-inline-size: none;
+  gap: 14px;
+  padding: 18px clamp(14px, 1.6vw, 26px) 30px;
 }
-.branch-manager-dashboard .finance-page-branch-expenses .finance-heading h1 { font-size: clamp(1.5rem, 1.2rem + 0.45vw, 1.75rem); }
-.branch-manager-dashboard .finance-page-branch-expenses .finance-workspace-panel { padding: 20px; }
-.branch-manager-dashboard .finance-page-branch-expenses .finance-request-panel { container: branch-request / inline-size; }
-@container branch-request (max-width: 720px) {
-  .finance-page-branch-expenses .finance-request-panel .finance-form { grid-template-columns: 1fr; }
-  .finance-page-branch-expenses .finance-request-panel .finance-form .wide { grid-column: auto; }
+.finance-page-branch-expenses .finance-heading {
+  flex-direction: row;
+  align-items: center;
+}
+.finance-page-branch-expenses .finance-heading h1 {
+  margin: 0;
+  font-size: clamp(1.375rem, 1.2rem + .45vw, 1.75rem);
+}
+.finance-page-branch-expenses .finance-workspace-panel { padding: clamp(14px, 1.5vw, 22px); }
+.finance-page-branch-expenses .finance-request-panel { container: branch-request / inline-size; }
+.finance-branch-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-bottom: 14px;
+}
+.finance-branch-section-heading h2 { margin: 0; font-size: 18px; }
+.finance-branch-section-heading .finance-switch { max-inline-size: 100%; margin: 0; }
+.finance-branch-section-heading .finance-switch button { min-height: 36px; }
+.finance-request-panel .finance-branch-request-form {
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  gap: 14px 18px;
+}
+.finance-branch-request-fields,
+.finance-branch-request-documents {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 12px;
+}
+.finance-branch-request-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.finance-request-panel .finance-branch-request-form label { gap: 5px; margin: 0; }
+.finance-request-panel .finance-branch-request-fields textarea { min-height: 66px; }
+.finance-branch-request-documents {
+  padding: 12px;
+  border: 1px solid var(--finance-line);
+  border-radius: var(--gcmb-radius-control, 8px);
+  background: var(--gcmb-color-bg, #f8fafc);
+}
+.finance-branch-documents-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.finance-branch-documents-heading h3 { margin: 0; font-size: 13px; }
+.finance-branch-documents-heading small { margin: 0; }
+.finance-request-panel .finance-branch-request-form input[type='file'] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.finance-branch-request-submit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--finance-line);
+}
+.finance-branch-request-route p { margin: 0; color: var(--finance-info-text); font-size: 13px; }
+.finance-branch-request-submit button { flex-shrink: 0; min-height: 42px; }
+.finance-branch-history-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.finance-branch-history-counts span {
+  padding: 5px 9px;
+  border: 1px solid var(--finance-line);
+  border-radius: 8px;
+  color: var(--finance-copy);
+  background: var(--gcmb-color-bg, #f8fafc);
+  font-size: 12px;
+}
+.finance-branch-history-counts strong { color: var(--finance-ink); font-variant-numeric: tabular-nums; }
+@container branch-request (max-width: 760px) {
+  .finance-request-panel .finance-branch-request-form { grid-template-columns: minmax(0, 1fr); }
+  .finance-branch-request-documents { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finance-branch-documents-heading { grid-column: 1 / -1; }
+}
+@container branch-request (max-width: 480px) {
+  .finance-branch-request-fields,
+  .finance-branch-request-documents { grid-template-columns: minmax(0, 1fr); }
+  .finance-branch-request-submit { flex-direction: column; align-items: stretch; gap: 0; }
+  .finance-branch-request-route p { margin-bottom: 8px; }
 }
 @media (max-width: 760px) {
-  .branch-manager-dashboard .finance-page-branch-expenses { padding: 18px 14px 30px; }
-  .branch-manager-dashboard .finance-page-branch-expenses .finance-workspace-panel { padding: 18px; }
+  .finance-request-panel .finance-branch-request-form .wide { grid-column: 1 / -1; }
 }
 
 /* Expense request queues and history fit the available workspace without horizontal scrolling. */
@@ -745,6 +823,10 @@
 .finance-history-table .finance-history-details { margin:4px 0 0; }
 .finance-history-table .finance-history-details summary { padding:0; color:var(--finance-accent-text,#8c2864); font-size:11px; font-weight:650; }
 .finance-history-table .finance-history-details summary:focus-visible { outline:3px solid var(--gcmb-color-info,#087f93); outline-offset:2px; }
+.finance-page-branch-expenses .finance-history-table > table > thead th:nth-child(3) { width:22%; }
+.finance-page-branch-expenses .finance-history-table > table > thead th:nth-child(7) { width:16%; }
+.finance-page-branch-expenses .finance-missing-docs .finance-pay-form { min-width:0; }
+.finance-page-branch-expenses .finance-missing-docs input[type='file'] { padding:5px; }
 
 @container finance-history (max-width:1000px) {
   .finance-history-table > table,

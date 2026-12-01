@@ -249,7 +249,7 @@ public class BookingService {
         validateActiveAllocation(current);
         Instant now = Instant.now();
         String cause = normalizeChangeCause(request.cause());
-        String reason = required(request.reason(), "reason", "Lý do đổi phòng", 1000);
+        String reason = nullable(request.reason(), "reason", 1000);
         RoomRow target = lockUsableRoom(request.targetRoomId(), branch);
         validateTargetRoom(target, booking);
         if (target.id().equals(current.roomId()))
@@ -1413,6 +1413,7 @@ public class BookingService {
             String label = switch (field) {
                 case "note" -> "Ghi chú";
                 case "paymentReference" -> "Mã giao dịch / ghi chú";
+                case "reason" -> "Lý do đổi phòng";
                 default -> field;
             };
             throw new BookingFailure(400, field, label + " chỉ được chứa tối đa " + max + " ký tự.");

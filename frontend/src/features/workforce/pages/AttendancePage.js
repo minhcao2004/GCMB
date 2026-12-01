@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { PaginatedTable } from '../../../shared/components/Pagination';
 /**
  * Author: HuyDV
@@ -20,6 +21,8 @@ export default function AttendancePage({
   readOnly = false,
   view,
   initialDate,
+  dailyEmployee,
+  onClearDailyEmployee,
   onDaily,
 }) {
   const monthly = view === 'month';
@@ -65,6 +68,7 @@ export default function AttendancePage({
         setError('');
       }
       try {
+        // Màn chấm công tháng tải thêm tổng hợp lương của cơ sở. Lỗi phần lương được hiển thị riêng.
         const [result, salaries] = await Promise.all([
           monthly ? attendanceApi.monthly(month, branchScope) : attendanceApi.daily(date, branchScope),
           monthly ? financeApi.get(`/branch-management/payroll/${month}/summary`, {}, branchScope)
@@ -102,8 +106,11 @@ export default function AttendancePage({
   const closed = data?.period.status === 'CLOSED';
   const readonly = readOnly || data?.readOnly || closed;
   const matches = (row) =>
-    `${row.code} ${row.fullName}`.toLowerCase().includes(search.toLowerCase().trim());
-  const rows = (data?.rows || []).filter(
+    matchesSearch(`${row.code} ${row.fullName}`, search);
+  const scopedRows = dailyEmployee
+    ? (data?.rows || []).filter((row) => row.employeeId === dailyEmployee.employeeId)
+    : data?.rows || [];
+  const rows = scopedRows.filter(
     (row) =>
       matches(row) &&
       (!template || row.templateId === template) &&
@@ -131,7 +138,7 @@ export default function AttendancePage({
         {!monthly && (
           <button
             className="shift-primary"
-            disabled={loading || readonly || !data?.rows.some((row) => row.periodStatus !== 'CLOSED')}
+            disabled={loading || readonly || !scopedRows.some((row) => row.periodStatus !== 'CLOSED')}
             onClick={() => openRecord()}
           >
             Ghi nhận chấm công
@@ -143,6 +150,12 @@ export default function AttendancePage({
           </span>
         )}
       </header>
+      {!monthly && dailyEmployee && (
+        <div className="attendance-employee-scope">
+          <span>Đang xem công của <strong>{dailyEmployee.fullName}</strong> · {dailyEmployee.code}</span>
+          <button type="button" onClick={onClearDailyEmployee}>Xem tất cả nhân viên</button>
+        </div>
+      )}
       <ToastStack notice={notice} onCloseNotice={() => setNotice('')} />
       {monthly && payrollError && (
         <p className="shift-message error" role="alert">
@@ -446,7 +459,7 @@ export default function AttendancePage({
           readOnly={readOnly || data.readOnly}
           onDraft={(draft) => setDrafts((old) => ({ ...old, [dialog.employee.employeeId]: draft }))}
           onClose={() => setDialog(null)}
-          onDaily={(day) => { setDialog(null); onDaily(day); }}
+          onDaily={(day, person) => { setDialog(null); onDaily(day, person); }}
           onAttendanceClosed={(result) => {
             setData(result);
             setRevision((value) => value + 1);
@@ -467,16 +480,16 @@ export default function AttendancePage({
       {dialog && dialog.type !== 'payroll' && data && (
         <AttendanceDialog
           dialog={dialog}
-          data={data}
+          data={dailyEmployee ? { ...data, rows: scopedRows } : data}
           scope={branchScope}
           readOnly={readonly}
           onClose={(hasSavedRecords) => {
             setDialog(null);
             if (hasSavedRecords) setRevision((value) => value + 1);
           }}
-          onDaily={(day) => {
+          onDaily={(day, person) => {
             setDialog(null);
-            onDaily(day);
+            onDaily(day, person);
           }}
           onReload={() => {
             setDialog(null);

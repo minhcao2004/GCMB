@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import com.gcmb.backend.dashboard.ReportCache;
+import com.gcmb.backend.dashboard.cache.ReportCache;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -64,6 +64,7 @@ public class DashboardRepository {
         return operational;
     }
 
+    // Truy vấn Nguồn khách dùng chung cho Tổng quan cấp cao và Tổng quan cơ sở.
     public List<Map<String, Object>> customerSourceCounts(LocalDate from, LocalDate toExclusive, UUID branchId) {
         return reportCache.get("DashboardRepository.customerSourceCounts", () -> customerSourceCountsQuery(from, toExclusive, branchId), from, toExclusive, branchId);
     }

@@ -1,3 +1,4 @@
+import FinanceAttachments from '../../finance/components/FinanceAttachments';
 import { PaginatedTable } from '../../../shared/components/Pagination';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -28,12 +29,10 @@ export default function ExpenseBreakdownReportPage({ initialUser = null }) {
   const [dataKey, setDataKey] = useState('');
   const [details, setDetails] = useState([]);
   const [expanded, setExpanded] = useState(null);
-  const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
   const [detailsError, setDetailsError] = useState('');
   const [loading, setLoading] = useState(false);
   const [detailsLoading, setDetailsLoading] = useState(false);
-  const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [revision, setRevision] = useState(0);
 
@@ -138,28 +137,9 @@ export default function ExpenseBreakdownReportPage({ initialUser = null }) {
     return () => { active = false; };
   }, [expanded, month, from, to, hasDateRange, basis, query]);
 
-  useEffect(() => {
-    if (!preview) return undefined;
-    const dismiss = (event) => event.key === 'Escape' && setPreview(null);
-    window.addEventListener('keydown', dismiss);
-    return () => {
-      window.removeEventListener('keydown', dismiss);
-      URL.revokeObjectURL(preview.url);
-    };
-  }, [preview]);
-
   const totals = useMemo(() => (currentData?.rows || []).reduce((sum, row) => ({
     amount: sum.amount + (Number(row.amount) || 0), count: sum.count + (Number(row.paymentCount) || 0),
   }), { amount: 0, count: 0 }), [currentData]);
-
-  async function viewEvidence(file) {
-    setEvidenceBusy(true); setError('');
-    try {
-      const { data: blob } = await api.get(`/finance/attachments/${file.id}`, { responseType: 'blob' });
-      setPreview({ name: file.name, url: URL.createObjectURL(blob), type: blob.type });
-    } catch (e) { setError(errorText(e)); }
-    finally { setEvidenceBusy(false); }
-  }
 
   async function logout() {
     setLogoutBusy(true);
@@ -182,22 +162,33 @@ export default function ExpenseBreakdownReportPage({ initialUser = null }) {
     <label className="finance-month">Danh mục<select value={categoryId} onChange={(event) => updateFilter('categoryId', event.target.value)}><option value="">Tất cả danh mục</option>{(currentData?.categories || []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
     <label className="finance-month expense-report-search">Tìm kiếm<input type="search" value={query} maxLength={100} placeholder="Mã chi, mô tả, danh mục, cơ sở…" onChange={(event) => updateFilter('q', event.target.value)} /></label>
   </div>;
-  const content = <section className="performance-dashboard accountant-finance expense-breakdown-report" aria-labelledby="expense-report-title" aria-busy={loading}>
+  const content = <section className={`performance-dashboard accountant-finance expense-breakdown-report${isHeadOfficeManager ? ' expense-breakdown-report--head-office' : ''}`} aria-labelledby="expense-report-title" aria-busy={loading}>
     <header className="finance-heading expense-report-heading">
-      <div><h1 id="expense-report-title">Báo cáo chi phí</h1></div>
-      {filters}
+      <h1 id="expense-report-title">Báo cáo chi phí</h1>
+      <button className="expense-report-reload" type="button" disabled={loading} onClick={() => setRevision((value) => value + 1)}>Tải lại</button>
     </header>
+
+    <div className="expense-report-summary">
+      <dl className="expense-report-total">
+        <div>
+          <dt>{isHeadOfficeManager ? 'Tổng chi phí' : 'Tổng chi'}</dt>
+          <dd>{currentData ? money(totals.amount) : '—'}</dd>
+        </div>
+        <div className="expense-report-total-context">
+          <dt>{allocationBasis ? 'Theo phân bổ' : 'Theo ngày chi'}</dt>
+          <dd>{currentData ? `${totals.count.toLocaleString('vi-VN')} ${allocationBasis ? 'dòng ghi nhận' : 'khoản chi'}` : '—'}</dd>
+        </div>
+      </dl>
+      {filters}
+    </div>
 
     {error && <p className="finance-state finance-error" role="alert">{error}</p>}
     {loading && <p className="finance-state" role="status">Đang tải báo cáo chi phí…</p>}
-    <dl className="expense-report-totals" aria-label="Tổng chi phí">
-      <div><dt>{allocationBasis?'Tổng chi phí theo phân bổ':'Tổng đã chi theo ngày chi'}</dt><dd>{money(totals.amount)}</dd><small>{totals.count} {allocationBasis?'dòng ghi nhận':'khoản chi'}</small></div>
-    </dl>
 
     {!loading && !error && currentData && rows.length === 0 && <p className="expense-report-empty" role="status">{noResults}</p>}
     {rows.length > 0 && <div className="expense-report-table-scroll" role="region" aria-label="Bảng báo cáo chi phí" tabIndex={0}><PaginatedTable pageSize={5} className="expense-report-table">
       <caption>{allocationBasis?'Chi phí theo tháng ghi nhận':'Dòng tiền chi'} {hasDateRange ? `từ ${from.split('-').reverse().join('/')} đến ${to.split('-').reverse().join('/')}` : `trong tháng ${month}`}</caption>
-      <thead><tr><th scope="col">Nhóm chi</th><th scope="col">Danh mục</th><th scope="col">Cơ sở</th><th scope="col">{allocationBasis?'Số dòng ghi nhận':'Số khoản thanh toán'}</th><th scope="col">{allocationBasis?'Tổng ghi nhận':'Tổng đã chi'}</th><th scope="col">Chi tiết</th></tr></thead>
+      <thead><tr><th scope="col">Nhóm chi</th><th scope="col">Danh mục</th><th scope="col">Cơ sở</th><th scope="col" className="expense-report-number">{allocationBasis?'Số dòng ghi nhận':'Số khoản thanh toán'}</th><th scope="col" className="expense-report-number">{allocationBasis?'Tổng ghi nhận':'Tổng đã chi'}</th><th scope="col">Chi tiết</th></tr></thead>
       <tbody>{rows.map((row) => {
         const key = `${row.costType}:${row.categoryId}:${row.branchId}`;
         const isExpanded = expanded && `${expanded.costType}:${expanded.categoryId}:${expanded.branchId}` === key;
@@ -205,7 +196,7 @@ export default function ExpenseBreakdownReportPage({ initialUser = null }) {
           <tr key={key}>
             <td><span className={`expense-report-type ${row.costType === 'CAPEX' ? 'is-capex' : 'is-opex'}`}>{row.costType === 'CAPEX' ? 'Chi đầu tư' : 'Chi phí vận hành'}</span></td>
             <td>{row.categoryName}</td><td>{row.branchName}</td>
-            <td>{Number(row.paymentCount) || 0}</td><td className="expense-report-number">{money(row.amount)}</td>
+            <td className="expense-report-number">{Number(row.paymentCount) || 0}</td><td className="expense-report-number"><strong>{money(row.amount)}</strong></td>
             <td><button className="expense-report-detail-button" type="button" aria-expanded={Boolean(isExpanded)} onClick={() => { const next = isExpanded ? null : row; setDetails([]); setDetailsError(''); setDetailsLoading(Boolean(next)); setExpanded(next); }}>{isExpanded ? 'Thu gọn' : 'Xem khoản chi'}</button></td>
           </tr>
           {isExpanded && <tr className="expense-report-detail-row" key={`${key}:details`}><td colSpan="6">
@@ -217,15 +208,13 @@ export default function ExpenseBreakdownReportPage({ initialUser = null }) {
                 <tbody>{details.map((item) => <tr key={`${item.sourceType}:${item.expenseId}:${item.recognitionDate}`}>
                   <td>{allocationBasis ? item.recognitionDate?.split('-').reverse().join('/') : dateTime(item.paidAt)}</td><td>{item.expenseCode}</td><td>{item.kind === 'REIMBURSEMENT' ? 'Hoàn ứng' : item.origin==='ACCOUNTANT_DIRECT'?'Chi trực tiếp':'Thanh toán'}</td>
                   <td>{item.description || '—'}{item.paymentReference && <small className="expense-report-reference">Mã tham chiếu: {item.paymentReference}</small>}</td><td className="expense-report-number">{money(item.amount)}</td>
-                  <td>{item.attachments?.length ? <div className="expense-report-evidence">{item.attachments.map((file) => <button key={file.id} type="button" disabled={evidenceBusy} onClick={() => viewEvidence(file)}>{evidenceBusy ? 'Đang mở…' : `Xem ${file.kind === 'INVOICE' ? 'hóa đơn' : 'chứng từ thanh toán'} · ${file.name}`}</button>)}</div> : '—'}</td>
+                  <td>{item.attachments?.length ? <FinanceAttachments rows={item.attachments} /> : '—'}</td>
                 </tr>)}</tbody></PaginatedTable></div>}
             </div>
           </td></tr>}
         </Fragment>;
       })}</tbody>
     </PaginatedTable></div>}
-    <p className="expense-report-footer"><button type="button" disabled={loading} onClick={() => setRevision((value) => value + 1)}>Tải lại</button></p>
-    {preview && <div className="expense-report-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(null); }}><section className="expense-report-preview" role="dialog" aria-modal="true" aria-labelledby="expense-preview-title"><header><h2 id="expense-preview-title">{preview.name}</h2><button type="button" autoFocus onClick={() => setPreview(null)}>Đóng</button></header>{preview.type?.startsWith('image/') ? <img src={preview.url} alt={preview.name} /> : <iframe src={preview.url} title={preview.name} /> }<a href={preview.url} download={preview.name}>Tải chứng từ</a></section></div>}
   </section>;
 
   if (isHeadOfficeManager) return content;

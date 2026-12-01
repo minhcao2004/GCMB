@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { PaginatedList, PaginatedTable } from '../../../shared/components/Pagination';
@@ -87,7 +88,7 @@ export default function CashClosingRegister({ refresh, busy, onOpen }) {
 
   const scoped = invalidRange ? [] : rows.filter((item) => !branchId || item.branchId === branchId);
   const shown = scoped.filter((item) => (!status || (status === 'UNRECONCILED' ? unreconciled.has(item.status) : item.status === status))
-    && `${item.branchName} ${item.day} ${item.explanation || ''}`.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi')));
+    && matchesSearch(`${item.branchName} ${item.day} ${item.explanation || ''}`, query));
   const availableStatuses = Object.entries(statuses).filter(([key]) => isDay || key !== 'NOT_SUBMITTED');
 
   return <>

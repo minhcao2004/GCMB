@@ -20,13 +20,15 @@ Các nhóm màn hình sử dụng thành phần dùng chung gồm tài khoản/n
 
 - Kho hàng gộp quản lý danh mục và tồn kho trong một bảng, 5 mặt hàng/trang. Ô **Tìm kiếm mặt hàng** nhận mã, tên, nhóm hoặc đơn vị và hỗ trợ tiếng Việt có dấu hoặc không dấu. Từ khóa kết hợp với các bộ lọc trước khi chia trang. Thêm/sửa và xem lịch sử đều quay lại màn Kho hàng.
 - Giao dịch kế toán: 5 giao dịch/trang, giữ bộ lọc và định dạng bảng của nhánh main. Lịch sử điều chỉnh dài: 5 lần/trang.
-- **Thiết bị & sự cố** của Quản lý cơ sở dùng 10 bản ghi/trang cho danh sách thiết bị, sự cố và phiếu điều chuyển.
+- **Danh sách thiết bị** của Quản lý cơ sở và Quản lý cấp cao hiển thị tối đa 15 thiết bị/trang. Sau khi thêm, sửa hoặc xóa thiết bị, danh sách giữ trang đang xem nếu trang đó còn tồn tại.
+- **Sự cố thiết bị** hiển thị tối đa 15 sự cố/trang. Danh sách giữ trang khi lưu thay đổi và chỉ chuyển về trang đầu khi đổi từ khóa, trạng thái, cơ sở hoặc ngày báo cáo.
 - Chọn quà combo dùng chung cho đặt phòng và khách đang sử dụng phòng: 10 lựa chọn/trang, giữ kiểm tra tồn và số lượng đã chọn.
 - Bảng chi phí: 5 yêu cầu/trang; chi tiết phân bổ: 10 tháng/trang.
 - **Hoàn tiền cọc** của Kế toán hiển thị 10 yêu cầu/trang sau khi áp dụng bộ lọc.
 - **Đối soát quỹ** của Kế toán dùng một bảng 10 dòng/trang cho cả chế độ ngày và khoảng ngày. Thông báo gửi báo cáo có 5 mục/trang. **Chi định kỳ** và **Cấp tiền két** hiển thị 5 dòng/trang sau khi lọc.
 - **Lương nhân viên** của Kế toán hiển thị 10 nhân viên/trang và 10 giao dịch/trang trong lịch sử. Chọn tất cả nhân viên đủ điều kiện áp dụng trên mọi trang của bộ lọc hiện tại. Các nhân viên được chọn vẫn được giữ khi chuyển trang.
-- Booking Lễ tân: vùng dòng đặt phòng cuộn độc lập trên desktop. Thanh phân trang nằm dưới bảng và chỉ chiếm chiều cao nội dung của chính nó. Đã kiểm tra với 7 booking, hiển thị 5 dòng ở trang đầu và 2 dòng ở trang sau.
+- Booking Lễ tân hiển thị tối đa 10 booking/trang. Trên desktop, bảng co theo số dòng và cuộn khi vượt chiều cao khả dụng. Sau khi hủy hoặc làm mới danh sách, trang đang xem được giữ nếu còn tồn tại. Khi số trang giảm, danh sách chuyển về trang cuối còn dữ liệu. Đổi bộ lọc đưa danh sách về trang đầu.
+- Tổng quan Quản lý cấp cao: **Thu nhập theo cơ sở** và **Tỷ lệ lấp đầy** hiển thị toàn bộ cơ sở thuộc phạm vi lọc trong vùng cuộn dọc riêng. Mỗi khối giữ thứ tự giảm dần theo chỉ số của mình. Có thể dùng Tab để chọn vùng cuộn rồi dùng các phím cuộn trang.
 
 ## Kiểm tra khi thay đổi
 

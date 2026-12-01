@@ -7,7 +7,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import com.gcmb.backend.dashboard.ReportCache;
+import com.gcmb.backend.dashboard.cache.ReportCache;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -197,7 +197,8 @@ public class MonthlyPerformanceRepository {
     return reportCache.get("MonthlyPerformanceRepository.dailyRevenue", () -> dailyRevenueQuery(start, end, branchId), start, end, branchId);
   }
 
-  // Nguồn dữ liệu dashboard cơ sở: hóa đơn SETTLED cho Doanh thu, Tổng giao dịch và F&B. Cọc FORFEIT chỉ cộng vào Doanh thu.
+  // Doanh thu từng ngày = tổng net_amount của hóa đơn SETTLED + cọc FORFEIT, theo múi giờ của cơ sở.
+  // Tổng giao dịch đếm hóa đơn SETTLED. Doanh thu F&B cộng các dòng món trong những hóa đơn đó.
   private List<Map<String,Object>> dailyRevenueQuery(LocalDate start, LocalDate end, UUID branchId) {
     return jdbcTemplate.queryForList("""
       WITH bills AS (SELECT b.id,b.branch_id,(b.completed_at AT TIME ZONE br.timezone)::date AS report_date,b.net_amount,

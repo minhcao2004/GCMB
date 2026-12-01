@@ -1,7 +1,12 @@
-package com.gcmb.backend.dashboard;
+package com.gcmb.backend.dashboard.controller;
 
 import com.gcmb.backend.auth.dto.Identity;
+import com.gcmb.backend.dashboard.export.MonthlyPerformanceExport;
 import com.gcmb.backend.dashboard.repository.FinancialReportRepository;
+import com.gcmb.backend.dashboard.service.AccountantCashFlowService;
+import com.gcmb.backend.dashboard.service.AccountingWorkbookService;
+import com.gcmb.backend.dashboard.service.FinancialTransactionAdjustmentService;
+import com.gcmb.backend.dashboard.service.MonthlyPerformanceService;
 import com.gcmb.backend.finance.service.FinancialPeriodService;
 import com.gcmb.backend.finance.service.FinanceAccess;
 import java.math.BigDecimal;
@@ -274,6 +279,18 @@ public class FinancialController {
         return financialPeriodService.close(actor, month(month), command != null && command.confirmed(), command == null ? "" : command.note());
     }
 
+    @PostMapping("/financial-periods/{month}/reopen")
+    public Map<String, Object> reopenPeriod(@AuthenticationPrincipal Identity actor, @PathVariable String month,
+                                            @RequestBody(required = false) ReopenPeriodCommand command) {
+        return financialPeriodService.reopen(actor, month(month), command != null && command.confirmed(),
+            command == null ? null : command.reason());
+    }
+
+    @GetMapping("/financial-periods/history")
+    public List<Map<String, Object>> periodHistory(@AuthenticationPrincipal Identity actor) {
+        return financialPeriodService.history(actor);
+    }
+
     @GetMapping("/transactions")
     @Transactional(readOnly = true)
     // Danh sách giao dịch kế toán tải các bút toán theo tháng và phạm vi cơ sở.
@@ -373,5 +390,6 @@ public class FinancialController {
     private static ResponseStatusException bad(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST,message); }
     public record AdjustmentCommand(BigDecimal amountSigned, String reason) {}
     public record ClosePeriodCommand(boolean confirmed, String note) {}
+    public record ReopenPeriodCommand(boolean confirmed, String reason) {}
     public record ResolveSePayExceptionCommand(String resolutionNote) {}
 }

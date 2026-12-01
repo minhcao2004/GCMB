@@ -17,6 +17,7 @@ const suggestions = [
   'Có nên bổ sung phòng hoặc thiết bị? Cần kiểm tra dữ liệu gì?',
 ];
 const emptyMessages = [];
+// Mỗi tài khoản có lịch sử riêng trên trình duyệt. displayAnswer được lưu để mở lại đúng nội dung đã hiện.
 const historyKey = (id) => `gcmb-business-chats-v1:${id}`;
 const savedMessages = (messages) => messages.slice(-60).map(({ role, content, displayAnswer }) => {
   if (role === 'assistant' && typeof displayAnswer === 'string' && displayAnswer.length <= 24000) {
@@ -87,6 +88,7 @@ export default function BusinessAssistant({ user }) {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   useEffect(() => {
+    // Chỉ tải context từ GCMB khi người dùng mở khung chat. API này lấy số liệu nền và trạng thái cấu hình Gemini.
     if (!open || user?.role !== 'HEAD_OFFICE_MANAGER') return undefined;
     let active = true;
     setError('');
@@ -149,7 +151,7 @@ export default function BusinessAssistant({ user }) {
     setSize({ width: Math.max(320, Math.min(window.innerWidth - (window.innerWidth - rect.right) - 12, width)),
       height: Math.max(360, Math.min(window.innerHeight - (window.innerHeight - rect.bottom) - 12, height)) });
   };
-  // Hỏi trợ lý kinh doanh gửi câu hỏi kèm tháng, cơ sở và các lượt trao đổi cần giữ ngữ cảnh.
+  // Nút gửi và phím Enter đều đi qua submit. Hiển thị câu hỏi ngay trong lúc chờ backend.
   const submit = async (event) => {
     event.preventDefault();
     const question = draft.trim();
@@ -157,7 +159,7 @@ export default function BusinessAssistant({ user }) {
     sending.current = true; setBusy(true); setError(''); setDraft('');
     const history = [];
     let used = 0;
-    // displayAnswer is for the local conversation only. Model history uses content.
+    // Chỉ gửi content của các lượt gần nhất. displayAnswer có thể chứa chi tiết nhân sự chỉ hiển thị trong GCMB.
     for (const message of messages.slice(-8).reverse()) {
       const content = message.content.slice(0, message.role === 'user' ? 2000 : 4000);
       if (used + content.length > 12000) break;
@@ -167,11 +169,13 @@ export default function BusinessAssistant({ user }) {
     const pending = [...messages, { role: 'user', content: question }];
     setMessages(pending);
     try {
+      // Lấy CSRF trước khi POST câu hỏi tới backend GCMB. Backend mới dùng khóa API để gọi Gemini.
       const { data: csrf } = await api.get('/auth/csrf');
       const { data } = await api.post(`${base}/chat`, { month, branchId: null, message: question, history }, {
         headers: { [csrf.headerName]: csrf.token }, timeout: 60000,
       });
       if (mounted.current) {
+        // Lưu câu trả lời và cuộc chat sau khi backend phản hồi thành công.
         setContext(data.context);
         const completed = savedMessages([...pending, { role: 'assistant', content: data.answer, displayAnswer: data.displayAnswer }]);
         const id = threadId || window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -186,6 +190,7 @@ export default function BusinessAssistant({ user }) {
     } finally { sending.current = false; if (mounted.current) setBusy(false); }
   };
 
+  // Portal đặt nút nổi và khung chat dưới document.body để chúng hiển thị độc lập với vùng nội dung dashboard.
   return createPortal(<div className="business-assistant">
     {open && <section ref={panel} id="business-assistant-panel" className={`business-assistant-panel${expanded ? ' is-expanded' : ''}`} role="dialog" aria-modal="false" aria-labelledby="business-assistant-title"
       style={size && !expanded ? { '--assistant-width': `${size.width}px`, '--assistant-height': `${size.height}px` } : undefined}

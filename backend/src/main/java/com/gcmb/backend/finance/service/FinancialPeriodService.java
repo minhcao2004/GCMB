@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class FinancialPeriodService {
@@ -27,12 +28,15 @@ public class FinancialPeriodService {
 
     private final FinancialPeriodRepository financialPeriodRepository;
     private final MutationAudit mutationAudit;
+    private final ObjectMapper objectMapper;
     @Value("${gcmb.finance.period-close.allow-early-close:${GCMB_ALLOW_EARLY_PERIOD_CLOSE:false}}")
     private boolean allowEarlyClose;
 
-    public FinancialPeriodService(FinancialPeriodRepository financialPeriodRepository, MutationAudit mutationAudit) {
+    public FinancialPeriodService(FinancialPeriodRepository financialPeriodRepository, MutationAudit mutationAudit,
+                                  ObjectMapper objectMapper) {
         this.financialPeriodRepository = financialPeriodRepository;
         this.mutationAudit = mutationAudit;
+        this.objectMapper = objectMapper;
     }
 
     public void requireOpen(LocalDate date, String operation) {
@@ -68,6 +72,7 @@ public class FinancialPeriodService {
         LocalDate start = firstOfMonth(month);
         boolean monthEnded = periodEnded(start);
         if (!monthEnded && !allowEarlyClose) throw new AuthFailure(409, "form", "Chỉ có thể khóa kỳ sau khi tháng đã kết thúc.");
+        // Khi cho phép chốt sớm, ghi nhận riêng trường hợp kỳ chưa hết tháng để tra trong lịch sử khóa kỳ.
         boolean earlyClose = allowEarlyClose && !monthEnded;
         financialPeriodRepository.ensurePeriod(start);
         UUID periodId = financialPeriodRepository.lockPeriodIdForUpdate(start);
@@ -85,6 +90,29 @@ public class FinancialPeriodService {
             return periodId;
         }, value -> value, earlyClose ? "{\"earlyClose\":true}" : null);
         return financialPeriodRepository.getPeriodView(closedId);
+    }
+
+    @Transactional
+    public Map<String, Object> reopen(Identity actor, LocalDate month, boolean confirmed, String reason) {
+        accountant(actor);
+        if (!confirmed) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng xác nhận mở lại kỳ tài chính.");
+        String reopenReason = reason == null ? "" : reason.strip();
+        if (reopenReason.isBlank() || reopenReason.length() > 1000)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nhập lý do mở lại kỳ, tối đa 1000 ký tự.");
+        UUID periodId = financialPeriodRepository.lockPeriodIdForUpdate(firstOfMonth(month));
+        if (periodId == null) throw new AuthFailure(409, "form", "Chỉ có thể mở lại kỳ tài chính đã khóa.");
+        mutationAudit.recordWithMetadata("REOPEN_FINANCIAL_PERIOD", "FINANCIAL_PERIOD", periodId, () -> {
+            if (financialPeriodRepository.reopenPeriod(periodId) != 1)
+                throw new AuthFailure(409, "form", "Chỉ có thể mở lại kỳ tài chính đã khóa.");
+            return periodId;
+        }, value -> value, objectMapper.writeValueAsString(Map.of("reopenReason", reopenReason)));
+        return financialPeriodRepository.getPeriodView(periodId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> history(Identity actor) {
+        accountant(actor);
+        return financialPeriodRepository.findPeriodHistory();
     }
 
     private Map<String, Object> readiness(LocalDate start, String periodStatus) {
@@ -108,7 +136,8 @@ public class FinancialPeriodService {
             allowEarlyClose ? "Chế độ demo đang bật; các điều kiện khác vẫn bắt buộc." : "Chỉ khóa sau khi đã sang tháng tiếp theo."));
         // BR-99: demo chỉ bỏ qua điều kiện kết thúc tháng; đối soát tiền mặt vẫn bắt buộc.
         checks.add(check("cashReconciliation", "Đối soát tiền mặt", cashPending,
-            "Tính các phiếu chưa đối soát và ngày, quỹ có phát sinh dòng tiền nhưng chưa có phiếu đối soát."));
+            String.format("%d phiếu đã lập còn chờ đối soát hoặc bổ sung. %d ngày/quỹ có phát sinh tiền mặt chưa có phiếu.",
+                unreconciledCount, missingActivityClosings)));
         checks.add(check("attendance", "Chốt công tháng", attendancePending,
             "Mỗi cơ sở đang hoạt động cần có kỳ công đã chốt."));
         checks.add(check("payroll", "Chốt bảng lương", payrollPending,
@@ -124,6 +153,7 @@ public class FinancialPeriodService {
         result.put("status", periodStatus);
         result.put("earlyCloseEnabled", allowEarlyClose);
         result.put("checks", checks);
+        result.put("unreconciledCashClosings", unreconciledCount);
         result.put("canClose", "OPEN".equals(periodStatus) && checks.stream().allMatch(item -> Boolean.TRUE.equals(item.get("passed"))));
         result.put("cashCalendarLimitation", "Không có lịch ngày bắt buộc chốt quỹ; hệ thống kiểm tra các ngày/quỹ có phát sinh dòng tiền và các phiếu đã tạo.");
         return result;

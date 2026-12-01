@@ -80,6 +80,12 @@ public class CashClosingController {
     return cashClosingService.detail(actor, id);
   }
 
+  @GetMapping("/api/v1/branch-management/cash-closing/remittances/preview")
+  public Map<String,Object> remittancePreview(@AuthenticationPrincipal Identity actor,
+    @RequestParam(required = false) LocalDate date) {
+    return cashClosingService.remittancePreview(actor,date);
+  }
+
   @PostMapping("/api/v1/branch-management/cash-closing/remittances")
   public Map<String,Object> remit(@AuthenticationPrincipal Identity actor, @RequestBody Remittance body) {
     return cashClosingService.remit(actor, body);

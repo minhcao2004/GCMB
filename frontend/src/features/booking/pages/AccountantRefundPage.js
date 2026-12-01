@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { Pagination, usePagination } from '../../../shared/components/Pagination';
@@ -106,10 +107,10 @@ function RefundCompletionForm({ item, busy, error, onSubmit }) {
       <label className="accounting-refund-upload">
         <input ref={imageInput} type="file" accept="image/jpeg,.jpg,.jpeg,image/png,.png,image/webp,.webp,image/heic,.heic,image/heif,.heif,application/pdf,.pdf"
           onChange={(event) => selectImage(event.target.files?.[0] || null)}
-          aria-describedby="accounting-refund-image-hint" />
+          aria-describedby="accounting-refund-image-hint" title="Chọn tệp minh chứng" />
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
         <span className="accounting-refund-upload-copy">
-          <strong>{image ? image.name : 'Chọn tệp minh chứng chuyển khoản'}</strong>
+          <strong>{image ? 'Đã chọn minh chứng' : 'Chọn tệp minh chứng chuyển khoản'}</strong>
           <small id="accounting-refund-image-hint">JPEG, PNG, WebP, HEIC, HEIF hoặc PDF · tối đa 20 MB</small>
         </span>
         <span className="accounting-refund-upload-action">Chọn tệp</span>
@@ -308,8 +309,8 @@ export default function AccountantRefundPage() {
   }, [items, branchId, from, to, invalidRange]);
   const visibleItems = useMemo(() => scopedItems.filter((item) => {
     const matchesFilter = filter === 'all' || (filter === 'open' ? openStatuses.has(item.status) : item.status === 'PAID');
-    const searchText = `${item.bookingCode} ${item.branchName || ''} ${item.customerName} ${item.phone || ''} ${item.bankName} ${item.bankAccount}`.toLocaleLowerCase('vi');
-    return matchesFilter && searchText.includes(search.trim().toLocaleLowerCase('vi'));
+    const searchText = `${item.bookingCode} ${item.branchName || ''} ${item.customerName} ${item.phone || ''} ${item.bankName} ${item.bankAccount}`;
+    return matchesFilter && matchesSearch(searchText, search);
   }), [scopedItems, filter, search]);
   const refundPagination = usePagination(visibleItems, REFUND_PAGE_SIZE, JSON.stringify([filter, search, branchId, from, to]));
   const selected = visibleItems.find((item) => item.id === selectedId) || refundPagination.items[0] || null;

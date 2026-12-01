@@ -60,6 +60,8 @@
 .executive-panel-heading p { margin: var(--gcmb-space-1) 0 0; color: var(--ed-copy); font-size: var(--gcmb-font-size-xs); line-height: 1.45; }
 .executive-count { flex: 0 0 auto; color: var(--ed-copy); font-size: var(--gcmb-font-size-xs); }
 .executive-chart-area { width: 100%; min-width: 0; }
+.executive-chart-area-branches { min-height: 250px; max-height: 280px; overflow-y: auto; scrollbar-width: thin; }
+.executive-chart-area-branches:focus-visible, .executive-occupancy-list:focus-visible { outline: 2px solid var(--ed-primary); outline-offset: 2px; }
 .executive-chart-area-tall { height: 190px; }
 .executive-chart-area-occupancy { height: 190px; }
 .executive-dashboard .recharts-cartesian-axis-tick text, .executive-dashboard .recharts-legend-item-text { fill: var(--ed-copy); color: var(--ed-copy); }

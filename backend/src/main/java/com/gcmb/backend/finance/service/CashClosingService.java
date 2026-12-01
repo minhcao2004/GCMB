@@ -43,7 +43,11 @@ public class CashClosingService {
   public record Submit(LocalDate date, BigDecimal actual, String explanation,
     String revision, Integer reportVersion) {}
   public record Review(boolean resolved, String conclusion) {}
-  public record Remittance(LocalDate date, BigDecimal amount, String reason, String reference, UUID requestId, boolean fullSweep) {
+  public record Remittance(LocalDate date, BigDecimal amount, String reason, String reference, UUID requestId, Boolean fullSweep) {
+    public Remittance {
+      fullSweep=Boolean.TRUE.equals(fullSweep);
+    }
+
     public Remittance(LocalDate date, BigDecimal amount, String reason, String reference, UUID requestId) {
       this(date,amount,reason,reference,requestId,false);
     }
@@ -78,8 +82,7 @@ public class CashClosingService {
   }
 
   private void requireOpenPeriod(LocalDate businessDate) {
-    if (cashClosingRepository.isPeriodClosed(businessDate.withDayOfMonth(1)))
-      throw conflict("Kỳ tài chính của ngày này đã khóa. Không được thay đổi báo cáo hoặc số dư két.");
+    financialPeriodService.requireOpen(businessDate,"thay đổi báo cáo hoặc số dư két");
   }
 
   // Xem trước chốt quỹ tải số đầu ngày, thu chi tiền mặt và số dư kỳ vọng.
@@ -90,9 +93,8 @@ public class CashClosingService {
     java.sql.Date latestClosingDate = cashClosingRepository.findLatestClosingDate(result.get("accountId"));
     result.put("closingBlocked", latestClosingDate != null && businessDate.isBefore(latestClosingDate.toLocalDate()));
     result.put("lastClosingDate", latestClosingDate == null ? null : latestClosingDate.toString());
-    var current=source(branchId,LocalDate.now(zone(branchId)));
-    result.put("currentBalance",current.get("expected"));
-    result.put("cashCycle",cashCycle((UUID)result.get("accountId"),zone(branchId),current));
+    Instant now=Instant.now();
+    result.put("currentBalance",sourceAt(branchId,now.atZone(zone(branchId)).toLocalDate(),now).get("expected"));
     result.put("pendingHandovers",cashClosingRepository.countPendingShiftDiscrepancies(branchId));
     return result;
   }
@@ -128,8 +130,6 @@ public class CashClosingService {
     result.put("cashOut",outgoing);
     result.put("expected",opening.add(incoming).subtract(outgoing));
     result.put("movements",movements);
-    result.put("firstCashAt",allMovements.stream().filter(movement->decimal(movement.get("amount")).signum()>0
-      && !"COUNT_VARIANCE".equals(movement.get("kind"))).map(movement->movement.get("time")).findFirst().orElse(null));
     result.put("remitted",movements.stream().filter(movement->"REMITTANCE".equals(movement.get("kind")))
       .map(movement->decimal(movement.get("amount")).negate()).reduce(BigDecimal.ZERO,BigDecimal::add));
     result.put("cashExpense",movements.stream().filter(movement->decimal(movement.get("amount")).signum()<0
@@ -148,23 +148,37 @@ public class CashClosingService {
     return result;
   }
 
-  // HuyDV: five calendar days is a reminder, never an automatic withdrawal.
-  // BR-248: công bố hạn nộp két và cờ đến hạn theo chu kỳ năm ngày có tiền mặt.
-  private Map<String,Object> cashCycle(UUID accountId,ZoneId zone,Map<String,Object> current) {
-    Timestamp lastFullSweepAt=cashClosingRepository.findLastFullSweepAt(accountId);
-    Timestamp anchor=cashClosingRepository.findFirstReceiptAfter(accountId,lastFullSweepAt);
-    // Empty days before cash arrives do not consume the next five-day holding cycle.
-    if(anchor==null && lastFullSweepAt==null) anchor=(Timestamp)current.get("firstCashAt");
-    if(anchor==null && lastFullSweepAt!=null && decimal(current.get("expected")).signum()>0) anchor=lastFullSweepAt;
-    var cycle=new LinkedHashMap<String,Object>();
-    LocalDate startedOn=anchor==null?null:anchor.toInstant().atZone(zone).toLocalDate();
-    long elapsedDays=startedOn==null?0:Math.max(0,java.time.temporal.ChronoUnit.DAYS.between(startedOn,LocalDate.now(zone)));
-    cycle.put("lastFullSweepAt",lastFullSweepAt);
-    cycle.put("startedOn",startedOn==null?null:startedOn.toString());
-    cycle.put("dueOn",startedOn==null?null:startedOn.plusDays(5).toString());
-    cycle.put("elapsedDays",elapsedDays);
-    cycle.put("due",elapsedDays>=5 && decimal(current.get("expected")).signum()>0);
-    return cycle;
+  public Map<String,Object> remittancePreview(Identity actor, LocalDate sourceDate) {
+    UUID branchId=financeAccess.branch(actor,false);
+    ZoneId zone=zone(branchId);
+    Instant now=Instant.now();
+    LocalDate today=now.atZone(zone).toLocalDate();
+    LocalDate date=sourceDate==null?today.minusDays(1):sourceDate;
+    requirePastSourceDate(date,today);
+    var amounts=remittanceAmounts(drawer(branchId),branchId,date,zone,now);
+    return Map.of("date",date.toString(),"latestSourceDate",today.minusDays(1).toString(),
+      "currentBalance",amounts.currentBalance(),"availableAmount",amounts.availableAmount(),
+      "currentPeriodClosed",cashClosingRepository.isPeriodClosed(today.withDayOfMonth(1)));
+  }
+
+  private void requirePastSourceDate(LocalDate date, LocalDate today) {
+    if(date==null || date.getYear()<2000 || !date.isBefore(today))
+      throw bad("Chọn ngày nguồn đã kết thúc. Chỉ có thể nộp từ ngày hôm qua trở về trước.");
+  }
+
+  private record RemittanceAmounts(BigDecimal currentBalance, BigDecimal availableAmount) {}
+
+  private RemittanceAmounts remittanceAmounts(UUID accountId, UUID branchId, LocalDate sourceDate, ZoneId zone, Instant now) {
+    Instant endOfSourceDay=sourceDate.plusDays(1).atStartOfDay(zone).toInstant();
+    BigDecimal balance=BigDecimal.ZERO, remaining=BigDecimal.ZERO;
+    for(var movement:cashClosingRepository.findCashMovementsBefore(accountId,branchId,Timestamp.from(now))) {
+      BigDecimal amount=decimal(movement.get("amount"));
+      balance=balance.add(amount);
+      // Tiền ra dùng phần còn lại của ngày nguồn trước. Tiền vào sau ngày nguồn không được nộp theo ngày này.
+      if(amount.signum()<0 || ((Timestamp)movement.get("time")).toInstant().isBefore(endOfSourceDay))
+        remaining=remaining.add(amount);
+    }
+    return new RemittanceAmounts(balance,remaining.min(balance).max(BigDecimal.ZERO));
   }
 
   @SuppressWarnings("unchecked")
@@ -175,6 +189,7 @@ public class CashClosingService {
     LocalDate businessDate=businessDate(input.date());
     requireOpenPeriod(businessDate);
     var preview=source(branchId,businessDate);
+    // Đối chiếu phiên bản giao dịch nguồn để báo cáo chốt quỹ khớp với số liệu quản lý vừa xem.
     if(!Objects.equals(input.revision(),preview.get("revision")))
       throw conflict("Giao dịch nguồn đã thay đổi. Vui lòng tải lại và kiểm tra trước khi gửi báo cáo.");
     var existing=(List<Map<String,Object>>)preview.get("existing");
@@ -305,10 +320,10 @@ public class CashClosingService {
       var movement=(Map<?,?>)value;
       // PostgreSQL jsonb reorders object keys; compare cash fields in a fixed order.
       movements.add(Arrays.asList(movement.get("id"),movement.get("kind"),movement.get("time"),
-        decimal(movement.get("amount")),movement.get("description")));
+        decimal(movement.get("amount")).stripTrailingZeros(),movement.get("description")));
     }
-    return objectMapper.writeValueAsString(List.of(decimal(source.get("opening")),decimal(source.get("cashIn")),
-      decimal(source.get("cashOut")),decimal(source.get("expected")),movements));
+    return objectMapper.writeValueAsString(List.of(decimal(source.get("opening")).stripTrailingZeros(),decimal(source.get("cashIn")).stripTrailingZeros(),
+      decimal(source.get("cashOut")).stripTrailingZeros(),decimal(source.get("expected")).stripTrailingZeros(),movements));
   }
 
   // Đối soát quỹ kiểm tra chênh lệch đã được xử lý và giao dịch nguồn vẫn khớp với báo cáo.
@@ -317,7 +332,7 @@ public class CashClosingService {
     financeAccess.lock();
     var current=detail(actor,closingId);
     if(!"SUBMITTED".equals(current.get("status"))) throw conflict("Chỉ được đối soát báo cáo đang chờ kế toán.");
-    LocalDate businessDate=((java.sql.Date)current.get("business_date")).toLocalDate();
+    LocalDate businessDate=LocalDate.parse((String)current.get("business_date"));
     requireOpenPeriod(businessDate);
     if(!input.resolved()) throw bad("Chưa thể xác nhận đã đối soát vì chênh lệch chưa được giải quyết. Vui lòng kiểm tra và ghi nhận kết luận xử lý.");
     if(((Number)current.get("report_version")).intValue()>0) {
@@ -343,7 +358,7 @@ public class CashClosingService {
     financeAccess.lock();
     var current=detail(actor,closingId);
     if(!"SUBMITTED".equals(current.get("status"))) throw conflict("Chỉ được trả lại báo cáo đang chờ đối soát.");
-    requireOpenPeriod(((java.sql.Date)current.get("business_date")).toLocalDate());
+    requireOpenPeriod(LocalDate.parse((String)current.get("business_date")));
     String note=text(input.conclusion(),"Nội dung cần bổ sung",false);
     if(((Number)current.get("report_version")).intValue()==0) {
       var payload=new LinkedHashMap<String,Object>();
@@ -362,15 +377,18 @@ public class CashClosingService {
   public Map<String,Object> remit(Identity actor,Remittance input) {
     financeAccess.lock();
     UUID branchId=financeAccess.branch(actor,true);
-    LocalDate businessDate=businessDate(input.date());
-    requireOpenPeriod(businessDate);
-    UUID accountId=drawer(branchId);
+    ZoneId zone=zone(branchId);
+    Instant now=Instant.now();
+    LocalDate today=now.atZone(zone).toLocalDate();
+    LocalDate sourceDate=input.date();
     if(input.requestId()==null) throw bad("Thiếu mã xác nhận khoản nộp tiền.");
     var duplicates=cashClosingRepository.findRemittanceByIdempotencyKey(input.requestId());
     if(!duplicates.isEmpty()) {
       var existing=duplicates.get(0);
+      LocalDate savedSourceDate=existing.get("source_business_date") instanceof java.sql.Date savedDate
+        ? savedDate.toLocalDate() : ((Timestamp)existing.get("occurred_at")).toInstant().atZone(zone).toLocalDate();
       if(!Objects.equals(existing.get("branch_id"),branchId) || decimal(existing.get("amount")).compareTo(decimal(input.amount()))!=0
-        || !Objects.equals(((Timestamp)existing.get("occurred_at")).toInstant().atZone(zone(branchId)).toLocalDate(),businessDate)
+        || !Objects.equals(savedSourceDate,sourceDate)
         || !Objects.equals(existing.get("reason"),text(input.reason(),"Nội dung nộp tiền / người nhận",true))
         || !Objects.equals(existing.get("reference"),text(input.reference(),"Mã chứng từ",false)))
         throw conflict("Mã xác nhận đã được dùng cho khoản nộp khác.");
@@ -378,23 +396,25 @@ public class CashClosingService {
         throw conflict("Khoản nộp đã ghi nhận trước đó không phải lần nộp hết két.");
       return existing;
     }
-    checkDate(accountId,businessDate);
-    if(businessDate.isBefore(LocalDate.now(zone(branchId))) && cashClosingRepository.hasClosingOn(accountId,businessDate))
-      throw conflict("Ngày này đã gửi chốt quỹ; không được thêm khoản nộp vào ngày đã chốt.");
+    requirePastSourceDate(sourceDate,today);
+    financialPeriodService.requireOpen(today,"ghi nhận khoản nộp tiền khỏi két");
+    UUID accountId=drawer(branchId);
     BigDecimal amount=money(input.amount(),"Số tiền nộp khỏi két",true);
-    var source=source(branchId,businessDate);
-    BigDecimal balance=decimal(source.get("expected"));
+    var amounts=remittanceAmounts(accountId,branchId,sourceDate,zone,now);
+    BigDecimal balance=amounts.currentBalance();
     if(input.fullSweep() && amount.compareTo(balance)!=0)
       throw conflict("Số dư két đã thay đổi. Vui lòng tải lại trước khi xác nhận nộp hết tiền.");
-    if(amount.compareTo(decimal(source.get("expected")))>0) throw conflict("Số tiền nộp vượt số dư tiền mặt theo sổ.");
+    if(amount.compareTo(amounts.availableAmount())>0)
+      throw conflict("Số tiền nộp vượt số tiền còn lại từ ngày nguồn. Vui lòng tải lại số dư két.");
     String reason=text(input.reason(),"Nội dung nộp tiền / người nhận",true);
     String reference=text(input.reference(),"Mã chứng từ",false);
     if(reference.length()>200) throw bad("Mã chứng từ tối đa 200 ký tự.");
     UUID remittanceId=UUID.randomUUID();
-    Timestamp occurredAt=Timestamp.from(businessDate.atTime(LocalTime.now(zone(branchId))).atZone(zone(branchId)).toInstant());
-    cashClosingRepository.insertRemittance(remittanceId,accountId,branchId,occurredAt,amount,reason,reference,actor.id(),
+    Timestamp occurredAt=Timestamp.from(now);
+    cashClosingRepository.insertRemittance(remittanceId,accountId,branchId,sourceDate,occurredAt,amount,reason,reference,actor.id(),
       input.requestId(),balance,amount.compareTo(balance)==0);
-    financeAccess.audit(actor,branchId,remittanceId,"RECORD_DRAWER_REMITTANCE",null,Map.of("amount",amount,"reason",reason));
+    financeAccess.audit(actor,branchId,remittanceId,"RECORD_DRAWER_REMITTANCE",null,
+      Map.of("amount",amount,"reason",reason,"sourceDate",sourceDate.toString(),"occurredAt",now.toString()));
     return cashClosingRepository.getRemittance(remittanceId);
   }
 

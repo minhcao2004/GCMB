@@ -9,6 +9,10 @@ package com.gcmb.backend.inventory.service;
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.inventory.dto.EquipmentIncidentDtos.*;
 import com.gcmb.backend.inventory.repository.EquipmentIncidentRepository;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -16,10 +20,14 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class EquipmentIncidentService {
+    private static final ZoneId TRANSFER_TIME_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final BigDecimal MAX_ESTIMATED_COST = new BigDecimal("999999999999999999");
     private final EquipmentIncidentRepository equipmentIncidentRepository;
     private final EquipmentAssetFileStorageService equipmentAssetFileStorageService;
     // UC-70–UC-76: Dùng chung dịch vụ phạm vi dữ liệu cho các luồng bảo trì và điều chuyển.
@@ -47,20 +55,39 @@ public class EquipmentIncidentService {
     // UC-70/BR-111: Tạo báo cáo đủ mô tả, trong đúng chi nhánh và gắn với tài sản đang hoạt động.
     @Transactional public UUID create(Identity actor, UUID requested, IncidentCommand command, MultipartFile evidence) {
         UUID branch=branch(actor,requested,"báo cáo","sự cố thiết bị");
+        boolean managerReport = "BRANCH_MANAGER".equals(actor.role());
         if(command==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung thông tin báo cáo sự cố.");
         if(command.assetId()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung thiết bị.");
         if(command.description()==null || command.description().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung mô tả sự cố.");
         if(command.severity()==null || !Set.of("LOW","MEDIUM","HIGH","CRITICAL").contains(command.severity())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung mức độ nghiêm trọng hợp lệ.");
         if(command.priority()==null || !Set.of("LOW","NORMAL","HIGH","URGENT").contains(command.priority())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung mức độ ưu tiên hợp lệ.");
-        if(command.expectedCompletionOn()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung ngày dự kiến hoàn thành.");
-        if(command.handlingPlan()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung phương án xử lý.");
-        if(!Set.of("REPAIR","REPLACE").contains(command.handlingPlan())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung phương án xử lý hợp lệ.");
-        if(command.serviceProvider()==null || command.serviceProvider().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung đơn vị sửa chữa/thay thế.");
-        if(command.serviceProvider().trim().length()>200) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Đơn vị sửa chữa/thay thế chỉ được chứa tối đa 200 ký tự.");
+        if (managerReport && command.expectedCompletionOn() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung ngày dự kiến hoàn thành.");
+        validateExpectedDate(command.expectedCompletionOn());
+        if (managerReport && command.handlingPlan() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung phương án xử lý.");
+        if (command.handlingPlan() != null && !Set.of("REPAIR","REPLACE").contains(command.handlingPlan())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung phương án xử lý hợp lệ.");
+        String serviceProvider = command.serviceProvider();
+        if (managerReport && (serviceProvider == null || serviceProvider.isBlank())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung đơn vị sửa chữa/thay thế.");
+        if (serviceProvider != null && serviceProvider.trim().length() > 200) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Đơn vị sửa chữa/thay thế chỉ được chứa tối đa 200 ký tự.");
         if(command.estimatedCost()!=null && command.estimatedCost().signum()<0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Chi phí dự kiến phải lớn hơn hoặc bằng 0.");
         if("REPLACE".equals(command.handlingPlan()) && (command.replacementDetails()==null || command.replacementDetails().isBlank())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung mô tả thiết bị thay thế.");
         if(!Set.of("RECEPTIONIST","BRANCH_MANAGER").contains(actor.role())) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Bạn không có quyền báo cáo đối với sự cố thiết bị.");
-        try { UUID id=equipmentIncidentRepository.createIncident(branch,actor.id(),actor.role(),command); if(id==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Thiết bị không thuộc cơ sở hoặc đã ngừng sử dụng"); if("BRANCH_MANAGER".equals(actor.role())) equipmentIncidentRepository.updateAssetForPlan(branch,id,command.handlingPlan()); if(evidence!=null&&!evidence.isEmpty()) { var file=equipmentAssetFileStorageService.store(evidence, "su-co-thiet-bi"); try { equipmentIncidentRepository.saveEvidence(file,actor.id()); if(!equipmentIncidentRepository.setIncidentEvidence(branch,id,file.id())) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy báo cáo sự cố"); } catch(RuntimeException e) { equipmentAssetFileStorageService.deleteQuietly(file.objectKey()); throw e; } } return id; }
+        try {
+            UUID id=equipmentIncidentRepository.createIncident(branch,actor.id(),actor.role(),command);
+            if(id==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Thiết bị không thuộc cơ sở hoặc đã ngừng sử dụng");
+            if(command.roomUnusable()) equipmentIncidentRepository.markRoomMaintenance(branch,actor.id(),id,"Phòng không thể phục vụ");
+            if(managerReport) equipmentIncidentRepository.updateAssetForPlan(branch,id,command.handlingPlan());
+            if(evidence!=null&&!evidence.isEmpty()) {
+                var file=equipmentAssetFileStorageService.store(evidence, "su-co-thiet-bi");
+                try {
+                    equipmentIncidentRepository.saveEvidence(file,actor.id());
+                    if(!equipmentIncidentRepository.setIncidentEvidence(branch,id,file.id())) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy báo cáo sự cố");
+                } catch(RuntimeException e) {
+                    equipmentAssetFileStorageService.deleteQuietly(file.objectKey());
+                    throw e;
+                }
+            }
+            return id;
+        }
         catch(org.springframework.dao.EmptyResultDataAccessException e){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Thiết bị không thuộc cơ sở hoặc đã ngừng sử dụng");}
     }
     public List<ProgressView> progress(Identity actor, UUID requested, UUID id) { return equipmentIncidentRepository.progress(branch(actor,requested),id); }
@@ -75,21 +102,21 @@ public class EquipmentIncidentService {
     // Duyệt báo cáo sự cố chuyển sự cố đang chờ sang IN_PROGRESS. Từ chối chuyển sang REJECTED.
     @Transactional public void review(Identity actor, UUID requested, UUID id, ReviewCommand command) {
         UUID branchId=branch(actor,requested,"duyệt","sự cố thiết bị"); manager(actor,"duyệt");
-        if(command==null || command.note()==null || command.note().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Ghi chú duyệt hoặc từ chối là bắt buộc");
+        if (command == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng bổ sung quyết định duyệt báo cáo.");
+        if (!command.approved() && (command.note() == null || command.note().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng bổ sung lý do từ chối.");
+        }
         if(!equipmentIncidentRepository.review(branchId,actor.id(),id,command)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Sự cố không còn chờ duyệt hoặc không thuộc cơ sở này");
-        if(command.approved()) equipmentIncidentRepository.updateAssetForPlan(branchId,id,"REPAIR".equals(equipmentIncidentRepository.incidentPlan(branchId,id))?"REPAIR":"REPLACE");
+        if (command.approved()) {
+            String plan = equipmentIncidentRepository.incidentPlan(branchId, id);
+            if ("REPAIR".equals(plan) || "REPLACE".equals(plan)) equipmentIncidentRepository.updateAssetForPlan(branchId, id, plan);
+        }
     }
     // Đề xuất thêm phương án sự cố lưu nội dung do lễ tân gửi vào tiến trình xử lý.
     @Transactional public void suggest(Identity actor, UUID requested, UUID id, String solution) {
         UUID branchId=branch(actor,requested);
         if(!"RECEPTIONIST".equals(actor.role()) || solution==null || solution.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nhân viên cần nhập phương án đề xuất");
         if(!equipmentIncidentRepository.suggest(branchId,actor.id(),id,solution)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy sự cố đang mở");
-    }
-    // Bắt đầu xử lý sự cố đưa ASSESSED về IN_PROGRESS. Ghi tiến trình lưu trạng thái và ghi chú vào lịch sử.
-    @Transactional public void progress(Identity actor, UUID requested, UUID id, ProgressCommand command) {
-        UUID branchId=branch(actor,requested,"cập nhật tiến độ","sự cố thiết bị"); manager(actor,"cập nhật tiến độ");
-        if(command==null || command.note()==null || command.note().isBlank() || command.status()==null || !Set.of("ASSESSED","IN_PROGRESS").contains(command.status())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nhập tiến trình và trạng thái hợp lệ; nghiệm thu chỉ thực hiện qua kết quả sửa chữa");
-        if(!equipmentIncidentRepository.progress(branchId,actor.id(),id,command)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Không thể cập nhật sự cố đã đóng hoặc không tồn tại");
     }
     // Đóng sự cố thiết bị sau nghiệm thu hoặc theo phương án không cần xử lý hay thay thế đã đánh giá.
     @Transactional public void close(Identity actor, UUID requested, UUID id, String note) {
@@ -104,38 +131,106 @@ public class EquipmentIncidentService {
         if(command.plan()==null || !Set.of("REPAIR","REPLACE","NO_ACTION").contains(command.plan())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung phương án đánh giá hợp lệ.");
         if(command.note()==null || command.note().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung ghi chú đánh giá.");
         if("REPLACE".equals(command.plan()) && command.replacementAssetId()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung thiết bị thay thế đã đăng ký.");
-        if(equipmentIncidentRepository.assess(branchId,actor.id(),id,command)==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Sự cố không còn ở trạng thái chờ đánh giá hoặc thiết bị thay thế không hợp lệ");
+        AssessmentPlanningDetails details = command.planningDetails();
+        if (details != null) {
+            validateExpectedDate(details.expectedCompletionOn());
+            if (details.serviceProvider() != null && details.serviceProvider().strip().length() > 200) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Đơn vị sửa chữa/thay thế chỉ được chứa tối đa 200 ký tự.");
+            }
+            var estimatedCost = details.estimatedCost();
+            if (estimatedCost != null && (estimatedCost.signum() < 0 || estimatedCost.stripTrailingZeros().scale() > 0
+                    || estimatedCost.compareTo(MAX_ESTIMATED_COST) > 0)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chi phí dự kiến phải là số nguyên không âm và tối đa 18 chữ số.");
+            }
+        }
+        if(equipmentIncidentRepository.assess(branchId,actor.id(),id,command)==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Sự cố không còn ở trạng thái có thể đánh giá hoặc thiết bị thay thế không hợp lệ");
+        if ("NO_ACTION".equals(command.plan())) {
+            equipmentIncidentRepository.close(branchId,actor.id(),id,command.note());
+            return;
+        }
         equipmentIncidentRepository.updateAssetForPlan(branchId,id,command.plan());
         equipmentIncidentRepository.markRoomMaintenance(branchId,actor.id(),id,command.note().trim());
     }
+
+    private void validateExpectedDate(LocalDate date) {
+        if (date != null && date.isBefore(LocalDate.now(TRANSFER_TIME_ZONE))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ngày dự kiến hoàn thành phải từ hôm nay trở đi.");
+        }
+    }
     // UC-71/BR-45/BR-46/BR-205: Chỉ xác nhận sửa chữa khi đủ kết quả, chi phí, ngày hoàn tất và tình trạng.
-    @Transactional public void repair(Identity actor, UUID requested, UUID id, RepairCommand command, MultipartFile invoice, MultipartFile transferProof) {
+    @Transactional public RepairOutcomeState repair(Identity actor, UUID requested, UUID id, RepairCommand command, MultipartFile invoice, MultipartFile transferProof) {
+        return saveRepair(actor,requested,id,command,invoice,transferProof,null);
+    }
+
+    @Transactional public RepairOutcomeState updateRepair(Identity actor, UUID id, RepairCommand command, MultipartFile invoice,
+            MultipartFile transferProof, OffsetDateTime version) {
+        if (version==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Thiếu phiên bản kết quả sửa chữa.");
+        return saveRepair(actor,null,id,command,invoice,transferProof,version);
+    }
+
+    private RepairOutcomeState saveRepair(Identity actor, UUID requested, UUID id, RepairCommand command, MultipartFile invoice,
+            MultipartFile transferProof, OffsetDateTime version) {
         UUID branchId=branch(actor,requested,"ghi nhận kết quả sửa chữa","sự cố thiết bị"); manager(actor,"ghi nhận kết quả sửa chữa");
         if(command==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung thông tin kết quả sửa chữa.");
         if(command.vendorName()==null || command.vendorName().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung đơn vị sửa chữa.");
+        if(command.vendorName().strip().length()>200) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Đơn vị sửa chữa chỉ được chứa tối đa 200 ký tự.");
         if(command.outcome()==null || command.outcome().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung kết quả sửa chữa.");
         if(command.actualCost()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung chi phí sửa chữa thực tế.");
-        if(command.actualCost().signum()<0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Chi phí sửa chữa thực tế phải lớn hơn hoặc bằng 0.");
+        if(command.actualCost().signum()<0 || command.actualCost().stripTrailingZeros().scale()>0
+                || command.actualCost().compareTo(MAX_ESTIMATED_COST)>0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Chi phí thực tế phải là số nguyên không âm và tối đa 18 chữ số.");
         if(command.completedOn()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung ngày hoàn tất sửa chữa.");
-        if(command.assetCondition()==null || !Set.of("IN_USE","BROKEN","REPAIRING").contains(command.assetCondition())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung tình trạng thiết bị sau sửa chữa hợp lệ.");
-        if(invoice==null || invoice.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung hóa đơn sửa chữa.");
-        if(transferProof==null || transferProof.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung chứng từ chuyển khoản.");
-        if(equipmentIncidentRepository.repair(branchId,id,actor.id(),command)==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Thiết bị chưa được xác nhận sửa chữa đạt yêu cầu. Chưa thể đưa thiết bị trở lại sử dụng bình thường hoặc đóng sự cố.");
-        EquipmentAssetFileStorageService.StoredFile invoiceFile=null, transferFile=null;
-        try {
-            invoiceFile=equipmentAssetFileStorageService.store(invoice, "su-co-thiet-bi");
-            transferFile=equipmentAssetFileStorageService.store(transferProof, "su-co-thiet-bi");
-            equipmentIncidentRepository.saveEvidence(invoiceFile,actor.id());
-            equipmentIncidentRepository.saveEvidence(transferFile,actor.id());
-            if(!equipmentIncidentRepository.setRepairEvidence(branchId,id,invoiceFile.id(),transferFile.id())) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy kết quả sửa chữa");
-        } catch(RuntimeException e) {
-            if(invoiceFile!=null) equipmentAssetFileStorageService.deleteQuietly(invoiceFile.objectKey());
-            if(transferFile!=null) equipmentAssetFileStorageService.deleteQuietly(transferFile.objectKey());
-            throw e;
+        if(command.completedOn().isAfter(LocalDate.now(TRANSFER_TIME_ZONE))) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Ngày hoàn tất sửa chữa không được sau hôm nay.");
+        if(command.assetCondition()==null || !Set.of("IN_USE","REPAIRING").contains(command.assetCondition())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Chọn Sẵn sàng sử dụng hoặc Cần sửa tiếp.");
+
+        // Lần nghiệm thu đầu và lần sửa kết quả dùng chung kiểm tra nghiệp vụ. Khi sửa, gửi phiên bản kết quả để phát hiện thay đổi đồng thời.
+        boolean editing=version!=null;
+        String status=equipmentIncidentRepository.lockIncidentForRepair(branchId,id);
+        if(status==null) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy sự cố trong cơ sở.");
+        var previous=editing ? equipmentIncidentRepository.latestRepair(id) : null;
+        if (editing && (!Set.of("VERIFIED","CLOSED").contains(status) || previous==null)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Sự cố chưa có kết quả sửa chữa để cập nhật.");
         }
-        // BR-165: ghi tình trạng thiết bị sau sửa chữa, không tự chuyển phòng về trạng thái sẵn sàng.
-        equipmentIncidentRepository.updateAssetCondition(branchId,id,command.assetCondition());
-        equipmentIncidentRepository.logProgress(actor.id(),id,"VERIFIED",command.outcome().trim(),command.completedOn());
+        if (editing && !version.isEqual(previous.version())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Kết quả đã thay đổi. Vui lòng tải lại chi tiết sự cố.");
+        }
+        if (!editing && !Set.of("ASSESSED","IN_PROGRESS").contains(status)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Sự cố không ở trạng thái ghi nhận kết quả lần đầu.");
+        }
+
+        UUID savedInvoice=previous==null ? null : previous.invoiceId();
+        UUID savedTransfer=previous==null ? null : previous.transferId();
+        if ((invoice==null || invoice.isEmpty()) && savedInvoice==null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung hóa đơn sửa chữa.");
+        if ((transferProof==null || transferProof.isEmpty()) && savedTransfer==null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung chứng từ chuyển khoản.");
+        UUID invoiceId=saveRepairDocument(invoice,savedInvoice,actor.id());
+        UUID transferId=saveRepairDocument(transferProof,savedTransfer,actor.id());
+
+        if (editing) {
+            equipmentIncidentRepository.updateRepair(previous.id(),actor.id(),command,invoiceId,transferId);
+        } else if (equipmentIncidentRepository.repair(branchId,id,actor.id(),command,invoiceId,transferId)==0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Cần đánh giá phương án sửa chữa hoặc thay thế trước khi lưu kết quả.");
+        }
+        if (equipmentIncidentRepository.updateAssetCondition(branchId,id,command.assetCondition())>0) {
+            if ("IN_USE".equals(command.assetCondition())) equipmentIncidentRepository.reopenRoomAfterRepair(branchId,actor.id(),id);
+            else equipmentIncidentRepository.markRoomMaintenance(branchId,actor.id(),id,"Thiết bị cần sửa tiếp");
+        }
+        equipmentIncidentRepository.logProgress(actor.id(),id,editing ? status : "VERIFIED",
+            (editing ? "Cập nhật kết quả: " : "") + command.outcome().strip(),command.completedOn());
+        var saved=equipmentIncidentRepository.latestRepair(id);
+        return new RepairOutcomeState(saved.version(),saved.invoiceId()!=null,saved.transferId()!=null);
+    }
+
+    private UUID saveRepairDocument(MultipartFile file, UUID previous, UUID actor) {
+        if (file==null || file.isEmpty()) return previous;
+        var stored=equipmentAssetFileStorageService.store(file,"su-co-thiet-bi");
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCompletion(int status) {
+                    if(status!=STATUS_COMMITTED) equipmentAssetFileStorageService.deleteQuietly(stored.objectKey());
+                }
+            });
+        equipmentIncidentRepository.saveEvidence(stored,actor);
+        return stored.id();
     }
     // BR-42: Trạng thái sửa chữa/đánh giá chỉ do Branch Manager điều chỉnh.
     private void manager(Identity actor, String action) { if(actor==null || !"BRANCH_MANAGER".equals(actor.role())) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Bạn không có quyền " + action + " đối với sự cố thiết bị."); }
@@ -146,24 +241,37 @@ public class EquipmentIncidentService {
         if(command.assetId()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung thiết bị.");
         if(command.toBranchId()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung cơ sở nhận.");
         if(command.reason()==null || command.reason().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung lý do điều chuyển.");
-        UUID asset=equipmentIncidentRepository.assetBranch(command.assetId());
-        if(asset==null || asset.equals(command.toBranchId())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Cơ sở nhận phải khác cơ sở hiện tại của thiết bị");
-        try { UUID id=equipmentIncidentRepository.createTransfer(command.assetId(),asset,command.toBranchId(),actor.id(),command.reason()); if(id==null) throw new ResponseStatusException(HttpStatus.CONFLICT,"Thiết bị không thể điều chuyển"); return id; }
-        catch(org.springframework.dao.DataAccessException e){throw new ResponseStatusException(HttpStatus.CONFLICT,"Thiết bị không thể điều chuyển hoặc đang có yêu cầu điều chuyển khác");}
+        UUID sourceBranch = equipmentIncidentRepository.assetBranch(command.assetId());
+        if (sourceBranch == null || sourceBranch.equals(command.toBranchId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cơ sở nhận phải khác cơ sở hiện tại của thiết bị");
+        }
+        LocalDate transferDate = command.transferDate() != null ? command.transferDate() : LocalDate.now(TRANSFER_TIME_ZONE);
+        try {
+            UUID id = equipmentIncidentRepository.createTransfer(command.assetId(), sourceBranch, command.toBranchId(),
+                actor.id(), command.reason(), transferDate);
+            if (id == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Thiết bị không thể điều chuyển");
+            return id;
+        } catch (org.springframework.dao.DataAccessException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Thiết bị không thể điều chuyển hoặc đang có yêu cầu điều chuyển khác");
+        }
     }
     // UC-75: Handover chỉ được xác nhận bởi quản lý cơ sở nguồn.
     public void handover(Identity actor, UUID id) {
         UUID branchId=transferScope(actor,id,true,"xác nhận bàn giao");
         if(equipmentIncidentRepository.handover(id,branchId,actor.id())==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Chưa thể xác nhận kết quả bàn giao. Vui lòng kiểm tra lại trạng thái của phiếu điều chuyển trước khi thực hiện lại.");
     }
-    // UC-76/BR-49/BR-50: Nhận chỉ được xác nhận bởi cơ sở đích sau bàn giao, với vị trí thuộc cơ sở.
+    // UC-76/BR-49/BR-50: Cơ sở đích xác nhận nhận sau bàn giao, có thể để trống phòng nhận.
     public void receive(Identity actor, UUID id, TransferReceiptCommand command) {
-        UUID branchId=transferScope(actor,id,false,"xác nhận tiếp nhận");
-        if(command==null||command.toRoomId()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng bổ sung phòng nhận thiết bị.");
-        if(equipmentIncidentRepository.receive(id,branchId,actor.id(),command.toRoomId())==0) {
+        UUID branchId = transferScope(actor, id, false, "xác nhận tiếp nhận");
+        UUID roomId = command == null ? null : command.toRoomId();
+        if (equipmentIncidentRepository.receive(id, branchId, actor.id(), roomId) == 0) {
             // BR-49 / MSG82: cơ sở nguồn phải bàn giao trước khi cơ sở đích xác nhận nhận.
-            if(equipmentIncidentRepository.awaitingHandover(id,branchId)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Chưa thể xác nhận nhận thiết bị vì cơ sở gửi chưa xác nhận bàn giao.");
-            throw new ResponseStatusException(HttpStatus.CONFLICT,"Chưa thể xác nhận nhận: kiểm tra bàn giao và phòng đích");
+            if (equipmentIncidentRepository.awaitingHandover(id, branchId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Chưa thể xác nhận nhận thiết bị vì cơ sở gửi chưa xác nhận bàn giao.");
+            }
+            String message = roomId == null ? "Chưa thể xác nhận nhận thiết bị. Vui lòng kiểm tra trạng thái phiếu điều chuyển."
+                : "Chưa thể xác nhận nhận thiết bị. Vui lòng kiểm tra trạng thái phiếu và phòng nhận.";
+            throw new ResponseStatusException(HttpStatus.CONFLICT, message);
         }
     }
     // BR-200: quản lý cơ sở chỉ xác nhận bàn giao hoặc nhận thiết bị của cơ sở được gán.

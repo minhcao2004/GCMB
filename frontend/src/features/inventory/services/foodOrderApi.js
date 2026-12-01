@@ -14,6 +14,7 @@ async function mutate(method, path, body, headers = {}) {
 const mrPath = (mrCode, resource) => `/public/mr/${encodeURIComponent(mrCode)}/${resource}`;
 const sessionHeader = (token) => ({ 'X-GCMB-QR-SESSION': token });
 
+// API QR đi qua PublicRoomOrderController với phiên của khách. API nghiệp vụ lễ tân đi qua ReceptionOrderController.
 export const foodOrderApi = {
   openRoomSession: (mrCode) => mutate('post', mrPath(mrCode, 'session'), {}),
   roomMenu: async (mrCode, token) => (await api.get(mrPath(mrCode, 'menu'), { headers: sessionHeader(token) })).data,

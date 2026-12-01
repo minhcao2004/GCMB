@@ -1,7 +1,8 @@
-package com.gcmb.backend.dashboard;
+package com.gcmb.backend.dashboard.controller;
 
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.dashboard.repository.DashboardRepository;
+import com.gcmb.backend.dashboard.service.MonthlyPerformanceService;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.Year;
@@ -42,6 +43,7 @@ public class DashboardController {
             Map.entry("warnings",dashboardRepository.operationalWarnings(branchId)));
     }
 
+    // Tổng quan Quản lý cơ sở trả các thẻ KPI và biểu đồ từ hai bộ lọc độc lập.
     @GetMapping("/api/v1/branch-management/dashboard")
     @Transactional(readOnly = true)
     public Map<String, Object> branch(@AuthenticationPrincipal Identity actor, @RequestParam String month,
@@ -63,12 +65,15 @@ public class DashboardController {
         Map<String,Object> report = monthlyPerformanceService.report(actor,start,actor.branchId());
         List<Map<String,Object>> rows = (List<Map<String,Object>>) report.get("results");
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cơ sở.");
-        // Nguồn dữ liệu dashboard cơ sở: KPI vận hành lấy theo hiện trạng, doanh thu lấy theo kỳ báo cáo và kỳ riêng của biểu đồ.
+        // Trạng thái phòng và các chỉ số vận hành lấy theo hiện trạng.
         Map<String, Object> operational = dashboardRepository.branchOperations(actor.branchId());
+        // Biểu đồ Xu hướng doanh thu dùng bộ lọc revenue*. dailyRevenue là các điểm, revenueSummary là tổng biểu đồ.
         List<Map<String,Object>> dailyRevenue = monthlyPerformanceService.dailyRevenue(selectedRevenue.from(), selectedRevenue.to(), actor.branchId());
         Map<String,Object> revenueSummary = revenueSummary(dailyRevenue);
+        // Thẻ Doanh thu, Doanh thu F&B và Tổng giao dịch lấy từ reportSummary theo bộ lọc scope*.
         List<Map<String,Object>> reportDailyRevenue = monthlyPerformanceService.dailyRevenue(selectedReport.from(), selectedReport.toExclusive(), actor.branchId());
         Map<String,Object> reportSummary = revenueSummary(reportDailyRevenue);
+        // Kỳ đối chiếu dùng cùng nguồn dữ liệu để giao diện tính tỷ lệ tăng giảm.
         var previousReport = selectedReport.previous();
         Map<String,Object> reportComparison = Map.of(
             "from", previousReport.from().toString(),

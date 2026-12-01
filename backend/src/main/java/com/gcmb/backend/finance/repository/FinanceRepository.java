@@ -147,7 +147,7 @@ public class FinanceRepository {
 
     public List<Map<String, Object>> findUnclaimedStockReceipts(UUID branchId) {
         return jdbcTemplate.queryForList("""
-            SELECT sr.id,sr.code,sr.supplier_name,sr.received_at,cost.amount
+            SELECT sr.id,sr.code,sr.receipt_name,sr.supplier_name,sr.received_at,cost.amount
             FROM gcmb.stock_receipt sr
             JOIN LATERAL (
                 SELECT COALESCE(SUM(round(rl.quantity * rl.unit_cost, 0)),0) AS amount
@@ -189,7 +189,7 @@ public class FinanceRepository {
 
     public List<Map<String, Object>> findLinkedStockReceipts(UUID requestId) {
         return jdbcTemplate.queryForList("""
-            SELECT sr.code,sr.supplier_name,linked.amount
+            SELECT sr.code,sr.receipt_name,sr.supplier_name,linked.amount
             FROM gcmb.finance_request_stock_receipt linked
             JOIN gcmb.stock_receipt sr ON sr.id=linked.receipt_id
             WHERE linked.request_id=? ORDER BY sr.received_at,sr.code
@@ -198,15 +198,32 @@ public class FinanceRepository {
 
     // ---- Đề nghị chi / hoàn ứng ----
 
+    public Map<String,Object> findReimbursementRecipient(UUID userId) {
+        return jdbcTemplate.queryForList("""
+            SELECT COALESCE(NULLIF(btrim(bank_holder),''),full_name) AS beneficiary_name,bank_name,bank_account
+            FROM gcmb.employee WHERE user_id=?
+            """, userId).stream().findFirst().orElseGet(Map::of);
+    }
+
+    public int fillRequestRecipient(UUID id, UUID branchId, UUID userId, String beneficiary, String account, String bank) {
+        return jdbcTemplate.update("""
+            UPDATE gcmb.finance_expense_request SET beneficiary_name=?,bank_account=?,bank_name=?
+            WHERE id=? AND branch_id=? AND requested_by=? AND origin='BRANCH_MANAGER'
+              AND status NOT IN ('PAID','REJECTED')
+              AND (btrim(beneficiary_name)='' OR btrim(bank_account)='' OR btrim(bank_name)='')
+            """, beneficiary, account, bank, id, branchId, userId);
+    }
+
     public void insertBranchRequest(UUID requestId, String code, String kind, UUID branchId, UUID categoryId, String categoryType,
                                     String recognitionMode, Integer allocationMonths, BigDecimal amount, LocalDate expenseOn,
-                                    String description, String beneficiaryName, UUID requestedBy, String status, BigDecimal approvalLimit) {
+                                    String description, String beneficiaryName, String bankAccount, String bankName, UUID requestedBy,
+                                    String status, BigDecimal approvalLimit) {
         jdbcTemplate.update("""
             INSERT INTO gcmb.finance_expense_request(id,code,kind,branch_id,category_id,category_type,recognition_mode,allocation_months,
               origin,amount,expense_on,description,beneficiary_name,bank_account,bank_name,requested_by,status,approval_threshold_amount)
             VALUES(?,?,?,?,?,?,?,?::integer,'BRANCH_MANAGER',?,?,?,?,?,?,?,?,?)
             """, requestId, code, kind, branchId, categoryId, categoryType, recognitionMode, allocationMonths, amount, expenseOn,
-            description, beneficiaryName, "", "", requestedBy, status, approvalLimit);
+            description, beneficiaryName, bankAccount, bankName, requestedBy, status, approvalLimit);
     }
 
     public void insertDirectExpense(UUID requestId, String code, UUID branchId, UUID categoryId, Object costType, String recognitionMode,
@@ -246,13 +263,13 @@ public class FinanceRepository {
             + "FROM gcmb.finance_expense_request WHERE origin='ACCOUNTANT_DIRECT' AND idempotency_key=?", idempotencyKey);
     }
 
-    public void reviewAsHeadOffice(UUID requestId, String status, UUID reviewerId) {
-        jdbcTemplate.update("UPDATE gcmb.finance_expense_request SET status=?,head_office_reviewed_by=?,head_office_reviewed_at=CURRENT_TIMESTAMP WHERE id=?",
+    public int reviewAsHeadOffice(UUID requestId, String status, UUID reviewerId) {
+        return jdbcTemplate.update("UPDATE gcmb.finance_expense_request SET status=?,head_office_reviewed_by=?,head_office_reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='WAITING_HEAD_OFFICE'",
             status, reviewerId, requestId);
     }
 
-    public void reviewAsAccountant(UUID requestId, String status, UUID reviewerId) {
-        jdbcTemplate.update("UPDATE gcmb.finance_expense_request SET status=?,accountant_reviewed_by=?,accountant_reviewed_at=CURRENT_TIMESTAMP WHERE id=?",
+    public int reviewAsAccountant(UUID requestId, String status, UUID reviewerId) {
+        return jdbcTemplate.update("UPDATE gcmb.finance_expense_request SET status=?,accountant_reviewed_by=?,accountant_reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='WAITING_ACCOUNTANT'",
             status, reviewerId, requestId);
     }
 
@@ -332,7 +349,7 @@ public class FinanceRepository {
 
     public Map<UUID, List<Map<String, Object>>> findLinkedStockReceiptsByRequests(List<UUID> requestIds) {
         return queryGrouped("""
-            SELECT linked.request_id AS group_id,sr.code,sr.supplier_name,linked.amount
+            SELECT linked.request_id AS group_id,sr.code,sr.receipt_name,sr.supplier_name,linked.amount
             FROM gcmb.finance_request_stock_receipt linked
             JOIN gcmb.stock_receipt sr ON sr.id=linked.receipt_id
             WHERE linked.request_id=ANY(?) ORDER BY linked.request_id,sr.received_at,sr.code

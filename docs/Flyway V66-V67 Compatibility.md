@@ -48,6 +48,10 @@ Bỏ giá trị `SPRING_FLYWAY_VALIDATE_ON_MIGRATE=false` từng dùng sau resto
 
 Đã tạo bản sao lưu local trước khi khởi động. Flyway xác thực 72 migration và áp dụng bốn migration còn thiếu, lên V74. Sau khi chạy, số booking (34.036), hóa đơn (30.473) và lượt trả lương (1.935) khớp số đếm ban đầu. Backend và proxy frontend trả `UP`, trang đăng nhập trả HTTP 200.
 
+Khi chuyển từ nhánh `Trong` dùng một thư mục `db/migration` về nhánh `main`, đặt lại `SPRING_FLYWAY_LOCATIONS` theo cấu hình cổng 55433 ở trên. Cùng một checkout dùng chung file `backend/.env` khi đổi nhánh. Thiếu cấu hình này trên `main` sẽ dùng `checkout-first` và báo khác checksum ở V68/V69 khi xác thực database `salary-first`.
+
+Lần kiểm tra sau khi chuyển về `main`, Flyway xác thực 73 migration và áp dụng riêng V75 `configurable_attendance_reward`. Đã sao lưu database local trước khi áp dụng. Số đếm trước và sau khớp nhau ở 34.037 booking, 30.474 hóa đơn và 1.935 lượt trả lương. Backend và proxy frontend trả `UP`, trang đăng nhập trả HTTP 200.
+
 ## Database local đã đối chiếu ngày 26/11/2026
 
 Database `localhost:5432/gcmb` có V66 notifications (checksum `639331970`) và V67 equipment (checksum `-1240487493`), cả hai đã thành công. Lần kiểm tra ngày 26/11 chọn `migration-notifications-first` trong `backend/.env`. Lịch sử Flyway, schema và dữ liệu nghiệp vụ đã được giữ nguyên trong lần kiểm tra đó.
@@ -59,6 +63,10 @@ Kiểm tra sau sửa: Flyway xác thực thành công 67 migration, báo schema 
 ## Quy tắc cho thay đổi tiếp theo
 
 Thêm thay đổi schema sau V74 trong thư mục dùng chung. Giữ nguyên nội dung và số phiên bản của các migration tương thích đã phát hành.
+
+### Database local đã chạy V78 trước V76 và V77
+
+Nếu lịch sử đã ghi nhận `V78__stock_receipt_names.sql` nhưng chưa có V76 và V77 của `main`, chạy backend một lần với `SPRING_FLYWAY_OUT_OF_ORDER=true` để Flyway áp dụng các phiên bản còn thiếu. V76 bổ sung ngày điều chuyển thiết bị. V77 chuyển những khoản hoàn ứng trên ngưỡng đủ điều kiện sang hàng chờ Quản lý cấp cao. Sao lưu database trước lần chạy này. Sau khi Flyway xác nhận V76 và V77 đều thành công, bỏ biến môi trường đó cho các lần khởi động tiếp theo. Database chạy migration theo thứ tự V76, V77 rồi V78 dùng cấu hình thông thường.
 
 ## Trùng V68 sau merge ngày 28/11/2026
 

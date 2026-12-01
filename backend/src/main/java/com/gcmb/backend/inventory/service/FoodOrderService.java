@@ -306,6 +306,7 @@ public class FoodOrderService {
 
         List<PendingLine> pending = foodOrderRepository.pendingLines(orderId);
         if (pending.isEmpty()) throw conflict("Yêu cầu không còn món để xác nhận.");
+        // Lễ tân có thể xác nhận một phần đơn QR. Món không được chọn bị bỏ khỏi đơn trước khi tính tồn kho và quyền lợi combo.
         LinkedHashMap<UUID, Integer> accepted = quantities(request.items(), true);
         Map<UUID, PendingLine> byMenuItem = pending.stream().collect(Collectors.toMap(
             PendingLine::menuItemId, Function.identity(), (first, ignored) -> first, LinkedHashMap::new));

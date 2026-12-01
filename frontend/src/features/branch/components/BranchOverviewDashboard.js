@@ -147,6 +147,7 @@ export default function BranchOverviewDashboard({ user }) {
     const month = reportRange.from.slice(0, 7);
     const params = {
       month,
+      // API nhận hai kỳ riêng cho chỉ số tổng quan và biểu đồ doanh thu.
       scopePeriod,
       scopeFrom: reportRange.from,
       scopeTo: reportRange.to,
@@ -171,6 +172,7 @@ export default function BranchOverviewDashboard({ user }) {
   const maintenance = Number(ops.maintenanceRooms) || 0;
   const totalRooms = Number(ops.roomCount) || 0;
   const booked = Number(ops.bookedRooms) || 0;
+  // Biểu đồ Xu hướng doanh thu lấy dailyRevenue từ bộ lọc riêng của biểu đồ.
   const revenueRows = data?.dailyRevenue || [];
   const revenueByDate = new Map(revenueRows.map((row) => [localDate(row.date), Number(row.revenue) || 0]));
   const showMonthlyBuckets = chartPeriod === 'YEAR' || (chartPeriod === 'RANGE' && daysBetween(chartRange.from, chartRange.to) > 62);
@@ -208,6 +210,7 @@ export default function BranchOverviewDashboard({ user }) {
     const date = localDate(row.date);
     return { ...row, date, dateLabel: date.split('-').reverse().join('/'), dayLabel: date === today ? 'Hôm nay' : 'Ngày mai', shiftLabel: shiftNames[row.shift] || row.shift };
   });
+  // Thẻ Doanh thu, Doanh thu F&B và Tổng giao dịch lấy reportSummary theo bộ lọc Tổng quan.
   const reportSummary = data?.reportSummary || {};
   const reportMatchesScope = result.id === user.branchId && data?.scopePeriod === scopePeriod
     && data.scopeFrom === reportRange.from && data.scopeTo === reportRange.to;

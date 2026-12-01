@@ -94,6 +94,7 @@ export const actionNames = {
   PAY_FINANCE_RECURRING_EXPENSE_PERIOD: 'Ghi nhận thanh toán kỳ chi định kỳ',
   ADJUST_FINANCIAL_TRANSACTION: 'Điều chỉnh giao dịch tài chính',
   CLOSE_FINANCIAL_PERIOD: 'Khóa kỳ tài chính',
+  REOPEN_FINANCIAL_PERIOD: 'Mở lại kỳ tài chính',
   RESOLVE_SEPAY_EXCEPTION: 'Xử lý giao dịch SePay ngoại lệ',
   EXPORT_ACCOUNTING_MONTHLY_WORKBOOK: 'Xuất sổ kế toán tháng',
   EXPORT_FINANCIAL_OVERVIEW: 'Xuất báo cáo tài chính',

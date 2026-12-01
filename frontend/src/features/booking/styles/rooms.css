@@ -137,7 +137,7 @@
 .walk-in-close { width: 36px; height: 36px; flex: none; border: 0; border-radius: 8px; color: #536071; background: #f2f4f7; font-size: 22px; cursor: pointer; }
 .walk-in-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
 .walk-in-fields label { display: grid; align-content: start; gap: 6px; color: #39495b; font-size: 12px; font-weight: 650; }
-.walk-in-fields label span { color: #b51c6e; }
+.walk-in-fields .walk-in-required { color: #b51c6e; }
 .walk-in-fields input, .walk-in-fields select, .walk-in-fields textarea { width: 100%; min-height: 42px; border: 1px solid #d8e0e8; border-radius: 8px; padding: 10px; color: #1a1a2e; background: #fff; font: inherit; }
 .walk-in-fields textarea { resize: vertical; }
 .walk-in-note { grid-column: 1 / -1; }

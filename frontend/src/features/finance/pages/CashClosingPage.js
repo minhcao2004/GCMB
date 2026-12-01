@@ -1,3 +1,5 @@
+import AttachmentInput, { AttachmentAction } from '../../../shared/components/AttachmentInput';
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { PaginatedTable, PaginatedList } from '../../../shared/components/Pagination';
 /** Author: HuyDV. UC-98..101 / BR-95..98/208: chốt tiền mặt trong ngày, kế toán đối soát. */
 import { useEffect, useState } from 'react';
@@ -15,6 +17,7 @@ import '../styles/finance.css';
 
 const labels = { SUBMITTED: 'Chờ kế toán đối soát', NEEDS_EXPLANATION: 'Cần bổ sung', RECONCILED: 'Đã đối soát' };
 const message = (e) => Object.values(apiErrors(e)).join(' ');
+const yesterday = () => dateKey(new Date(Date.now() - 86_400_000));
 
 export default function CashClosingPage({ user, accounting = false, readOnly = false }) {
   const location = useLocation();
@@ -23,6 +26,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
   const branch = accounting ? undefined : user.branchId;
   const [tab, setTab] = useState(accounting ? 'history' : 'create');
   const [date, setDate] = useState(today());
+  const [remittanceDate, setRemittanceDate] = useState(yesterday);
   const [from, setFrom] = useState(initialQuery.get('from') || today().slice(0, 7) + '-01');
   const [to, setTo] = useState(initialQuery.get('to') || today());
   const [status, setStatus] = useState(initialQuery.get('status') || '');
@@ -37,7 +41,6 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
   const [conclusion, setConclusion] = useState('');
   const [resolved, setResolved] = useState(false);
   const [amount, setAmount] = useState('');
-  const [fullSweep, setFullSweep] = useState(false);
   const [reason, setReason] = useState('');
   const [reference, setReference] = useState('');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
@@ -60,7 +63,10 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     if (tab === 'handover') { setLoading(false); return () => { active = false; }; }
     const load = async () => {
       try {
-        if (tab === 'create' || tab === 'remit') {
+        if (tab === 'remit') {
+          const data = await api.get(base + '/remittances/preview', { date: remittanceDate }, branch);
+          if (active) setPreview(data);
+        } else if (tab === 'create') {
           const data = await api.get(base + '/preview', { date }, branch);
           if (!active) return;
           setPreview(data);
@@ -85,7 +91,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     };
     load();
     return () => { active = false; };
-  }, [accounting, base, branch, tab, date, from, to, status, refresh]);
+  }, [accounting, base, branch, tab, date, remittanceDate, from, to, status, refresh]);
 
   // Giữ cửa sổ Chi tiết từ nhánh hiện tại cùng luồng chốt/cấp két mới.
   useEffect(() => {
@@ -129,29 +135,37 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     setExplanation('');
     setEvidence(null);
     setConfirm(false);
-    setRequestId(crypto.randomUUID());
-    setFullSweep(false);
   };
+  const changeRemittanceDate = (value) => {
+    setRemittanceDate(value || yesterday());
+    setAmount('');
+    setConfirm(false);
+    setRequestId(crypto.randomUUID());
+  };
+  const availableAmount = Number(preview?.availableAmount || 0);
+  const remittanceBlocked = preview?.currentPeriodClosed || availableAmount <= 0;
+  const exceedsAvailable = Number(amount) > availableAmount;
   // Chốt quỹ cuối ngày gửi số thực đếm và phiên bản báo cáo. Tab Nộp tiền gửi khoản nộp khỏi két qua API riêng.
   const submit = async (event) => {
     event.preventDefault();
+    if (tab === 'remit' && (remittanceBlocked || remittanceDate >= today() || Number(amount) <= 0 || exceedsAvailable)) return;
     if (!confirm) { setConfirm(true); return; }
     setBusy(true);
     setError('');
     setNotice('');
     try {
       if (tab === 'remit') {
-        await api.post(base + '/remittances', { date, amount: Number(amount), reason, reference, requestId, fullSweep }, branch);
-        setNotice('Đã ghi khoản nộp tiền khỏi két. Khoản này được trừ riêng trong báo cáo ngày.');
+        await api.post(base + '/remittances', { date: remittanceDate, amount: Number(amount), reason, reference, requestId }, branch);
+        setNotice('Đã ghi khoản nộp tiền khỏi két và trừ vào số dư hiện tại.');
         setAmount('');
         setReason('');
         setReference('');
         setRequestId(crypto.randomUUID());
-        setFullSweep(false);
       } else {
         const body = new FormData();
         body.append('command', new Blob([JSON.stringify({
           date, actual: Number(actual), explanation,
+          // Gửi phiên bản giao dịch nguồn và phiên bản báo cáo để kiểm tra số liệu chưa đổi từ lúc mở form.
           revision: preview.revision, reportVersion: saved?.report_version,
         })], { type: 'application/json' }));
         if (evidence) body.append('evidence', evidence);
@@ -185,9 +199,8 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
   };
   const cashVariance = preview && actual !== '' ? Number(actual) - Number(preview.expected) : null;
   const needsExplanation = cashVariance !== null && cashVariance !== 0;
-  const shown = rows.filter((row) => (row.branchName + ' ' + row.business_date + ' ' + (row.explanation || '')).toLowerCase().includes(search.toLowerCase()));
+  const shown = rows.filter((row) => matchesSearch(`${row.branchName} ${row.business_date} ${row.explanation || ''}`, search));
   const canCorrect = saved?.status === 'NEEDS_EXPLANATION';
-  const remittanceBlocked = preview?.closingBlocked || (!!saved && date !== today());
 
   return <section className={`finance-page cash-closing-page${accounting ? ' cash-closing-accountant' : ''}`}>
     <h1>{accounting ? 'Đối soát quỹ' : 'Chốt quỹ cuối ngày'}</h1>
@@ -205,7 +218,10 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     </p>}
     <ToastStack error={error} notice={notice} onCloseError={() => setError('')} onCloseNotice={() => setNotice('')} />
     {!accounting && <div className="finance-toolbar">
-      {tab === 'create' || tab === 'remit' ? <label>Ngày
+      {tab === 'remit' ? <label>Ngày nguồn tiền
+        <input type="date" value={remittanceDate} min="2000-01-01" max={preview?.latestSourceDate || yesterday()} disabled={busy}
+          onChange={(e) => changeRemittanceDate(e.target.value)} />
+      </label> : tab === 'create' ? <label>Ngày
         <input type="date" value={date} max={today()} onChange={(e) => changeDate(e.target.value)} />
       </label> : <>
         <label>Tìm kiếm<input value={search} placeholder="Cơ sở, ngày, giải trình…" onChange={(e) => setSearch(e.target.value)} /></label>
@@ -220,18 +236,23 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     </div>}
     {!accounting && loading ? <p role="status">Đang tải…</p> : preview && (tab === 'create' || tab === 'remit') ? <>
       {tab === 'remit' ? <section className="cash-drawer-workspace" aria-label="Nộp tiền và cấp lại tiền két">
-      {preview.cashCycle?.due ? <p className="finance-warning" role="alert">Đã {preview.cashCycle.elapsedDays} ngày từ đầu chu kỳ giữ tiền. Đến hạn 5 ngày: quản lý cơ sở cần nộp hết tiền trong két, rồi yêu cầu cấp lại tiền lẻ.</p>
-        : null}
       <form className="finance-card" onSubmit={submit}>
         <h2>Ghi nhận khoản tiền đã nộp khỏi két</h2>
-        {remittanceBlocked ? <p className="finance-warning">Ngày cũ đã chốt hoặc đã có ngày chốt mới hơn. Vui lòng ghi khoản nộp vào đúng ngày thực tế.</p> : <fieldset disabled={busy || readOnly}>
-          {date === today() && <button type="button" disabled={Number(preview.currentBalance) <= 0} onClick={() => { setAmount(String(preview.currentBalance)); setFullSweep(true); setConfirm(false); if (!reason.trim()) setReason('Nộp toàn bộ tiền mặt khỏi két cơ sở.'); }}>Nộp hết tiền trong két ({vnd(preview.currentBalance)})</button>}
-          <label>Số tiền đã nộp *<MoneyInput required value={amount} onValueChange={(value) => { setAmount(value); setFullSweep(false); setConfirm(false); }} /></label>
+        <p>Chọn ngày đã kết thúc. Khoản nộp được ghi vào ngày tiền thực sự rời két.</p>
+        <Line label="Số dư két hiện tại" value={preview.currentBalance} />
+        <Line label={`Còn có thể nộp từ ngày ${displayDate(remittanceDate)}`} value={preview.availableAmount} />
+        {preview.currentPeriodClosed
+          ? <p className="finance-warning">Kỳ tài chính của ngày ghi nhận khoản nộp đã khóa.</p>
+          : availableAmount <= 0 && <p className="finance-info">Không còn tiền có thể nộp từ ngày đã chọn.</p>}
+        <fieldset disabled={busy || readOnly || remittanceBlocked}>
+          <button type="button" onClick={() => { setAmount(String(preview.availableAmount)); setConfirm(false); }}>Điền số tiền tối đa</button>
+          <label>Số tiền đã nộp *<MoneyInput required min="1" value={amount} onValueChange={(value) => { setAmount(value); setConfirm(false); }} /></label>
+          {exceedsAvailable && <p className="finance-warning" role="alert">Số tiền vượt mức có thể nộp từ ngày đã chọn.</p>}
           <label>Nội dung / nơi hoặc người nhận *<textarea required maxLength={2000} value={reason} onChange={(e) => { setReason(e.target.value); setConfirm(false); }} /></label>
           <label>Mã chứng từ (không bắt buộc)<input maxLength={200} value={reference} onChange={(e) => { setReference(e.target.value); setConfirm(false); }} /></label>
           {confirm && <p className="finance-warning">Xác nhận đã nộp {vnd(amount)}? Khoản này sẽ giảm số dư két và được giữ trong lịch sử.</p>}
-          <ConfirmButtons confirm={confirm} busy={busy} cancel={() => setConfirm(false)} label="Ghi nhận đã nộp tiền" />
-        </fieldset>}
+          <ConfirmButtons confirm={confirm} busy={busy} disabled={exceedsAvailable} cancel={() => setConfirm(false)} label="Ghi nhận đã nộp tiền" />
+        </fieldset>
       </form>
       <DrawerFundingPanel user={user} refreshKey={refresh} onChange={() => setRefresh((previousRefresh) => previousRefresh + 1)} />
       </section> : <div className="finance-columns">
@@ -254,14 +275,14 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
             {cashVariance !== null && <Difference label="Chênh lệch tiền mặt" value={cashVariance} />}
             {needsExplanation && <p className="finance-warning" role="alert">Tiền kiểm đếm chênh lệch {Math.abs(cashVariance).toLocaleString('vi-VN')} đ so với số tiền dự kiến. Vui lòng kiểm tra lại và nhập lý do chênh lệch trước khi xác nhận chốt quỹ.</p>}
             <label>Giải trình {needsExplanation ? '*' : '(không bắt buộc)'}<textarea required={needsExplanation} maxLength={2000} value={explanation} onChange={(e) => { setExplanation(e.target.value); setConfirm(false); }} /></label>
-            <label>Minh chứng (không bắt buộc)<input key={date + '-' + refresh} type="file" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={(e) => { setEvidence(e.target.files[0] || null); setConfirm(false); }} /><small>Tối đa 20 MB. Ảnh hoặc PDF.</small></label>
+            <label>Minh chứng (không bắt buộc)<AttachmentInput file={evidence} key={date + '-' + refresh} accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={(e) => { setEvidence(e.target.files[0] || null); setConfirm(false); }} /><small>Tối đa 20 MB. Ảnh hoặc PDF.</small></label>
             {confirm && <p className="finance-info">Xác nhận gửi tiền mặt thực đếm {vnd(actual)} cho kế toán đối soát?</p>}
             <ConfirmButtons confirm={confirm} busy={busy} cancel={() => setConfirm(false)} label="Gửi kế toán đối soát" />
           </fieldset>}
         </form>
       </div>}
     </> : <div>
-      {!accounting && <article className="finance-card finance-table-wrap"><PaginatedTable pageSize={5}>
+      {!accounting && tab === 'history' && <article className="finance-card finance-table-wrap"><PaginatedTable pageSize={5}>
         <thead><tr><th>Ngày / cơ sở</th><th>Thực đếm</th><th>Chênh lệch tiền mặt</th><th>Trạng thái</th><th /></tr></thead>
         <tbody>{shown.map((row) => <tr key={row.id}>
           <td>{displayDate(row.business_date)}<small>{row.branchName}</small></td>
@@ -279,10 +300,10 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
         <Line label="Tiền mặt thực đếm" value={detail.actual_closing} />
         <Difference label="Chênh lệch tiền mặt" value={detail.variance} />
         <p>Giải trình: {detail.explanation || 'Không có.'}</p>
-        {detail.evidence.map((evidenceFile) => <button key={evidenceFile.revision} onClick={async () => {
+        {detail.evidence.map((evidenceFile) => <AttachmentAction label={"Tải minh chứng phiên bản " + (evidenceFile.revision || "cũ")} filename={evidenceFile.name} path={!branch ? base + "/" + detail.id + "/evidence?revision=" + evidenceFile.revision : undefined} key={evidenceFile.revision} onClick={async () => {
           try { await api.download(base + '/' + detail.id + '/evidence?revision=' + evidenceFile.revision, evidenceFile.name, branch); }
           catch (e) { setError(message(e)); }
-        }}>Minh chứng phiên bản {evidenceFile.revision || 'cũ'}: {evidenceFile.name}</button>)}
+        }} />)}
         <details><summary>Giao dịch nguồn lúc gửi</summary><MovementTable rows={detail.source.movements || []} /></details>
         {detail.versions?.length > 1 && <details><summary>Lịch sử các phiên bản báo cáo</summary>{<PaginatedList pageSize={5}>{detail.versions.map((version) => <div key={version.revision} className="finance-info">
           <strong>Phiên bản {version.revision} · {version.username} · {dateTimeLabel(version.submitted_at)}</strong>
@@ -305,10 +326,10 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
   </section>;
 }
 
-function ConfirmButtons({ confirm, busy, cancel, label }) {
+function ConfirmButtons({ confirm, busy, disabled, cancel, label }) {
   return <div className="finance-actions">
     {confirm && <button type="button" onClick={cancel}>Quay lại</button>}
-    <button className="finance-primary" disabled={busy}>{busy ? 'Đang gửi…' : confirm ? 'Xác nhận · ' + label : label}</button>
+    <button className="finance-primary" disabled={busy || disabled}>{busy ? 'Đang gửi…' : confirm ? 'Xác nhận · ' + label : label}</button>
   </div>;
 }
 function Line({ label, value }) {

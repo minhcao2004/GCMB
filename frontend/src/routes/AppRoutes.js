@@ -38,11 +38,14 @@ export default function AppRoutes() {
     <Route path="/dang-nhap" element={<AuthPage key="login" mode="login" recovery={recovery} onRecovery={setRecovery} />} />
     <Route path="/quen-mat-khau" element={<AuthPage key="forgot" mode="forgot" recovery={recovery} onRecovery={setRecovery} />} />
     <Route path="/dat-lai-mat-khau" element={<AuthPage key="reset" mode="reset" recovery={recovery} onRecovery={setRecovery} />} />
+    {/* Vai trò quản lý qua RoleHomePage. Các mục con điều hướng trong HeadOfficeDashboard và BranchManagerDashboard. */}
     <Route path="/quan-ly-he-thong" element={<RoleHomePage role="HEAD_OFFICE_MANAGER" />} />
     <Route path="/quan-ly-he-thong/phong-bang-gia" element={<RoleHomePage role="HEAD_OFFICE_MANAGER" />} />
     <Route path="/quan-ly-chi-nhanh" element={<RoleHomePage role="BRANCH_MANAGER" />} />
+    {/* Đường dẫn QR phòng mở trang giới thiệu hoặc thực đơn gọi món của phòng. */}
     <Route path="/mr/:mrCode" element={<HomePage />} />
     <Route path="/mr/:mrCode/menu" element={<GuestRoomOrderPage />} />
+    {/* Lễ tân dùng cùng BookingManagementPage cho danh sách, tạo, sửa và check-in. CheckoutPage xử lý hóa đơn và thanh toán. */}
     <Route path="/le-tan/bookings/new" element={<BookingManagementPage />} />
     <Route path="/le-tan/bookings/:bookingId/edit" element={<BookingManagementPage />} />
     <Route path="/le-tan/bookings/:bookingId/check-in" element={<BookingManagementPage />} />
@@ -59,6 +62,7 @@ export default function AppRoutes() {
     <Route path="/le-tan/ban-giao-tien" element={<ReceptionCashHandoverPage />} />
     <Route path="/le-tan/ca-lam" element={<ReceptionShiftPage />} />
     <Route path="/le-tan/hoa-don-thue" element={<TaxInvoicePage />} />
+    {/* Các màn Kế toán gồm Tổng quan, báo cáo, hoàn cọc, hóa đơn thuế, lương, chốt quỹ và chi phí. */}
     <Route path="/ke-toan/hoa-don-thue" element={<TaxInvoicePage accounting />} />
     <Route path="/ke-toan/bao-cao" element={<AccountantReportPage />} />
     <Route path="/ke-toan/bao-cao-chi-phi" element={<ExpenseBreakdownReportPage />} />

@@ -1,5 +1,6 @@
-package com.gcmb.backend.dashboard;
+package com.gcmb.backend.dashboard.service;
 
+import com.gcmb.backend.audit.service.MutationAudit;
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.dashboard.repository.FinancialReportRepository;
 import com.gcmb.backend.finance.service.FinanceAccess;
@@ -10,10 +11,17 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -63,6 +71,34 @@ class AccountantCashFlowServiceTest {
         assertEquals("2024-01-01", year.get("comparisonFrom"));
         assertEquals("2024-12-31", year.get("comparisonTo"));
         verify(repository).cashFlowRows(timestamp(yearStart.minusYears(1)), timestamp(yearStart), branch);
+    }
+
+    @Test
+    void requiresReopeningBeforeAdjustingAnOldPeriod() {
+        UUID transactionId = UUID.randomUUID();
+        UUID periodId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        LocalDate bookingDate = LocalDate.of(2024, 8, 12);
+        var original = new java.util.HashMap<String, Object>(Map.of("kind", "PAYMENT", "period_id", periodId,
+            "period_status", "CLOSED", "period_month", "2024-08-01", "booking_date", bookingDate.toString()));
+        when(repository.lockTransactionForAdjustment(transactionId)).thenReturn(List.of(original));
+        MutationAudit audit = mock(MutationAudit.class);
+        when(audit.<UUID>record(eq("ADJUST_FINANCIAL_TRANSACTION"), eq("FINANCIAL_TRANSACTION"), isNull(), any(), any()))
+            .thenAnswer(invocation -> invocation.<Supplier<UUID>>getArgument(3).get());
+        var adjustments = new FinancialTransactionAdjustmentService(repository, audit, null);
+
+        var error = assertThrows(ResponseStatusException.class,
+            () -> adjustments.adjust(accountant, transactionId, "-10", "Điều chỉnh", null));
+        assertEquals(409, error.getStatusCode().value());
+        verify(repository, never()).insertAdjustment(any(), any(), any(), any(), any(), any());
+
+        original.put("period_status", "OPEN");
+        when(repository.findEntries(transactionId)).thenReturn(List.of(Map.of("account_id", accountId,
+            "branch_id", branch, "amount_signed", BigDecimal.valueOf(100))));
+        when(repository.sumAdjustments(transactionId)).thenReturn(BigDecimal.ZERO);
+        adjustments.adjust(accountant, transactionId, "-10", "Điều chỉnh", null);
+        verify(repository).insertAdjustment(any(), eq(periodId), eq(bookingDate), eq(transactionId),
+            eq("Điều chỉnh"), eq(accountant.id()));
     }
 
     private static Timestamp timestamp(LocalDate date) {

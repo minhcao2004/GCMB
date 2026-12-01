@@ -144,17 +144,13 @@ export default function BookingStayDialog({ booking, detail, initialMode = 'chan
   // Gửi thao tác được chọn; tiền đồng hồ hiển thị chỉ là tạm tính.
   const submit = async (event) => {
     event.preventDefault();
-    if (mode === 'change' && !reason.trim()) {
-      setError('Vui lòng bổ sung lý do đổi phòng.');
-      return;
-    }
     setError('');
     setSubmitting(true);
     try {
       let result;
       if (mode === 'change') {
         operationKeys.current.change ||= window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
-        result = await onSave('change', { targetRoomId, cause, reason: reason.trim(),
+        result = await onSave('change', { targetRoomId, cause, reason: reason.trim() || null,
           idempotencyKey: operationKeys.current.change });
       } else if (meterAction) {
         result = await onSave(meterAction);
@@ -279,8 +275,8 @@ export default function BookingStayDialog({ booking, detail, initialMode = 'chan
             </select>
             {!options?.availableRooms?.length && <small>Hiện không có phòng phù hợp còn trống đến giờ trả.</small>}
           </label>
-          <label className="booking-stay-field"><span>Lý do cụ thể *</span>
-            <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} rows={2} placeholder="Mô tả lý do đổi phòng…" required />
+          <label className="booking-stay-field"><span>Lý do cụ thể</span>
+            <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} rows={2} placeholder="Mô tả lý do đổi phòng…" />
           </label>
           {roomQuote && <section className="booking-stay-quote" aria-live="polite">
             <div><span>Đã dùng ở phòng hiện tại</span><strong>{formatVnd(roomQuote.usedSegmentAmount)}</strong></div>

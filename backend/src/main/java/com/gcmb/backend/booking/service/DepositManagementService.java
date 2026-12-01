@@ -158,6 +158,7 @@ public class DepositManagementService {
         if (bookingRepository.lockBookingIdForRefund(initial.bookingId(), initial.branchId()) == null) throw notFound();
         BookingRow booking = bookingRepository.booking(initial.bookingId(), initial.branchId());
         if (booking == null) throw notFound();
+        // Hoàn cọc dư khi trả phòng cần bill đã tất toán. Hoàn cọc khi hủy cần booking đã chuyển sang CANCELLED.
         boolean checkoutRefund = initial.checkoutBillId() != null;
         if (checkoutRefund && (!"COMPLETED".equals(booking.status())
                 || !depositRepository.checkoutBillIsSettled(initial.checkoutBillId(), initial.bookingId())))

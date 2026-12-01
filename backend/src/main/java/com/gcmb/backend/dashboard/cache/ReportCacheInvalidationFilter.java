@@ -6,7 +6,7 @@
  * Description: Xóa cache báo cáo trước và sau mỗi request ghi dữ liệu để dashboard không hiển thị số liệu cũ.
  */
 
-package com.gcmb.backend.dashboard;
+package com.gcmb.backend.dashboard.cache;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

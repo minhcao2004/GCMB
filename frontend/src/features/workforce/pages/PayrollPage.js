@@ -1,4 +1,5 @@
 /** UC-91..97: bảng lương, chi trả và đối chiếu kết quả của kế toán. */
+import { normalizeSearch } from '../../../shared/utils/searchText';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ToastStack } from '../../../shared/components/Feedback';
@@ -33,7 +34,6 @@ export default function PayrollPage() {
   const [historyBranch, setHistoryBranch] = useState(initialBranch);
   const [view, setView] = useState('register');
   const [status, setStatus] = useState('');
-  const [bank, setBank] = useState('');
   const [search, setSearch] = useState('');
   const [data, setData] = useState(null);
   const [options, setOptions] = useState(null);
@@ -65,18 +65,17 @@ export default function PayrollPage() {
   const branch = branches.find((item) => item.id === branchId);
   const readyRows = (data?.rows || []).filter((row) => data.status === 'CONFIRMED' || row.submitted_branch_id);
   const branchRows = readyRows.filter((row) => belongsToBranch(row, branchId));
-  const banks = [...new Set(branchRows.map((row) => row.bank_name_snapshot?.trim()).filter(Boolean))].sort((left, right) => left.localeCompare(right, 'vi'));
-  const query = search.trim().toLocaleLowerCase('vi');
-  const rows = branchRows.filter((row) => `${row.code} ${row.name}`.toLocaleLowerCase('vi').includes(query) &&
-    (!status || (status === 'paid' ? row.paid : canPay(row))) &&
-    (!bank || bank === row.bank_name_snapshot?.trim()));
-  const pagination = usePagination(rows, 10, JSON.stringify([month, branchId, status, bank, search]));
+  const query = normalizeSearch(search);
+  const rows = branchRows.filter((row) => normalizeSearch(`${row.code} ${row.name}`).includes(query) &&
+    (!status || (status === 'paid' ? row.paid : canPay(row))));
+  const pagination = usePagination(rows, 10, JSON.stringify([month, branchId, status, search]));
   const due = rows.filter(canPay);
   const missingBank = due.filter((row) => !hasBankDetails(row)).length;
   const totalDue = due.reduce((sum, row) => sum + Number(row.net_amount), 0);
   const paid = rows.filter((row) => row.paid);
   const paidTotal = paid.reduce((sum, row) => sum + Number(row.net_amount), 0);
   const eligible = branch ? rows.filter(canBatch) : [];
+  // Giữ nhân viên đủ điều kiện trong lô khi đổi từ khóa hoặc trạng thái lọc. Đổi tháng hoặc cơ sở sẽ xóa lựa chọn.
   const selected = branch ? branchRows.filter((row) => selectedIds.includes(row.employee_id) && canBatch(row)) : [];
   const selectedTotal = selected.reduce((sum, row) => sum + Number(row.net_amount), 0);
   const allEligibleSelected = Boolean(eligible.length) && eligible.every((row) => selectedIds.includes(row.employee_id));
@@ -101,7 +100,6 @@ export default function PayrollPage() {
   function changeScope(setter, value) {
     updateFilter(setter, value);
     setSelectedIds([]);
-    setBank('');
     setDialog(null);
   }
 
@@ -159,13 +157,6 @@ export default function PayrollPage() {
           </select></label>
           <label>Trạng thái<select value={status} onChange={(event) => updateFilter(setStatus, event.target.value)}>
             <option value="">Tất cả</option><option value="unpaid">Chưa thanh toán</option><option value="paid">Đã thanh toán</option>
-          </select></label>
-          <label>Ngân hàng nhận<select value={bank} onChange={(event) => {
-            updateFilter(setBank, event.target.value);
-            setSelectedIds([]);
-          }}>
-            <option value="">Tất cả ngân hàng</option>
-            {banks.map((name) => <option key={name}>{name}</option>)}
           </select></label>
           <label>Tìm nhân viên<input type="search" value={search} placeholder="Mã hoặc họ tên"
             onChange={(event) => updateFilter(setSearch, event.target.value)}/></label>

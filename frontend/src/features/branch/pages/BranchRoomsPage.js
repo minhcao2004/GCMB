@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { Pagination } from '../../../shared/components/Pagination';
 /**
  * Copyright (c) 2026 SEP490-G12.
@@ -33,7 +34,7 @@ export default function BranchRoomsPage({user,search:sharedSearch,onSearchChange
  const reload=useCallback(async()=>{const [r,t]=await Promise.all([roomApi.rooms(),roomApi.types()]);setRooms(r);setTypes(t);setSelected(cur=>cur?r.find(x=>x.id===cur.id)||null:r.find(x=>x.code==='P.402')||r[0]||null)},[roomApi]);
  useEffect(()=>{reload().catch(e=>setError(displayError(e)))},[reload]);
  const floors=useMemo(()=>[...new Set(rooms.map(room=>room.floorNumber))].sort((left,right)=>left-right),[rooms]);
- const visible=rooms.filter(room=>(floor==='all'||String(room.floorNumber)===floor)&&(type==='all'||room.roomTypeId===type)&&`${room.code} ${room.name}`.toLowerCase().includes(search.toLowerCase()));
+ const visible=rooms.filter(room=>(floor==='all'||String(room.floorNumber)===floor)&&(type==='all'||room.roomTypeId===type)&&matchesSearch(`${room.code} ${room.name}`, search));
  const pageCount=Math.max(1,Math.ceil(visible.length/10));
  const currentPage=Math.min(page,pageCount);
  const pageRooms=visible.slice((currentPage-1)*10,currentPage*10);

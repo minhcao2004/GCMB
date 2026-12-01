@@ -104,7 +104,7 @@ public class DepositRepository {
           AND (CAST(? AS date) IS NULL OR (v.activity_at AT TIME ZONE ?)::date<=CAST(? AS date))
           AND (CAST(? AS text) IS NULL OR v.status=CAST(? AS text))
           AND (CAST(? AS text) IS NULL OR v.payment_method=CAST(? AS text))
-          AND (CAST(? AS text) IS NULL OR concat_ws(' ',v.booking_code,v.customer_name,v.phone,v.room_code,v.room_name) ILIKE '%' || CAST(? AS text) || '%')
+          AND (CAST(? AS text) IS NULL OR strpos(gcmb.search_fold(concat_ws(' ',v.booking_code,v.customer_name,v.phone,v.room_code,v.room_name)),gcmb.search_fold(?))>0)
         """;
 
     private final JdbcTemplate jdbcTemplate;
