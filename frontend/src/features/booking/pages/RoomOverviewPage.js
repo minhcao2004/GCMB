@@ -1,3 +1,4 @@
+import { normalizeSearch } from '../../../shared/utils/searchText';
 import { PaginatedList } from '../../../shared/components/Pagination';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ToastStack } from '../../../shared/components/Feedback';
@@ -18,11 +19,6 @@ import '../styles/rooms.css';
 function errorText(error) {
   const errors = apiErrors(error);
   return errors.form || Object.values(errors)[0] || 'Không tải được dữ liệu phòng.';
-}
-
-function normalizeOrderSearch(value) {
-  return String(value || '').trim().toLocaleLowerCase('vi-VN')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 }
 
 function clockTime(date) {
@@ -124,8 +120,6 @@ export default function RoomOverviewPage() {
   const [incomingOrderError, setIncomingOrderError] = useState('');
   const [checkingRoomOrders, setCheckingRoomOrders] = useState(false);
   const [roomOrderCheckError, setRoomOrderCheckError] = useState('');
-  const [orderSoundEnabled, setOrderSoundEnabled] = useState(false);
-  const [orderSoundError, setOrderSoundError] = useState('');
   const [orderEmployeeId, setOrderEmployeeId] = useState('');
   const [orderQuantities, setOrderQuantities] = useState({});
   const [orderLoading, setOrderLoading] = useState(false);
@@ -135,7 +129,6 @@ export default function RoomOverviewPage() {
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
   const [now, setNow] = useState(() => Date.now());
-  const orderAudioContext = useRef(null);
   const knownPendingQrOrderIds = useRef(null);
   const pendingOrderPollInProgress = useRef(false);
 
@@ -175,26 +168,6 @@ export default function RoomOverviewPage() {
     return () => { active = false; };
   }, [user]);
 
-  const playOrderSound = useCallback(() => {
-    const context = orderAudioContext.current;
-    if (!orderSoundEnabled || !context || context.state !== 'running') return;
-    const nowAt = context.currentTime;
-    [[880, 0], [660, 0.16], [880, 0.32]].forEach(([frequency, offset]) => {
-      const startAt = nowAt + offset;
-      const oscillator = context.createOscillator();
-      const volume = context.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(frequency, startAt);
-      volume.gain.setValueAtTime(0.0001, startAt);
-      volume.gain.exponentialRampToValueAtTime(0.16, startAt + 0.015);
-      volume.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.14);
-      oscillator.connect(volume);
-      volume.connect(context.destination);
-      oscillator.start(startAt);
-      oscillator.stop(startAt + 0.15);
-    });
-  }, [orderSoundEnabled]);
-
   const refreshPendingRoomOrders = useCallback(async () => {
     if (pendingOrderPollInProgress.current) return;
     pendingOrderPollInProgress.current = true;
@@ -220,13 +193,12 @@ export default function RoomOverviewPage() {
         const queuedIds = new Set(refreshed.map((order) => order.id));
         return [...refreshed, ...newOrders.filter((order) => !queuedIds.has(order.id))];
       });
-      if (!firstLoad && newOrders.length > 0) playOrderSound();
     } catch {
       // The next interval retries without interrupting room operations.
     } finally {
       pendingOrderPollInProgress.current = false;
     }
-  }, [playOrderSound]);
+  }, []);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -234,30 +206,6 @@ export default function RoomOverviewPage() {
     const timer = window.setInterval(refreshPendingRoomOrders, 5000);
     return () => window.clearInterval(timer);
   }, [refreshPendingRoomOrders, user]);
-
-  useEffect(() => () => { orderAudioContext.current?.close(); }, []);
-
-  const toggleOrderSound = async () => {
-    setOrderSoundError('');
-    if (orderSoundEnabled) {
-      setOrderSoundEnabled(false);
-      await orderAudioContext.current?.suspend();
-      return;
-    }
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) {
-      setOrderSoundError('Trình duyệt này không hỗ trợ âm báo.');
-      return;
-    }
-    try {
-      orderAudioContext.current ||= new AudioContextClass();
-      await orderAudioContext.current.resume();
-      if (orderAudioContext.current.state !== 'running') throw new Error('Audio context is not running.');
-      setOrderSoundEnabled(true);
-    } catch {
-      setOrderSoundError('Chưa bật được âm báo. Hãy kiểm tra âm lượng và quyền âm thanh của trình duyệt.');
-    }
-  };
 
   const currentMinute = Math.floor(now / 60000);
   const date = selectedDate || toLocalDateInput(new Date((currentMinute + 5) * 60000));
@@ -355,11 +303,11 @@ export default function RoomOverviewPage() {
 
   const floors = [...new Set(rooms.map((room) => floorOf(room.code)).filter(Boolean))].sort();
   const visible = useMemo(() => rooms.filter((room) => {
-    const keyword = search.trim().toLocaleLowerCase('vi-VN');
+    const keyword = normalizeSearch(search);
     return (floor === 'all' || floorOf(room.code) === floor)
       && (status === 'all' || room.status === status)
       && (tier === 'all' || room.roomTypeName === tier)
-      && (!keyword || [room.code, room.name, room.booking?.contactName, room.booking?.code].some((part) => String(part || '').toLocaleLowerCase('vi-VN').includes(keyword)));
+      && (!keyword || [room.code, room.name, room.booking?.contactName, room.booking?.code].some((part) => normalizeSearch(part).includes(keyword)));
   }), [rooms, floor, status, tier, search]);
   const counts = Object.fromEntries(['vacant', 'reserved', 'occupied', 'maintenance', 'inactive'].map((key) => [key, rooms.filter((room) => room.status === key).length]));
   const timezone = options?.timezone || 'Asia/Ho_Chi_Minh';
@@ -416,10 +364,10 @@ export default function RoomOverviewPage() {
   const elapsedSeconds = Number.isFinite(checkinMs) ? Math.max(0, Math.floor((clockEndMs - checkinMs) / 1000)) : null;
   const elapsedText = elapsedSeconds == null ? '—' : [Math.floor(elapsedSeconds / 3600), Math.floor(elapsedSeconds % 3600 / 60), elapsedSeconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
   const visibleOrderMenu = useMemo(() => {
-    const keyword = normalizeOrderSearch(orderSearch);
+    const keyword = normalizeSearch(orderSearch);
     return orderMenu.filter((item) => (
-      (orderCategory === 'all' || normalizeOrderSearch(item.category) === normalizeOrderSearch(orderCategory))
-      && (!keyword || normalizeOrderSearch(item.name).includes(keyword))
+      (orderCategory === 'all' || normalizeSearch(item.category) === normalizeSearch(orderCategory))
+      && (!keyword || normalizeSearch(item.name).includes(keyword))
     ));
   }, [orderMenu, orderSearch, orderCategory]);
   // BR-117: chỉ gửi món có số lượng dương; tìm kiếm/lọc không loại bỏ món đã chọn.
@@ -512,6 +460,7 @@ export default function RoomOverviewPage() {
     [itemId]: Math.max(0, amount),
   }));
 
+  // Gọi món tại phòng gửi món đã chọn và nhân viên phụ trách cho booking đang sử dụng.
   const submitServiceOrder = async (event) => {
     event.preventDefault();
     if (!currentBooking?.id || !orderEmployeeId || orderLines.length === 0 || orderSubmitting) return;
@@ -579,6 +528,7 @@ export default function RoomOverviewPage() {
     'Đã từ chối yêu cầu món.',
   );
 
+  // Đổi phòng, gia hạn và bật hoặc tắt giờ lẻ gọi API tương ứng trên booking đang sử dụng.
   const saveStay = async (action, payload) => {
     if (!currentBooking) return { error: 'Chưa chọn phòng đang sử dụng.' };
     setBusy(true);
@@ -606,7 +556,7 @@ export default function RoomOverviewPage() {
   if (!user) return <main className="booking-auth-state">{authError ? <div className="booking-auth-message" role="alert">{authError} <button type="button" onClick={() => setRetry((value) => value + 1)}>Thử lại</button></div> : <p role="status">Đang kiểm tra phiên đăng nhập…</p>}</main>;
 
   return <AppShell user={user} branchName={options?.branchName} busy={busy} onLogout={logout} breadcrumb="Phòng" search={search} onSearchChange={setSearch} activeTab="rooms" hideSearch>
-    <div className="booking-page-heading room-page-heading"><div><h1>Phòng</h1></div><div className="room-page-heading-actions">{orderSoundError && <span role="status">{orderSoundError}</span>}<button type="button" className={`room-order-sound-toggle${orderSoundEnabled ? ' is-enabled' : ''}`} aria-pressed={orderSoundEnabled} onClick={toggleOrderSound}>{orderSoundEnabled ? 'Tắt âm báo order' : 'Bật âm báo order'}</button></div></div>
+    <div className="booking-page-heading room-page-heading"><h1>Phòng</h1></div>
     {roomOrderCheckError && <div className="booking-inline-error" role="alert">{roomOrderCheckError}<button type="button" onClick={() => setRoomOrderCheckError('')}>Đóng</button></div>}
     <ToastStack notice={notice} onCloseNotice={() => setNotice('')} />
     {loadError && <div className="booking-inline-error" role="alert">{loadError}<button type="button" onClick={() => setReload((value) => value + 1)}>Thử lại</button></div>}
@@ -673,7 +623,7 @@ export default function RoomOverviewPage() {
               <span>Mở Booking ngày {dateInputText(date)} với bộ lọc phòng {selected.code} được chọn sẵn.</span>
             </button>
           </>}
-          {currentBooking && selected.status !== 'reserved' && <><div className="room-detail-divider" /><dl className="room-detail-facts"><div><dt>Booking</dt><dd>{currentBooking.code}</dd></div><div><dt>Khách hàng</dt><dd>{currentBooking.contactName}</dd></div><div><dt>Nhận phòng</dt><dd>{dateTimeText(currentBooking.actualCheckin || currentBooking.plannedStart, timezone)}</dd></div><div><dt>Giờ trả dự kiến</dt><dd>{dateTimeText(currentBooking.plannedEnd, timezone)}</dd></div></dl>{selected.status === 'occupied' && <section className="room-usage"><span>Thời gian sử dụng</span><strong>{elapsedText}</strong>{usageStopped && <small className={selectedOverdue ? 'is-overdue' : 'is-ended'}>Đã dừng tại giờ trả dự kiến</small>}<small>Combo đang dùng: {activeCombo || 'Theo giờ'}</small></section>}<div className="room-detail-total"><span>Tạm tính cần thanh toán</span><strong>{checkoutAmountText}</strong></div></>}
+          {currentBooking && selected.status !== 'reserved' && <><div className="room-detail-divider" /><dl className="room-detail-facts"><div><dt>Combo đang dùng</dt><dd>{activeCombo || 'Theo giờ'}</dd></div><div><dt>Khách hàng</dt><dd>{currentBooking.contactName}</dd></div><div><dt>Nhận phòng</dt><dd>{dateTimeText(currentBooking.actualCheckin || currentBooking.plannedStart, timezone)}</dd></div><div><dt>Giờ trả dự kiến</dt><dd>{dateTimeText(currentBooking.plannedEnd, timezone)}</dd></div></dl>{selected.status === 'occupied' && <section className="room-usage"><span>Thời gian sử dụng</span><strong>{elapsedText}</strong>{usageStopped && <small className={selectedOverdue ? 'is-overdue' : 'is-ended'}>Đã dừng tại giờ trả dự kiến</small>}</section>}<div className="room-detail-total"><span>Tạm tính cần thanh toán</span><strong>{checkoutAmountText}</strong></div></>}
           {selectedPendingOrders.length > 0 && <section className="room-pending-orders" aria-label="Yêu cầu món đang chờ">
             <div className="room-pending-orders-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg></div>
             <div><strong>{selectedPendingOrders.length} order QR đang chờ</strong><span>{selectedPendingOrders.map((order) => order.code).join(' · ')}</span></div>
@@ -695,7 +645,7 @@ export default function RoomOverviewPage() {
       <button type="button" className="room-schedule-close" onClick={() => setScheduleOpen(false)}>Đóng</button>
     </dialog>
     <dialog ref={orderDialogRef} className="room-order-dialog" aria-labelledby="room-order-title" onClose={() => setOrderDialogOpen(false)}>
-      <header><div><h2 id="room-order-title">Order dịch vụ · {selected?.code}</h2><p>{currentBooking?.code} · {currentBooking?.contactName}</p></div><button type="button" aria-label="Đóng order dịch vụ" disabled={orderSubmitting} onClick={() => setOrderDialogOpen(false)}>×</button></header>
+      <header><div><h2 id="room-order-title">Order dịch vụ · {selected?.code}</h2><p>{currentBooking?.contactName}</p></div><button type="button" aria-label="Đóng order dịch vụ" disabled={orderSubmitting} onClick={() => setOrderDialogOpen(false)}>×</button></header>
       <p className="room-order-guidance">Chọn món và số lượng. Order sẽ được ghi nhận vào booking, cập nhật phí và tồn kho ngay.</p>
       {orderError && <div className="room-order-error" role="alert">{orderError}</div>}
       {orderLoading ? <p className="room-order-empty" role="status">Đang tải thực đơn…</p> : orderMenu.length === 0 ? <p className="room-order-empty">Chưa có món khả dụng để order.</p> : <form onSubmit={submitServiceOrder}>
@@ -710,7 +660,7 @@ export default function RoomOverviewPage() {
           </label>
         </div>
         <p className="room-order-result-count" role="status">Hiển thị {visibleOrderMenu.length}/{orderMenu.length} món · Đã chọn {orderLines.length} món</p>
-        <PaginatedList as="div" pageSize={10} className="room-order-items" id="room-order-items">{visibleOrderMenu.length === 0 ? <div className="room-order-no-results">
+        <PaginatedList as="div" pageSize={4} className="room-order-items" id="room-order-items">{visibleOrderMenu.length === 0 ? <div className="room-order-no-results">
           {/* MSG01: thông báo khi không có món khớp từ khóa và bộ lọc. */}
           <p>Không tìm thấy kết quả phù hợp. Hãy thử thay đổi từ khóa hoặc bộ lọc.</p>
           <button type="button" disabled={orderSubmitting} onClick={() => { setOrderSearch(''); setOrderCategory('all'); }}>Đặt lại bộ lọc</button>
@@ -725,7 +675,7 @@ export default function RoomOverviewPage() {
       </form>}
       <button type="button" className="room-order-close" disabled={orderSubmitting} onClick={() => setOrderDialogOpen(false)}>Đóng</button>
     </dialog>
-    {stayMode && currentBooking && <BookingStayDialog key={`${currentBooking.id}-${stayMode}`} booking={currentBooking} detail={detail} bookingOptions={options} initialMode={stayMode} onClose={() => setStayMode(null)} onSave={saveStay} busy={busy} timezone={timezone} />}
+    {stayMode && currentBooking && <BookingStayDialog key={`${currentBooking.id}-${stayMode}`} booking={currentBooking} detail={detail} initialMode={stayMode} onClose={() => setStayMode(null)} onSave={saveStay} busy={busy} timezone={timezone} />}
     {!orderDialogOpen && !scheduleOpen && <IncomingRoomOrderDialog orders={incomingOrders} employees={orderEmployees} busy={busy} error={incomingOrderError} notice={incomingOrderNotice}
       onConfirm={confirmIncomingOrder} onReject={rejectIncomingOrder} onDefer={deferIncomingOrder} />}
   </AppShell>;

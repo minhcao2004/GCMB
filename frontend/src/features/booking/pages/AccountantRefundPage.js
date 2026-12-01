@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { Pagination, usePagination } from '../../../shared/components/Pagination';
@@ -94,21 +95,22 @@ function RefundCompletionForm({ item, busy, error, onSubmit }) {
 
   return <form className="accounting-refund-action" onSubmit={(event) => {
     event.preventDefault();
-    onSubmit(externalReference.trim(), image);
+    onSubmit(externalReference.trim(), image, item.checkoutBillNumber ? new FormData(event.currentTarget) : null);
   }}>
+    <small>Nhập mã giao dịch hoặc tải lên tệp minh chứng chuyển khoản.</small>
     <label className="deposit-form-field">
-      <span>Mã giao dịch chuyển khoản <small>(không bắt buộc)</small></span>
+      <span>Mã giao dịch chuyển khoản</span>
       <input maxLength={200} value={externalReference} onChange={(event) => setExternalReference(event.target.value)} autoComplete="off" />
     </label>
     <div className="deposit-form-field accounting-refund-evidence-field">
-      <span>Tệp minh chứng chuyển khoản <small>(không bắt buộc)</small></span>
+      <span>Tệp minh chứng chuyển khoản</span>
       <label className="accounting-refund-upload">
         <input ref={imageInput} type="file" accept="image/jpeg,.jpg,.jpeg,image/png,.png,image/webp,.webp,image/heic,.heic,image/heif,.heif,application/pdf,.pdf"
           onChange={(event) => selectImage(event.target.files?.[0] || null)}
-          aria-describedby="accounting-refund-image-hint" />
+          aria-describedby="accounting-refund-image-hint" title="Chọn tệp minh chứng" />
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
         <span className="accounting-refund-upload-copy">
-          <strong>{image ? image.name : 'Chọn tệp minh chứng chuyển khoản'}</strong>
+          <strong>{image ? 'Đã chọn minh chứng' : 'Chọn tệp minh chứng chuyển khoản'}</strong>
           <small id="accounting-refund-image-hint">JPEG, PNG, WebP, HEIC, HEIF hoặc PDF · tối đa 20 MB</small>
         </span>
         <span className="accounting-refund-upload-action">Chọn tệp</span>
@@ -123,9 +125,25 @@ function RefundCompletionForm({ item, busy, error, onSubmit }) {
     </div>
     <section className="accounting-refund-final-check" aria-label="Đối chiếu lần cuối trước khi ghi nhận">
       <p><span>Số tiền hoàn</span><strong>{formatVnd(item.amount)}</strong></p>
-      <p><span>Chủ tài khoản</span><strong>{item.beneficiaryName || '—'}</strong></p>
-      <p><span>Ngân hàng · số tài khoản</span><strong>{item.bankName || '—'} · {item.bankAccount || '—'}</strong></p>
+      {!item.checkoutBillNumber && <>
+        <p><span>Chủ tài khoản</span><strong>{item.beneficiaryName || '—'}</strong></p>
+        <p><span>Ngân hàng · số tài khoản</span><strong>{item.bankName || '—'} · {item.bankAccount || '—'}</strong></p>
+      </>}
     </section>
+    {item.checkoutBillNumber && <>
+      <label className="deposit-form-field">
+        <span>Tên chủ tài khoản nhận hoàn</span>
+        <input name="beneficiaryName" defaultValue={item.beneficiaryName || ''} maxLength={200} required />
+      </label>
+      <label className="deposit-form-field">
+        <span>Ngân hàng nhận hoàn</span>
+        <input name="bankName" defaultValue={item.bankName || ''} maxLength={200} required />
+      </label>
+      <label className="deposit-form-field">
+        <span>Số tài khoản nhận hoàn</span>
+        <input name="bankAccount" defaultValue={item.bankAccount || ''} maxLength={60} required />
+      </label>
+    </>}
     <label className="accounting-refund-confirm">
       <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} required
         aria-describedby="accounting-refund-confirm-copy" />
@@ -197,13 +215,15 @@ function RefundDetails({ item, busy, error, onComplete, onBackToQueue }) {
       <section className="deposit-details-amount">
         <span>Số tiền yêu cầu hoàn</span>
         <strong>{formatVnd(item.amount)}</strong>
-        <small>Đặt phòng đã hủy</small>
+        <small>{item.checkoutBillNumber ? `Cọc dư từ hóa đơn ${item.checkoutBillNumber}` : 'Đặt phòng đã hủy'}</small>
       </section>
       <dl className="deposit-detail-list">
         <div><dt>Số điện thoại</dt><dd>{item.phone || '—'}</dd></div>
-        <div><dt>Chủ tài khoản</dt><dd>{item.beneficiaryName}</dd></div>
-        <div><dt>Ngân hàng</dt><dd>{item.bankName}</dd></div>
-        <div><dt>Số tài khoản</dt><dd>{item.bankAccount}</dd></div>
+        {(!item.checkoutBillNumber || item.bankAccount) && <>
+          <div><dt>Chủ tài khoản</dt><dd>{item.beneficiaryName}</dd></div>
+          <div><dt>Ngân hàng</dt><dd>{item.bankName}</dd></div>
+          <div><dt>Số tài khoản</dt><dd>{item.bankAccount}</dd></div>
+        </>}
         <div><dt>Gửi yêu cầu lúc</dt><dd>{dateTimeText(item.requestedAt)}</dd></div>
         {item.paidAt && <div><dt>Đã hoàn lúc</dt><dd>{dateTimeText(item.paidAt)}</dd></div>}
         {item.externalReference && <div><dt>Mã giao dịch hoàn</dt><dd>{item.externalReference}</dd></div>}
@@ -289,8 +309,8 @@ export default function AccountantRefundPage() {
   }, [items, branchId, from, to, invalidRange]);
   const visibleItems = useMemo(() => scopedItems.filter((item) => {
     const matchesFilter = filter === 'all' || (filter === 'open' ? openStatuses.has(item.status) : item.status === 'PAID');
-    const searchText = `${item.bookingCode} ${item.branchName || ''} ${item.customerName} ${item.phone || ''} ${item.bankName} ${item.bankAccount}`.toLocaleLowerCase('vi');
-    return matchesFilter && searchText.includes(search.trim().toLocaleLowerCase('vi'));
+    const searchText = `${item.bookingCode} ${item.branchName || ''} ${item.customerName} ${item.phone || ''} ${item.bankName} ${item.bankAccount}`;
+    return matchesFilter && matchesSearch(searchText, search);
   }), [scopedItems, filter, search]);
   const refundPagination = usePagination(visibleItems, REFUND_PAGE_SIZE, JSON.stringify([filter, search, branchId, from, to]));
   const selected = visibleItems.find((item) => item.id === selectedId) || refundPagination.items[0] || null;
@@ -323,16 +343,20 @@ export default function AccountantRefundPage() {
     navigate('/dang-nhap', { replace: true });
   }
 
-  async function completeRefund(item, externalReference, image) {
-    setBusy(true);
+  // Ghi nhận hoàn cọc gửi mã giao dịch, chứng từ và thông tin người nhận của yêu cầu đang chọn.
+  async function completeRefund(item, externalReference, image, recipient) {
     setMutationError(null);
     setNotice('');
+    if (!externalReference && !image) {
+      setMutationError({ id: item.id, message: 'Vui lòng tải lên minh chứng chuyển tiền hoặc nhập mã giao dịch trước khi xác nhận đã hoàn cọc.' });
+      return;
+    }
+    setBusy(true);
     try {
-      const result = await depositApi.completeRefundRequest(item.id, externalReference, image);
+      const result = await depositApi.completeRefundRequest(item.id, externalReference, image, recipient);
       setFilter('all');
       setSelectedId(item.id);
-      const proofNotice = image ? ' và lưu tệp minh chứng.'
-        : externalReference?.trim() ? ' theo mã giao dịch.' : ' không kèm mã giao dịch hoặc tệp minh chứng.';
+      const proofNotice = image ? ' và lưu tệp minh chứng.' : ' theo mã giao dịch.';
       setNotice(`Đã ghi nhận hoàn ${formatVnd(result.amount)} tiền cọc${proofNotice}`);
       setReload((value) => value + 1);
     } catch (error) {
@@ -437,7 +461,7 @@ export default function AccountantRefundPage() {
             label="Phân trang hoàn tiền cọc" />
         </section>
         <RefundDetails item={selected} busy={busy} error={mutationError?.id === selected?.id ? mutationError?.message : null}
-          onComplete={(reference, image) => completeRefund(selected, reference, image)}
+          onComplete={(reference, image, recipient) => completeRefund(selected, reference, image, recipient)}
           onBackToQueue={() => setMobileView('queue')} />
       </div>
     </div>

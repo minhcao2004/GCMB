@@ -64,7 +64,13 @@ public class BranchRoomRepository {
     }
     public boolean delete(UUID branch, UUID id) { return jdbcTemplate.update("DELETE FROM gcmb.room WHERE id=? AND branch_id=? AND NOT EXISTS(SELECT 1 FROM gcmb.room_allocation a WHERE a.room_id=gcmb.room.id) AND NOT EXISTS(SELECT 1 FROM gcmb.asset x WHERE x.room_id=gcmb.room.id) AND NOT EXISTS(SELECT 1 FROM gcmb.asset_transfer at WHERE at.to_room_id=gcmb.room.id)",id,branch)>0; }
     public RoomView changeStatus(UUID branch, UUID id, UUID actor, RoomStatusCommand command) {
+        jdbcTemplate.query("SELECT id FROM gcmb.room WHERE id=? AND branch_id=? FOR UPDATE", rs -> {}, id, branch);
         RoomView before=get(branch,id); if(before==null)return null;
+        if ("AVAILABLE".equals(command.status()) && Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                "SELECT gcmb.room_has_blocking_incident(?,?)", Boolean.class, id, branch))) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                "Phòng còn sự cố thiết bị chưa khắc phục. Vui lòng cập nhật kết quả sửa chữa trước khi mở phòng.");
+        }
         Timestamp ready=command.expectedReadyAt()==null?null:Timestamp.from(command.expectedReadyAt().toInstant());
         int changed=jdbcTemplate.update("UPDATE gcmb.room SET operating_status=?,status_reason=?,expected_ready_at=? WHERE id=? AND branch_id=?",command.status(),command.reason()==null?"":command.reason().trim(),ready,id,branch);
         if(changed==0)return null;

@@ -37,12 +37,6 @@ public class CashClosingRepository {
             Boolean.class, accountId, businessDate));
     }
 
-    public boolean hasClosingOn(UUID accountId, LocalDate businessDate) {
-        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
-            "SELECT EXISTS(SELECT 1 FROM gcmb.daily_cash_closing WHERE account_id=? AND business_date=?)",
-            Boolean.class, accountId, businessDate));
-    }
-
     public boolean isPeriodClosed(LocalDate month) {
         return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
             "SELECT EXISTS(SELECT 1 FROM gcmb.financial_period WHERE month=? AND status='CLOSED')", Boolean.class, month));
@@ -90,30 +84,6 @@ public class CashClosingRepository {
             FROM gcmb.daily_cash_closing c LEFT JOIN gcmb.cash_closing_report r ON r.closing_id=c.id
             WHERE c.account_id=? AND c.business_date=?
             """, accountId, businessDate);
-    }
-
-    public Timestamp findLastFullSweepAt(UUID accountId) {
-        return jdbcTemplate.queryForObject("""
-            SELECT max(time) FROM (
-              SELECT occurred_at AS time FROM gcmb.cash_drawer_remittance WHERE account_id=? AND full_sweep
-              UNION ALL SELECT received_at FROM gcmb.cash_closing_handover WHERE account_id=? AND received_at IS NOT NULL
-            ) swept
-            """, Timestamp.class, accountId, accountId);
-    }
-
-    public Timestamp findFirstReceiptAfter(UUID accountId, Timestamp after) {
-        return jdbcTemplate.queryForObject("""
-            SELECT min(time) FROM (
-              SELECT t.occurred_at AS time FROM gcmb.financial_entry e JOIN gcmb.financial_transaction t ON t.id=e.transaction_id
-              WHERE e.account_id=? AND e.amount_signed>0 AND t.occurred_at>coalesce(CAST(? AS timestamptz),'-infinity'::timestamptz)
-              UNION ALL SELECT p.received_at FROM gcmb.payment p
-              WHERE p.branch_id=(SELECT branch_id FROM gcmb.financial_account WHERE id=?) AND p.method='CASH'
-                AND p.received_at>coalesce(CAST(? AS timestamptz),'-infinity'::timestamptz)
-                AND NOT EXISTS(SELECT 1 FROM gcmb.financial_transaction t JOIN gcmb.financial_entry e ON e.transaction_id=t.id WHERE t.payment_id=p.id)
-              UNION ALL SELECT time FROM gcmb.drawer_funding_movement
-              WHERE account_id=? AND time>coalesce(CAST(? AS timestamptz),'-infinity'::timestamptz)
-            ) receipts WHERE time<=clock_timestamp()
-            """, Timestamp.class, accountId, after, accountId, after, accountId, after);
     }
 
     // ---- Báo cáo chốt quỹ ----
@@ -281,11 +251,16 @@ public class CashClosingRepository {
         return jdbcTemplate.queryForList("SELECT * FROM gcmb.cash_drawer_remittance WHERE idempotency_key=?", requestId);
     }
 
-    public void insertRemittance(UUID remittanceId, UUID accountId, UUID branchId, Timestamp occurredAt, BigDecimal amount,
+    public void insertRemittance(UUID remittanceId, UUID accountId, UUID branchId, LocalDate sourceDate,
+                                 Timestamp occurredAt, BigDecimal amount,
                                  String reason, String reference, UUID recordedBy, UUID idempotencyKey,
                                  BigDecimal balanceBefore, boolean fullSweep) {
-        jdbcTemplate.update("INSERT INTO gcmb.cash_drawer_remittance(id,account_id,branch_id,occurred_at,amount,reason,reference,recorded_by,idempotency_key,balance_before,full_sweep) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            remittanceId, accountId, branchId, occurredAt, amount, reason, reference, recordedBy, idempotencyKey, balanceBefore, fullSweep);
+        jdbcTemplate.update("""
+            INSERT INTO gcmb.cash_drawer_remittance(
+              id,account_id,branch_id,source_business_date,occurred_at,amount,reason,reference,recorded_by,idempotency_key,balance_before,full_sweep)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+            """, remittanceId, accountId, branchId, sourceDate, occurredAt, amount, reason, reference, recordedBy,
+            idempotencyKey, balanceBefore, fullSweep);
     }
 
     public Map<String, Object> getRemittance(UUID remittanceId) {

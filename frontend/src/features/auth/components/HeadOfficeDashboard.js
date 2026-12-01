@@ -27,14 +27,16 @@ import StaffPage from '../../workforce/pages/StaffPage';
 
 import EquipmentManagementPage from '../../inventory/pages/EquipmentManagementPage';
 import FinancePage from '../../finance/pages/FinancePage';
+import OperatingPolicyPage from '../../finance/pages/OperatingPolicyPage';
 
 
-const tabs = ['Tổng quan', 'Cơ sở', 'Tài khoản & phân quyền', 'Báo cáo kinh doanh', 'Báo cáo chi phí', 'Phê duyệt chi', 'Nhân sự', 'Phòng & bảng giá', 'Thiết bị', 'Nhật ký hệ thống'];
+const fundApprovalTab = 'Cấp quỹ và phê duyệt chi';
+const tabs = ['Tổng quan', 'Cơ sở', 'Tài khoản & phân quyền', 'Báo cáo kinh doanh', 'Báo cáo chi phí', fundApprovalTab, 'Nhân sự', 'Phòng & bảng giá', 'Thiết bị', 'Nhật ký hệ thống', 'Chính sách vận hành'];
 const navigationGroups = [
   { label: 'Tổng quan', items: ['Tổng quan'] },
-  { label: 'Quản trị hệ thống', items: ['Cơ sở', 'Tài khoản & phân quyền', 'Nhật ký hệ thống'] },
+  { label: 'Quản trị hệ thống', items: ['Cơ sở', 'Tài khoản & phân quyền', 'Chính sách vận hành', 'Nhật ký hệ thống'] },
   { label: 'Vận hành', items: ['Nhân sự', 'Phòng & bảng giá', 'Thiết bị'] },
-  { label: 'Kiểm soát & báo cáo', items: ['Báo cáo kinh doanh', 'Báo cáo chi phí', 'Phê duyệt chi'] },
+  { label: 'Kiểm soát & báo cáo', items: ['Báo cáo kinh doanh', 'Báo cáo chi phí', fundApprovalTab] },
 ];
 const catalogPath = '/quan-ly-he-thong/phong-bang-gia';
 const dashboardPath = '/quan-ly-he-thong';
@@ -49,17 +51,20 @@ const icons = [
   'M3 21V3h12v18 M7 7h4 M7 11h4 M18 8h3v13 M2 21h20',
   'M3 4h18v13H3z M8 21h8 M12 17v4',
   'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5',
+  'M4 7h16 M4 17h16 M8 4v6 M16 14v6',
 ];
 
 // Trang tổng quan cho vai trò quản lý cấp cao.
 export default function HeadOfficeDashboard({ user, busy, onLogout, onProfile }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const requestedTab = new URLSearchParams(location.search).get('screen');
+  const screenParam = new URLSearchParams(location.search).get('screen');
+  const requestedTab = screenParam === 'Phê duyệt chi' ? fundApprovalTab : screenParam;
   const [accountSearch, setAccountSearch] = useState('');
   const activeTab = location.pathname === catalogPath
     ? 'Phòng & bảng giá'
     : tabs.includes(requestedTab) && requestedTab !== 'Phòng & bảng giá' ? requestedTab : 'Tổng quan';
+  // Lưu mục quản lý trên URL để có thể quay lại đúng màn hình sau khi tải lại hoặc bấm Back.
   const selectTab = (tab) => {
     const params = new URLSearchParams(location.search);
     if (tab === 'Tổng quan' || tab === 'Phòng & bảng giá') params.delete('screen');
@@ -70,7 +75,7 @@ export default function HeadOfficeDashboard({ user, busy, onLogout, onProfile })
   };
   const openPendingApprovals = () => {
     const params = new URLSearchParams(location.search);
-    params.set('screen', 'Phê duyệt chi');
+    params.set('screen', fundApprovalTab);
     params.set('tab', 'expense_requests');
     params.delete('section');
     navigate({ pathname: dashboardPath, search: `?${params.toString()}` });
@@ -100,8 +105,8 @@ export default function HeadOfficeDashboard({ user, busy, onLogout, onProfile })
     sidebarLabel="Quản lý cấp cao"
     brand={<div className="manager-brand"><BrandWordmark to={dashboardPath} /></div>}
     roleLabel="QUẢN LÝ CẤP CAO"
-    navigation={<nav className="manager-navigation manager-navigation--grouped" aria-label="Chức năng quản lý cấp cao">
-        {navigationGroups.map((group) => <SidebarNavigationGroup key={group.label} label={group.label} isActive={group.items.includes(activeTab)}>
+    renderNavigation={({ sidebarExpanded }) => <nav className="manager-navigation manager-navigation--grouped" aria-label="Chức năng quản lý cấp cao">
+        {navigationGroups.map((group) => <SidebarNavigationGroup key={group.label} label={group.label} isActive={group.items.includes(activeTab)} compact={!sidebarExpanded}>
           {group.items.map((tab) => {
             const index = tabs.indexOf(tab);
             return tab === 'Phòng & bảng giá' ? <NavLink key={tab} to={catalogPath} aria-label={tab} title={tab} aria-current={activeTab === tab ? 'page' : undefined}>
@@ -141,14 +146,18 @@ export default function HeadOfficeDashboard({ user, busy, onLogout, onProfile })
             selectTab('Tài khoản & phân quyền');
           }}
           onBranches={() => selectTab('Cơ sở')}
+          onPolicies={() => selectTab('Chính sách vận hành')}
         />
       ) : activeTab === 'Nhật ký hệ thống' ? (
         <AuditLogPage onAccounts={() => selectTab('Tài khoản & phân quyền')} />
       ) : activeTab === 'Thiết bị' ? (
         <section className="manager-content manager-content-catalog"><EquipmentManagementPage user={user} headOffice initialSection={new URLSearchParams(location.search).get('equipmentTab')} initialIncidentId={new URLSearchParams(location.search).get('incidentId')} initialBranchId={new URLSearchParams(location.search).get('equipmentBranchId')} /></section>
-      ) : activeTab === 'Phê duyệt chi' ? (
-        <section className="manager-content manager-content-catalog"><FinancePage user={user} /></section>
+      ) : activeTab === fundApprovalTab ? (
+        <section className="manager-content manager-content-catalog"><FinancePage user={user} onPolicies={() => selectTab('Chính sách vận hành')} /></section>
+      ) : activeTab === 'Chính sách vận hành' ? (
+        <OperatingPolicyPage />
       ) : <section className="manager-content" aria-labelledby="manager-greeting"><h1 id="manager-greeting">Xin chào quản lý cấp cao.</h1></section>}
+    {/* Đặt trợ lý ngoài các nhánh activeTab để giữ cuộc chat khi đổi mục trong cùng dashboard. */}
     <BusinessAssistant key={user.id} user={user} />
   </AppShell>;
 }

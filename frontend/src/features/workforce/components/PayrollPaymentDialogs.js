@@ -1,3 +1,4 @@
+import AttachmentInput from '../../../shared/components/AttachmentInput';
 import { useEffect, useState } from 'react';
 import { Modal } from '../../../shared/components/Overlays';
 import { PaginatedTable } from '../../../shared/components/Pagination';
@@ -12,6 +13,17 @@ export const dateText = (date) => date ? String(date).slice(0, 10).split('-').re
 export const payrollError = (error) => Object.values(apiErrors(error)).join(' ') || 'Không thể hoàn tất thao tác. Vui lòng thử lại.';
 export const hasBankDetails = (entry) => [entry.bank_name_snapshot, entry.bank_account_snapshot, entry.bank_holder_snapshot]
   .every((value) => Boolean(value?.trim()));
+const proofAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf';
+
+function validateProof(input) {
+  const file = input.files?.[0] || null;
+  if (file && (file.size === 0 || file.size > 20000000 ||
+      !/\.(jpe?g|png|webp|heic|heif|pdf)$/i.test(file.name))) {
+    input.value = '';
+    return { file: null, error: 'Chọn ảnh hoặc PDF có dung lượng lớn hơn 0 và tối đa 20 MB.' };
+  }
+  return { file, error: '' };
+}
 
 export function PayrollBankDetails({ entry }) {
   return hasBankDetails(entry) ? <div className="accountant-payroll-bank">
@@ -23,8 +35,7 @@ export function PayrollBankDetails({ entry }) {
 export function PayrollBatchDialog({ month, branch, rows, version, onClose, onRecorded }) {
   const [requestId] = useState(() => window.crypto.randomUUID());
   const [paymentDate, setPaymentDate] = useState(today);
-  const [bankName, setBankName] = useState('');
-  const [reference, setReference] = useState('');
+  const [proof, setProof] = useState(null);
   const [reviewed, setReviewed] = useState(false);
   const [action, setAction] = useState('');
   const [error, setError] = useState('');
@@ -52,11 +63,14 @@ export function PayrollBatchDialog({ month, branch, rows, version, onClose, onRe
 
   async function record(event) {
     event.preventDefault();
-    if (action || !reviewed) return;
+    if (action || !reviewed || !proof || !paymentDate) return;
     setAction('save');
     setError('');
     try {
-      await api.post(path, { requestId, selection, paymentDate, bankName: bankName.trim(), reference: reference.trim() });
+      const form = new FormData();
+      form.append('command', new Blob([JSON.stringify({ requestId, selection, paymentDate })], { type: 'application/json' }));
+      form.append('proof', proof);
+      await api.post(path, form);
       onRecorded({ paymentDate, count: rows.length, amount: total });
     } catch (failure) {
       setError(payrollError(failure));
@@ -70,7 +84,7 @@ export function PayrollBatchDialog({ month, branch, rows, version, onClose, onRe
     footer={<>
       <button type="button" onClick={onClose} disabled={Boolean(action)}>Hủy</button>
       <button type="submit" form="payroll-batch-form" className="finance-primary"
-        disabled={Boolean(action) || !reviewed || !bankName.trim() || !reference.trim() || !paymentDate}>
+        disabled={Boolean(action) || !reviewed || !proof || !paymentDate}>
         {action === 'save' ? 'Đang ghi nhận…' : `Ghi nhận ${rows.length} nhân viên`}
       </button>
     </>}>
@@ -98,10 +112,17 @@ export function PayrollBatchDialog({ month, branch, rows, version, onClose, onRe
         <legend>Thông tin lô đã chuyển</legend>
         <label>Ngày thanh toán<input type="date" required min="2000-01-01" max={today()} value={paymentDate}
           onChange={(event) => { setPaymentDate(event.target.value); setReviewed(false); }}/></label>
-        <label>Ngân hàng chuyển<input required maxLength={200} value={bankName}
-          onChange={(event) => { setBankName(event.target.value); setReviewed(false); }}/></label>
-        <label>Mã giao dịch lô<input required maxLength={200} value={reference}
-          onChange={(event) => { setReference(event.target.value); setReviewed(false); }}/></label>
+        <label><span id="payroll-batch-proof-label">Chứng từ chuyển khoản</span>
+          <AttachmentInput file={proof} required accept={proofAccept} aria-labelledby="payroll-batch-proof-label"
+          aria-describedby="payroll-batch-proof-hint"
+          onChange={(event) => {
+            const result = validateProof(event.currentTarget);
+            setProof(result.file);
+            setError(result.error);
+            setReviewed(false);
+          }}/>
+          <small id="payroll-batch-proof-hint">Ảnh hoặc PDF, tối đa 20 MB.</small>
+        </label>
       </fieldset>
       <label className="accountant-payroll-check"><input type="checkbox" required checked={reviewed}
         disabled={Boolean(action)} onChange={(event) => setReviewed(event.target.checked)}/>
@@ -111,8 +132,6 @@ export function PayrollBatchDialog({ month, branch, rows, version, onClose, onRe
     </form>
   </Modal>;
 }
-
-const proofAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf';
 
 export function PayrollResultDialog({ entry, employees, month, version, onClose, onRecorded }) {
   const isAdvance = !entry;
@@ -139,6 +158,7 @@ export function PayrollResultDialog({ entry, employees, month, version, onClose,
     setReviewed(false);
   }
 
+  // Thanh toán lương từng nhân viên gửi kết quả và chứng từ qua payments. Ghi nhận ứng lương gửi qua advance.
   async function submit(event) {
     event.preventDefault();
     if (busy || (!isAdvance && !reviewed)) return;
@@ -188,13 +208,10 @@ export function PayrollResultDialog({ entry, employees, month, version, onClose,
         </select></label>
         <label>Mã chứng từ / tham chiếu<input required={payment.result === 'PAID' && !proof}
           maxLength={200} value={payment.reference} onChange={(event) => update('reference', event.target.value)}/></label>
-        {!isAdvance && <label>Chứng từ (tùy chọn)<input type="file" accept={proofAccept} onChange={(event) => {
-          const file = event.target.files?.[0] || null;
-          const invalid = file && (file.size === 0 || file.size > 20000000 ||
-            !/\.(jpe?g|png|webp|heic|heif|pdf)$/i.test(file.name));
-          if (invalid) event.target.value = '';
-          setProof(invalid ? null : file);
-          setError(invalid ? 'Chọn ảnh hoặc PDF, dung lượng tối đa 20 MB.' : '');
+        {!isAdvance && <label>Chứng từ (tùy chọn)<AttachmentInput file={proof} accept={proofAccept} onChange={(event) => {
+          const result = validateProof(event.currentTarget);
+          setProof(result.file);
+          setError(result.error);
           setReviewed(false);
         }}/></label>}
       </fieldset>

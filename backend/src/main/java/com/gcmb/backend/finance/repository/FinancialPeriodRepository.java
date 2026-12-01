@@ -27,7 +27,8 @@ public class FinancialPeriodRepository {
     }
 
     public UUID lockPeriodIdForUpdate(LocalDate month) {
-        return jdbcTemplate.queryForObject("SELECT id FROM gcmb.financial_period WHERE \"month\"=? FOR UPDATE", UUID.class, month);
+        return jdbcTemplate.query("SELECT id FROM gcmb.financial_period WHERE \"month\"=? FOR UPDATE",
+            rs -> rs.next() ? rs.getObject("id", UUID.class) : null, month);
     }
 
     public String lockPeriodStatusById(UUID periodId) {
@@ -41,6 +42,26 @@ public class FinancialPeriodRepository {
     public int closePeriod(UUID periodId, UUID closedBy, String closeNote) {
         return jdbcTemplate.update("UPDATE gcmb.financial_period SET status='CLOSED',closed_by=?,closed_at=CURRENT_TIMESTAMP,close_note=? WHERE id=? AND status='OPEN'",
             closedBy, closeNote, periodId);
+    }
+
+    public int reopenPeriod(UUID periodId) {
+        return jdbcTemplate.update("""
+            UPDATE gcmb.financial_period SET status='OPEN',closed_by=NULL,closed_at=NULL,close_note=''
+            WHERE id=? AND status='CLOSED'
+            """, periodId);
+    }
+
+    public List<Map<String, Object>> findPeriodHistory() {
+        return jdbcTemplate.queryForList("""
+            SELECT a.id,p."month"::text AS "month",a.action,u.username AS actor,a.created_at AS "occurredAt",
+                a.before_data->>'status' AS "previousStatus",a.after_data->>'status' AS "newStatus",
+                COALESCE(a.after_data->>'reopenReason',a.after_data->>'close_note') AS note
+            FROM gcmb.audit_event a
+            JOIN gcmb.financial_period p ON p.id=a.entity_id
+            LEFT JOIN gcmb.user_account u ON u.id=a.actor_id
+            WHERE a.entity_type='FINANCIAL_PERIOD' AND a.action IN ('CLOSE_FINANCIAL_PERIOD','REOPEN_FINANCIAL_PERIOD')
+            ORDER BY a.created_at DESC,a.id DESC
+            """);
     }
 
     public Map<String, Object> getPeriodView(UUID periodId) {
@@ -84,7 +105,7 @@ public class FinancialPeriodRepository {
     public long countCashActivityWithoutClosing(LocalDate start, LocalDate end) {
         return count("""
             SELECT count(*) FROM (
-              SELECT DISTINCT e.account_id,e.branch_id,t.booking_date
+              SELECT DISTINCT e.account_id,t.booking_date
               FROM gcmb.financial_entry e JOIN gcmb.financial_transaction t ON t.id=e.transaction_id
               JOIN gcmb.financial_account a ON a.id=e.account_id AND a.kind='CASH_DRAWER'
               WHERE t.booking_date>=? AND t.booking_date<?

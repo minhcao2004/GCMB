@@ -89,16 +89,21 @@ public class CheckoutRepository {
     public List<Map<String, Object>> findBill(UUID billId, UUID branchId) {
         return jdbcTemplate.queryForList("""
             SELECT b.id,b.booking_id AS "bookingId",b.number,b.status,b.net_amount AS amount,
+                br.name AS "branchName",br.phone AS "branchPhone",br.timezone AS "branchTimezone",
                 b.gross_amount AS "grossAmount",b.discount_amount AS "discountAmount",
                 b.checkout_rounding_adjustment AS "roundingAdjustment",
                 b.checkout_at AS "checkoutAt",b.inspection_note AS "inspectionNote",
                 b.planned_cash AS "plannedCash",b.planned_cash_tendered AS "plannedCashTendered",
                 COALESCE((SELECT sum(e.amount) FROM gcmb.deposit_entry e WHERE e.bill_id=b.id AND e.kind='APPLY'),0) AS "depositApplied",
+                COALESCE(rr.amount,0) AS "depositRefundAmount",rr.status AS "depositRefundStatus",
                 k.code AS "bookingCode",k.contact_name AS customer,k.actual_checkin AS checkin,
                 COALESCE((SELECT r.code||' · '||r.name FROM gcmb.room_allocation a JOIN gcmb.room r ON r.id=a.room_id
                     WHERE a.booking_id=k.id ORDER BY a.created_at DESC LIMIT 1),'—') AS room,
                 COALESCE((SELECT sum(p.amount) FROM gcmb.payment p WHERE p.bill_id=b.id AND NOT EXISTS (SELECT 1 FROM gcmb.checkout_cash_reclassification c WHERE c.payment_id=p.id)),0) AS paid
-            FROM gcmb.bill b JOIN gcmb.booking k ON k.id=b.booking_id WHERE b.id=? AND b.branch_id=?
+            FROM gcmb.bill b JOIN gcmb.booking k ON k.id=b.booking_id
+            JOIN gcmb.branch br ON br.id=b.branch_id
+            LEFT JOIN gcmb.refund_request rr ON rr.checkout_bill_id=b.id
+            WHERE b.id=? AND b.branch_id=?
             """, billId, branchId);
     }
 
@@ -203,7 +208,12 @@ public class CheckoutRepository {
     }
 
     public void releaseRoomAfterCheckout(UUID roomId, UUID branchId, String previousStatus, UUID actorId) {
-        jdbcTemplate.update("UPDATE gcmb.room SET operating_status='AVAILABLE',status_reason='Khách đã checkout',expected_ready_at=NULL WHERE id=?", roomId);
+        int changed = jdbcTemplate.update("""
+            UPDATE gcmb.room SET status_reason='Khách đã checkout',expected_ready_at=NULL
+            WHERE id=? AND branch_id=? AND operating_status='AVAILABLE'
+              AND NOT gcmb.room_has_blocking_incident(id,branch_id)
+            """, roomId, branchId);
+        if (changed == 0) return;
         jdbcTemplate.update("""
             INSERT INTO gcmb.room_operating_status_history(room_id,branch_id,previous_status,new_status,reason,changed_by)
             VALUES (?, ?, ?, 'AVAILABLE','Khách đã checkout',?)

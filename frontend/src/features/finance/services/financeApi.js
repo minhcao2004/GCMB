@@ -100,6 +100,7 @@ export const financeApi = {
   }),true),
   recurringReminderCount: () => apiClient.get('/accounting/finance/recurring-expenses/reminder-count').then(({ data }) => data.count),
   createRequest: (values) => mutate('post','/branch-management/finance/requests',values),
+  fillRequestRecipient: (id, values) => mutate('put',`/branch-management/finance/requests/${id}/recipient`,values),
   uploadRequestAttachment: (id, kind, file) => mutate('post',`/branch-management/finance/requests/${id}/attachments?kind=${kind}`,form({file}),true),
   review: (role, id, approve, note='') => mutate('post',`${route[role]}/requests/${id}/review`,{ approve, note }),
   approveAndPay: (id, note, reference, proof, paymentMethod, bankAccount, bankName, allocationMonths, allocationStart) => mutate('post',`/accounting/finance/requests/${id}/approve-and-pay`,form({

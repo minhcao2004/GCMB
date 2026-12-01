@@ -31,8 +31,8 @@ public class EquipmentCategoryRepository {
 
     // UC-61: Danh mục dùng chung toàn chuỗi, hỗ trợ tìm kiếm và lọc trạng thái.
     public List<View> list(UUID branchId, String search, Boolean active) {
-        return jdbcTemplate.query(SELECT + "WHERE (c.branch_id IS NULL OR c.branch_id=?) AND (CAST(? AS boolean) IS NULL OR c.active=?) AND (?='' OR c.code ILIKE '%'||?||'%' OR c.name ILIKE '%'||?||'%') ORDER BY c.code",
-            this::map, branchId, active, active, search, search, search);
+        return jdbcTemplate.query(SELECT + "WHERE (c.branch_id IS NULL OR c.branch_id=?) AND (CAST(? AS boolean) IS NULL OR c.active=?) AND (?='' OR strpos(gcmb.search_fold(concat_ws(' ',c.code,c.name)),gcmb.search_fold(?))>0) ORDER BY c.code",
+            this::map, branchId, active, active, search, search);
     }
 
     // UC-60: Tạo danh mục toàn chuỗi; unique index chặn mã trùng giữa các nhóm toàn chuỗi.

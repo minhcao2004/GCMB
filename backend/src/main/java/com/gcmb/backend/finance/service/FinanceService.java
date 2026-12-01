@@ -7,12 +7,16 @@ import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService.Store
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -24,17 +28,19 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Transactional
 public class FinanceService {
-    private static final BigDecimal HEAD_OFFICE_APPROVAL_LIMIT = new BigDecimal("3000000");
     // Chi trực tiếp mặc định không chờ Quản lý cấp cao; đổi ngưỡng này nếu nghiệp vụ yêu cầu duyệt.
     private static final BigDecimal DIRECT_EXPENSE_HEAD_OFFICE_APPROVAL_LIMIT = BigDecimal.valueOf(Long.MAX_VALUE);
+    private static final BigDecimal REIMBURSEMENT_APPROVAL_LIMIT = BigDecimal.valueOf(3_000_000L);
     private final FinanceRepository financeRepository;
     private final EquipmentAssetFileStorageService equipmentAssetFileStorageService;
     private final FinancialPeriodService financialPeriodService;
+    private final OperatingPolicyService operatingPolicyService;
 
-    public FinanceService(FinanceRepository financeRepository, EquipmentAssetFileStorageService equipmentAssetFileStorageService, FinancialPeriodService financialPeriodService) {
+    public FinanceService(FinanceRepository financeRepository, EquipmentAssetFileStorageService equipmentAssetFileStorageService, FinancialPeriodService financialPeriodService, OperatingPolicyService operatingPolicyService) {
         this.financeRepository = financeRepository;
         this.equipmentAssetFileStorageService = equipmentAssetFileStorageService;
         this.financialPeriodService = financialPeriodService;
+        this.operatingPolicyService = operatingPolicyService;
     }
 
     public Map<String,Object> summary(Identity actor) {
@@ -52,7 +58,42 @@ public class FinanceService {
     public Map<String,Object> branchSummary(Identity actor) {
         UUID branchId = branch(actor);
         return Map.of("categories", categories(true), "requests", requests(branchId),
-            "stockReceipts", financeRepository.findUnclaimedStockReceipts(branchId));
+            "stockReceipts", financeRepository.findUnclaimedStockReceipts(branchId),
+            "reimbursementRecipient", reimbursementRecipient(actor));
+    }
+
+    private Map<String,String> reimbursementRecipient(Identity actor) {
+        var profile = financeRepository.findReimbursementRecipient(actor.id());
+        return Map.of(
+            "beneficiaryName", clean(Objects.toString(profile.get("beneficiary_name"),""),160),
+            "bankAccount", clean(Objects.toString(profile.get("bank_account"),""),80),
+            "bankName", clean(Objects.toString(profile.get("bank_name"),""),120));
+    }
+
+    @Transactional
+    public Map<String,Object> fillRequestRecipient(Identity actor, UUID id, String bankAccount, String bankName) {
+        UUID branchId = branch(actor);
+        var existing = request(id);
+        if (!branchId.equals(existing.get("branch_id")) || !actor.id().equals(existing.get("requested_by"))
+                || !"BRANCH_MANAGER".equals(existing.get("origin"))) {
+            forbidden("Chỉ quản lý đã gửi đề nghị được bổ sung thông tin nhận tiền.");
+        }
+        financialPeriodService.requireOpen(toLocalDate(existing.get("expense_on")), "bổ sung thông tin nhận tiền");
+        String beneficiary = clean((String)existing.get("beneficiary_name"),160);
+        String account = preferStored((String)existing.get("bank_account"),bankAccount,80);
+        String bank = preferStored((String)existing.get("bank_name"),bankName,120);
+        if ("REIMBURSEMENT".equals(existing.get("kind"))) {
+            var profile = reimbursementRecipient(actor);
+            beneficiary = profile.get("beneficiaryName");
+            account = profile.get("bankAccount");
+            bank = profile.get("bankName");
+        }
+        if (beneficiary.isBlank() || account.isBlank() || bank.isBlank())
+            bad("Cần đủ tên người nhận, ngân hàng và số tài khoản để bổ sung thông tin chuyển khoản.");
+        if (financeRepository.fillRequestRecipient(id,branchId,actor.id(),beneficiary,account,bank)==0)
+            conflict("Đề nghị đã có đủ thông tin nhận tiền hoặc đã kết thúc.");
+        financeRepository.insertHistory(id,actor.id(),"RECIPIENT_UPDATED","Đã bổ sung thông tin nhận tiền.");
+        return request(id);
     }
 
     public List<Map<String,Object>> fundTransfers() {
@@ -60,6 +101,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Chuyển quỹ từ quản lý cấp cao tạo khoản chờ kế toán xác nhận.
     public Map<String,Object> createFundTransfer(Identity actor, BigDecimal amount, LocalDate sentOn,
             String reference) {
         requireRole(actor,"HEAD_OFFICE_MANAGER");
@@ -72,6 +114,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Bổ sung chứng từ chuyển quỹ gắn tệp với giao dịch chuyển quỹ trong kỳ còn mở.
     public Map<String,Object> addFundTransferProof(Identity actor, UUID transferId, MultipartFile proof) {
         requireRole(actor,"HEAD_OFFICE_MANAGER");
         Map<String,Object> transfer=financeRepository.findFundTransferOwnership(transferId)
@@ -85,6 +128,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Xác nhận đã nhận tiền chuyển quỹ để cộng khoản đã nhận vào quỹ kế toán.
     public Map<String,Object> confirmFundTransfer(Identity actor, UUID transferId) {
         requireRole(actor,"ACCOUNTANT");
         List<Map<String,Object>> transfers=financeRepository.findFundTransferSentOn(transferId);
@@ -105,6 +149,7 @@ public class FinanceService {
         return categories(false);
     }
 
+    // Thêm hoặc sửa hạng mục chi phí, gồm nhóm, cách ghi nhận và số tháng phân bổ mặc định.
     public Map<String,Object> saveCategory(Identity actor, UUID categoryId, String name, String description, String categoryGroup,
             String costType, String costNature, String recognitionMode, Integer defaultAllocationMonths,
             boolean invoiceRequired, boolean reimbursementAllowed) {
@@ -132,6 +177,7 @@ public class FinanceService {
         return financeRepository.getCategory(categoryId);
     }
 
+    // Ngừng hoặc mở lại hạng mục chi bằng cách đổi trạng thái, giữ tham chiếu của các khoản đã ghi.
     public Map<String,Object> setCategoryActive(Identity actor, UUID categoryId, boolean active) {
         requireRole(actor,"ACCOUNTANT");
         int updatedCount=financeRepository.setCategoryActive(categoryId,active);
@@ -152,10 +198,19 @@ public class FinanceService {
 
     @Transactional
     public Map<String,Object> createRequest(Identity actor, String kind, UUID categoryId, BigDecimal amount,
-            LocalDate expenseOn, String description, String beneficiaryName, List<UUID> receiptIds) {
+            LocalDate expenseOn, String description, String beneficiaryName, String bankAccount, String bankName, List<UUID> receiptIds) {
         UUID branchId=branch(actor);
         if(!"PAYMENT".equals(kind)&&!"REIMBURSEMENT".equals(kind)) bad("Loại đề nghị không hợp lệ.");
-        if("REIMBURSEMENT".equals(kind)&&!"BRANCH_MANAGER".equals(actor.role())) forbidden("Chỉ quản lý cơ sở được tạo đề nghị hoàn ứng.");
+        boolean reimbursement = "REIMBURSEMENT".equals(kind);
+        if(reimbursement) {
+            if(!"BRANCH_MANAGER".equals(actor.role())) forbidden("Chỉ quản lý cơ sở được tạo đề nghị hoàn ứng.");
+            var recipient = reimbursementRecipient(actor);
+            if(recipient.values().stream().anyMatch(String::isBlank))
+                bad("Vui lòng cập nhật tên chủ tài khoản, ngân hàng và số tài khoản trong Thông tin tài khoản trước khi gửi hoàn ứng.");
+            beneficiaryName=recipient.get("beneficiaryName");
+            bankAccount=recipient.get("bankAccount");
+            bankName=recipient.get("bankName");
+        }
         Map<UUID,BigDecimal> linkedReceipts=new LinkedHashMap<>();
         if(receiptIds!=null&&!receiptIds.isEmpty()) {
             if(!"REIMBURSEMENT".equals(kind)) bad("Chỉ chọn phiếu nhập cho đề nghị hoàn ứng tiền đã chi.");
@@ -168,7 +223,7 @@ public class FinanceService {
                     bad("Phiếu nhập không thuộc cơ sở hoặc chưa được xác nhận.");
                 List<String> claimStatuses=financeRepository.findActiveClaimStatuses(receiptId);
                 if(!claimStatuses.isEmpty()) {
-                    // BR-94 / MSG99: khoản đã hoàn ứng không được dùng lần nữa.
+                    // BR-94: cùng một khoản chi cá nhân không được hoàn ứng lần thứ hai.
                     if("PAID".equals(claimStatuses.get(0))) conflict("Khoản chi này đã được hoàn ứng. Vui lòng kiểm tra khoản hoàn ứng đã ghi nhận.");
                     conflict("Phiếu nhập đã có trong đề nghị đang xử lý. Vui lòng tải lại danh sách.");
                 }
@@ -191,21 +246,23 @@ public class FinanceService {
         String recognitionMode=(String)category.get("recognition_mode");
         Integer allocationMonths="ALLOCATED".equals(recognitionMode)?((Number)category.get("default_allocation_months")).intValue():null;
         if("ALLOCATED".equals(recognitionMode)) requireWholeVnd(amount);
-        if(expenseOn==null) bad("Vui lòng nhập ngày chi.");
-        financialPeriodService.requireOpen(expenseOn, "tạo đề nghị chi hoặc hoàn ứng");
-        if(clean(description,1000).isBlank()) bad("Vui lòng nhập nội dung chi.");
+        LocalDate requestDate = expenseOn == null ? LocalDate.now(FinancialPeriodService.ZONE) : expenseOn;
+        financialPeriodService.requireOpen(requestDate, "tạo đề nghị chi hoặc hoàn ứng");
+        if(!reimbursement&&clean(description,1000).isBlank()) bad("Vui lòng nhập nội dung chi.");
         if(clean(beneficiaryName,160).isBlank()) bad("Vui lòng nhập người nhận tiền.");
-        // BR-91, BR-93: đề nghị thanh toán trên 3.000.000đ cần Quản lý cấp cao duyệt; hoàn ứng do Kế toán duyệt.
-        String status="PAYMENT".equals(kind)&&amount.compareTo(HEAD_OFFICE_APPROVAL_LIMIT)>0
+        // Chốt ngưỡng tại lúc gửi, sau khi tính lại tổng tiền phiếu nhập.
+        BigDecimal approvalLimit = reimbursement ? REIMBURSEMENT_APPROVAL_LIMIT : operatingPolicyService.paymentLimitForNewRequest();
+        String status=amount.compareTo(approvalLimit)>0
             ?"WAITING_HEAD_OFFICE":"WAITING_ACCOUNTANT";
         UUID requestId=UUID.randomUUID();
-        financeRepository.insertBranchRequest(requestId,code("EXP"),kind,branchId,categoryId,categoryType,recognitionMode,allocationMonths,
-            amount,expenseOn,clean(description,1000),clean(beneficiaryName,160),actor.id(),status);
+        financeRepository.insertBranchRequest(requestId,code("EXP"),kind,branchId,categoryId,categoryType,
+            recognitionMode,allocationMonths,amount,requestDate,clean(description,1000),clean(beneficiaryName,160),
+            clean(bankAccount,80),clean(bankName,120),actor.id(),status,approvalLimit);
         // BR-92, BR-94: requester lấy từ phiên đăng nhập; liên kết phiếu nhập giữ nguyên chứng cứ khoản chi và chặn dùng lại.
         for(var linked:linkedReceipts.entrySet())
             financeRepository.linkStockReceipt(requestId,linked.getKey(),linked.getValue());
         financeRepository.insertHistory(requestId,actor.id(),"SUBMITTED",
-            status.equals("WAITING_HEAD_OFFICE")?"Gửi quản lý cấp cao duyệt do khoản chi trên 3.000.000đ":"Gửi kế toán duyệt");
+            status.equals("WAITING_HEAD_OFFICE")?"Gửi quản lý cấp cao duyệt do khoản chi trên " + NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(approvalLimit) + "đ":"Gửi kế toán duyệt");
         return request(requestId);
     }
 
@@ -224,6 +281,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Đính kèm chứng từ đề nghị chi kiểm tra kỳ và quyền thao tác trước khi lưu tệp.
     public Map<String,Object> addRequestAttachment(Identity actor, UUID requestId, String kind, MultipartFile file) {
         UUID branchId=branch(actor);
         if(!List.of("INVOICE","TRANSFER_PROOF").contains(kind)) bad("Loại chứng từ không hợp lệ.");
@@ -244,6 +302,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Phê duyệt chi xử lý cả duyệt và từ chối. Đề nghị được duyệt chuyển sang chờ kế toán thanh toán.
     public Map<String,Object> review(Identity actor, UUID requestId, boolean approve, String note) {
         if(!approve&&clean(note,1000).isBlank()) bad("Vui lòng nhập lý do từ chối.");
         Map<String,Object> expenseRequest=request(requestId);
@@ -253,10 +312,13 @@ public class FinanceService {
         String decision=approve?"APPROVED_TO_PAY":"REJECTED";
         if("HEAD_OFFICE_MANAGER".equals(role)) {
             if(!"WAITING_HEAD_OFFICE".equals(status)) conflict("Đề nghị này không chờ quản lý cấp cao xét duyệt.");
-            financeRepository.reviewAsHeadOffice(requestId,decision,actor.id());
+            if(financeRepository.reviewAsHeadOffice(requestId,decision,actor.id())==0)
+                conflict("Đề nghị vừa được xử lý ở phiên khác. Vui lòng tải lại.");
         } else if("ACCOUNTANT".equals(role)) {
             if(!"WAITING_ACCOUNTANT".equals(status)) conflict("Đề nghị này không chờ kế toán xét duyệt.");
-            financeRepository.reviewAsAccountant(requestId,decision,actor.id());
+            if(approve) requireHeadOfficeApprovalForReimbursement(expenseRequest);
+            if(financeRepository.reviewAsAccountant(requestId,decision,actor.id())==0)
+                conflict("Đề nghị vừa được xử lý ở phiên khác. Vui lòng tải lại.");
         } else forbidden("Bạn không có quyền xét duyệt đề nghị chi.");
         if(!approve) financeRepository.releaseStockReceipts(requestId);
         financeRepository.insertHistory(requestId,actor.id(),approve?"APPROVED":"REJECTED",clean(note,1000));
@@ -264,6 +326,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Ghi nhận thanh toán đề nghị chi đã được duyệt và lưu phương thức thanh toán thực tế.
     public Map<String,Object> pay(Identity actor, UUID requestId, String reference, MultipartFile proof,
             String paymentMethod, String bankAccount, String bankName,
             Integer allocationMonths, LocalDate allocationStart) {
@@ -272,40 +335,54 @@ public class FinanceService {
     }
 
     @Transactional
+    // Kế toán duyệt và ghi khoản chi trong một giao dịch. Khoản hoàn ứng vượt ngưỡng cần Quản lý cấp cao duyệt trước.
     public Map<String,Object> approveAndPay(Identity actor, UUID requestId, String note, String reference, MultipartFile proof,
             String paymentMethod, String bankAccount, String bankName,
             Integer allocationMonths, LocalDate allocationStart) {
         requireRole(actor,"ACCOUNTANT");
         Map<String,Object> expenseRequest=request(requestId);
         financialPeriodService.requireOpen(toLocalDate(expenseRequest.get("expense_on")), "xét duyệt và thanh toán đề nghị chi hoặc hoàn ứng");
-        // BR-90, BR-91: only a request in the accountant queue may be approved and paid with its evidence in one transaction.
+        // BR-91: only a request in the accountant queue may be approved and paid in one transaction.
         if(!"WAITING_ACCOUNTANT".equals(expenseRequest.get("status"))) conflict("Đề nghị này không chờ kế toán xét duyệt.");
+        requireHeadOfficeApprovalForReimbursement(expenseRequest);
         int approvedCount=financeRepository.approveWaitingAccountantRequest(requestId,actor.id());
         if(approvedCount==0) conflict("Đề nghị vừa được xử lý ở phiên khác. Vui lòng tải lại.");
         financeRepository.insertHistory(requestId,actor.id(),"APPROVED",clean(note,1000));
-        // BR-90: evidence remains available, but is optional in the combined accountant approval-and-payment flow.
-        return recordApprovedPayment(actor,requestId,reference,proof,paymentMethod,bankAccount,bankName,allocationMonths,allocationStart,true,false);
+        return recordApprovedPayment(actor,requestId,reference,proof,paymentMethod,bankAccount,bankName,allocationMonths,allocationStart,true);
+    }
+
+    private void requireHeadOfficeApprovalForReimbursement(Map<String,Object> expenseRequest) {
+        if("REIMBURSEMENT".equals(expenseRequest.get("kind"))
+                && ((BigDecimal)expenseRequest.get("amount")).compareTo(REIMBURSEMENT_APPROVAL_LIMIT)>0
+                && expenseRequest.get("head_office_reviewed_by")==null) {
+            conflict("Khoản hoàn ứng trên 3.000.000 đ cần quản lý cấp cao duyệt trước khi thanh toán.");
+        }
     }
 
     private Map<String,Object> recordApprovedPayment(Identity actor, UUID requestId, String reference, MultipartFile proof,
             String paidPaymentMethod, String bankAccount, String bankName,
             Integer requestedMonths, LocalDate requestedStart, boolean requireCategoryInvoice) {
-        return recordApprovedPayment(actor,requestId,reference,proof,paidPaymentMethod,bankAccount,bankName,requestedMonths,requestedStart,requireCategoryInvoice,true);
-    }
-
-    private Map<String,Object> recordApprovedPayment(Identity actor, UUID requestId, String reference, MultipartFile proof,
-            String paidPaymentMethod, String bankAccount, String bankName,
-            Integer requestedMonths, LocalDate requestedStart, boolean requireCategoryInvoice, boolean requirePaymentProof) {
         Map<String,Object> expenseRequest=request(requestId);
         financialPeriodService.requireOpen(toLocalDate(expenseRequest.get("expense_on")), "ghi nhận thanh toán đề nghị chi hoặc hoàn ứng");
         if(!"APPROVED_TO_PAY".equals(expenseRequest.get("status"))) conflict("Chỉ có thể ghi nhận đã thanh toán khi đề nghị đã được phê duyệt và việc thanh toán đã được xác nhận."); // MSG97 / BR-207.
-        if(requirePaymentProof&&(proof==null||proof.isEmpty())) bad("Vui lòng đính kèm chứng từ hoặc minh chứng cho khoản đề nghị thanh toán."); // MSG95 / BR-90.
+        requireHeadOfficeApprovalForReimbursement(expenseRequest);
+        if(!"BRANCH_MANAGER".equals(expenseRequest.get("origin")) && (proof==null||proof.isEmpty()))
+            bad("Vui lòng đính kèm chứng từ hoặc minh chứng cho khoản đề nghị thanh toán."); // MSG95 / BR-90: chi trực tiếp và chi định kỳ.
         if(requireCategoryInvoice&&Boolean.TRUE.equals(expenseRequest.get("invoice_required"))&&attachments(requestId).stream().noneMatch(attachment->"INVOICE".equals(attachment.get("kind"))))
             bad("Hạng mục này bắt buộc có hóa đơn. Vui lòng tải hóa đơn trước khi thanh toán.");
         // BR-90, BR-207: chỉ ghi cách chi thực tế sau khi kế toán xác nhận thanh toán.
         String actualMethod=paymentMethod(paidPaymentMethod);
-        String actualBankAccount="BANK".equals(actualMethod)?clean(bankAccount!=null?bankAccount:(String)expenseRequest.get("bank_account"),80):"";
-        String actualBankName="BANK".equals(actualMethod)?clean(bankName!=null?bankName:(String)expenseRequest.get("bank_name"),120):"";
+        boolean branchRequest = "BRANCH_MANAGER".equals(expenseRequest.get("origin"));
+        if (branchRequest && "BANK".equals(actualMethod)
+                && (clean((String)expenseRequest.get("bank_account"),80).isBlank()
+                    || clean((String)expenseRequest.get("bank_name"),120).isBlank()
+                    || clean((String)expenseRequest.get("beneficiary_name"),160).isBlank())) {
+            bad("Đề nghị chưa đủ thông tin nhận tiền. Quản lý cơ sở đã gửi cần bổ sung trước khi chuyển khoản.");
+        }
+        String storedAccount=clean((String)expenseRequest.get("bank_account"),80);
+        String storedBankName=clean((String)expenseRequest.get("bank_name"),120);
+        String actualBankAccount="BANK".equals(actualMethod)&&storedAccount.isBlank()?clean(bankAccount,80):storedAccount;
+        String actualBankName="BANK".equals(actualMethod)&&storedBankName.isBlank()?clean(bankName,120):storedBankName;
         if("BANK".equals(actualMethod)&&(actualBankAccount.isBlank()||actualBankName.isBlank()))
             bad("Vui lòng nhập số tài khoản và ngân hàng trước khi xác nhận chuyển khoản.");
 
@@ -344,6 +421,7 @@ public class FinanceService {
     }
 
     @Transactional
+    // Ghi nhận chi trực tiếp tạo khoản chi do kế toán lập và dùng mã yêu cầu để chống ghi trùng.
     public Map<String,Object> createDirectExpense(Identity actor, UUID idempotencyKey, UUID branchId, UUID categoryId,
             BigDecimal amount, LocalDate expenseOn, String description, String beneficiaryName, String bankAccount,
             String bankName, String paymentMethod, String reference, Integer allocationMonths, LocalDate allocationStart,
@@ -454,6 +532,7 @@ public class FinanceService {
         catch(IOException exception){throw new ResponseStatusException(HttpStatus.NOT_FOUND,exception.getMessage()==null?"Tệp chứng từ không còn trên máy chủ.":exception.getMessage(),exception);}
     }
 
+    // Lịch sử đề nghị chi lấy các bước xử lý của đề nghị đã chọn.
     public List<Map<String,Object>> history(UUID requestId) {
         return financeRepository.findHistory(requestId);
     }
@@ -473,9 +552,32 @@ public class FinanceService {
         return expenseRequest;
     }
 
+    // Dashboard QLCC chỉ cần đề nghị đang chờ duyệt, không tải toàn bộ lịch sử thu chi.
+    public List<Map<String,Object>> headOfficePendingRequests(Identity actor) {
+        requireRole(actor, "HEAD_OFFICE_MANAGER");
+        Set<String> pending=Set.of("WAITING_HEAD_OFFICE","WAITING_APPROVAL","WAITING_MANAGER");
+        return withDetails(financeRepository.findRequests(null).stream()
+            .filter(expenseRequest->pending.contains(expenseRequest.get("status"))).toList());
+    }
+
     private List<Map<String,Object>> requests(UUID branchId) {
-        List<Map<String,Object>> expenseRequests=financeRepository.findRequests(branchId);
-        expenseRequests.forEach(expenseRequest->appendDetails(expenseRequest,(UUID)expenseRequest.get("id")));
+        return withDetails(financeRepository.findRequests(branchId));
+    }
+
+    private List<Map<String,Object>> withDetails(List<Map<String,Object>> expenseRequests) {
+        // Nạp chi tiết theo lô (4 câu cho cả danh sách) thay vì 4 câu cho mỗi đề nghị.
+        List<UUID> ids=expenseRequests.stream().map(expenseRequest->(UUID)expenseRequest.get("id")).toList();
+        var attachments=financeRepository.findRequestAttachmentsByRequests(ids);
+        var history=financeRepository.findHistoryByRequests(ids);
+        var allocations=financeRepository.findAllocationsByRequests(ids);
+        var stockReceipts=financeRepository.findLinkedStockReceiptsByRequests(ids);
+        for(Map<String,Object> expenseRequest:expenseRequests) {
+            UUID id=(UUID)expenseRequest.get("id");
+            expenseRequest.put("attachments",attachments.getOrDefault(id,List.of()));
+            expenseRequest.put("history",history.getOrDefault(id,List.of()));
+            expenseRequest.put("allocations",allocations.getOrDefault(id,List.of()));
+            expenseRequest.put("stockReceipts",stockReceipts.getOrDefault(id,List.of()));
+        }
         return expenseRequests;
     }
 
@@ -516,6 +618,10 @@ public class FinanceService {
         return method;
     }
     private static String clean(String value,int maxLength) { String trimmed=value==null?"":value.trim(); return trimmed.length()>maxLength?trimmed.substring(0,maxLength):trimmed; }
+    private static String preferStored(String stored, String supplied, int maxLength) {
+        String value = clean(stored,maxLength);
+        return value.isBlank() ? clean(supplied,maxLength) : value;
+    }
     private static void bad(String message){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,message);}
     private static void forbidden(String message){throw new ResponseStatusException(HttpStatus.FORBIDDEN,message);}
     private static void conflict(String message){throw new ResponseStatusException(HttpStatus.CONFLICT,message);}

@@ -11,7 +11,9 @@ import '../styles/attendance.css';
 
 export default function WorkforcePage(props) {
   const [tab, setTab] = useState('schedule');
-  const [attendanceDate, setAttendanceDate] = useState(null);
+  const [dailyTarget, setDailyTarget] = useState(null);
+  const employee = tab === 'daily' && dailyTarget?.branch === props.branchScope
+    ? dailyTarget?.employee : null;
 
   return (
     <div className="workforce-page">
@@ -26,7 +28,12 @@ export default function WorkforcePage(props) {
             key={key}
             type="button"
             aria-current={tab === key ? 'page' : undefined}
-            onClick={() => setTab(key)}
+            onClick={() => {
+              if (key === 'daily' && tab !== 'daily') {
+                setDailyTarget((current) => current && { ...current, employee: null });
+              }
+              setTab(key);
+            }}
           >
             {label}
           </button>
@@ -41,9 +48,11 @@ export default function WorkforcePage(props) {
           {...props}
           key={tab}
           view={tab}
-          initialDate={attendanceDate}
-          onDaily={(date) => {
-            setAttendanceDate(date);
+          initialDate={dailyTarget?.date}
+          dailyEmployee={employee}
+          onClearDailyEmployee={() => setDailyTarget((current) => current && { ...current, employee: null })}
+          onDaily={(date, person) => {
+            setDailyTarget({ date, employee: person, branch: props.branchScope });
             setTab('daily');
           }}
         />

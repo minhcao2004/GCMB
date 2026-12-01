@@ -64,8 +64,8 @@ public class CheckoutService {
     }
 
     private Map<String, Object> depositStatus(Identity actor, UUID bookingId) {
-        UUID branchId = branch(actor);
-        lockBooking(bookingId, branchId);
+        UUID branchId = branch(actor, "thu tiền cọc");
+        lockBooking(bookingId, branchId, "thu tiền cọc");
         var booking = bookingRepository.booking(bookingId, branchId);
         BigDecimal received = bookingRepository.depositReceivedAmount(bookingId);
         var result = new LinkedHashMap<String, Object>();
@@ -77,11 +77,11 @@ public class CheckoutService {
         return result;
     }
 
-    // HuyDV: lễ tân xác nhận cọc chuyển khoản ngoài hệ thống, giữ mức cọc 30%.
+    // BR-137, BR-178: chỉ xác nhận cọc dương đúng mức 30% đã báo giá.
     @Transactional
     public Map<String, Object> confirmDeposit(Identity actor, UUID bookingId, String reference, BigDecimal reviewedAmount) {
-        UUID branchId = branch(actor);
-        lockBooking(bookingId, branchId);
+        UUID branchId = branch(actor, "thu tiền cọc");
+        lockBooking(bookingId, branchId, "thu tiền cọc");
         bookingRepository.requireActiveBranch(branchId);
         var booking = bookingRepository.booking(bookingId, branchId);
         if (bookingRepository.depositReceivedAmount(bookingId).signum() > 0) {
@@ -104,6 +104,7 @@ public class CheckoutService {
         checkoutRepository.cancelOpenDepositRequests(bookingId);
         bookingRepository.receiveDeposit(branchId, bookingId, actor.id(), amount, "MANUAL_TRANSFER", content);
         UUID paymentId = checkoutRepository.findLatestDepositPaymentId(bookingId);
+        // BR-237: ghi khoản cọc chuyển khoản vào tài khoản nguồn riêng, không cộng vào két tiền mặt.
         UUID transactionId = UUID.randomUUID();
         checkoutRepository.insertFinancialTransaction(transactionId, period.get("id"), businessDate, paymentId, content,
             actor.id(), "MANUAL-DEPOSIT-" + paymentId);
@@ -112,6 +113,7 @@ public class CheckoutService {
         return depositStatus(actor, bookingId);
     }
 
+    // Xem trước checkout lấy các khoản phải thu và tình trạng cọc của booking trước khi lập hóa đơn.
     public Map<String, Object> preview(Identity actor, UUID bookingId) {
         UUID branchId = branch(actor);
         var booking = bookingRepository.booking(bookingId, branchId);
@@ -158,12 +160,14 @@ public class CheckoutService {
         return result;
     }
 
+    // Danh sách thanh toán tải các hóa đơn gần nhất của cơ sở đang làm việc.
     public List<Map<String, Object>> list(Identity actor) {
         return checkoutRepository.findRecentBills(branch(actor));
     }
 
     // BR-01/13/20/21/22/23/24/141/142/158/160/164/182/185/218/232; UC-41 (BR-125 được theo dõi độc lập trong TaxInvoiceService).
     @Transactional
+    // Lập hóa đơn khi checkout sau khi lễ tân xác nhận đã kiểm tra phòng. Nếu booking đã có bill thì dùng lại bill đó.
     public Map<String, Object> issue(Identity actor, UUID bookingId, Issue input) {
         UUID branchId = branch(actor);
         lockBooking(bookingId, branchId);
@@ -185,16 +189,17 @@ public class CheckoutService {
             409,
             "Cọc đang có yêu cầu hoàn xử lý. Cần giải quyết yêu cầu trước khi lập bill."
         );
-        // BR-159; MSG71: cảnh báo và tiếp tục sau xác nhận, không bắt buộc phục vụ/hủy order.
+        // BR-159; MSG71: cảnh báo trước khi lễ tân chọn bỏ qua các order chưa phục vụ.
         var unserved = pendingOrders(bookingId);
         if (!unserved.isEmpty() && !input.unservedConfirmed()) throw fail(
             409,
             "Booking còn " +
                 unservedCount(unserved).toPlainString() +
-                " món chưa phục vụ. Bạn vẫn có thể tiếp tục trả phòng. Bạn có muốn tiếp tục?"
+                " món chưa phục vụ. Bạn vẫn có thể tiếp tục trả phòng. Khi chốt bill, các order này sẽ được hủy. Bạn có muốn tiếp tục?"
         );
         // BR-164/170/215: chốt theo báo giá server đã ký, tối đa 5 phút để lễ tân đọc và xác nhận.
         // Không so với tiền chạy từng giây lúc POST vì sẽ khiến mọi báo giá vừa xem đều bị lệch.
+        // Giao diện CheckoutPage gửi lại mốc checkoutAt và quoteToken nhận từ API xem trước.
         Instant quotedAt = input.quotedAt();
         Instant now = Instant.now();
         if (
@@ -256,20 +261,18 @@ public class CheckoutService {
         BigDecimal discountAmount = grossAmount.multiply(discountPercent).movePointLeft(2).setScale(0, RoundingMode.HALF_UP);
         BigDecimal amount = grossAmount.subtract(discountAmount);
         BigDecimal heldDeposit = bookingRepository.depositBalance(bookingId);
-        if (heldDeposit.signum() < 0 || heldDeposit.compareTo(amount) > 0) {
-            throw fail(
-                409,
-                "Số dư cọc không hợp lệ hoặc vượt tổng bill. Cần kiểm tra cọc trước khi thanh toán."
-            );
-        }
+        if (heldDeposit.signum() < 0) throw fail(409, "Số dư cọc không hợp lệ. Cần kiểm tra cọc trước khi thanh toán.");
+        BigDecimal depositApplied = heldDeposit.min(amount);
         // BR-24: chỉ điều chỉnh khoản phải thu sau khi trừ cọc; net_amount và bill_line giữ nguyên giá trị hóa đơn.
-        BigDecimal rawPayable = amount.subtract(heldDeposit);
+        BigDecimal rawPayable = amount.subtract(depositApplied);
         BigDecimal payableAmount = roundToNearestThousand(rawPayable);
         BigDecimal roundingAdjustment = payableAmount.subtract(rawPayable);
         money(payableAmount);
         if (input.payableAmount() == null || input.payableAmount().compareTo(payableAmount) != 0) {
             throw fail(409, "Báo giá đã thay đổi. Vui lòng cập nhật tiền phòng và xác nhận lại.");
         }
+        // BR-159: hủy order bỏ qua và hoàn kho trước khi trigger khóa thay đổi khi bill được phát hành.
+        int cancelledOrderCount = unserved.isEmpty() ? 0 : foodOrderService.cancelUnservedForCheckout(actor, bookingId);
         UUID billId = UUID.randomUUID();
         String billNumber =
             "HD" + UUID.randomUUID().toString().replace("-", "").substring(0, 20).toUpperCase();
@@ -298,44 +301,34 @@ public class CheckoutService {
             );
         }
         // Dùng bút toán APPLY; không sửa tiền cọc gốc và không tạo khoản thu lần hai.
-        if (heldDeposit.signum() > 0) {
-            checkoutRepository.insertDepositApplication(depositId, heldDeposit, billId, actor.id(), "CHECKOUT-DEPOSIT-" + billId);
+        if (depositApplied.signum() > 0) {
+            checkoutRepository.insertDepositApplication(depositId, depositApplied, billId, actor.id(), "CHECKOUT-DEPOSIT-" + billId);
         }
-        audit(
-            actor.id(),
-            branchId,
-            bookingId,
-            "ISSUE_BILL",
-            Map.of(
-                "billId",
-                billId,
-                "amount",
-                amount,
-                "grossAmount",
-                grossAmount,
-                "discountPercent",
-                discountPercent,
-                "discountAmount",
-                discountAmount,
-                "roundingAdjustment",
-                roundingAdjustment,
-                "payableAmount",
-                payableAmount,
-                "depositAmount",
-                heldDeposit,
-                "unservedConfirmed",
-                input.unservedConfirmed(),
-                "unservedItemCount",
-                unservedCount(unserved)
-            )
-        );
+        var auditDetails = new LinkedHashMap<String, Object>();
+        auditDetails.put("billId", billId);
+        auditDetails.put("amount", amount);
+        auditDetails.put("grossAmount", grossAmount);
+        auditDetails.put("discountPercent", discountPercent);
+        auditDetails.put("discountAmount", discountAmount);
+        auditDetails.put("roundingAdjustment", roundingAdjustment);
+        auditDetails.put("payableAmount", payableAmount);
+        auditDetails.put("depositAmount", depositApplied);
+        auditDetails.put("unservedConfirmed", input.unservedConfirmed());
+        auditDetails.put("unservedItemCount", unservedCount(unserved));
+        auditDetails.put("cancelledOrderCount", cancelledOrderCount);
+        audit(actor.id(), branchId, bookingId, "ISSUE_BILL", auditDetails);
         return bill(actor, billId);
     }
 
+    // Chi tiết hóa đơn tải trạng thái thanh toán và số còn phải thu của cơ sở hiện tại.
     public Map<String, Object> bill(Identity actor, UUID billId) {
         var rows = checkoutRepository.findBill(billId, branch(actor));
         if (rows.isEmpty()) throw fail(404, "Không tìm thấy bill trong cơ sở của bạn.");
         var result = new LinkedHashMap<>(rows.get(0));
+        if ("ISSUED".equals(result.get("status")) && decimal(result, "amount").compareTo(decimal(result, "depositApplied")) == 0) {
+            var depositBalance = bookingRepository.depositBalance((UUID) result.get("bookingId"));
+            result.put("depositRefundAmount", depositBalance.max(BigDecimal.ZERO));
+        }
         result.put("lines", checkoutRepository.findBillLines(billId));
         result.put(
             "remaining",
@@ -438,6 +431,7 @@ public class CheckoutService {
     }
 
     @Transactional
+    // Hoàn tất thanh toán và giải phóng phòng khi tiền đã thu, tiền mặt khai báo và cọc áp dụng khớp số phải trả.
     public Map<String, Object> complete(Identity actor, UUID billId) {
         var bill = lockBill(actor, billId);
         if ("SETTLED".equals(bill.get("status"))) return bill(actor, billId);
@@ -451,6 +445,7 @@ public class CheckoutService {
                 .compareTo(decimal(bill, "amount").add(decimal(bill, "roundingAdjustment"))) != 0
         ) throw fail(409, "Bill chưa được thanh toán đủ; chờ SePay xác nhận hoặc nhập tiền mặt.");
         UUID bookingId = (UUID) bill.get("bookingId");
+        UUID branchId = branch(actor);
         var allocation = bookingRepository.currentAllocationForUpdate(bookingId);
         if (allocation == null || !"OCCUPIED".equals(allocation.state())) throw fail(
             409,
@@ -462,7 +457,7 @@ public class CheckoutService {
         if (plannedCash.signum() > 0) {
             BigDecimal cashTendered = decimal(bill, "plannedCashTendered");
             checkoutRepository.insertCashPayment(
-                branch(actor),
+                branchId,
                 bookingId,
                 billId,
                 plannedCash,
@@ -477,7 +472,17 @@ public class CheckoutService {
         Timestamp checkoutAt = (Timestamp) bill.get("checkoutAt");
         checkoutRepository.finishAllocation(allocation.id(), checkoutAt);
         checkoutRepository.completeBooking(bookingId, checkoutAt);
-        checkoutRepository.releaseRoomAfterCheckout(allocation.roomId(), branch(actor), allocation.operatingStatus(), actor.id());
+        checkoutRepository.releaseRoomAfterCheckout(allocation.roomId(), branchId, allocation.operatingStatus(), actor.id());
+        BigDecimal refundable = BigDecimal.ZERO;
+        if (decimal(bill, "depositRefundAmount").signum() > 0) {
+            UUID depositId = bookingRepository.lockDeposit(bookingId);
+            refundable = bookingRepository.depositBalance(bookingId);
+            if (refundable.signum() > 0) {
+                if (depositId == null) throw fail(409, "Không tìm thấy tài khoản tiền cọc để tạo yêu cầu hoàn.");
+                bookingRepository.createDepositRefundRequest(branchId, bookingId, depositId, refundable,
+                    "Hoàn cọc dư khi checkout", (String) bill.get("customer"), "", "", actor.id(), billId);
+            }
+        }
         bookingRepository.event(
             bookingId,
             actor.id(),
@@ -487,7 +492,7 @@ public class CheckoutService {
         );
         audit(
             actor.id(),
-            branch(actor),
+            branchId,
             bookingId,
             "CHECKOUT_BOOKING",
             Map.of(
@@ -498,7 +503,9 @@ public class CheckoutService {
                 "roundingAdjustment",
                 decimal(bill, "roundingAdjustment"),
                 "depositAmount",
-                decimal(bill, "depositApplied")
+                decimal(bill, "depositApplied"),
+                "depositRefundAmount",
+                refundable
             )
         );
         return bill(actor, billId);
@@ -552,6 +559,7 @@ public class CheckoutService {
     }
 
     @Transactional
+    // Đối soát thanh toán SePay kiểm tra giao dịch nhận được và ghi nhận khoản thu khớp yêu cầu.
     public void webhook(String authorization, Webhook payload) {
         if (!sePaySettings.authorized(authorization)) throw fail(401, "Chứng thực webhook không hợp lệ.");
         if (payload == null || payload.id() == null || payload.id() <= 0) throw fail(
@@ -764,18 +772,26 @@ public class CheckoutService {
     }
 
     private void lockBooking(UUID bookingId, UUID branchId) {
+        lockBooking(bookingId, branchId, "tạo yêu cầu thanh toán");
+    }
+
+    private void lockBooking(UUID bookingId, UUID branchId, String action) {
         bookingRepository.requireActiveBranch(branchId); // BR-177
         if (!checkoutRepository.lockBookingInBranch(bookingId, branchId)) {
-            if (bookingRepository.bookingExists(bookingId)) throw fail(403, "Bạn không có quyền tạo yêu cầu thanh toán đối với booking.");
+            if (bookingRepository.bookingExists(bookingId)) throw fail(403, "Bạn không có quyền " + action + " đối với booking.");
             throw fail(404, "Không tìm thấy booking.");
         }
     }
 
     private UUID branch(Identity actor) {
+        return branch(actor, "checkout");
+    }
+
+    private UUID branch(Identity actor, String action) {
         if (actor == null || !"RECEPTIONIST".equals(actor.role()))
-            throw fail(403, "Bạn không có quyền checkout đối với booking.");
+            throw fail(403, "Bạn không có quyền " + action + " đối với booking.");
         var scope = bookingRepository.branchScope(actor.id());
-        if (scope == null) throw fail(403, "Bạn không có quyền checkout đối với booking.");
+        if (scope == null) throw fail(403, "Bạn không có quyền " + action + " đối với booking.");
         return scope.id();
     }
 

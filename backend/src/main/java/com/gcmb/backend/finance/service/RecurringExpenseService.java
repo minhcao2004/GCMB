@@ -32,6 +32,7 @@ public class RecurringExpenseService {
     }
 
     @Transactional(readOnly = true)
+    // Chi định kỳ tải mẫu, kỳ chi và thông báo theo cơ sở, tháng và trạng thái.
     public Map<String,Object> list(Identity actor, UUID branchId, String dueMonthText, String statusText) {
         financeAccess.accountant(actor);
         YearMonth dueMonth = parseMonth(dueMonthText);
@@ -54,6 +55,7 @@ public class RecurringExpenseService {
         return reminderCount(LocalDate.now(ZONE));
     }
 
+    // Thêm hoặc sửa khoản chi định kỳ lưu người nhận, hạng mục và lịch phát sinh kỳ chi.
     public Map<String,Object> save(Identity actor, UUID id, Command input) {
         financeAccess.accountant(actor);
         if(input==null) bad("Dữ liệu khoản chi định kỳ không hợp lệ.");
@@ -97,6 +99,7 @@ public class RecurringExpenseService {
         return template(savedId);
     }
 
+    // BR-246: chấm dứt mẫu để không sinh kỳ mới, giữ lại các kỳ đã phát sinh.
     public Map<String,Object> terminate(Identity actor, UUID id) {
         financeAccess.accountant(actor);
         int updated=recurringExpenseRepository.terminateTemplate(id,actor.id());
@@ -109,6 +112,7 @@ public class RecurringExpenseService {
         return template(id);
     }
 
+    // BR-245: bỏ qua một kỳ đang chờ mà không ảnh hưởng lịch các kỳ sau.
     public Map<String,Object> skipPeriod(Identity actor, UUID id, String reason) {
         financeAccess.accountant(actor);
         String note=required(reason,1000,"Vui lòng nhập lý do bỏ qua kỳ chi.");
@@ -118,6 +122,7 @@ public class RecurringExpenseService {
         return period(id);
     }
 
+    // BR-244: khóa kỳ chi và không tạo thanh toán thứ hai cho kỳ đã PAID.
     public Map<String,Object> payPeriod(Identity actor, UUID id, BigDecimal amount, String reason,
             MultipartFile proof, MultipartFile invoice) {
         financeAccess.accountant(actor);
@@ -131,6 +136,7 @@ public class RecurringExpenseService {
         Map<String,Object> request=financeService.recordRecurringExpensePayment(actor,id,branchId,(UUID)row.get("category_id"),
             dueDate,day(row.get("period_month")),amount,(BigDecimal)row.get("default_amount"),
             (String)row.get("beneficiary_name"),(String)row.get("bank_account"),(String)row.get("bank_name"),reason,proof,invoice);
+        // Lưu mã đề nghị chi trên kỳ định kỳ để truy từ lịch thanh toán về giao dịch đã ghi.
         int updated=recurringExpenseRepository.markPeriodPaid(id,amount,request.get("id"));
         if(updated==0) conflict("Kỳ chi vừa được xử lý ở phiên khác. Vui lòng tải lại.");
         Map<String,Object> result=period(id);
@@ -139,6 +145,7 @@ public class RecurringExpenseService {
     }
 
     @Transactional
+    // Nhắc chi định kỳ tạo các kỳ đến hạn từ mẫu đang hoạt động và cập nhật thông báo cho kế toán.
     public void processDaily() {
         LocalDate today=LocalDate.now(ZONE);
         YearMonth dueMonth=YearMonth.from(today);

@@ -22,7 +22,9 @@ export default function MonthlyPayrollDialog({
     penalty: String(financial?.penalty ?? 0),
     reason: financial?.reason || '',
   };
-  const rows = data.rows.filter((row) => row.employeeId === employee.employeeId);
+  const rows = data.rows
+    .filter((row) => row.employeeId === employee.employeeId)
+    .sort((left, right) => Number(Boolean(left.attendanceId)) - Number(Boolean(right.attendanceId)));
   const editable = !readOnly && !financial?.ready;
   const body = {
     employeeId: employee.employeeId,
@@ -49,6 +51,7 @@ export default function MonthlyPayrollDialog({
     setError('');
   };
 
+  // Chốt công từ hộp thoại lương gửi xác nhận cho nhân viên đang xem.
   async function closeAttendance() {
     if (sending.current || !employee.canClose || !confirmed || readOnly) return;
     sending.current = true;
@@ -67,6 +70,7 @@ export default function MonthlyPayrollDialog({
     }
   }
 
+  // Xem trước lương cơ sở lấy tổng và phiên bản, sau đó gửi đúng số liệu đã đối chiếu khi chốt.
   async function submitPayroll() {
     if (sending.current || !editable || !employee.closed) return;
     sending.current = true;
@@ -109,7 +113,7 @@ export default function MonthlyPayrollDialog({
             <div><dt>Ca vắng</dt><dd>{employee.absences}</dd></div>
             <div><dt>Công tháng</dt><dd>{employee.closed ? 'Đã chốt' : 'Chưa chốt'}</dd></div>
           </dl>
-          <details className="monthly-attendance-detail" open={rows.some((row) => row.note)}>
+          <details className="monthly-attendance-detail" open={rows.some((row) => !row.attendanceId || row.note)}>
             <summary>Ca làm và ghi chú chấm công ({rows.length})</summary>
             <div className="attendance-table-scroll">
               <PaginatedTable pageSize={5} className="attendance-table">
@@ -120,7 +124,7 @@ export default function MonthlyPayrollDialog({
                     <td>{!row.attendanceId ? 'Chưa ghi nhận' : row.status === 'ABSENT' ? 'Vắng mặt' : 'Đi làm'}</td>
                     <td>{row.attendanceId ? hoursLabel(row.workedMinutes) : '—'}</td>
                     <td className="monthly-note">{row.note || '—'}{row.openIssues > 0 && <small>{row.openIssues} phản ánh chưa xử lý</small>}</td>
-                    <td><button type="button" disabled={busy} onClick={() => onDaily(row.workDate)}>Xem ngày</button></td>
+                    <td><button type="button" disabled={busy} onClick={() => onDaily(row.workDate, employee)}>Xem ngày</button></td>
                   </tr>
                 ))}</tbody>
               </PaginatedTable>
@@ -159,7 +163,7 @@ export default function MonthlyPayrollDialog({
               <h3>{financial?.ready ? 'Lương đã gửi kế toán' : 'Xác nhận số tiền gửi kế toán'}</h3>
               <dl>
                 <div><dt>Tiền công (gồm phụ cấp ca đêm)</dt><dd>{vnd(total.wage)}</dd></div>
-                <div><dt>Thưởng trên 100 giờ</dt><dd>{vnd(total.reward)}</dd></div>
+                <div><dt>{total.rewardThresholdHours ? `Thưởng trên ${total.rewardThresholdHours} giờ` : 'Thưởng theo giờ công'}</dt><dd>{vnd(total.reward)}</dd></div>
                 <div><dt>Thưởng thêm</dt><dd>{vnd(adjustments.bonus)}</dd></div>
                 <div><dt>Tiền phạt</dt><dd>−{vnd(adjustments.penalty)}</dd></div>
                 <div><dt>Tạm ứng đã trả</dt><dd>−{vnd(total.advance)}</dd></div>
@@ -169,7 +173,7 @@ export default function MonthlyPayrollDialog({
                   <div className="monthly-pay-net"><dt>Thực nhận cả tháng (tất cả cơ sở)</dt><dd>{vnd(financial.finalNet)}</dd></div>
                 )}
               </dl>
-              {total.multipleBranches && <p className="attendance-help">Nhân viên làm ở nhiều cơ sở. Thưởng trên 100 giờ và tạm ứng được tính một lần khi tổng hợp đủ các cơ sở.</p>}
+              {total.multipleBranches && <p className="attendance-help">Nhân viên làm ở nhiều cơ sở. Thưởng theo giờ công và tạm ứng được tính một lần khi tổng hợp đủ các cơ sở.</p>}
               {financial?.submitted && !financial.ready && <p className="attendance-help">Đã gửi phần lương cơ sở, đang chờ cơ sở khác chốt. Có thể cập nhật lại phần thưởng/phạt trước khi tổng hợp.</p>}
               {financial?.paid && <p>Đã thanh toán lương.</p>}
             </section>

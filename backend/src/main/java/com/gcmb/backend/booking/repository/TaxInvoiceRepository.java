@@ -89,6 +89,12 @@ public class TaxInvoiceRepository {
             "SELECT booking_id FROM gcmb.tax_invoice_request WHERE booking_id=?", bookingId).isEmpty();
     }
 
+    public boolean hasSettledBill(UUID bookingId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM gcmb.bill WHERE booking_id=? AND status='SETTLED')",
+            Boolean.class, bookingId));
+    }
+
     public void insertRequest(UUID bookingId, String buyerName, String taxCode, String buyerAddress,
                               String contactEmail, String note, UUID actorId) {
         jdbcTemplate.update(

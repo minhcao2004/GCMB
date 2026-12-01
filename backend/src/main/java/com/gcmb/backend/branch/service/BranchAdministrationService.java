@@ -90,8 +90,12 @@ public class BranchAdministrationService {
                 || !List.of("SUSPENDED", "CLOSED").contains(input.status())) {
             throw failure(HttpStatus.BAD_REQUEST, "Chọn Tạm ngừng hoặc Đã đóng.");
         }
-        if (clean(input.reason()).isEmpty() || clean(input.reason()).length() > 2000) {
-            throw failure(HttpStatus.BAD_REQUEST, "Nhập lý do thay đổi trạng thái (tối đa 2000 ký tự).");
+        if (clean(input.reason()).isEmpty()) {
+            throw failure(HttpStatus.BAD_REQUEST, "Vui lòng bổ sung lý do thay đổi trạng thái.");
+        }
+        // BR-184: lý do đổi trạng thái cơ sở dài tối đa 2.000 ký tự.
+        if (clean(input.reason()).length() > 2000) {
+            throw failure(HttpStatus.BAD_REQUEST, "Lý do thay đổi trạng thái chỉ được chứa tối đa 2000 ký tự.");
         }
         lock(id);
         String current = (String) get(id).get("status");
@@ -111,6 +115,7 @@ public class BranchAdministrationService {
     }
 
     @Transactional
+    // Mở lại cơ sở chỉ áp dụng cho cơ sở đang tạm ngừng.
     public Map<String, Object> reactivate(UUID id) {
         lock(id);
         String current = (String) get(id).get("status");
@@ -122,6 +127,7 @@ public class BranchAdministrationService {
         return get(id);
     }
 
+    // Danh sách ứng viên quản lý cơ sở lấy tài khoản đủ điều kiện phân công.
     public List<Map<String, Object>> managers() {
         return branchRepository.findManagerCandidates();
     }
@@ -133,16 +139,17 @@ public class BranchAdministrationService {
 
     private Map<String, Object> assign(UUID branchId, UUID userId, UUID actorId, String actorRole) {
         if (userId == null) {
-            throw failure(HttpStatus.BAD_REQUEST, "Chọn tài khoản quản lý cơ sở.");
+            throw failure(HttpStatus.BAD_REQUEST, "Vui lòng bổ sung tài khoản quản lý cơ sở.");
         }
         // Dùng cùng khóa với phân quyền tài khoản, tránh gán người vừa bị thu hồi quyền.
         branchRepository.lockManagerAssignments();
         if (!branchRepository.lockActiveManagerAccount(userId)) {
-            throw failure(HttpStatus.CONFLICT, "Quản lý phải có tài khoản đang hoạt động và vai trò Quản lý cơ sở.");
+            throw failure(HttpStatus.CONFLICT, "Tài khoản được chọn không đủ điều kiện làm Quản lý cơ sở. Vui lòng chọn tài khoản Quản lý cơ sở khả dụng.");
         }
         lock(branchId);
-        if (!"ACTIVE".equals(get(branchId).get("status"))) {
-            throw failure(HttpStatus.CONFLICT, "Chỉ gán quản lý cho cơ sở đang hoạt động.");
+        var branch = get(branchId);
+        if (!"ACTIVE".equals(branch.get("status"))) {
+            throw failure(HttpStatus.CONFLICT, "Cơ sở " + branch.get("branchName") + " hiện không hoạt động. Vui lòng chọn cơ sở đang hoạt động để phân công.");
         }
         if (branchRepository.findManagedBranchIds(userId).contains(branchId)) return get(branchId);
         if (branchRepository.countManagers(branchId) >= 2) {
@@ -157,6 +164,7 @@ public class BranchAdministrationService {
     }
 
     @Transactional
+    // Màn phân quyền gửi toàn bộ danh sách cơ sở. Việc gán mới và thu hồi diễn ra trong cùng giao dịch.
     public void replaceAccountManagers(UUID userId, List<UUID> branchIds, UUID actorId) {
         branchRepository.lockManagerAssignments();
         String actorRole = branchRepository.findRoleCode(actorId);
@@ -183,11 +191,13 @@ public class BranchAdministrationService {
         branchRepository.removeAllManagerAssignments(actorId, userId);
     }
 
+    // Danh sách nhân viên cơ sở hiển thị các phân công hiện hành.
     public List<Map<String, Object>> staff(UUID id) {
         get(id);
         return branchRepository.findCurrentStaff(id);
     }
 
+    // Lịch sử cơ sở lấy các thay đổi và phân công đã ghi nhận.
     public List<Map<String, Object>> history(UUID id) {
         get(id);
         return branchRepository.findHistory(id);
@@ -212,10 +222,12 @@ public class BranchAdministrationService {
             throw failure(HttpStatus.BAD_REQUEST, "Tên cơ sở chỉ được chứa tối đa 200 ký tự.");
         }
         if (clean(input.address()).isEmpty()) throw failure(HttpStatus.BAD_REQUEST, "Vui lòng bổ sung địa chỉ cơ sở.");
+        // BR-180: địa chỉ cơ sở dài tối đa 2.000 ký tự.
         if (clean(input.address()).length() > 2000) {
             throw failure(HttpStatus.BAD_REQUEST, "Địa chỉ cơ sở chỉ được chứa tối đa 2000 ký tự.");
         }
         com.gcmb.backend.auth.service.AuthValidation.phone(input.phone());
+        // BR-181: ghi chú cơ sở dài tối đa 4.000 ký tự.
         if (clean(input.notes()).length() > 4000) {
             throw failure(HttpStatus.BAD_REQUEST, "Ghi chú chỉ được chứa tối đa 4000 ký tự.");
         }

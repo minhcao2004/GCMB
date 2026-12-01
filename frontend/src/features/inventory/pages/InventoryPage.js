@@ -1,8 +1,13 @@
+import AttachmentInput, { AttachmentAction, isImageAttachment } from '../../../shared/components/AttachmentInput';
+/* global BigInt */
+import { normalizeSearch } from '../../../shared/utils/searchText';
+import { formatDateLabel } from '../../../shared/utils/dateLabel';
 import { PaginatedTable } from '../../../shared/components/Pagination';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import MoneyInput from '../../../shared/components/MoneyInput';
 import inventoryApi from '../services/inventoryApi';
+import menuItemApi from '../services/menuItemApi';
 import { newReceiptLine, RECEIVING_UNITS, receiptAmount, receiptQuantity, receivingUnitName } from '../utils/receiptQuantity';
 import './inventory.css';
 
@@ -16,9 +21,8 @@ const makeLocalDateTime = () => {
 const dateTimeLabel = (value) => value ? new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
 }).format(new Date(value)) : '—';
-const dateLabel = (value) => value ? value.split('-').reverse().join('/') : '—';
-const normalizeInventorySearch = (value) => value.toLocaleLowerCase('vi-VN').normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+const dateLabel = formatDateLabel;
+const requiresReceiptExpiry = (category) => ['đồ ăn', 'đồ uống'].includes(category?.trim().toLocaleLowerCase('vi-VN'));
 const trackingLabel = (mode) => mode === 'AUTO_ON_SALE' ? 'Tự trừ khi bán' : 'Theo dõi thủ công';
 const stockLabel = (item) => {
   if (!item.active) return 'Ngừng sử dụng';
@@ -31,8 +35,41 @@ const stockClass = (item) => !item.active ? 'archived' : item.stockStatus === 'O
 const newId = () => window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const EMPTY_LINES = [];
 
-export default function InventoryPage({ user }) {
+function InventoryItemPicker({ items, categories, unavailableIds = [], onSelect, onClose }) {
+  const dialogRef = useRef(null);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('all');
+  const [status, setStatus] = useState('all');
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog.open) dialog.showModal();
+  }, []);
+  const term = normalizeSearch(query);
+  const visible = items.filter((item) => !unavailableIds.includes(item.id)
+    && (category === 'all' || item.category.toLocaleLowerCase('vi-VN') === category.toLocaleLowerCase('vi-VN'))
+    && (status === 'all' || item.stockStatus === status)
+    && (!term || normalizeSearch(`${item.sku} ${item.name} ${item.category}`).includes(term)));
+  return <dialog ref={dialogRef} className="inv-item-picker" aria-labelledby="inv-picker-title" onClose={onClose}>
+    <div className="inv-picker-heading"><div><h2 id="inv-picker-title">Chọn mặt hàng kho</h2><p>Tìm theo mã hoặc tên, rồi chọn một mặt hàng trong danh sách.</p></div>
+      <button type="button" className="inv-button inv-button-quiet" onClick={() => dialogRef.current?.close()}>Đóng</button></div>
+    <search className="inv-picker-filters">
+      <label className="inv-field"><span>Tìm mặt hàng</span><input autoFocus type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Mã hoặc tên mặt hàng…" /></label>
+      <label className="inv-field"><span>Nhóm hàng</span><select value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">Tất cả nhóm</option>{categories.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
+      <label className="inv-field"><span>Tình trạng tồn</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">Tất cả</option><option value="AVAILABLE">Còn hàng</option><option value="LOW_STOCK">Sắp hết</option><option value="OUT_OF_STOCK">Hết hàng</option></select></label>
+    </search>
+    <p className="inv-picker-count" role="status">{visible.length} mặt hàng phù hợp</p>
+    {visible.length ? <ul className="inv-picker-list">{visible.map((item) => <li key={item.id}><button type="button" onClick={() => { onSelect(item.id); dialogRef.current?.close(); }}>
+      <span><strong>{item.sku} · {item.name}</strong><small>{item.category} · {formatQuantity(item.quantity)} {item.unitName}</small></span>
+      <span className={`inv-status ${stockClass(item)}`}>{stockLabel(item)}</span>
+    </button></li>)}</ul> : <p className="inv-picker-empty">Không tìm thấy kết quả phù hợp. Hãy thử thay đổi từ khóa hoặc bộ lọc.</p>}
+  </dialog>;
+}
+
+export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed, onAddToMenu }) {
   const pageRef = useRef(null);
+  const itemPriceRef = useRef(null);
+  const receiptPriceRef = useRef(null);
+  const evidenceInputRef = useRef(null);
   const [items, setItems] = useState([]);
   const [metadata, setMetadata] = useState({ units: [], categories: [] });
   const [loading, setLoading] = useState(true);
@@ -42,7 +79,8 @@ export default function InventoryPage({ user }) {
   const [screen, setScreen] = useState('stock');
   // Each inventory screen starts at its heading, even after scrolling a long list.
   useLayoutEffect(() => {
-    pageRef.current?.scrollTo(0, 0);
+    const page = pageRef.current;
+    (page?.closest('.branch-manager-content') || page)?.scrollTo(0, 0);
   }, [screen]);
   const [selectedId, setSelectedId] = useState(null);
   const [search, setSearch] = useState('');
@@ -59,8 +97,11 @@ export default function InventoryPage({ user }) {
   const [itemDraft, setItemDraft] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [receiptDraft, setReceiptDraft] = useState(null);
-  const [receiptCreateLineId, setReceiptCreateLineId] = useState(null);
   const [receiptItemDraft, setReceiptItemDraft] = useState(null);
+  const [addItemToMenu, setAddItemToMenu] = useState(false);
+  const [menuSalePrice, setMenuSalePrice] = useState('');
+  const [unlinkedMenuItem, setUnlinkedMenuItem] = useState(null);
+  const [pickerTarget, setPickerTarget] = useState(null);
   const [adjustDraft, setAdjustDraft] = useState(null);
   const [adjustItem, setAdjustItem] = useState(null);
   const [adjustLoading, setAdjustLoading] = useState(false);
@@ -130,9 +171,9 @@ export default function InventoryPage({ user }) {
 
   const activeItems = useMemo(() => items.filter((item) => item.active), [items]);
   const visibleItems = useMemo(() => {
-    const terms = normalizeInventorySearch(search).split(/\s+/).filter(Boolean);
+    const terms = normalizeSearch(search).split(/\s+/).filter(Boolean);
     return items.filter((item) => {
-      const searchableText = terms.length ? normalizeInventorySearch([item.sku, item.name, item.category, item.unitName].join(' ')) : '';
+      const searchableText = terms.length ? normalizeSearch([item.sku, item.name, item.category, item.unitName].join(' ')) : '';
       const matchesSearch = terms.every((term) => searchableText.includes(term));
       const matchesCategory = category === 'all' || item.category.toLocaleLowerCase('vi-VN') === category.toLocaleLowerCase('vi-VN');
       const matchesStatus = stockStatus === 'all' || item.stockStatus === stockStatus;
@@ -146,11 +187,11 @@ export default function InventoryPage({ user }) {
     const item = items.find((row) => row.id === line.inventoryItemId);
     const conversion = receiptQuantity(line);
     const quantity = Number(conversion.value || 0);
-    const unitCost = Number(line.unitCost || 0);
     // BR-33: đơn giá theo đơn vị tồn kho, thành tiền theo số lượng đã quy đổi.
-    return { ...line, item, receivedQuantity: line.quantity, quantity, unitCost, conversion, amount: receiptAmount(conversion.value || '0', line.unitCost) ?? 0n };
+    const amount = line.receivingUnit && !conversion.error ? receiptAmount(conversion.value, line.unitCost) : null;
+    return { ...line, item, quantity, amount };
   }).filter((line) => line.item), [receiptLines, items]);
-  const receiptTotalValue = receiptSummary.reduce((total, line) => total + line.amount, 0n);
+  const receiptTotalValue = receiptSummary.reduce((total, line) => total + (line.amount ?? 0n), 0n);
   const actualQuantityInput = String(adjustDraft?.actualQuantity ?? '').trim();
   const adjustActual = actualQuantityInput === '' ? null : Number(actualQuantityInput);
   // BR-35, BR-189: chỉ tính chênh lệch sau khi nhập số kiểm đếm hợp lệ; để trống không phải là 0.
@@ -175,6 +216,8 @@ export default function InventoryPage({ user }) {
   };
 
   const openItemForm = (mode, item = null) => {
+    setAddItemToMenu(false);
+    setMenuSalePrice('');
     setItemMode(mode);
     setItemDraft(item ? {
       sku: item.sku, name: item.name,
@@ -191,15 +234,21 @@ export default function InventoryPage({ user }) {
   };
 
   const openReceipt = () => {
-    setReceiptDraft({ receivedAt: makeLocalDateTime(), supplierName: '', supplierInvoice: '', items: [newReceiptLine(newId())] });
-    setReceiptCreateLineId(null);
+    setPickerTarget(null);
+    setReceiptDraft({ receivedAt: makeLocalDateTime(), receiptName: '', supplierName: '', items: [newReceiptLine(newId())] });
     setReceiptItemDraft(null);
     setEvidence(null);
     setError('');
     setScreen('receipt');
   };
 
+  const closeReceipt = () => {
+    setEvidence(null);
+    setScreen('stock');
+  };
+
   const openAdjustment = () => {
+    setPickerTarget(null);
     const first = activeItems[0] || null;
     setAdjustItem(null);
     setAdjustLoading(Boolean(first));
@@ -213,8 +262,15 @@ export default function InventoryPage({ user }) {
     setScreen('adjustment');
   };
 
+  // Thêm hoặc sửa mặt hàng gửi thông tin danh mục, đơn vị và ngưỡng tồn theo biểu mẫu.
   const saveItem = async (event) => {
     event.preventDefault();
+    // BR-111, BR-198: món F&B mới cần giá bán nguyên đồng không âm.
+    if (itemMode === 'create' && addItemToMenu && !/^\d{1,18}$/.test(menuSalePrice)) {
+      setError('Giá bán phải là số nguyên VND không âm và tối đa 18 chữ số.');
+      itemPriceRef.current?.focus();
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -222,10 +278,18 @@ export default function InventoryPage({ user }) {
         ...itemDraft,
         minimumQuantity: Number(itemDraft.minimumQuantity),
       };
-      if (itemMode === 'create') await inventoryApi.createItem(command);
-      else await inventoryApi.updateItem(selectedId, command);
+      let menuResult = null;
+      if (itemMode === 'create') {
+        if (addItemToMenu) menuResult = await inventoryApi.createItemWithMenu(command, menuSalePrice);
+        else await inventoryApi.createItem(command);
+      } else await inventoryApi.updateItem(selectedId, command);
       await reload();
-      setToastMessage(itemMode === 'create' ? 'Đã tạo mặt hàng kho.' : 'Đã cập nhật thông tin mặt hàng.');
+      if (menuResult) setItems((current) => current.some((item) => item.id === menuResult.item.id)
+        ? current : [...current, menuResult.item]);
+      if (menuResult?.menuError) setUnlinkedMenuItem({ item: menuResult.item, error: displayError(menuResult.menuError) });
+      else setUnlinkedMenuItem(null);
+      setToastMessage(menuResult?.menuError ? 'Đã tạo mặt hàng kho. Món F&B chưa được tạo.'
+        : itemMode === 'create' ? addItemToMenu ? 'Đã tạo mặt hàng kho và món F&B.' : 'Đã tạo mặt hàng kho.' : 'Đã cập nhật thông tin mặt hàng.');
       setScreen('stock');
     } catch (saveError) {
       setError(displayError(saveError));
@@ -236,27 +300,52 @@ export default function InventoryPage({ user }) {
 
   const saveReceiptItem = async () => {
     if (!receiptItemDraft || busy) return;
+    // BR-111, MSG02: các trường bắt buộc không được để trống hoặc chỉ có khoảng trắng.
     if (!receiptItemDraft.name.trim()) { setError('Vui lòng bổ sung tên mặt hàng.'); return; }
     if (!receiptItemDraft.category.trim()) { setError('Vui lòng bổ sung nhóm hàng.'); return; }
     if (!receiptItemDraft.unitId) { setError('Vui lòng bổ sung đơn vị tồn kho.'); return; }
+    // BR-111, BR-198: áp dụng cùng kiểm tra giá bán cho luồng tạo nhanh trong phiếu nhập.
+    if (receiptItemDraft.addToMenu && !/^\d{1,18}$/.test(receiptItemDraft.salePrice)) {
+      setError('Giá bán phải là số nguyên VND không âm và tối đa 18 chữ số.');
+      receiptPriceRef.current?.focus();
+      return;
+    }
     setBusy(true);
     setError('');
     try {
-      const item = await inventoryApi.createItem({
+      const command = {
         sku: '', name: receiptItemDraft.name.trim(), category: receiptItemDraft.category.trim(),
         unitId: receiptItemDraft.unitId, trackingMode: receiptItemDraft.trackingMode,
         minimumQuantity: Number(receiptItemDraft.minimumQuantity || 0), active: true,
-      });
+      };
+      const menuResult = receiptItemDraft.addToMenu
+        ? await inventoryApi.createItemWithMenu(command, receiptItemDraft.salePrice)
+        : null;
+      const item = menuResult?.item || await inventoryApi.createItem(command);
       setItems((current) => [...current, item]);
       setMetadata((current) => ({
         ...current,
         categories: current.categories.includes(item.category)
           ? current.categories : [...current.categories, item.category].sort((left, right) => left.localeCompare(right, 'vi')),
       }));
-      updateReceiptLine(receiptCreateLineId, 'inventoryItemId', item.id);
-      setReceiptCreateLineId(null);
+      setReceiptDraft((draft) => {
+        const emptyIndex = draft.items.findIndex((line) => !line.inventoryItemId);
+        if (emptyIndex !== -1) return {
+          ...draft,
+          items: draft.items.map((line, index) => index === emptyIndex
+            ? { ...newReceiptLine(line.id), inventoryItemId: item.id } : line),
+        };
+        return { ...draft, items: [...draft.items, { ...newReceiptLine(newId()), inventoryItemId: item.id }] };
+      });
       setReceiptItemDraft(null);
-      setToastMessage(`Đã tạo mặt hàng ${item.name}. Chọn đơn vị nhận để tiếp tục.`);
+      // MSG10: thông báo tạo mặt hàng thành công.
+      if (menuResult?.menuError) setUnlinkedMenuItem({ item, error: displayError(menuResult.menuError) });
+      else setUnlinkedMenuItem(null);
+      setToastMessage(menuResult?.menuError ? `Đã tạo mặt hàng ${item.name}. Món F&B chưa được tạo.`
+        : receiptItemDraft.addToMenu ? `Đã tạo mặt hàng ${item.name} và món F&B.` : `Đã tạo mặt hàng ${item.name}.`);
+      window.requestAnimationFrame(() => {
+        pageRef.current?.querySelector(`[data-receipt-unit-for="${item.id}"]`)?.focus({ preventScroll: true });
+      });
     } catch (saveError) {
       setError(displayError(saveError));
     } finally {
@@ -264,6 +353,7 @@ export default function InventoryPage({ user }) {
     }
   };
 
+  // Xóa mặt hàng gọi API cho mặt hàng được chọn rồi tải lại tồn kho.
   const deleteItem = async (item) => {
     setBusy(true);
     setError('');
@@ -297,11 +387,22 @@ export default function InventoryPage({ user }) {
     ...draft, items: draft.items.length > 1 ? draft.items.filter((line) => line.id !== id) : draft.items,
   }));
 
+  // Nhập kho gửi các dòng hàng của phiếu và chứng từ đính kèm.
   const submitReceipt = async (event) => {
     event.preventDefault();
+    const receiptName = receiptDraft.receiptName.trim();
+    if (!receiptName) {
+      setError('Vui lòng bổ sung tên phiếu nhập.');
+      return;
+    }
     // BR-111, MSG02: từ chối tên nhà cung cấp chỉ chứa khoảng trắng.
     if (!receiptDraft.supplierName.trim()) {
       setError('Vui lòng bổ sung nhà cung cấp.');
+      return;
+    }
+    const missingItemLine = receiptDraft.items.findIndex((line) => !line.inventoryItemId);
+    if (missingItemLine !== -1) {
+      setError(`Dòng ${missingItemLine + 1}: Vui lòng chọn mặt hàng.`);
       return;
     }
     const invalidLine = receiptDraft.items.findIndex((line) => receiptQuantity(line).error);
@@ -315,9 +416,17 @@ export default function InventoryPage({ user }) {
       return;
     }
     const receivedDate = receiptDraft.receivedAt.slice(0, 10);
-    const invalidExpiryLine = receiptDraft.items.findIndex((line) => !line.expiryDate || line.expiryDate < receivedDate);
+    const invalidExpiryLine = receiptDraft.items.findIndex((line) => {
+      if (line.expiryDate) return line.expiryDate < receivedDate;
+      const item = items.find((row) => row.id === line.inventoryItemId);
+      return requiresReceiptExpiry(item?.category);
+    });
     if (invalidExpiryLine !== -1) {
       setError(`Dòng ${invalidExpiryLine + 1}: ${receiptDraft.items[invalidExpiryLine].expiryDate ? 'Hạn sử dụng không được trước ngày nhận hàng.' : 'Vui lòng bổ sung hạn sử dụng.'}`);
+      return;
+    }
+    if (!evidence || evidence.size === 0) {
+      setError('Vui lòng bổ sung chứng từ nhập hàng.');
       return;
     }
     setBusy(true);
@@ -325,15 +434,17 @@ export default function InventoryPage({ user }) {
     try {
       const command = {
         receivedAt: new Date(receiptDraft.receivedAt).toISOString(),
+        receiptName,
         supplierName: receiptDraft.supplierName,
-        supplierInvoice: receiptDraft.supplierInvoice,
         // BR-32: API nhận số lượng theo đơn vị tồn kho; không cộng số thùng/lốc trực tiếp vào kho.
         items: receiptDraft.items.map((line) => ({
-          inventoryItemId: line.inventoryItemId, quantity: receiptQuantity(line).value, unitCost: line.unitCost, expiryDate: line.expiryDate,
+          inventoryItemId: line.inventoryItemId, quantity: receiptQuantity(line).value, unitCost: line.unitCost, expiryDate: line.expiryDate || null,
         })),
       };
-      await inventoryApi.receive(command, evidence);
+      const receipt = await inventoryApi.receive(command, evidence);
       await reload();
+      const menuItems = await menuItemApi.list().catch(() => null);
+      onReceiptConfirmed({ ...receipt, linkedInventoryIds: menuItems?.map((item) => item.inventoryItemId).filter(Boolean) || [] });
       setEvidence(null);
       setScreen('stock');
       // MSG10: thông báo tạo phiếu nhập thành công.
@@ -355,6 +466,7 @@ export default function InventoryPage({ user }) {
 
   const acknowledgeLatestStock = () => setStaleStock((current) => current ? { ...current, reviewed: true } : null);
 
+  // Điều chỉnh kiểm kê gửi tồn thực đếm cùng phiên bản tồn đã xem.
   const submitAdjustment = async (event) => {
     event.preventDefault();
     if (!canSubmitAdjustment) return;
@@ -424,16 +536,31 @@ export default function InventoryPage({ user }) {
   </div>;
 
   const feedbackNotice = <ToastStack error={error} notice={toast} onCloseError={() => setError('')} onCloseNotice={() => setToast('')} />;
+  const menuLinkNotice = unlinkedMenuItem && <div className="inv-menu-link-notice" role="alert">
+    <div><strong>{unlinkedMenuItem.item.name} đã được tạo trong kho, nhưng chưa có trong F&amp;B.</strong>
+      <p>{unlinkedMenuItem.error} Chọn “Thêm vào F&amp;B” để hoàn tất mà không tạo trùng mặt hàng kho.</p></div>
+    <button type="button" className="inv-button inv-button-quiet" onClick={() => {
+      onAddToMenu(unlinkedMenuItem.item.id);
+      setUnlinkedMenuItem(null);
+    }}>Thêm vào F&amp;B</button>
+  </div>;
+  const receiptEvidenceRequired = screen === 'receipt';
+  const evidenceIsImage = isImageAttachment(evidence?.type, evidence?.name);
   const attachmentField = <div className="inv-field inv-evidence-field">
-    <label htmlFor="inventory-evidence">Chứng từ <span className="inv-optional">Không bắt buộc</span></label>
-    <input key={evidence?.name || 'empty'} id="inventory-evidence" type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" onChange={(event) => setEvidence(event.target.files?.[0] || null)} />
-    <small>JPG, PNG hoặc PDF · Tối đa 20 MB</small>
+    <label htmlFor="inventory-evidence">Chứng từ {receiptEvidenceRequired ? '*' : <span className="inv-optional">Không bắt buộc</span>}</label>
+    <AttachmentInput file={evidence} showPreview={false} ref={evidenceInputRef} id="inventory-evidence" required={receiptEvidenceRequired}
+      aria-describedby="inventory-evidence-hint" disabled={receiptEvidenceRequired && busy}
+      accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" onChange={(event) => setEvidence(event.target.files?.[0] || null)} />
+    <small id="inventory-evidence-hint">JPG, PNG hoặc PDF · Tối đa 20 MB</small>
     {evidence && <div className="inv-evidence-preview">
-      {evidence.type.startsWith('image/') && evidenceUrl
-        ? <img src={evidenceUrl} alt={`Xem trước ${evidence.name}`} />
-        : <span className="inv-file-mark" aria-hidden="true">PDF</span>}
-      <span title={evidence.name}>{evidence.name}</span>
-      <button type="button" className="inv-text-button" onClick={() => setEvidence(null)}>Gỡ</button>
+      {evidenceIsImage && evidenceUrl
+        ? <img src={evidenceUrl} alt="Ảnh chứng từ đã chọn" />
+        : <span className="inv-file-mark" aria-hidden="true">{evidenceIsImage ? "Ảnh" : "PDF"}</span>}
+      {!evidenceIsImage && <span title={evidence.name}>{evidence.name}</span>}
+      <button type="button" className="inv-text-button" disabled={receiptEvidenceRequired && busy} onClick={() => {
+        evidenceInputRef.current.value = '';
+        setEvidence(null);
+      }}>Gỡ</button>
     </div>}
   </div>;
 
@@ -455,7 +582,7 @@ export default function InventoryPage({ user }) {
         <thead><tr><th>Thời gian</th><th>Nguồn</th><th>Nhà cung cấp</th><th>Hạn sử dụng</th><th>Biến động</th><th>Tồn sau</th><th>Người ghi</th></tr></thead>
         <tbody>{movements.map((movement) => <tr key={movement.id}>
           <td className="inv-strong">{dateTimeLabel(movement.occurredAt)}</td>
-          <td><strong>{movement.source}</strong>{movement.reason && <small className="inv-cell-note">{movement.reason}</small>}{movement.evidenceUrl && <button type="button" className="inv-text-button inv-evidence-link" onClick={() => openMovementEvidence(movement)}>Xem chứng từ · {movement.evidenceName}</button>}</td>
+          <td><strong>{movement.source}</strong>{movement.reason && <small className="inv-cell-note">{movement.reason}</small>}{movement.evidenceUrl && <AttachmentAction className="inv-text-button inv-evidence-link" label="Xem chứng từ" filename={movement.evidenceName} path={selectedId ? '/branch-management/inventory/items/' + selectedId + '/movements/' + movement.id + '/evidence' : undefined} onClick={() => openMovementEvidence(movement)} />}</td>
           <td>{movement.supplierName || '—'}</td>
           <td>{dateLabel(movement.expiryDate)}</td>
           <td className={Number(movement.quantityDelta) > 0 ? 'inv-positive' : 'inv-negative'}>{Number(movement.quantityDelta) > 0 ? '+' : ''}{formatQuantity(movement.quantityDelta)} {selectedItem?.unitName || ''}</td>
@@ -489,116 +616,163 @@ export default function InventoryPage({ user }) {
           <label className="inv-field"><span>Ngưỡng sắp hết *</span><div className="inv-number-with-unit"><input required type="number" min="0" step="0.001" value={itemDraft?.minimumQuantity ?? ''} onChange={(event) => setItemDraft({ ...itemDraft, minimumQuantity: event.target.value })} />{items.find((item) => item.id === selectedId)?.unitName || metadata.units.find((unit) => unit.id === itemDraft?.unitId)?.name || 'đơn vị'}</div></label>
           {itemMode === 'update' && <label className="inv-check-field"><input type="checkbox" checked={Boolean(itemDraft?.active)} onChange={(event) => setItemDraft({ ...itemDraft, active: event.target.checked })} /><span>Đang sử dụng</span></label>}
         </div>
+        {itemMode === 'create' && <div className="inv-menu-option"><label className="inv-check-field"><input type="checkbox" checked={addItemToMenu} onChange={(event) => setAddItemToMenu(event.target.checked)} /><span>Thêm ngay vào Thực đơn F&amp;B</span></label>
+          {addItemToMenu && <label className="inv-field"><span>Giá bán F&amp;B *</span><MoneyInput ref={itemPriceRef} required maxDigits={18} value={menuSalePrice} onValueChange={setMenuSalePrice} /><small>Món hàng hóa sẽ liên kết với mặt hàng kho này. {itemDraft?.trackingMode === 'AUTO_ON_SALE' ? 'Tồn tự trừ khi bán.' : 'Tồn được theo dõi thủ công.'}</small></label>}
+        </div>}
         <div className="inv-alert inv-alert-info">{itemMode === 'create' ? 'Mặt hàng mới bắt đầu với tồn kho 0. Dùng phiếu nhập để ghi nhận hàng nhận thực tế.' : 'Lưu thông tin mặt hàng không thay đổi số tồn hoặc các biến động đã ghi nhận.'}</div>
         <div className="inv-form-actions"><button type="button" className="inv-button inv-button-quiet" onClick={() => setScreen('stock')} disabled={busy}>Hủy</button><button type="submit" className="inv-button inv-button-primary" disabled={busy}>{busy ? 'Đang lưu…' : itemMode === 'create' ? 'Tạo mặt hàng' : 'Lưu thay đổi'}</button></div>
       </form>
       <aside className="inv-summary inv-item-summary"><h2>Tóm tắt mặt hàng</h2>
-        <p><strong>{itemDraft?.name || 'Tên mặt hàng'}</strong><span>{itemDraft?.sku || 'Mã mặt hàng'} · {metadata.units.find((unit) => unit.id === itemDraft?.unitId)?.name || 'Đơn vị'}</span></p>
-        <dl><div><dt>Nhóm</dt><dd>{itemDraft?.category || 'Chưa chọn'}</dd></div><div><dt>Theo dõi tồn</dt><dd>{trackingLabel(itemDraft?.trackingMode)}</dd></div>
-          <div><dt>Tồn hiện tại</dt><dd>{itemMode === 'update' ? formatQuantity(items.find((item) => item.id === selectedId)?.quantity) : '0'}</dd></div>
-          <div><dt>Ngưỡng sắp hết</dt><dd>{formatQuantity(itemDraft?.minimumQuantity)}</dd></div></dl>
-        <p className="inv-summary-note">Không ghi nhận nhập hàng hoặc điều chỉnh tồn tại màn hình này.</p>
+        <div className="inv-item-summary-identity"><span>Mặt hàng kho</span><strong>{itemDraft?.name?.trim() || 'Chưa nhập tên mặt hàng'}</strong>
+          <small>{itemDraft?.sku || 'Mã tự cấp khi tạo'}<span aria-hidden="true"> · </span>{metadata.units.find((unit) => unit.id === itemDraft?.unitId)?.name || 'Chưa chọn đơn vị'}</small></div>
+        <dl className="inv-item-summary-details"><div><dt>Nhóm hàng</dt><dd>{itemDraft?.category || 'Chưa chọn'}</dd></div><div><dt>Theo dõi tồn</dt><dd>{trackingLabel(itemDraft?.trackingMode)}</dd></div>
+          <div><dt>Tồn hiện tại</dt><dd>{formatQuantity(itemMode === 'update' ? items.find((item) => item.id === selectedId)?.quantity : 0)} {metadata.units.find((unit) => unit.id === itemDraft?.unitId)?.name || ''}</dd></div>
+          <div><dt>Ngưỡng sắp hết</dt><dd>{formatQuantity(itemDraft?.minimumQuantity)} {metadata.units.find((unit) => unit.id === itemDraft?.unitId)?.name || ''}</dd></div>
+          {itemMode === 'create' && addItemToMenu && <div><dt>Giá bán F&amp;B</dt><dd>{menuSalePrice ? `${menuSalePrice.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}₫` : 'Chưa nhập'}</dd></div>}</dl>
+        <p className="inv-item-summary-note">Tồn kho được ghi nhận khi nhập hàng hoặc kiểm kê.</p>
       </aside>
     </div>
     <p className="inv-footnote">Dữ liệu mặt hàng chỉ thuộc cơ sở đang được phân quyền</p>
   </main>;
 
-  if (screen === 'receipt') return <main ref={pageRef} className="inventory-page">
-    {heading('Ghi nhận nhập hàng', `Cơ sở ${user.branchName || 'được phân quyền'} · Kho hàng`)}
+  if (screen === 'receipt') return <main ref={pageRef} className="inventory-page inv-receipt-page">
+    <header className="inv-receipt-header">
+      <button type="button" className="inv-button inv-button-quiet inv-receipt-back" disabled={busy} onClick={closeReceipt}>
+        <span aria-hidden="true">←</span> Quay lại kho hàng
+      </button>
+      <div className="inv-receipt-title">
+        <h1>Ghi nhận nhập hàng</h1>
+        {user.branchName && <p>Cơ sở <strong>{user.branchName}</strong></p>}
+      </div>
+    </header>
     {feedbackNotice}
-    <div className="inv-form-layout inv-receipt-layout">
-      <form id="inventory-receipt-form" className="inv-panel inv-receipt-form" onSubmit={submitReceipt}>
-        <h2>Thông tin phiếu nhập</h2>
-        <div className="inv-form-grid">
-          <label className="inv-field"><span>Ngày nhận *</span><input required type="datetime-local" value={receiptDraft?.receivedAt || ''} onChange={(event) => setReceiptDraft({ ...receiptDraft, receivedAt: event.target.value })} /></label>
-          <label className="inv-field"><span>Nhà cung cấp *</span><input required maxLength="200" value={receiptDraft?.supplierName || ''} onChange={(event) => setReceiptDraft({ ...receiptDraft, supplierName: event.target.value })} placeholder="Tên nhà cung cấp" /></label>
-          <label className="inv-field"><span>Tham chiếu mua hàng</span><input maxLength="200" value={receiptDraft?.supplierInvoice || ''} onChange={(event) => setReceiptDraft({ ...receiptDraft, supplierInvoice: event.target.value })} placeholder="Số đơn hoặc chứng từ" /></label>
-          {attachmentField}
-        </div>
-        <div className="inv-line-items">
-          <div className="inv-line-heading"><h3>Mặt hàng nhận</h3><span>{receiptLines.length} dòng</span></div>
+    {menuLinkNotice}
+    <div className="inv-receipt-layout">
+      <form id="inventory-receipt-form" className="inv-receipt-form" onSubmit={submitReceipt}>
+        <section className="inv-panel inv-receipt-card" aria-labelledby="inv-receipt-info">
+          <h2 id="inv-receipt-info">Thông tin phiếu nhập</h2>
+          <div className="inv-form-grid">
+            <label className="inv-field inv-receipt-name">
+              <span>Tên phiếu nhập *</span>
+              <input required disabled={busy} maxLength={200} value={receiptDraft.receiptName} onChange={(event) => setReceiptDraft({ ...receiptDraft, receiptName: event.target.value })} placeholder="Ví dụ: Nhập nước uống và bắp rang" />
+            </label>
+            <label className="inv-field"><span>Ngày nhận *</span><input required disabled={busy} type="datetime-local" value={receiptDraft.receivedAt} onChange={(event) => setReceiptDraft({ ...receiptDraft, receivedAt: event.target.value })} /></label>
+            <label className="inv-field"><span>Nhà cung cấp *</span><input required disabled={busy} maxLength="200" value={receiptDraft.supplierName} onChange={(event) => setReceiptDraft({ ...receiptDraft, supplierName: event.target.value })} placeholder="Tên nhà cung cấp" /></label>
+            {attachmentField}
+          </div>
+        </section>
+        <section className="inv-panel inv-receipt-card" aria-labelledby="inv-receipt-items">
+          <div className="inv-receipt-items-header">
+            <h2 id="inv-receipt-items">Mặt hàng nhận</h2>
+            <button type="button" className="inv-button inv-button-quiet inv-receipt-create-toggle" disabled={busy}
+              aria-expanded={Boolean(receiptItemDraft)} aria-controls={receiptItemDraft ? 'inv-receipt-inline-create' : undefined}
+              onClick={() => {
+                if (receiptItemDraft) { setReceiptItemDraft(null); return; }
+                setReceiptItemDraft({ name: '', category: metadata.categories[0] || '', unitId: metadata.units[0]?.id || '', trackingMode: 'AUTO_ON_SALE', minimumQuantity: '5', addToMenu: false, salePrice: '' });
+                setError('');
+              }}>{receiptItemDraft ? 'Hủy tạo mặt hàng' : '+ Tạo mặt hàng mới'}</button>
+          </div>
+          {receiptItemDraft && <div id="inv-receipt-inline-create" className="inv-receipt-inline-create" role="group" aria-label="Tạo mặt hàng mới"
+            onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}>
+            <strong>Tạo mặt hàng và tiếp tục nhập</strong>
+            <div className="inv-receipt-create-grid">
+              <label className="inv-field"><span>Tên mặt hàng *</span><input autoFocus maxLength="200" value={receiptItemDraft.name} onChange={(event) => setReceiptItemDraft({ ...receiptItemDraft, name: event.target.value })} placeholder="Ví dụ: Nước suối" /></label>
+              <label className="inv-field"><span>Nhóm hàng *</span><select value={receiptItemDraft.category} onChange={(event) => setReceiptItemDraft({ ...receiptItemDraft, category: event.target.value })}>
+                <option value="">Chọn nhóm hàng</option>{metadata.categories.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
+              <label className="inv-field"><span>Đơn vị tồn kho *</span><select value={receiptItemDraft.unitId} onChange={(event) => setReceiptItemDraft({ ...receiptItemDraft, unitId: event.target.value })}>
+                <option value="">Chọn đơn vị</option>{metadata.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
+              </select></label>
+              <label className="inv-field"><span>Cách theo dõi tồn *</span><select value={receiptItemDraft.trackingMode} onChange={(event) => setReceiptItemDraft({ ...receiptItemDraft, trackingMode: event.target.value })}>
+                <option value="AUTO_ON_SALE">Tự trừ khi bán</option><option value="MANUAL">Theo dõi thủ công</option>
+              </select></label>
+              <label className="inv-field"><span>Ngưỡng sắp hết</span><input type="number" min="0" step="0.001" value={receiptItemDraft.minimumQuantity} onChange={(event) => setReceiptItemDraft({ ...receiptItemDraft, minimumQuantity: event.target.value })} /></label>
+            </div>
+            <div className="inv-menu-option"><label className="inv-check-field"><input type="checkbox" checked={receiptItemDraft.addToMenu} onChange={(event) => setReceiptItemDraft({ ...receiptItemDraft, addToMenu: event.target.checked })} /><span>Thêm ngay vào Thực đơn F&amp;B</span></label>
+              {receiptItemDraft.addToMenu && <label className="inv-field"><span>Giá bán F&amp;B *</span><MoneyInput ref={receiptPriceRef} maxDigits={18} value={receiptItemDraft.salePrice} onValueChange={(value) => setReceiptItemDraft((draft) => ({ ...draft, salePrice: value }))} /><small>Món hàng hóa sẽ liên kết với mặt hàng kho vừa tạo.</small></label>}
+            </div>
+            <div className="inv-receipt-create-actions"><small>Mã mặt hàng sẽ được hệ thống cấp tự động. Tồn ban đầu bằng 0; tồn chỉ tăng khi xác nhận phiếu nhập.</small>
+              <button type="button" className="inv-button inv-button-primary" disabled={busy || !metadata.units.length} onClick={saveReceiptItem}>{busy ? 'Đang tạo…' : receiptItemDraft.addToMenu ? 'Tạo, thêm vào thực đơn và chọn' : 'Tạo và chọn mặt hàng'}</button>
+            </div>
+          </div>}
           <div className="inv-receipt-lines">
-            {receiptLines.map((line) => {
+            {receiptLines.map((line, index) => {
               const item = items.find((row) => row.id === line.inventoryItemId);
+              const expiryRequired = requiresReceiptExpiry(item?.category);
               const unitName = receivingUnitName(line, item);
               const conversion = receiptQuantity(line);
-              const quantity = Number(conversion.value || 0);
+              const amount = line.receivingUnit && !conversion.error ? receiptAmount(conversion.value, line.unitCost) : null;
               const conversionStarted = line.quantity !== '' && (!line.receivingUnit || line.receivingUnit === 'BASE' || line.unitsPerPack !== '');
               return <div className="inv-receipt-line" key={line.id}>
-                <div className="inv-line-product">
-                  <label className="inv-field"><span>Mặt hàng *</span><select required value={line.inventoryItemId} onChange={(event) => updateReceiptLine(line.id, 'inventoryItemId', event.target.value)}>
-                    <option value="">Chọn mặt hàng</option>{activeItems.filter((option) => !receiptLines.some((other) => other.id !== line.id && other.inventoryItemId === option.id)).map((option) => <option key={option.id} value={option.id}>{option.sku} · {option.name}</option>)}
-                  </select><small>{item ? `Đơn vị tồn kho: ${item.unitName}` : 'Chọn mặt hàng kho đang sử dụng'}</small></label>
-                  <button type="button" className="inv-text-button inv-receipt-create-toggle" disabled={busy}
-                    onClick={() => {
-                      if (receiptCreateLineId === line.id) { setReceiptCreateLineId(null); setReceiptItemDraft(null); return; }
-                      setReceiptCreateLineId(line.id);
-                      setReceiptItemDraft({ name: '', category: metadata.categories[0] || '', unitId: metadata.units[0]?.id || '', trackingMode: 'AUTO_ON_SALE', minimumQuantity: '5' });
-                      setError('');
-                    }}>+ Tạo mặt hàng mới</button>
-                  {receiptCreateLineId === line.id && <div className="inv-receipt-inline-create" role="group" aria-label="Tạo mặt hàng mới"
-                    onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}>
-                    <strong>Tạo mặt hàng và tiếp tục nhập</strong>
-                    <div className="inv-receipt-create-grid">
-                      <label className="inv-field"><span>Tên mặt hàng *</span><input autoFocus maxLength="200" value={receiptItemDraft?.name || ''} onChange={(event) => setReceiptItemDraft({ ...receiptItemDraft, name: event.target.value })} placeholder="Ví dụ: Nước suối" /></label>
-                      <label className="inv-field"><span>Nhóm hàng *</span><select value={receiptItemDraft?.category || ''} onChange={(event) => setReceiptItemDraft({ ...receiptItemDraft, category: event.target.value })}>
-                        <option value="">Chọn nhóm hàng</option>{metadata.categories.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
-                      <label className="inv-field"><span>Đơn vị tồn kho *</span><select value={receiptItemDraft?.unitId || ''} onChange={(event) => setReceiptItemDraft({ ...receiptItemDraft, unitId: event.target.value })}>
-                        <option value="">Chọn đơn vị</option>{metadata.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
-                      </select></label>
-                      <label className="inv-field"><span>Cách theo dõi tồn *</span><select value={receiptItemDraft?.trackingMode || 'AUTO_ON_SALE'} onChange={(event) => setReceiptItemDraft({ ...receiptItemDraft, trackingMode: event.target.value })}>
-                        <option value="AUTO_ON_SALE">Tự trừ khi bán</option><option value="MANUAL">Theo dõi thủ công</option>
-                      </select></label>
-                      <label className="inv-field"><span>Ngưỡng sắp hết</span><input type="number" min="0" step="0.001" value={receiptItemDraft?.minimumQuantity ?? '5'} onChange={(event) => setReceiptItemDraft({ ...receiptItemDraft, minimumQuantity: event.target.value })} /></label>
-                    </div>
-                    <div className="inv-receipt-create-actions"><small>Mã mặt hàng sẽ được hệ thống cấp tự động. Tồn ban đầu bằng 0; tồn chỉ tăng khi xác nhận phiếu nhập.</small>
-                      <button type="button" className="inv-button inv-button-primary" disabled={busy || !metadata.units.length} onClick={saveReceiptItem}>{busy ? 'Đang tạo…' : 'Tạo và chọn mặt hàng'}</button>
-                    </div>
-                  </div>}
+                <div className="inv-receipt-line-header">
+                  <span id={`receipt-line-${line.id}`}>Mặt hàng {index + 1} *</span>
+                  {receiptLines.length > 1 && <button type="button" className="inv-remove-line" aria-label={`Bỏ dòng ${index + 1}${item ? `, ${item.name}` : ''}`} disabled={busy} onClick={() => removeReceiptLine(line.id)}>Bỏ dòng</button>}
                 </div>
-                <button type="button" className="inv-remove-line" aria-label={`Bỏ dòng ${item?.name || 'mặt hàng'}`} disabled={receiptLines.length === 1} onClick={() => removeReceiptLine(line.id)}>Bỏ</button>
-                <label className="inv-field inv-line-unit"><span>Đơn vị nhận *</span><select required disabled={!item || busy} value={line.receivingUnit} onChange={(event) => updateReceiptLine(line.id, 'receivingUnit', event.target.value)}>
-                  <option value="">Chọn đơn vị nhận</option>
-                  <option value="BASE">{item?.unitName || 'Đơn vị tồn kho'} (đơn vị tồn kho)</option>
-                  {RECEIVING_UNITS.filter((unit) => unit.toLocaleLowerCase('vi-VN') !== item?.unitName.toLocaleLowerCase('vi-VN')).map((unit) => <option key={unit} value={unit}>{unit}</option>)}
-                  <option value="CUSTOM">Khác…</option>
-                </select></label>
-                <label className="inv-field inv-line-quantity"><span>SL nhận *</span><input required disabled={!item || !line.receivingUnit || busy} type="text" inputMode={line.receivingUnit === 'BASE' ? 'decimal' : 'numeric'} autoComplete="off" maxLength="19" aria-describedby={`receipt-quantity-hint-${line.id}`} value={line.quantity} onChange={(event) => updateReceiptLine(line.id, 'quantity', event.target.value)} /><small id={`receipt-quantity-hint-${line.id}`}>{line.receivingUnit === 'BASE' ? 'Có thể nhập tối đa 3 chữ số thập phân.' : 'Nhập số nguyên theo đơn vị nhận đã chọn.'}</small></label>
-                <label className="inv-field inv-line-cost"><span>Đơn giá / {item?.unitName || 'đơn vị gốc'} *</span><MoneyInput maxDigits={18} required disabled={!item || busy}   autoComplete="off"  value={line.unitCost} onValueChange={value => updateReceiptLine(line.id, 'unitCost', value.replace(/[^0-9]/g, ''))} /></label>
-                <label className="inv-field inv-line-expiry"><span>Hạn sử dụng *</span><input required disabled={!item || busy} type="date" min={receiptDraft?.receivedAt?.slice(0, 10)} value={line.expiryDate} onChange={(event) => updateReceiptLine(line.id, 'expiryDate', event.target.value)} /></label>
-                {line.receivingUnit === 'CUSTOM' && <label className="inv-field inv-line-custom-unit"><span>Tên đơn vị nhận *</span><input required disabled={busy} maxLength="30" value={line.customUnit} onChange={(event) => updateReceiptLine(line.id, 'customUnit', event.target.value)} placeholder="Ví dụ: Kiện, can…" /></label>}
-                {line.receivingUnit && line.receivingUnit !== 'BASE' && <label className="inv-field inv-line-conversion"><span>Quy cách *</span>
-                  <span className="inv-pack-size"><span>1 {unitName || 'đơn vị nhận'} =</span><input required disabled={busy} aria-label={`Số ${item?.unitName || 'đơn vị gốc'} trong 1 ${unitName || 'đơn vị nhận'}`} type="text" inputMode="decimal" autoComplete="off" maxLength="19" value={line.unitsPerPack} onChange={(event) => updateReceiptLine(line.id, 'unitsPerPack', event.target.value)} /><span>{item?.unitName}</span></span>
-                  <small>Nhập quy cách thực tế của mặt hàng. Đơn giá ở trên tính cho 1 {item?.unitName}.</small>
-                </label>}
-                <div className="inv-line-result" aria-live="polite">
-                  <div className="inv-line-stock"><span>Số lượng nhập kho</span><strong>{!item || conversion.error ? '—' : `${formatQuantity(quantity)} ${item.unitName}`}</strong>
-                    {item && line.receivingUnit && line.receivingUnit !== 'BASE' && !conversion.error && <small>{formatQuantity(line.quantity)} {unitName.toLocaleLowerCase('vi-VN')} × {formatQuantity(line.unitsPerPack)} {item.unitName}</small>}
-                    {conversionStarted && conversion.error && <small className="inv-danger-text">{conversion.error}</small>}
+                <button type="button" className={`inv-picker-trigger inv-receipt-picker-trigger${item ? ' has-item' : ''}`} disabled={busy} aria-haspopup="dialog"
+                  onClick={() => setPickerTarget(line.id)}>
+                  <span>{item ? `${item.sku} · ${item.name}` : 'Chọn mặt hàng'}</span>
+                  <span className="inv-receipt-picker-arrow" aria-hidden="true" />
+                </button>
+                {item && <>
+                  <div className="inv-receipt-line-fields" role="group" aria-labelledby={`receipt-line-${line.id}`}>
+                    <label className="inv-field"><span>Đơn vị nhận *</span><select required data-receipt-unit-for={line.inventoryItemId} disabled={busy} value={line.receivingUnit} onChange={(event) => updateReceiptLine(line.id, 'receivingUnit', event.target.value)}>
+                      <option value="">Chọn đơn vị nhận</option>
+                      <option value="BASE">{item.unitName} (đơn vị tồn kho)</option>
+                      {RECEIVING_UNITS.filter((unit) => unit.toLocaleLowerCase('vi-VN') !== item.unitName.toLocaleLowerCase('vi-VN')).map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                      <option value="CUSTOM">Khác…</option>
+                    </select></label>
+                    {line.receivingUnit === 'CUSTOM' && <label className="inv-field"><span>Tên đơn vị nhận *</span><input required disabled={busy} maxLength="30" value={line.customUnit} onChange={(event) => updateReceiptLine(line.id, 'customUnit', event.target.value)} placeholder="Ví dụ: kiện, can" /></label>}
+                    {line.receivingUnit && line.receivingUnit !== 'BASE' && <label className="inv-field"><span>Quy cách *</span>
+                      <span className="inv-pack-size"><span>1 {unitName || 'đơn vị nhận'} =</span><input required disabled={busy} aria-label={`Số ${item.unitName} trong 1 ${unitName || 'đơn vị nhận'}`} type="text" inputMode="decimal" autoComplete="off" maxLength="19" value={line.unitsPerPack} onChange={(event) => updateReceiptLine(line.id, 'unitsPerPack', event.target.value)} /><span>{item.unitName}</span></span>
+                    </label>}
+                    <label className="inv-field"><span>Số lượng nhận *</span><input required disabled={!line.receivingUnit || busy} type="text" inputMode={line.receivingUnit === 'BASE' ? 'decimal' : 'numeric'} autoComplete="off" maxLength="19" value={line.quantity} onChange={(event) => updateReceiptLine(line.id, 'quantity', event.target.value)} /></label>
+                    <label className="inv-field"><span>Đơn giá / {item.unitName} *</span><MoneyInput maxDigits={18} required disabled={busy} autoComplete="off" value={line.unitCost} onValueChange={(value) => updateReceiptLine(line.id, 'unitCost', value.replace(/[^0-9]/g, ''))} /></label>
+                    <label className="inv-field"><span>Hạn sử dụng{expiryRequired ? ' *' : ''}</span><input required={expiryRequired} disabled={busy} type="date" min={receiptDraft.receivedAt.slice(0, 10)} value={line.expiryDate} onChange={(event) => updateReceiptLine(line.id, 'expiryDate', event.target.value)} /></label>
                   </div>
-                  <div className="inv-line-total"><span>Thành tiền</span><strong>{formatVnd(receiptAmount(conversion.value || '0', line.unitCost) ?? 0n)}</strong></div>
-                </div>
+                  {conversionStarted && conversion.error && <small className="inv-receipt-line-error">{conversion.error}</small>}
+                  <div className="inv-line-result">
+                    <div className="inv-line-stock"><span>Số lượng nhập kho</span><strong>{line.receivingUnit && !conversion.error ? `${formatQuantity(conversion.value)} ${item.unitName}` : '—'}</strong></div>
+                    <div className="inv-line-total"><span>Thành tiền</span><strong>{amount == null ? '—' : formatVnd(amount)}</strong></div>
+                  </div>
+                </>}
               </div>;
             })}
           </div>
-          <button type="button" className="inv-button inv-button-wide inv-button-quiet" onClick={addReceiptLine} disabled={receiptLines.length >= activeItems.length}>+ Thêm mặt hàng</button>
-        </div>
-        <div className="inv-alert inv-alert-info">Chỉ ghi nhận hàng đã nhận thực tế. Không tự thanh toán nhà cung cấp khi nhập kho.</div>
+          <button type="button" className="inv-button inv-button-quiet inv-receipt-add" onClick={addReceiptLine} disabled={busy || receiptLines.length >= activeItems.length}>+ Thêm mặt hàng</button>
+        </section>
       </form>
-      <aside className="inv-summary inv-action-summary"><h2>Tóm tắt nhập kho</h2>
-        <p>{receiptSummary.length} mặt hàng · Số lượng theo đơn vị tồn kho của từng mặt hàng</p>
-        <ul className="inv-summary-lines">{receiptSummary.map((line) => <li key={line.id}><span>{line.item.name}</span><small>Hạn sử dụng: {dateLabel(line.expiryDate)}</small>
-          {line.conversion.error ? <small>Chưa đủ số lượng hoặc quy cách hợp lệ</small> : <><span>{formatQuantity(line.quantity)} {line.item.unitName} × {formatVnd(line.unitCost)} / {line.item.unitName}</span>
-            {line.receivingUnit && line.receivingUnit !== 'BASE' && <small>Nhận {formatQuantity(line.receivedQuantity)} {receivingUnitName(line, line.item).toLocaleLowerCase('vi-VN')} · 1 {receivingUnitName(line, line.item).toLocaleLowerCase('vi-VN')} = {formatQuantity(line.unitsPerPack)} {line.item.unitName}</small>}
-            <strong>{formatVnd(line.amount)}</strong><small>Tồn sau: {formatQuantity(Number(line.item.quantity) + line.quantity)} {line.item.unitName}</small></>}
-        </li>)}</ul>
-        <div className="inv-summary-total"><span>Tổng giá trị</span><strong>{formatVnd(receiptTotalValue)}</strong></div>
-        <div className="inv-alert inv-alert-info">Xác nhận phiếu mới tăng số tồn. Chi phí được xử lý qua đề nghị riêng.</div>
-        <div className="inv-summary-actions"><button type="submit" form="inventory-receipt-form" className="inv-button inv-button-primary" disabled={busy || !receiptLines.length}>{busy ? 'Đang ghi nhận…' : 'Xác nhận nhập kho'}</button>
-          <button type="button" className="inv-button inv-button-quiet" onClick={() => { setEvidence(null); setScreen('stock'); }}>Quay lại tồn kho</button></div>
+      <aside className="inv-receipt-review" aria-labelledby="inv-receipt-review-title">
+        <div className="inv-receipt-total" aria-live="polite" aria-atomic="true">
+          <span>Tổng giá trị phiếu nhập</span>
+          <strong>{formatVnd(receiptTotalValue)}</strong>
+        </div>
+        <div className="inv-receipt-review-body">
+          <div className="inv-receipt-review-heading">
+            <h2 id="inv-receipt-review-title">Tóm tắt nhập kho</h2>
+            <span>{receiptSummary.length} mặt hàng</span>
+          </div>
+          {receiptSummary.length ? <ul className="inv-receipt-review-lines" tabIndex={receiptSummary.length > 3 ? 0 : undefined}>
+            {receiptSummary.map((line) => <li key={line.id}>
+              <div>
+                <strong>{line.item.name}</strong>
+                {line.amount == null ? <small>Chưa đủ số lượng, quy cách hoặc đơn giá</small> : <>
+                  <small>{formatQuantity(line.quantity)} {line.item.unitName} × {formatVnd(BigInt(line.unitCost))}</small>
+                  <small>Tồn sau nhập {formatQuantity(Number(line.item.quantity || 0) + line.quantity)} {line.item.unitName}</small>
+                </>}
+                {line.expiryDate && <small>Hạn sử dụng {dateLabel(line.expiryDate)}</small>}
+              </div>
+              <span>{line.amount == null ? '—' : formatVnd(line.amount)}</span>
+            </li>)}
+          </ul> : <p className="inv-receipt-review-empty">Chọn mặt hàng để xem giá trị và số lượng nhập kho.</p>}
+          <div className="inv-receipt-confirm">
+            <button type="submit" form="inventory-receipt-form" className="inv-button inv-button-primary" disabled={busy || !receiptLines.length}>{busy ? 'Đang ghi nhận…' : 'Xác nhận nhập kho'}</button>
+            <p>Xác nhận sẽ cập nhật số tồn kho. Thanh toán cho nhà cung cấp được xử lý qua đề nghị chi riêng.</p>
+          </div>
+        </div>
       </aside>
     </div>
-    <p className="inv-footnote">Dữ liệu theo cơ sở được phân quyền · Xác nhận nhập kho cập nhật ledger tồn kho</p>
+    {pickerTarget && <InventoryItemPicker items={activeItems} categories={metadata.categories}
+      unavailableIds={receiptLines.filter((line) => line.id !== pickerTarget).map((line) => line.inventoryItemId).filter(Boolean)}
+      onSelect={(id) => updateReceiptLine(pickerTarget, 'inventoryItemId', id)} onClose={() => setPickerTarget(null)} />}
   </main>;
 
   if (screen === 'adjustment') return <main ref={pageRef} className="inventory-page">
@@ -610,9 +784,7 @@ export default function InventoryPage({ user }) {
         <div className="inv-form-grid">
           <label className="inv-field"><span>Thời điểm kiểm kê *</span><input required type="datetime-local" value={adjustDraft?.adjustedAt || ''} onChange={(event) => setAdjustDraft({ ...adjustDraft, adjustedAt: event.target.value })} /></label>
           <label className="inv-field"><span>Người thực hiện</span><input value={user.fullName || user.username || 'Quản lý cơ sở'} disabled /></label>
-          <label className="inv-field"><span>Mặt hàng *</span><select required disabled={busy} value={adjustDraft?.inventoryItemId || ''} onChange={(event) => selectAdjustmentItem(event.target.value)}>
-            <option value="">Chọn mặt hàng</option>{activeItems.map((item) => <option key={item.id} value={item.id}>{item.sku} · {item.name}</option>)}
-          </select></label>
+           <div className="inv-field"><span>Mặt hàng *</span><button type="button" className="inv-picker-trigger" disabled={busy} onClick={() => setPickerTarget('adjustment')}>{adjustItem ? `${adjustItem.sku} · ${adjustItem.name}` : 'Chọn mặt hàng'}</button></div>
           <label className="inv-field"><span>Đơn vị</span><input value={adjustItem?.unitName || ''} disabled /></label>
           <div className="inv-field"><span id="inventory-system-stock-label">Tồn hệ thống</span><input aria-labelledby="inventory-system-stock-label" value={adjustLoading ? 'Đang tải…' : adjustItem ? formatQuantity(adjustItem.quantity) : '—'} disabled />
             {!adjustLoading && !adjustItem && adjustmentItemId && <button type="button" className="inv-text-button" disabled={busy} onClick={() => setAdjustLoadAttempt((attempt) => attempt + 1)}>Thử tải lại tồn hệ thống</button>}
@@ -636,6 +808,8 @@ export default function InventoryPage({ user }) {
           <button type="button" className="inv-button inv-button-quiet" disabled={busy} onClick={() => { setEvidence(null); setScreen('stock'); }}>Quay lại danh sách</button></div>
       </aside>
     </div>
+    {pickerTarget === 'adjustment' && <InventoryItemPicker items={activeItems} categories={metadata.categories}
+      onSelect={selectAdjustmentItem} onClose={() => setPickerTarget(null)} />}
     <p className="inv-footnote">Dữ liệu theo cơ sở được phân quyền · Điều chỉnh lưu người ghi, lý do và số tồn trước/sau</p>
   </main>;
 
@@ -643,6 +817,17 @@ export default function InventoryPage({ user }) {
     {heading('Kho hàng', `Cơ sở ${user.branchName || 'được phân quyền'} · Theo dõi số lượng và trạng thái mặt hàng`,
       <><button type="button" className="inv-button inv-button-quiet" onClick={openAdjustment} disabled={busy || user.readOnly || !activeItems.length} title={!activeItems.length ? 'Tạo mặt hàng trước khi kiểm kê' : undefined}>Kiểm kê &amp; điều chỉnh</button><button type="button" className="inv-button inv-button-quiet" onClick={openReceipt} disabled={busy || user.readOnly || !activeItems.length} title={!activeItems.length ? 'Tạo mặt hàng trước khi nhập kho' : undefined}>Ghi nhận nhập hàng</button><button type="button" className="inv-button inv-button-primary" disabled={busy || user.readOnly} onClick={() => openItemForm('create')}>Thêm mặt hàng</button></>)}
     {feedbackNotice}
+    {menuLinkNotice}
+    {recentReceipt?.items?.length > 0 && <section className="inv-panel inv-receipt-followup" aria-label="Thêm mặt hàng vừa nhập vào thực đơn">
+      <h2>{recentReceipt.receiptName ? `${recentReceipt.receiptName} · ${recentReceipt.code}` : `Phiếu ${recentReceipt.code}`} đã nhập kho</h2>
+      <p>Chọn mặt hàng để tạo món F&amp;B. Giá bán sẽ được nhập riêng trong thực đơn.</p>
+      <div className="inv-receipt-followup-items">{recentReceipt.items.map((item) => <div key={item.inventoryItemId}>
+        <span>{item.sku} · {item.name}</span>
+        {recentReceipt.linkedInventoryIds?.includes(item.inventoryItemId)
+          ? <span>Đã có trong thực đơn</span>
+          : <button type="button" className="inv-button inv-button-quiet" disabled={user.readOnly} onClick={() => onAddToMenu(item.inventoryItemId)} aria-label={`Thêm ${item.name} vào Thực đơn F&B`}>Thêm vào Thực đơn F&amp;B</button>}
+      </div>)}</div>
+    </section>}
     <section className="inv-filter-panel inv-unified-filters" aria-label="Tìm và lọc kho hàng">
       <label className="inv-field inv-search">
         <span>Tìm kiếm mặt hàng</span>

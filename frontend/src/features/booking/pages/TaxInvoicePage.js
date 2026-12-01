@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { PaginatedTable, PaginatedList } from '../../../shared/components/Pagination';
 /**
  * Copyright (c) 2026 SEP490-G12.
@@ -126,10 +127,11 @@ export default function TaxInvoicePage({ accounting = false }) {
     drafts.current.set(bookingId, { form: next, version: detail?.request?.version ?? null });
     setForm(next);
   };
+  // Yêu cầu hóa đơn thuế gửi thông tin xuất hóa đơn. Khi kế toán cập nhật, hàm gửi tiến độ xử lý thay cho tạo yêu cầu.
   async function submit(e) {
     e.preventDefault();
     if (busy || user.readOnly) return;
-    if (accounting ? !detail?.request : !!detail?.request) return;
+    if (accounting ? !detail?.request : detail?.request || detail?.bill?.status !== 'SETTLED') return;
     if (!review) {
       setReview(true);
       return;
@@ -160,6 +162,7 @@ export default function TaxInvoicePage({ accounting = false }) {
       setBusy(false);
     }
   }
+  // Đánh dấu đã đọc yêu cầu hóa đơn thuế khi kế toán xử lý thông báo.
   async function markRead() {
     setBusy(true);
     setError('');
@@ -178,7 +181,7 @@ export default function TaxInvoicePage({ accounting = false }) {
     request.deliveryResult ? deliveryLabel(request.deliveryResult) : 'Chưa giao thành công';
   const handlingValue = form.deliveryResult ? `RESULT:${form.deliveryResult}` : '';
   const visibleRows = rows.filter((row) =>
-    `${row.bookingCode} ${row.customer} ${row.branchName}`.toLowerCase().includes(search.toLowerCase())
+    matchesSearch(`${row.bookingCode} ${row.customer} ${row.branchName}`, search)
   );
   const originalRequest = detail?.history?.find((historyItem) => historyItem.action === 'CREATE_TAX_INVOICE_REQUEST');
   const customerNote = originalRequest
@@ -348,14 +351,19 @@ export default function TaxInvoicePage({ accounting = false }) {
                   <button
                     type="button"
                     className="staff-link"
-                    onClick={() => navigate(`/le-tan/bookings/${bookingId}/checkout`)}
+                    onClick={() => navigate(detail.bill?.status === 'SETTLED'
+                      ? `/le-tan/bills/${detail.bill.id}`
+                      : `/le-tan/bookings/${bookingId}/checkout`)}
                   >
                     Quay lại thanh toán
                   </button>
                 </div>
               )}
               {accounting && !detail.request && <p>Đặt phòng chưa có yêu cầu hóa đơn từ lễ tân.</p>}
-              {((accounting && detail.request) || (!accounting && !detail.request)) && (
+              {!accounting && !detail.request && detail.bill?.status !== 'SETTLED' && (
+                <p>Có thể gửi yêu cầu hóa đơn thuế sau khi thanh toán hoàn tất.</p>
+              )}
+              {((accounting && detail.request) || (!accounting && !detail.request && detail.bill?.status === 'SETTLED')) && (
                 <form onSubmit={submit}>
                   <fieldset
                     disabled={busy || user.readOnly}

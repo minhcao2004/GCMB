@@ -4,11 +4,15 @@ import com.gcmb.backend.inventory.dto.FoodOrderDtos.ActiveBooking;
 import com.gcmb.backend.inventory.dto.FoodOrderDtos.ComboGiftOption;
 import com.gcmb.backend.inventory.dto.FoodOrderDtos.OrderItem;
 import com.gcmb.backend.inventory.dto.FoodOrderDtos.OrderView;
+import com.gcmb.backend.inventory.dto.FoodOrderDtos.OrderRoom;
 import com.gcmb.backend.inventory.dto.FoodOrderDtos.ServingEmployee;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -194,6 +198,12 @@ public class FoodOrderRepository {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    public UUID employeeForUser(UUID userId) {
+        List<UUID> rows = jdbcTemplate.query("SELECT id FROM gcmb.employee WHERE user_id=?",
+            (rs, row) -> rs.getObject(1, UUID.class), userId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
     public UUID createOrder(UUID branchId, UUID bookingId, UUID allocationId, String channel,
                             UUID createdBy, UUID qrSessionId, String status, UUID acceptedBy,
                             UUID assignedEmployeeId, String idempotencyKey) {
@@ -312,6 +322,29 @@ public class FoodOrderRepository {
                 resultSet.getBigDecimal("quantity")),bookingId,branchId,bookingId);
     }
 
+    public List<SaleMovement> unservedSales(UUID branchId, UUID bookingId) {
+        return jdbcTemplate.query("""
+            SELECT sm.id,sm.inventory_item_id,-sm.quantity_delta AS quantity
+            FROM gcmb.stock_movement sm
+            JOIN gcmb.order_line l ON l.id=sm.order_line_id
+            JOIN gcmb.fb_order o ON o.id=l.order_id
+            WHERE o.branch_id=? AND o.booking_id=? AND o.status IN ('PENDING','ACCEPTED')
+              AND sm.kind='SALE' AND NOT EXISTS (
+                SELECT 1 FROM gcmb.stock_movement reversal
+                WHERE reversal.kind='RETURN' AND reversal.reverses_id=sm.id)
+            ORDER BY sm.inventory_item_id,sm.id FOR UPDATE OF sm
+            """, (rs, row) -> new SaleMovement(rs.getObject("id", UUID.class),
+                rs.getObject("inventory_item_id", UUID.class), rs.getBigDecimal("quantity")),
+            branchId, bookingId);
+    }
+
+    public int cancelUnservedOrders(UUID branchId, UUID bookingId) {
+        return jdbcTemplate.update("""
+            UPDATE gcmb.fb_order SET status='CANCELLED'
+            WHERE branch_id=? AND booking_id=? AND status IN ('PENDING','ACCEPTED')
+            """, branchId, bookingId);
+    }
+
     public UUID comboGiftOrderId(UUID branchId, UUID bookingId) {
         List<UUID> ids = jdbcTemplate.query("""
             SELECT id FROM gcmb.fb_order
@@ -321,13 +354,23 @@ public class FoodOrderRepository {
         return ids.isEmpty()?null:ids.get(0);
     }
 
-    public List<UUID> comboGiftOrderIds(UUID branchId, UUID bookingId) {
+    public List<UUID> lockComboGiftOrderIds(UUID branchId, UUID bookingId) {
         return jdbcTemplate.query("""
             SELECT id FROM gcmb.fb_order
             WHERE branch_id=? AND booking_id=? AND idempotency_key LIKE 'COMBO-GIFT-'||?::text||'%'
               AND status IN ('ACCEPTED','SERVED')
-            ORDER BY created_at,id
+            ORDER BY created_at,id FOR UPDATE
             """,(resultSet, rowNumber) ->resultSet.getObject("id",UUID.class),branchId,bookingId,bookingId);
+    }
+
+    public boolean hasStockSale(UUID orderId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+            SELECT EXISTS (
+              SELECT 1 FROM gcmb.order_line l
+              JOIN gcmb.stock_movement m ON m.order_line_id=l.id AND m.kind='SALE'
+              WHERE l.order_id=?
+            )
+            """, Boolean.class, orderId));
     }
 
     public void insertReturn(UUID inventoryItemId, UUID saleMovementId, BigDecimal quantity, BigDecimal before,
@@ -386,25 +429,47 @@ public class FoodOrderRepository {
             """, orderId, branchId);
     }
 
-    public List<OrderView> orders(UUID branchId, String status) {
-        return loadOrders("o.branch_id=?", new Object[]{branchId}, status, 200);
+    public List<OrderRoom> orderRooms(UUID branchId) {
+        return jdbcTemplate.query("""
+            SELECT r.id,r.name FROM gcmb.room r
+            WHERE r.branch_id=?
+            ORDER BY lower(r.name),r.id
+            """, (rs, row) -> new OrderRoom(rs.getObject("id", UUID.class), rs.getString("name")), branchId);
+    }
+
+    public List<OrderView> orders(UUID branchId, String status, LocalDate date, UUID roomId) {
+        String predicate = "o.branch_id=?";
+        List<Object> args = new ArrayList<>();
+        args.add(branchId);
+        if (roomId != null) {
+            predicate += " AND r.id=?";
+            args.add(roomId);
+        }
+        if (date != null) {
+            ZoneId zone = ZoneId.of("Asia/Ho_Chi_Minh");
+            String dateColumn = "SERVED".equals(status) ? "COALESCE(o.served_at,o.created_at)" : "o.created_at";
+            predicate += " AND " + dateColumn + ">=? AND " + dateColumn + "<?";
+            args.add(Timestamp.from(date.atStartOfDay(zone).toInstant()));
+            args.add(Timestamp.from(date.plusDays(1).atStartOfDay(zone).toInstant()));
+        }
+        return loadOrders(predicate, args.toArray(), status, 200, true);
     }
 
     public List<OrderView> qrOrders(UUID sessionId) {
-        return loadOrders("o.qr_session_id=?", new Object[]{sessionId}, null, 100);
+        return loadOrders("o.qr_session_id=?", new Object[]{sessionId}, null, 100, false);
     }
 
     public OrderView order(UUID orderId, UUID branchId) {
-        List<OrderView> rows = loadOrders("o.id=? AND o.branch_id=?", new Object[]{orderId, branchId}, null, 1);
+        List<OrderView> rows = loadOrders("o.id=? AND o.branch_id=?", new Object[]{orderId, branchId}, null, 1, false);
         return rows.isEmpty() ? null : rows.get(0);
     }
 
     public OrderView qrOrder(UUID orderId, UUID sessionId) {
-        List<OrderView> rows = loadOrders("o.id=? AND o.qr_session_id=?", new Object[]{orderId, sessionId}, null, 1);
+        List<OrderView> rows = loadOrders("o.id=? AND o.qr_session_id=?", new Object[]{orderId, sessionId}, null, 1, false);
         return rows.isEmpty() ? null : rows.get(0);
     }
 
-    private List<OrderView> loadOrders(String predicate, Object[] predicateArgs, String status, int limit) {
+    private List<OrderView> loadOrders(String predicate, Object[] predicateArgs, String status, int limit, boolean prioritizeActive) {
         // BR-28, BR-29: thành tiền từng dòng bằng số lượng xác nhận nhân đơn giá; tổng order bằng tổng các dòng.
         String statusClause = status == null ? "" : " AND o.status=?";
         Object[] args = status == null ? predicateArgs : append(predicateArgs, status);
@@ -418,12 +483,14 @@ public class FoodOrderRepository {
             JOIN gcmb.room_allocation a ON a.id=o.allocation_id
             JOIN gcmb.room r ON r.id=a.room_id
             LEFT JOIN gcmb.employee e ON e.id=o.assigned_employee_id
-            """ + " WHERE " + predicate + statusClause + " ORDER BY o.created_at DESC,o.id DESC LIMIT ?",
-            (resultSet, row) -> new OrderHeader(resultSet.getObject("id", UUID.class), resultSet.getObject("booking_id", UUID.class),
-                resultSet.getString("booking_code"), resultSet.getString("room_code"), resultSet.getString("room_name"),
-                resultSet.getString("contact_name"), resultSet.getString("channel"), resultSet.getString("status"),
-                resultSet.getObject("assigned_employee_id", UUID.class), resultSet.getString("assigned_employee_name"),
-                instant(resultSet, "created_at"), instant(resultSet, "accepted_at"), instant(resultSet, "served_at")), args);
+            """ + " WHERE " + predicate + statusClause
+                + (prioritizeActive ? " ORDER BY CASE o.status WHEN 'PENDING' THEN 0 WHEN 'ACCEPTED' THEN 1 ELSE 2 END," : " ORDER BY ")
+                + ("SERVED".equals(status) ? "COALESCE(o.served_at,o.created_at)" : "o.created_at") + " DESC,o.id DESC LIMIT ?",
+            (rs, row) -> new OrderHeader(rs.getObject("id", UUID.class), rs.getObject("booking_id", UUID.class),
+                rs.getString("booking_code"), rs.getString("room_code"), rs.getString("room_name"),
+                rs.getString("contact_name"), rs.getString("channel"), rs.getString("status"),
+                rs.getObject("assigned_employee_id", UUID.class), rs.getString("assigned_employee_name"),
+                instant(rs, "created_at"), instant(rs, "accepted_at"), instant(rs, "served_at")), args);
         if (headers.isEmpty()) return List.of();
 
         List<UUID> ids = headers.stream().map(OrderHeader::id).toList();

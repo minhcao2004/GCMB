@@ -4,9 +4,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import api from '../../../api/client';
 import { authApi } from '../../auth/services/authApi';
 import { AppShell } from '../../booking/pages/BookingManagementPage';
+import { readStale, staleKey, writeStale } from '../../../shared/utils/staleCache';
+
 import { dateKey, dateLabel } from '../../finance/utils/financeDates';
 import DashboardPeriodControls, { initialPeriodValue, periodRange } from '../components/DashboardPeriodControls';
 import KpiComparison, { percentChange } from '../components/KpiComparison';
+
 import '../styles/accountant-dashboard.css';
 
 const pendingRefunds = new Set(['REQUESTED', 'APPROVED', 'PROCESSING']);
@@ -129,8 +132,10 @@ export default function AccountantDashboard() {
     let active = true;
     setRefundsFailed(false);
     setRefunds(null);
+    // Nguồn dữ liệu dashboard kế toán cho Hoàn cọc: DepositAccountingController.refundRequests() tải hàng chờ toàn chuỗi.
     api.get('/accounting/deposits/refund-requests').then(({ data }) => { if (active) setRefunds(data.items || []); })
       .catch(() => { if (active) setRefundsFailed(true); });
+
     return () => { active = false; };
   }, [user, revision]);
 
@@ -138,16 +143,32 @@ export default function AccountantDashboard() {
     if (!user) return undefined;
     let active = true;
     setError('');
+    // Dữ liệu hiển thị trong lúc tải lại được lưu theo tài khoản, kỳ báo cáo, cơ sở và kiểu so sánh.
+    const cacheKey = staleKey('accountant-cash-flow', user.id, from, to, branchId, compare);
+    const cached = readStale(cacheKey);
+    if (cached) {
+      setBranches(cached.flow.branches || []);
+      setOverview({ key: scopeKey, data: cached });
+    }
     const params = { from, to, ...(branchId && { branchId }) };
+    // Nguồn dữ liệu dashboard kế toán: báo cáo dòng tiền cho Tổng thu, Tổng chi và Giao dịch gần đây. API chốt quỹ trả số phiếu chưa đối soát.
     Promise.allSettled([
       api.get('/accounting/reports/cash-flow', { params: { ...params, compare } }),
       api.get('/accounting/cash-closing/unreconciled-count', { params }),
     ]).then(([flow, closing]) => {
       if (!active) return;
-      if (flow.status === 'fulfilled') setBranches(flow.value.data.branches || []);
-      if (flow.status === 'rejected') setError(errorText(flow.reason));
-      setOverview({ key: scopeKey, data: { flow: flow.status === 'fulfilled' ? flow.value.data : null,
-        closingCount: closing.status === 'fulfilled' ? closing.value.data.count : null } });
+      const data = {
+        flow: flow.status === 'fulfilled' ? flow.value.data : cached?.flow ?? null,
+        closingCount: closing.status === 'fulfilled' ? closing.value.data.count : cached?.closingCount ?? null,
+      };
+      if (data.flow) setBranches(data.flow.branches || []);
+      if (flow.status === 'fulfilled' && closing.status === 'fulfilled') {
+        writeStale(cacheKey, data);
+      } else {
+        const message = flow.status === 'rejected' ? errorText(flow.reason) : 'Không tải được số phiếu chốt quỹ.';
+        setError(cached ? `${message} Một số số liệu đang hiển thị từ lần tải trước.` : message);
+      }
+      setOverview({ key: scopeKey, data });
     });
     return () => { active = false; };
   }, [user, from, to, branchId, compare, scopeKey]);

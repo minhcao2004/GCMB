@@ -1,10 +1,11 @@
-import { PaginatedList } from '../../../shared/components/Pagination';
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiErrors } from '../../auth/services/authApi';
 import { bookingApi } from '../services/bookingApi';
 import { clearBookingDraft, readBookingDraft, saveBookingDraft } from '../services/bookingDraft';
 import TimeInput from '../components/TimeInput';
 import { formatDate, formatMoneyInput, formatVnd, isValidTimeInput } from '../data/bookingData';
+import { phoneFormatError } from '../../../shared/utils/formatters';
 
 // Định dạng ngày nhập của biểu mẫu theo giờ máy người dùng.
 function localDate(value = new Date()) {
@@ -42,6 +43,8 @@ export default function BookingCreatePage({ user, options, optionsLoading, optio
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [touched, setTouched] = useState({});
+  const [comboSearch, setComboSearch] = useState('');
+  const comboDialogRef = useRef(null);
   const paymentReferenceInput = useRef(null);
 
   useEffect(() => { saveBookingDraft(user, form, false); }, [user, form]);
@@ -55,10 +58,11 @@ export default function BookingCreatePage({ user, options, optionsLoading, optio
   const selectedType = roomTypes.find((item) => item.id === form.roomTypeId) || roomTypes[0] || null;
   const combos = selectedType?.combos || [];
   const selectedCombo = combos.find((item) => item.id === form.comboId) || combos[0] || null;
-  // BR-150: giờ thuê hỗ trợ bước 30 phút để chấp nhận booking 90 phút.
+  const visibleCombos = combos.filter((combo) => matchesSearch(combo.name, comboSearch));
+  // Thời lượng đặt trước tăng theo bước 30 phút, bắt đầu từ nửa giờ.
   const parsedHourlyDuration = Number(form.durationHours);
   const hourlyDurationValid = Number.isFinite(parsedHourlyDuration)
-    && parsedHourlyDuration >= 1 && parsedHourlyDuration <= 24
+    && parsedHourlyDuration >= 0.5 && parsedHourlyDuration <= 24
     && Number.isInteger(parsedHourlyDuration * 2);
   const durationMinutes = form.pricingMode === 'COMBO' ? Number(selectedCombo?.durationMinutes || 120) : hourlyDurationValid ? Number(form.durationHours) * 60 : null;
   const plannedStart = useMemo(() => {
@@ -87,9 +91,7 @@ export default function BookingCreatePage({ user, options, optionsLoading, optio
   const validSchedule = Boolean(plannedStart && plannedEnd && plannedStart > new Date() && plannedEnd > plannedStart);
   const pricingSelectionValid = form.pricingMode === 'COMBO' ? Boolean(selectedCombo) : hourlyDurationValid;
   const depositAmountValid = Number.isFinite(depositAmount) && depositAmount > 0;
- const contactPhoneError = !form.contactPhone.trim() ? 'Nhập số điện thoại.'
-  : !/^0[0-9]{6,14}$/.test(form.contactPhone.trim())
-    ? 'Số điện thoại phải bắt đầu bằng 0 và gồm 7–15 chữ số, không chứa dấu hoặc khoảng trắng.' : '';
+  const contactPhoneError = !form.contactPhone.trim() ? 'Nhập số điện thoại.' : phoneFormatError(form.contactPhone);
 
 const paymentReferenceRequired = form.depositEnabled && depositAmountValid && !cashPayment;
 const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transaction.trim());
@@ -102,7 +104,7 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
     ? 'Thời gian bắt đầu của booking đặt trước không được ở quá khứ. Vui lòng chọn lại thời gian.'
     : 'Nhập ngày hợp lệ và giờ theo định dạng HH:mm, từ 00:00 đến 23:59.');
   if (guestCountError) bookingBlockers.push(guestCountError);
-  if (!pricingSelectionValid) bookingBlockers.push(form.pricingMode === 'COMBO' ? 'Chọn một combo dịch vụ.' : 'Nhập thời lượng thuê từ 1 đến 24 giờ, theo bước 0,5 giờ.');
+  if (!pricingSelectionValid) bookingBlockers.push(form.pricingMode === 'COMBO' ? 'Chọn một combo dịch vụ.' : 'Nhập thời lượng thuê từ 0,5 đến 24 giờ, theo bước 0,5 giờ.');
   if (!loadingAvailability && !availableRooms.some((room) => room.capacity >= guestCount)) {
     bookingBlockers.push(availabilityError ? 'Không xác nhận được phòng trống; hãy đổi lịch hoặc hạng phòng để thử lại.' : 'Đổi thời gian hoặc hạng phòng để tìm phòng trống.');
   }
@@ -248,7 +250,7 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
             {showContactNameError && <small id="booking-contact-name-error" className="booking-field-error" aria-live="polite">Nhập họ tên khách.</small>}
           </Field>
           <Field label="Số điện thoại *" className={showContactPhoneError ? 'is-invalid' : ''}>
-            <input type="tel" name="contactPhone" maxLength="30" value={form.contactPhone} onChange={change} onBlur={() => markTouched('contactPhone')} inputMode="numeric" autoComplete="tel" placeholder="Nhập số điện thoại" required aria-invalid={showContactPhoneError} aria-describedby={showContactPhoneError ? 'booking-contact-phone-error' : undefined} />
+            <input type="tel" name="contactPhone" maxLength="30" value={form.contactPhone} onChange={change} onBlur={() => markTouched('contactPhone')} inputMode="tel" autoComplete="tel" placeholder="Nhập số điện thoại" required aria-invalid={showContactPhoneError} aria-describedby={showContactPhoneError ? 'booking-contact-phone-error' : undefined} />
             {showContactPhoneError && <small id="booking-contact-phone-error" className="booking-field-error" aria-live="polite">{contactPhoneError}</small>}
           </Field>
         </div>
@@ -284,15 +286,28 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
             <button type="button" className={form.pricingMode === 'HOURLY' ? 'is-selected' : ''} onClick={() => { markTouched('pricingMode'); setFormError(''); setForm((current) => ({ ...current, pricingMode: 'HOURLY' })); }}>Tính giờ</button>
             <button type="button" className={form.pricingMode === 'COMBO' ? 'is-selected' : ''} onClick={() => { markTouched('pricingMode'); setFormError(''); setForm((current) => ({ ...current, pricingMode: 'COMBO' })); }}>Combo</button>
           </div>
-          {form.pricingMode === 'COMBO' ? <PaginatedList as="div" pageSize={10} className={`booking-package-grid${showComboError ? ' is-invalid' : ''}`}>
-            {combos.map((combo) => <button key={combo.id} type="button" className={`booking-package-choice${form.comboId === combo.id ? ' is-selected' : ''}`} onClick={() => { markTouched('comboId'); setFormError(''); setForm((current) => ({ ...current, comboId: combo.id })); }}>
-              <strong>{combo.name}</strong><b>{formatVnd(combo.price)}</b>{(combo.includedFnbQuantity > 0 || combo.includedFoodQuantity > 0) && <small>Tặng {combo.includedFnbQuantity || 0} đồ uống · {combo.includedFoodQuantity || 0} đồ ăn (chọn lúc check-in)</small>}
-            </button>)}
-            {!combos.length && <div className="booking-room-empty">Hạng phòng này chưa có combo đang áp dụng.</div>}
-          </PaginatedList> : <Field label="Thời lượng thuê (giờ)" className={showDurationError ? 'is-invalid' : ''}>
-            <input type="number" name="durationHours" min="1" max="24" step="0.5" inputMode="decimal" required value={form.durationHours} onChange={change} onBlur={() => markTouched('durationHours')} aria-invalid={showDurationError} aria-describedby="booking-duration-help" />
+          {form.pricingMode === 'COMBO' ? <div className="booking-package-picker">
+            <span className="booking-package-label">Combo sử dụng</span>
+            <button type="button" className={`booking-package-trigger${showComboError ? ' is-invalid' : ''}`} onClick={() => { setComboSearch(''); comboDialogRef.current?.showModal(); }}>
+              <span>{selectedCombo?.name || 'Chọn combo'}</span><strong>{selectedCombo ? formatVnd(selectedCombo.price) : 'Xem danh sách'}</strong>
+            </button>
+            <dialog ref={comboDialogRef} className="booking-package-dialog" aria-labelledby="booking-package-dialog-title" onClose={() => setComboSearch('')}>
+              <header><h2 id="booking-package-dialog-title">Chọn combo</h2><button type="button" aria-label="Đóng danh sách combo" onClick={() => comboDialogRef.current?.close()}>×</button></header>
+              <search aria-label="Tìm combo"><label className="booking-package-search">Tìm combo
+                <input autoFocus type="search" name="comboSearch" value={comboSearch} onChange={(event) => setComboSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} placeholder="Nhập tên combo…" aria-controls="booking-package-list" />
+              </label></search>
+              <div className="booking-package-grid" id="booking-package-list" role="group" aria-label="Danh sách combo">
+                {visibleCombos.map((combo) => <button key={combo.id} type="button" aria-pressed={form.comboId === combo.id} className={`booking-package-choice${form.comboId === combo.id ? ' is-selected' : ''}`} onClick={() => { markTouched('comboId'); setFormError(''); setForm((current) => ({ ...current, comboId: combo.id })); comboDialogRef.current?.close(); }}>
+                  <span><strong>{combo.name}</strong><b>{formatVnd(combo.price)}</b></span>{(combo.includedFnbQuantity > 0 || combo.includedFoodQuantity > 0) && <small>Tặng {combo.includedFnbQuantity || 0} đồ uống · {combo.includedFoodQuantity || 0} đồ ăn (chọn lúc check-in)</small>}
+                </button>)}
+                {!combos.length && <div className="booking-room-empty">Hạng phòng này chưa có combo đang áp dụng.</div>}
+                {combos.length > 0 && !visibleCombos.length && <div className="booking-room-empty">Không tìm thấy kết quả phù hợp. Hãy thử thay đổi từ khóa hoặc bộ lọc.</div>}
+              </div>
+            </dialog>
+          </div> : <Field label="Thời lượng thuê (giờ)" className={showDurationError ? 'is-invalid' : ''}>
+            <input type="number" name="durationHours" min="0.5" max="24" step="0.5" inputMode="decimal" required value={form.durationHours} onChange={change} onBlur={() => markTouched('durationHours')} aria-invalid={showDurationError} aria-describedby="booking-duration-help" />
             <small id="booking-duration-help" className={showDurationError ? 'booking-field-error' : 'booking-field-hint'} aria-live={showDurationError ? 'polite' : undefined}>
-              {showDurationError ? 'Thời lượng thuê phải từ 1 đến 24 giờ, theo bước 0,5 giờ.' : 'Nhập thời lượng từ 1 đến 24 giờ; chấp nhận bước 0,5 giờ.'}
+              {showDurationError ? 'Nhập thời lượng từ 0,5 đến 24 giờ, theo bước 0,5 giờ.' : 'Ví dụ: nhập 0,5 giờ để đặt 30 phút.'}
             </small>
           </Field>}
           {showComboError && <small className="booking-field-error booking-combo-error" role="status">Hãy chọn một combo đang áp dụng cho hạng phòng này.</small>}

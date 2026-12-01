@@ -1,4 +1,5 @@
 import { PaginatedTable } from '../../../shared/components/Pagination';
+import { normalizeSearch } from '../../../shared/utils/searchText';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MoneyInput from '../../../shared/components/MoneyInput';
@@ -21,6 +22,11 @@ const kindLabels = {
 
 const money = (value) => `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value || 0)}đ`;
 const groupPriceDigits = (value) => String(value ?? '').replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const newMenuDraft = (categories, inventoryItem) => ({
+  name: inventoryItem?.name || '', category: inventoryItem?.category || categories[0] || '',
+  kind: 'PACKAGED', inventoryItemId: inventoryItem?.id || '', salePrice: '', active: true,
+  description: '', removeImage: false, imageUrl: '', imageOriginalName: '', imageMimeType: '',
+});
 function MenuSaleStatus({ item }) {
   let status = { label: 'Sẵn bán', tone: 'active' };
   if (!item.active) status = { label: 'Ngừng bán', tone: 'inactive' };
@@ -31,7 +37,7 @@ function MenuSaleStatus({ item }) {
 const quantity = (value) => value == null ? 'Chưa ghi nhận' : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).format(value);
 const displayError = (error) => error.response?.data?.message || error.response?.data?.detail || error.message || 'Không thể hoàn tất thao tác.';
 
-export default function MenuItemsPage({ user }) {
+export default function MenuItemsPage({ user, menuSeedId, onMenuSeedConsumed, onMenuLinked }) {
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
   const [inventoryOptions, setInventoryOptions] = useState([]);
@@ -83,6 +89,27 @@ export default function MenuItemsPage({ user }) {
   }, []);
 
   useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    if (!menuSeedId || loading || error) return;
+    const linked = items.find((item) => item.inventoryItemId === menuSeedId);
+    const inventoryItem = inventoryOptions.find((item) => item.id === menuSeedId);
+    if (linked) {
+      setSelectedId(linked.id);
+      setDetailOpen(true);
+      setToast('Mặt hàng đã có trong thực đơn.');
+      onMenuLinked(menuSeedId);
+    } else if (inventoryItem?.active && !user.readOnly) {
+      editorReturnFocusRef.current = 'create-menu';
+      setDraft(newMenuDraft(categories, inventoryItem));
+      setImageFile(null);
+      setReviewingSave(false);
+      setEditorMode('create');
+      window.requestAnimationFrame(() => editorPanelRef.current?.querySelector('#menu-item-price')?.focus());
+    } else {
+      setToast('Mặt hàng kho không còn khả dụng để thêm vào thực đơn.');
+    }
+    onMenuSeedConsumed();
+  }, [menuSeedId, loading, error, items, inventoryOptions, categories, user.readOnly, onMenuSeedConsumed, onMenuLinked]);
   useEffect(() => {
     if (!detailOpen && !deleteId && !pendingStatus) return;
     const confirmation = confirmationRef.current;
@@ -140,10 +167,10 @@ export default function MenuItemsPage({ user }) {
   }, [restoreFocus]);
 
   const visibleItems = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase('vi-VN');
+    const term = normalizeSearch(search);
     return items.filter((item) => {
-      const matchesSearch = !term || [item.code, item.name, item.category, item.description, item.inventoryName, item.inventorySku]
-        .filter(Boolean).join(' ').toLocaleLowerCase('vi-VN').includes(term);
+      const matchesSearch = !term || normalizeSearch([item.code, item.name, item.category, item.description, item.inventoryName, item.inventorySku]
+        .filter(Boolean).join(' ')).includes(term);
       const matchesCategory = category === 'all'
         || item.category?.toLocaleLowerCase('vi-VN') === category.toLocaleLowerCase('vi-VN');
       const matchesStatus = status === 'all' || (status === 'active' ? item.active : !item.active);
@@ -173,11 +200,7 @@ export default function MenuItemsPage({ user }) {
     setDeleteId(null);
     setPendingStatus(null);
     setEditorItemId(null);
-    setDraft({
-      name: '', category: categories[0] || '', kind: 'PACKAGED', inventoryItemId: '',
-      salePrice: '', active: true, description: '', removeImage: false,
-      imageUrl: '', imageOriginalName: '', imageMimeType: '',
-    });
+    setDraft(newMenuDraft(categories));
     setImageFile(null);
     setReviewingSave(false);
     setEditorMode('create');
@@ -312,6 +335,20 @@ export default function MenuItemsPage({ user }) {
       setError('Vui lòng bổ sung mặt hàng kho.');
       return;
     }
+    const existing = items.find((item) => item.id === editorItemId);
+    const name = normalizeSearch(draft.name);
+    if (items.some((item) => item.id !== editorItemId
+      && ((name !== normalizeSearch(existing?.name) && name === normalizeSearch(item.name))
+        || (draft.kind === 'PACKAGED' && draft.inventoryItemId !== existing?.inventoryItemId
+          && draft.inventoryItemId === item.inventoryItemId)))) {
+      setError('Tên món hoặc mặt hàng kho đã có trong thực đơn. Vui lòng cập nhật món hiện có.');
+      return;
+    }
+    if (draft.kind !== 'PACKAGED' && !(existing && existing.kind !== 'PACKAGED' && normalizeSearch(existing.name) === name)
+      && inventoryOptions.some((item) => [item.name, item.sku].some((value) => normalizeSearch(value) === name))) {
+      setError('Mặt hàng này đã có trong kho. Vui lòng chọn loại Hàng hóa và liên kết mặt hàng kho.');
+      return;
+    }
     if (draft.description.length > 1000) {
       setError('Mô tả chỉ được chứa tối đa 1000 ký tự.');
       return;
@@ -320,6 +357,7 @@ export default function MenuItemsPage({ user }) {
     setReviewingSave(true);
   };
 
+  // Thêm hoặc sửa món F&B gửi thông tin món, liên kết kho và ảnh nếu có.
   const saveItem = async () => {
     if (!draft || saving) return;
     setSaving(true);
@@ -338,6 +376,7 @@ export default function MenuItemsPage({ user }) {
         .sort((left, right) => left.name.localeCompare(right.name, 'vi')));
       setCategories((current) => current.includes(saved.category)
         ? current : [...current, saved.category].sort((left, right) => left.localeCompare(right, 'vi')));
+      if (saved.inventoryItemId) onMenuLinked(saved.inventoryItemId);
       setSelectedId(null);
       setToast(editorMode === 'create' ? 'Đã tạo món.' : 'Đã cập nhật món.');
       setEditorMode(null);
@@ -386,6 +425,7 @@ export default function MenuItemsPage({ user }) {
     setPendingStatus(null);
   };
 
+  // Bật hoặc ngừng bán món sau khi xác nhận rồi cập nhật trạng thái trên danh sách.
   const applyStatusChange = async () => {
     if (!selected || !pendingStatus || busyId) return;
     const active = pendingStatus.active;
@@ -406,6 +446,7 @@ export default function MenuItemsPage({ user }) {
     }
   };
 
+  // Xóa món đã xác nhận khỏi thực đơn đang quản lý.
   const deleteItem = async () => {
     if (!selected || busyId) return;
     const deletedId = selected.id;
@@ -563,7 +604,10 @@ export default function MenuItemsPage({ user }) {
           draft={draft}
           branchName={user.branchName || 'được phân quyền'}
           categories={categories}
-          inventoryOptions={inventoryOptions}
+          inventoryOptions={inventoryOptions.filter((option) => (
+            option.id === items.find((item) => item.id === editorItemId)?.inventoryItemId
+              || !items.some((item) => item.inventoryItemId === option.id)
+          ))}
           imageFile={imageFile}
           imagePreview={imagePreview}
           reviewing={reviewingSave}
@@ -679,7 +723,7 @@ function MenuItemEditor({ mode, draft, branchName, categories, inventoryOptions,
             </select>
           </label>
           {mode === 'create' && <p className="menu-inventory-note" role="note">
-            Chọn mặt hàng đã tạo trong kho để điền tên và danh mục. Nếu chưa có, hãy tạo mặt hàng tại Quản lý kho trước.
+            Chọn mặt hàng kho chưa có trong thực đơn để điền tên và danh mục.
           </p>}
         </>}
 
@@ -730,10 +774,10 @@ function MenuItemEditor({ mode, draft, branchName, categories, inventoryOptions,
           <label htmlFor="menu-item-image">Ảnh món</label>
           <div className="menu-upload-field">
             <input id="menu-item-image" className="menu-upload-input" type="file" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf"
-              onChange={onImage} />
+              onChange={onImage} title="Chọn ảnh hoặc tài liệu" />
             {previewUrl ? <div className="menu-upload-preview">
               {isPdf ? <a href={previewUrl} target="_blank" rel="noreferrer">Mở tệp {previewName || 'đã tải lên'}</a>
-                : <img src={previewUrl} alt={previewName ? `Xem trước ${previewName}` : 'Ảnh món hiện tại'} />}
+                : <img src={previewUrl} alt="Ảnh món" />}
               <div className="menu-upload-actions">
                 <label className="menu-upload-change" htmlFor="menu-item-image">Thay ảnh / tài liệu</label>
                 <button type="button" onClick={onRemoveImage}>Gỡ tệp</button>
@@ -758,7 +802,7 @@ function MenuItemEditor({ mode, draft, branchName, categories, inventoryOptions,
           {draft.kind === 'PACKAGED' && <><dt>Liên kết kho</dt><dd>{inventory ? `${inventory.sku} · ${inventory.name}` : 'Chưa chọn'}</dd></>}
           <dt>Tình trạng bán</dt><dd>{draft.active ? 'Sẵn bán' : 'Ngừng bán'}</dd>
           {draft.description.trim() && <><dt>Mô tả</dt><dd>{draft.description.trim()}</dd></>}
-          <dt>Tệp</dt><dd>{imageFile ? imageFile.name : draft.removeImage ? 'Đã gỡ tệp hiện tại' : previewName || 'Không có'}</dd>
+          <dt>Tệp</dt><dd>{previewUrl ? (isPdf ? 'Tệp PDF' : <img className="gcmb-attachment-input__preview" src={previewUrl} alt="Ảnh món" />) : draft.removeImage ? 'Đã gỡ tệp hiện tại' : 'Không có'}</dd>
         </dl>
         <p>Đơn hàng và lịch sử bán đã ghi nhận vẫn giữ nguyên thông tin tại thời điểm bán.</p>
       </section>}

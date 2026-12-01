@@ -1,3 +1,4 @@
+import { formatDateLabel } from '../../../shared/utils/dateLabel';
 import { PaginatedTable, PaginatedList } from '../../../shared/components/Pagination';
 import { useEffect, useState } from 'react';
 import {
@@ -7,6 +8,7 @@ import api from '../../../api/client';
 import CustomerSourcesChart from '../../dashboard/components/CustomerSourcesChart';
 import KpiComparison, { percentChange } from '../../dashboard/components/KpiComparison';
 import { vietnamToday } from '../../dashboard/components/DashboardPeriodControls';
+import { readStale, staleKey, writeStale } from '../../../shared/utils/staleCache';
 import './branch-dashboard.css';
 
 const money = (value) => value == null ? '—' : `${new Intl.NumberFormat('vi-VN').format(value)} ₫`;
@@ -24,7 +26,7 @@ const localTime = (value) => { const date = new Date(value); return Number.isNaN
 const monthStart = (year, month) => `${year}-${String(month).padStart(2, '0')}-01`;
 const monthEnd = (year, month) => `${year}-${String(month).padStart(2, '0')}-${String(new Date(Number(year), Number(month), 0).getDate()).padStart(2, '0')}`;
 const addDays = (value, count) => { const date = new Date(`${value}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + count); return date.toISOString().slice(0, 10); };
-const dateLabel = (value) => value ? value.split('-').reverse().join('/') : '';
+const dateLabel = (value) => formatDateLabel(value, '');
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
 const adjustRangeStart = (value, setStart, currentEnd, setEnd) => {
   setStart(value);
@@ -141,10 +143,11 @@ export default function BranchOverviewDashboard({ user }) {
   const revenueDate = chartPeriod === 'MONTH' ? `${chartYear}-${chartMonth}` : chartPeriod === 'YEAR' ? chartYear : undefined;
   useEffect(() => {
     let active = true;
-    setLoading(true); setError('');
+    setError('');
     const month = reportRange.from.slice(0, 7);
     const params = {
       month,
+      // API nhận hai kỳ riêng cho chỉ số tổng quan và biểu đồ doanh thu.
       scopePeriod,
       scopeFrom: reportRange.from,
       scopeTo: reportRange.to,
@@ -152,8 +155,13 @@ export default function BranchOverviewDashboard({ user }) {
       revenueDate,
       ...(chartPeriod === 'RANGE' ? { revenueFrom: chartRange.from, revenueTo: chartRange.to } : {}),
     };
+    // Hiện ngay số liệu lần trước (nếu có) trong lúc tải bản mới ở nền.
+    const cacheKey = staleKey('branch', user.branchId, params);
+    const cached = readStale(cacheKey);
+    if (cached) { setData(cached); setLoading(false); } else setLoading(true);
+    // Nguồn dữ liệu dashboard cơ sở: DashboardController.branch() trả KPI, doanh thu và số liệu vận hành của cơ sở đang chọn.
     api.get('/branch-management/dashboard', { params, headers: { 'X-GCMB-Branch-Id': user.branchId } })
-      .then(({ data: result }) => { if (active) setData(result); })
+      .then(({ data: result }) => { writeStale(cacheKey, result); if (active) setData(result); })
       .catch((cause) => { if (active) setError(cause.response?.data?.detail || cause.response?.data?.message || 'Không tải được dữ liệu cơ sở.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -164,6 +172,7 @@ export default function BranchOverviewDashboard({ user }) {
   const maintenance = Number(ops.maintenanceRooms) || 0;
   const totalRooms = Number(ops.roomCount) || 0;
   const booked = Number(ops.bookedRooms) || 0;
+  // Biểu đồ Xu hướng doanh thu lấy dailyRevenue từ bộ lọc riêng của biểu đồ.
   const revenueRows = data?.dailyRevenue || [];
   const revenueByDate = new Map(revenueRows.map((row) => [localDate(row.date), Number(row.revenue) || 0]));
   const showMonthlyBuckets = chartPeriod === 'YEAR' || (chartPeriod === 'RANGE' && daysBetween(chartRange.from, chartRange.to) > 62);
@@ -201,6 +210,7 @@ export default function BranchOverviewDashboard({ user }) {
     const date = localDate(row.date);
     return { ...row, date, dateLabel: date.split('-').reverse().join('/'), dayLabel: date === today ? 'Hôm nay' : 'Ngày mai', shiftLabel: shiftNames[row.shift] || row.shift };
   });
+  // Thẻ Doanh thu, Doanh thu F&B và Tổng giao dịch lấy reportSummary theo bộ lọc Tổng quan.
   const reportSummary = data?.reportSummary || {};
   const reportMatchesScope = result.id === user.branchId && data?.scopePeriod === scopePeriod
     && data.scopeFrom === reportRange.from && data.scopeTo === reportRange.to;

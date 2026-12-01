@@ -187,15 +187,13 @@
   width: 100%;
 }
 
-.gcmb-ui-app-shell--collapsed .manager-navigation > button,
-.gcmb-ui-app-shell--collapsed .manager-navigation > a {
+.gcmb-ui-app-shell--collapsed :is(.manager-navigation, .manager-nav-group__content) > :is(button, a) {
   justify-content: center;
   gap: 0;
   padding-inline: 8px;
 }
 
-.gcmb-ui-app-shell--collapsed .manager-navigation > button > span:not(.accounting-nav-badge),
-.gcmb-ui-app-shell--collapsed .manager-navigation > a > span {
+.gcmb-ui-app-shell--collapsed :is(.manager-navigation, .manager-nav-group__content) > :is(button, a) > span:not(.accounting-nav-badge) {
   display: none;
 }
 
@@ -221,31 +219,22 @@
 
 @media (max-width: 720px) {
   .gcmb-ui-app-shell { flex-direction: column; }
-  .gcmb-ui-app-shell__sidebar,
-  .gcmb-ui-app-shell--collapsed .gcmb-ui-app-shell__sidebar {
+  .gcmb-ui-app-shell__sidebar {
     width: 100%;
     max-height: 30dvh;
     flex: 0 0 auto;
     align-items: stretch;
     padding: 8px 12px;
   }
+  .gcmb-ui-app-shell--collapsed .gcmb-ui-app-shell__sidebar { display: none; }
   .gcmb-ui-app-shell__workspace { flex: 1 1 0%; }
-  .gcmb-ui-app-shell__main,
-  .gcmb-ui-app-shell--collapsed .gcmb-ui-app-shell__main { padding: 12px 16px; }
-  .gcmb-ui-app-shell--collapsed .gcmb-ui-app-shell__brand,
-  .gcmb-ui-app-shell--collapsed .gcmb-ui-app-shell__role { display: block; }
-  .gcmb-ui-app-shell--collapsed .gcmb-ui-app-shell__footer { display: none; }
-  .gcmb-ui-app-shell .gcmb-ui-app-shell__sidebar .manager-navigation {
-    display: flex;
-    width: 100%;
+  .gcmb-ui-app-shell__main { padding: 12px 16px; }
+  .gcmb-ui-app-shell__sidebar .manager-navigation:not(.manager-navigation--grouped, .branch-nav) {
     flex-direction: row;
     overflow-x: auto;
     overflow-y: hidden;
   }
-  .gcmb-ui-app-shell .gcmb-ui-app-shell__sidebar .manager-navigation > button,
-  .gcmb-ui-app-shell .gcmb-ui-app-shell__sidebar .manager-navigation > a,
-  .gcmb-ui-app-shell--collapsed .manager-navigation > button,
-  .gcmb-ui-app-shell--collapsed .manager-navigation > a {
+  .gcmb-ui-app-shell__sidebar .manager-navigation:not(.manager-navigation--grouped, .branch-nav) > :is(button, a) {
     width: auto;
     min-width: max-content;
     flex: 0 0 auto;
@@ -253,14 +242,11 @@
     gap: 10px;
     white-space: nowrap;
   }
-  .gcmb-ui-app-shell--collapsed .manager-navigation > button > span:not(.accounting-nav-badge),
-  .gcmb-ui-app-shell--collapsed .manager-navigation > a > span { display: inline; }
 }
 
 @media (max-width: 600px) {
   .gcmb-ui-app-shell__sidebar { max-height: 32dvh; }
-  .gcmb-ui-app-shell__main,
-  .gcmb-ui-app-shell--collapsed .gcmb-ui-app-shell__main { padding: 10px 12px; }
+  .gcmb-ui-app-shell__main { padding: 10px 12px; }
 }
 
 .gcmb-ui-control:focus-visible {

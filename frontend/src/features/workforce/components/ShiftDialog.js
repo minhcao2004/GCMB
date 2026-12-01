@@ -74,6 +74,7 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
       ? before.capacity !== Number(slot.capacity) || (before.status === 'OPEN') !== slot.open
       : slot.open;
   });
+  // Mở ca, đăng ký ca, phân ca và đổi người dùng API theo thao tác của hộp thoại.
   async function submit(event) {
     event.preventDefault();
     if (busy || sending.current || stale) return;

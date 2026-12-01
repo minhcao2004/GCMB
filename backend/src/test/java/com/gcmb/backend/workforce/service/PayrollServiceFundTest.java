@@ -4,8 +4,14 @@ import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.auth.exception.AuthFailure;
 import com.gcmb.backend.finance.service.FinanceAccess;
 import com.gcmb.backend.finance.service.FinancialPeriodService;
+import com.gcmb.backend.finance.service.OperatingPolicyService;
+import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService;
+import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService.StoredFile;
 import com.gcmb.backend.workforce.repository.PayrollRepository;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -16,6 +22,10 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,7 +44,7 @@ class PayrollServiceFundTest {
     private final PayrollRepository repository = mock(PayrollRepository.class);
     private final FinanceAccess access = mock(FinanceAccess.class);
     private final PayrollService service = new PayrollService(repository, access, new ObjectMapper(),
-        mock(FinancialPeriodService.class));
+        mock(FinancialPeriodService.class), mock(OperatingPolicyService.class));
     private final Identity actor = new Identity(UUID.randomUUID(), "accountant", "ACCOUNTANT", "/ke-toan", null, null);
     private final UUID employeeId = UUID.randomUUID();
     private final UUID fundId = UUID.randomUUID();
@@ -151,6 +161,48 @@ class PayrollServiceFundTest {
         assertEquals(batch.requestId(), service.payBatch(actor, "2026-11", batch).get("batchId"));
         verify(repository, never()).accountantFundBalance();
         verify(repository, never()).incrementPeriodVersion(any());
+    }
+
+    @Test
+    void storesOneProofPerBatchAndAcceptsOnlyTheSameFileOnRetry() throws Exception {
+        var selection = batchSelection(2);
+        var batch = new PayrollService.PaymentBatch(UUID.randomUUID(), selection, LocalDate.of(2026, 10, 31), null, null);
+        byte[] bytes = "%PDF-1.7".getBytes(StandardCharsets.UTF_8);
+        String checksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        var proof = new MockMultipartFile("proof", "bang-ke.pdf", "application/pdf", bytes);
+        var storage = mock(EquipmentAssetFileStorageService.class);
+        ReflectionTestUtils.setField(service, "evidenceStorage", storage);
+        when(storage.store(proof, "luong")).thenReturn(new StoredFile(UUID.randomUUID(), "proof.pdf",
+            proof.getOriginalFilename(), proof.getContentType(), bytes.length, checksum, bytes));
+
+        assertThrows(AuthFailure.class, () -> service.payBatchWithEvidence(actor, "2026-11", batch, null));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            assertEquals(2, service.payBatchWithEvidence(actor, "2026-11", batch, proof).get("count"));
+            verify(repository).insertPaymentBatch(batch.requestId(), periodId, selection.branchId(), batch.paymentDate(),
+                null, null, actor.id());
+            verify(repository).insertBatchEvidence(batch.requestId(), "proof.pdf", "bang-ke.pdf", "application/pdf",
+                bytes.length, checksum);
+            TransactionSynchronizationManager.getSynchronizations().forEach(
+                synchronization -> synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+            verify(storage).deleteQuietly("proof.pdf");
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+
+        when(repository.findPaymentBatch(batch.requestId())).thenReturn(List.of(Map.of(
+            "payroll_period_id", periodId, "branch_id", selection.branchId(), "payment_date", batch.paymentDate(),
+            "created_by", actor.id())));
+        when(repository.findBatchEmployees(batch.requestId())).thenReturn(selection.employeeIds());
+        when(repository.findBatchEvidence(batch.requestId())).thenReturn(List.of(Map.of(
+            "byte_size", bytes.length, "sha256", checksum)));
+        assertEquals(batch.requestId(), service.payBatchWithEvidence(actor, "2026-11", batch, proof).get("batchId"));
+        var changed = new MockMultipartFile("proof", "bang-ke.pdf", "application/pdf",
+            "%PDF-1.6".getBytes(StandardCharsets.UTF_8));
+        assertThrows(AuthFailure.class, () -> service.payBatchWithEvidence(actor, "2026-11", batch, changed));
+        verify(repository, times(2)).insertPayrollOutflow(any(), eq(financialPeriodId), eq(batch.paymentDate()),
+            eq(false), any(), eq(actor.id()), eq(fundId), eq(selection.branchId()), eq(amount));
+        verify(storage).store(proof, "luong");
     }
 
     @Test

@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.gcmb.backend.dashboard.cache.ReportCache;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -47,13 +48,19 @@ public class FinancialReportRepository {
     }
 
     private final JdbcTemplate jdbcTemplate;
+    private final ReportCache reportCache;
 
-    public FinancialReportRepository(JdbcTemplate jdbcTemplate) {
+    public FinancialReportRepository(JdbcTemplate jdbcTemplate, ReportCache reportCache) {
         this.jdbcTemplate = jdbcTemplate;
+        this.reportCache = reportCache;
     }
 
     // Dòng nhập từ file nguồn (KiotViet/booking) đã chuẩn hóa số tiền theo từng cột của file gốc.
     public List<Map<String, Object>> sourceImportRows(LocalDate start, LocalDate end, UUID branchId, String syntheticFilter) {
+        return reportCache.get("FinancialReportRepository.sourceImportRows", () -> sourceImportRowsQuery(start, end, branchId, syntheticFilter), start, end, branchId, syntheticFilter);
+    }
+
+    private List<Map<String, Object>> sourceImportRowsQuery(LocalDate start, LocalDate end, UUID branchId, String syntheticFilter) {
         return jdbcTemplate.queryForList("""
         WITH imported AS (
           SELECT r.id,r.record_type "recordType",i.source_system "sourceSystem",r.business_date "businessDate",
@@ -94,6 +101,10 @@ public class FinancialReportRepository {
 
     // Bill vận hành đã tất toán của các cơ sở chưa có dữ liệu KiotViet nhập trong khoảng ngày.
     public List<Map<String, Object>> operationalBillRows(LocalDate start, LocalDate end, UUID branchId) {
+        return reportCache.get("FinancialReportRepository.operationalBillRows", () -> operationalBillRowsQuery(start, end, branchId), start, end, branchId);
+    }
+
+    private List<Map<String, Object>> operationalBillRowsQuery(LocalDate start, LocalDate end, UUID branchId) {
         return jdbcTemplate.queryForList("""
         WITH bill_payments AS (
           SELECT bill_id,SUM(amount) paid_amount,
@@ -130,6 +141,7 @@ public class FinancialReportRepository {
         return jdbcTemplate.queryForList("SELECT id,code,name,status FROM gcmb.branch ORDER BY name,id");
     }
 
+    // Nguồn dữ liệu dashboard kế toán cho dòng tiền: bút toán phát sinh và đề nghị chi đã thanh toán.
     public List<Map<String, Object>> cashFlowRows(Timestamp from, Timestamp until, UUID branchId) {
         return jdbcTemplate.queryForList("""
             WITH cash_rows AS (
@@ -163,7 +175,11 @@ public class FinancialReportRepository {
     }
 
     // Tổng chi phí theo loại, hạng mục và cơ sở; basis=CASH theo ngày thanh toán, ALLOCATION theo lịch phân bổ.
-    public List<Map<String, Object>> expenseBreakdownRows(String basis, LocalDate start, LocalDate endExclusive,
+    public List<Map<String, Object>> expenseBreakdownRows(String basis, LocalDate start, LocalDate endExclusive, List<UUID> selectedBranches, UUID branchId, String type, UUID categoryId, String search) {
+        return reportCache.get("FinancialReportRepository.expenseBreakdownRows", () -> expenseBreakdownRowsQuery(basis, start, endExclusive, selectedBranches, branchId, type, categoryId, search), basis, start, endExclusive, selectedBranches, branchId, type, categoryId, search);
+    }
+
+    private List<Map<String, Object>> expenseBreakdownRowsQuery(String basis, LocalDate start, LocalDate endExclusive,
             List<UUID> selectedBranches, UUID branchId, String type, UUID categoryId, String search) {
         String branchFilter;
         List<Object> args = new ArrayList<>();
@@ -176,7 +192,7 @@ public class FinancialReportRepository {
             args.add(branchId); args.add(branchId);
         }
         branchFilter += " AND (?='' OR cost_type=?) AND (?::uuid IS NULL OR category_id=?)"
-            + " AND (?='' OR concat_ws(' ',cost_type,category_name,branch_name,expense_code,description,payment_reference) ILIKE '%'||?||'%')";
+            + " AND (?='' OR strpos(gcmb.search_fold(concat_ws(' ',cost_type,category_name,branch_name,expense_code,description,payment_reference)),gcmb.search_fold(?))>0)";
         args.add(type); args.add(type); args.add(categoryId); args.add(categoryId); args.add(search); args.add(search);
         return jdbcTemplate.queryForList(paidExpensesCte(basis) + """
         SELECT cost_type "class",cost_type "costType",category_id "categoryId",category_name "categoryName",
@@ -202,7 +218,11 @@ public class FinancialReportRepository {
         """);
     }
 
-    public List<Map<String, Object>> expenseDetailRows(String basis, LocalDate start, LocalDate endExclusive,
+    public List<Map<String, Object>> expenseDetailRows(String basis, LocalDate start, LocalDate endExclusive, UUID branchId, UUID categoryId, String type, String search) {
+        return reportCache.get("FinancialReportRepository.expenseDetailRows", () -> expenseDetailRowsQuery(basis, start, endExclusive, branchId, categoryId, type, search), basis, start, endExclusive, branchId, categoryId, type, search);
+    }
+
+    private List<Map<String, Object>> expenseDetailRowsQuery(String basis, LocalDate start, LocalDate endExclusive,
             UUID branchId, UUID categoryId, String type, String search) {
         return jdbcTemplate.queryForList(paidExpensesCte(basis) + """
         SELECT source_type "sourceType",record_id "expenseId",expense_code "expenseCode",expense_kind kind,
@@ -211,10 +231,10 @@ public class FinancialReportRepository {
           payment_reference "paymentReference",origin
         FROM paid_expenses
         WHERE recognition_date>=? AND recognition_date<?
-          AND branch_id=? AND category_id=? AND cost_type=?
-          AND (?='' OR concat_ws(' ',cost_type,category_name,branch_name,expense_code,description,payment_reference) ILIKE '%'||?||'%')
+          AND branch_id=? AND category_id=? AND (?='' OR cost_type=?)
+          AND (?='' OR strpos(gcmb.search_fold(concat_ws(' ',cost_type,category_name,branch_name,expense_code,description,payment_reference)),gcmb.search_fold(?))>0)
         ORDER BY recognition_date DESC,paid_at DESC,expense_code
-        """, start, endExclusive, branchId, categoryId, type, search, search);
+        """, start, endExclusive, branchId, categoryId, type, type, search, search);
     }
 
     // Hóa đơn và chứng từ thanh toán của các đề nghị chi trong chi tiết báo cáo chi phí.
@@ -227,6 +247,10 @@ public class FinancialReportRepository {
     }
 
     public List<Map<String, Object>> paymentMethodTotals(LocalDate start, LocalDate endExclusive, UUID branchId) {
+        return reportCache.get("FinancialReportRepository.paymentMethodTotals", () -> paymentMethodTotalsQuery(start, endExclusive, branchId), start, endExclusive, branchId);
+    }
+
+    private List<Map<String, Object>> paymentMethodTotalsQuery(LocalDate start, LocalDate endExclusive, UUID branchId) {
         return jdbcTemplate.queryForList("""
         WITH bills AS (
           SELECT b.id,b.net_amount,
@@ -260,6 +284,10 @@ public class FinancialReportRepository {
 
     // Sổ thu chi tháng: giao dịch sổ cái kèm điều chỉnh, cộng các đề nghị chi luồng mới đã thanh toán (UC-120).
     public List<Map<String, Object>> transactionRows(LocalDate monthStart, UUID branchId, String kind, String search) {
+        return reportCache.get("FinancialReportRepository.transactionRows", () -> transactionRowsQuery(monthStart, branchId, kind, search), monthStart, branchId, kind, search);
+    }
+
+    private List<Map<String, Object>> transactionRowsQuery(LocalDate monthStart, UUID branchId, String kind, String search) {
         LocalDate monthEnd = monthStart.plusMonths(1);
         return jdbcTemplate.queryForList("""
         WITH transaction_rows AS (
@@ -299,16 +327,17 @@ public class FinancialReportRepository {
         SELECT * FROM transaction_rows
         WHERE (?::uuid IS NULL OR "branchId"=?::uuid)
           AND (?='' OR kind=?)
-          AND (?='' OR lower(concat_ws(' ',reason,kind,id::text,"branchName")) LIKE '%'||lower(?)||'%')
+          AND (?='' OR strpos(gcmb.search_fold(concat_ws(' ',reason,kind,id::text,"branchName")),gcmb.search_fold(?))>0)
         ORDER BY "occurredAt" DESC,id
         """, monthStart, monthEnd, monthStart, monthEnd, branchId, branchId, kind, kind, search, search);
     }
 
     public List<Map<String, Object>> lockTransactionForAdjustment(UUID transactionId) {
         return jdbcTemplate.queryForList("""
-        SELECT t.kind,t.adjusts_transaction_id,t.booking_date,p.status period_status
+        SELECT t.kind,t.adjusts_transaction_id,t.booking_date::text booking_date,
+          t.period_id,p.status period_status,p.month::text period_month
         FROM gcmb.financial_transaction t JOIN gcmb.financial_period p ON p.id=t.period_id
-        WHERE t.id=? FOR UPDATE OF t
+        WHERE t.id=? FOR UPDATE OF t,p
         """, transactionId);
     }
 
@@ -321,13 +350,6 @@ public class FinancialReportRepository {
         SELECT COALESCE(sum(e.amount_signed),0) FROM gcmb.financial_transaction t
         JOIN gcmb.financial_entry e ON e.transaction_id=t.id WHERE t.adjusts_transaction_id=?
         """, BigDecimal.class, transactionId);
-    }
-
-    // Tạo kỳ của tháng nếu chưa có rồi khóa kỳ đó; trả rỗng khi kỳ đã chốt.
-    public List<UUID> lockOpenPeriod(LocalDate periodMonth) {
-        jdbcTemplate.update("INSERT INTO gcmb.financial_period(\"month\",status) VALUES (?,'OPEN') ON CONFLICT(\"month\") DO NOTHING", periodMonth);
-        return jdbcTemplate.query("SELECT id FROM gcmb.financial_period WHERE \"month\"=? AND status='OPEN' FOR UPDATE",
-            (resultSet, rowNumber) -> resultSet.getObject(1, UUID.class), periodMonth);
     }
 
     public void insertAdjustment(UUID adjustmentId, UUID periodId, LocalDate bookingDate, UUID originalId, String reason, UUID actorId) {

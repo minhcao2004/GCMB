@@ -5,15 +5,21 @@ import static com.gcmb.backend.finance.service.FinanceAccess.*;
 
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.auth.exception.AuthFailure;
+import com.gcmb.backend.finance.repository.OperatingPolicyRepository.AttendanceReward;
 import com.gcmb.backend.finance.service.FinanceAccess;
 import com.gcmb.backend.finance.service.FinancialPeriodService;
+import com.gcmb.backend.finance.service.OperatingPolicyService;
 import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService;
+import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService.StoredFile;
 import com.gcmb.backend.workforce.repository.PayrollRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.io.IOException;
 import java.math.*;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
@@ -32,6 +38,7 @@ public class PayrollService {
   private final FinanceAccess financeAccess;
   private final ObjectMapper objectMapper;
   private final FinancialPeriodService financialPeriodService;
+  private final OperatingPolicyService operatingPolicyService;
   private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
   public record BranchSettlement(UUID employeeId, BigDecimal bonus, BigDecimal penalty,
@@ -42,6 +49,7 @@ public class PayrollService {
     return payrollRepository.findPayableBranchEmployees(branch);
   }
 
+  // Cập nhật đơn giá lương theo giờ từ ngày hiệu lực. Chặn thay đổi nếu ảnh hưởng bảng lương đã gửi.
   public void branchHourly(Identity actor, Hourly input) {
     financeAccess.lock();
     UUID branch = financeAccess.branch(actor, true);
@@ -90,6 +98,7 @@ public class PayrollService {
   public List<Map<String, Object>> branchSummary(Identity actor, String value) {
     UUID branch = financeAccess.branch(actor, false);
     LocalDate monthStart = month(value);
+    var rewardPolicy = operatingPolicyService.attendanceRewardForMonth(monthStart);
     var history = branchHistory(actor, value);
     var result = new ArrayList<Map<String, Object>>();
     for (var employee : settlementEmployees(actor, value)) {
@@ -120,8 +129,7 @@ public class PayrollService {
           var earnings = branchEarnings(id, rows, false);
           boolean multiple = payrollRepository.workedAtMultipleBranches(id, monthStart);
           BigDecimal wage = (BigDecimal) earnings.get("wage");
-          BigDecimal reward = !multiple && (long) earnings.get("minutes") > 6000
-              ? BigDecimal.valueOf(100000) : BigDecimal.ZERO;
+          BigDecimal reward = multiple ? BigDecimal.ZERO : rewardPolicy.earnedFor((long) earnings.get("minutes"));
           var period = period(monthStart, false);
           BigDecimal advance = multiple || period == null ? BigDecimal.ZERO : advances(id, (UUID) period.get("id"));
           item.put("wage", wage);
@@ -157,6 +165,7 @@ public class PayrollService {
                                             boolean accrued) {
     BigDecimal wageMinutes = BigDecimal.ZERO;
     long minutes = 0;
+    Map<LocalDate, BigDecimal> nightPremiums = new HashMap<>();
     for (var row : rows) {
       if ("ABSENT".equals(row.get("status"))) continue;
       Instant start = ((Timestamp) row.get("starts_at")).toInstant();
@@ -175,10 +184,13 @@ public class PayrollService {
       boolean night = start.atZone(zone).toLocalTime().equals(LocalTime.MIDNIGHT)
           && end.atZone(zone).toLocalTime().equals(LocalTime.of(7, 0));
       long duration = Duration.between(start, end).toMinutes();
-      BigDecimal hourly = rate.get(0).add(night ? BigDecimal.valueOf(3000) : BigDecimal.ZERO);
+      // BR-67: chọn phụ cấp theo ngày làm việc và lưu mức đã dùng trong snapshot chốt lương.
+      BigDecimal premium = night ? nightPremiums.computeIfAbsent(day,
+          date -> operatingPolicyService.amountAt(OperatingPolicyService.NIGHT_SHIFT_PREMIUM, date)) : BigDecimal.ZERO;
+      BigDecimal hourly = rate.get(0).add(premium);
       // BR-67: lưu cả đơn giá/ngày và phụ cấp đã áp dụng trong snapshot chốt lương.
       row.put("applied_hourly_rate", rate.get(0));
-      row.put("night_hourly_premium", night ? 3000 : 0);
+      row.put("night_hourly_premium", premium);
       row.put("paid_minutes", duration);
       wageMinutes = wageMinutes.add(hourly.multiply(BigDecimal.valueOf(duration)));
       minutes += duration;
@@ -186,6 +198,7 @@ public class PayrollService {
     return Map.of("wage", PayrollCalculator.rounded(wageMinutes), "minutes", minutes);
   }
 
+  // BR-66: quản lý cơ sở lập và xác nhận phần lương của nhân viên tại cơ sở mình.
   public Map<String, Object> branchSettlement(Identity actor, String value, BranchSettlement input, boolean send) {
     if (send) financeAccess.lock();
     UUID branch = financeAccess.branch(actor, send);
@@ -205,7 +218,8 @@ public class PayrollService {
     String reason = text(input.reason(), "Lý do điều chỉnh", bonus.signum() > 0 || penalty.signum() > 0);
     var period = period(monthStart, send);
     boolean singleBranch = branches.size() == 1;
-    BigDecimal reward = singleBranch && minutes > 6000 ? BigDecimal.valueOf(100000) : BigDecimal.ZERO;
+    var rewardPolicy = operatingPolicyService.attendanceRewardForMonth(monthStart);
+    BigDecimal reward = singleBranch ? rewardPolicy.earnedFor(minutes) : BigDecimal.ZERO;
     BigDecimal advance = !singleBranch || period == null ? BigDecimal.ZERO
         : advances(input.employeeId(), (UUID) period.get("id"));
     BigDecimal net = wage.add(reward).add(bonus).subtract(penalty).subtract(advance);
@@ -213,6 +227,7 @@ public class PayrollService {
     var result = new LinkedHashMap<String, Object>();
     result.putAll(Map.of("minutes", minutes, "wage", wage, "reward", reward,
         "bonus", bonus, "penalty", penalty, "advance", advance, "net", net));
+    result.put("rewardThresholdHours", rewardPolicy.thresholdHours());
     result.put("multipleBranches", !singleBranch);
     result.put("attendanceNotes", rows.stream()
         .filter(row -> row.get("exception_note") instanceof String note && !note.isBlank())
@@ -235,7 +250,7 @@ public class PayrollService {
         objectMapper.writeValueAsString(Map.of("attendance", rows, "calculation", result)), actor.id());
     var parts = payrollRepository.findSubmissions(period.get("id"), input.employeeId());
     boolean complete = branches.stream().allMatch(branchId -> parts.stream().anyMatch(part -> branchId.equals(part.get("branch_id"))));
-    if (complete) finalizeBranchPayroll(period, input.employeeId(), branch, parts);
+    if (complete) finalizeBranchPayroll(period, input.employeeId(), branch, parts, rewardPolicy);
     increment(period);
     financeAccess.audit(actor, branch, input.employeeId(), "SUBMIT_BRANCH_PAYROLL", before, result);
     result.put("message", complete ? "Đã chốt lương và gửi kế toán."
@@ -245,7 +260,7 @@ public class PayrollService {
 
   // HuyDV | BR-75/76/77: một bảng lương tháng, thưởng mốc giờ và tạm ứng chỉ tính một lần.
   private void finalizeBranchPayroll(Map<String, Object> period, UUID employee, UUID branch,
-                                    List<Map<String, Object>> parts) {
+                                    List<Map<String, Object>> parts, AttendanceReward rewardPolicy) {
     BigDecimal gross = BigDecimal.ZERO;
     BigDecimal penalty = BigDecimal.ZERO;
     long minutes = 0;
@@ -254,7 +269,7 @@ public class PayrollService {
       penalty = penalty.add((BigDecimal) part.get("penalty"));
       minutes += ((Number) part.get("minutes")).longValue();
     }
-    BigDecimal reward = minutes > 6000 ? BigDecimal.valueOf(100000) : BigDecimal.ZERO;
+    BigDecimal reward = rewardPolicy.earnedFor(minutes);
     gross = gross.add(reward);
     BigDecimal deduction = penalty.add(advances(employee, (UUID) period.get("id")));
     BigDecimal net = gross.subtract(deduction);
@@ -271,16 +286,19 @@ public class PayrollService {
       if (((BigDecimal) part.get("penalty")).signum() > 0)
         component(entry, source, "DEDUCTION", (BigDecimal) part.get("penalty"), (String) part.get("reason"), snapshot);
     }
-    if (reward.signum() > 0) component(entry, branch, "ADDITION", reward, "Thưởng trên 100 giờ (toàn tháng)", Map.of("minutes", minutes));
+    if (reward.signum() > 0) component(entry, branch, "ADDITION", reward,
+        "Thưởng trên " + rewardPolicy.thresholdHours() + " giờ (toàn tháng)",
+        Map.of("minutes", minutes, "thresholdHours", rewardPolicy.thresholdHours()));
     payrollRepository.applyPaidAdvances(entry, employee, period.get("id"));
   }
 
   public PayrollService(PayrollRepository payrollRepository, FinanceAccess financeAccess, ObjectMapper objectMapper,
-                        FinancialPeriodService financialPeriodService) {
+                         FinancialPeriodService financialPeriodService, OperatingPolicyService operatingPolicyService) {
     this.payrollRepository = payrollRepository;
     this.financeAccess = financeAccess;
     this.objectMapper = objectMapper;
     this.financialPeriodService = financialPeriodService;
+    this.operatingPolicyService = operatingPolicyService;
   }
 
   public record Setting(
@@ -342,6 +360,7 @@ public class PayrollService {
 
   private record PayrollOutflow(UUID accountId, Object periodId) {}
 
+  // BR-65: mọi bảng lương dùng kỳ tháng YYYY-MM.
   private LocalDate month(String value) {
     try {
       var yearMonth = YearMonth.parse(value);
@@ -397,6 +416,7 @@ public class PayrollService {
     throw legacyPayrollDenied(actor);
   }
 
+  // Bảng lương kế toán tải kết quả theo tháng và thông tin cần thiết để ghi nhận chi trả.
   public Map<String, Object> view(Identity actor, String value) {
     financeAccess.accountant(actor);
     LocalDate monthStart = month(value);
@@ -487,12 +507,14 @@ public class PayrollService {
         "QLCS đặt đơn giá và chốt lương tại cơ sở. Kế toán chỉ tiếp nhận bảng lương đã gửi, xuất và ghi nhận thanh toán.");
   }
 
+  // Số tiền có thể ứng lương dựa trên tiền công đã tích lũy và khoản đã ứng trong kỳ.
   public Map<String, Object> available(Identity actor, String value, UUID employee) {
     financeAccess.accountant(actor);
-    var payrollPeriod = period(month(value), false);
-    var accrued = branchEarnings(employee, work(employee, month(value), false), true);
-    BigDecimal earned = (BigDecimal) accrued.get("wage");
-    if ((long) accrued.get("minutes") > 6000) earned = earned.add(BigDecimal.valueOf(100000));
+    LocalDate monthStart = month(value);
+    var payrollPeriod = period(monthStart, false);
+    var accrued = branchEarnings(employee, work(employee, monthStart, false), true);
+    var rewardPolicy = operatingPolicyService.attendanceRewardForMonth(monthStart);
+    BigDecimal earned = ((BigDecimal) accrued.get("wage")).add(rewardPolicy.earnedFor((long) accrued.get("minutes")));
     if (payrollPeriod != null) {
       BigDecimal adjustment = payrollRepository.sumApprovedAdjustments(payrollPeriod.get("id"), employee);
       earned = earned.add(adjustment);
@@ -508,6 +530,7 @@ public class PayrollService {
     );
   }
 
+  // Ghi nhận ứng lương kiểm tra hạn mức còn lại và ghi bút toán chi từ quỹ kế toán.
   public Map<String, Object> advance(Identity actor, String value, Pay input) {
     financeAccess.accountant(actor);
     financeAccess.lock();
@@ -518,10 +541,9 @@ public class PayrollService {
     if (payrollRepository.advanceRequestExists(input.requestId())) throw conflict(
       "Yêu cầu ứng lương này đã được ghi nhận. Vui lòng tải lại lịch sử."
     );
-    if (payrollRepository.payrollAlreadySubmitted(payrollPeriod.get("id"), input.employeeId())) {
-      throw conflict("QLCS đã chốt lương, không thể ứng thêm cho kỳ này.");
-    }
-    if (payrollRepository.finalSalaryPaid(payrollPeriod.get("id"), input.employeeId())) throw conflict("Nhân viên đã nhận lương cuối kỳ, không thể ứng thêm."); // BR-74.
+    // BR-74: bảng lương đã gửi vẫn được ứng cho đến khi lương cuối kỳ được trả.
+    if (payrollRepository.finalSalaryPaid(payrollPeriod.get("id"), input.employeeId()))
+      throw conflict("Nhân viên đã nhận lương cuối kỳ, không thể ứng thêm.");
     BigDecimal amount = money(input.amount(), "Số tiền ứng", true);
     BigDecimal available = (BigDecimal) available(actor, value, input.employeeId()).get(
       "available"
@@ -537,17 +559,17 @@ public class PayrollService {
     );
     var assignments = payrollRepository.findCurrentBranch(input.employeeId());
     if (assignments.isEmpty()) throw bad("Nhân viên chưa có cơ sở phân công.");
+    var entries = payrollRepository.findEntryNetAmount(payrollPeriod.get("id"), input.employeeId());
+    var entry = entries.isEmpty() ? null : entries.get(0);
+    if (entry != null && ((BigDecimal) entry.get("net_amount")).compareTo(amount) < 0)
+      throw conflict("Khoản ứng vượt số tiền còn phải trả của bảng lương.");
+
     UUID id = UUID.randomUUID();
     payrollRepository.insertPaidAdvance(id, input.employeeId(), payrollPeriod.get("id"), assignments.get(0), amount, actor.id(),
         input.reference(), input.requestId());
     post(actor, input.accountId(), id, true, amount, assignments.get(0));
-    // BR-74/75/76: an advance after approval changes settlement only, not earned salary.
-    var entries = payrollRepository.findEntryNetAmount(payrollPeriod.get("id"), input.employeeId());
-    if (!entries.isEmpty()) {
-      var entry = entries.get(0);
-      if (((BigDecimal) entry.get("net_amount")).compareTo(amount) < 0) throw conflict(
-        "Khoản ứng vượt số tiền còn phải trả của bảng lương."
-      );
+    // BR-75/76: chỉ khấu trừ khoản ứng đã chi vào số còn phải trả.
+    if (entry != null) {
       payrollRepository.deductAdvanceFromEntry(entry.get("id"), id, amount);
     }
     increment(payrollPeriod);
@@ -576,6 +598,12 @@ public class PayrollService {
   // HuyDV: file mới chỉ tồn tại khi toàn bộ lượt ghi nhận lương commit thành công.
   private void savePaymentEvidence(UUID paymentId, MultipartFile proof) {
     if (proof == null) return;
+    var stored = storePaymentEvidence(proof);
+    payrollRepository.insertPaymentEvidence(paymentId, stored.objectKey(), stored.originalName(), stored.mimeType(),
+      stored.byteSize(), stored.sha256());
+  }
+
+  private StoredFile storePaymentEvidence(MultipartFile proof) {
     var stored = evidenceStorage.store(proof, "luong");
     try {
       TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -583,17 +611,25 @@ public class PayrollService {
           if (status != STATUS_COMMITTED) evidenceStorage.deleteQuietly(stored.objectKey());
         }
       });
-      payrollRepository.insertPaymentEvidence(paymentId, stored.objectKey(), stored.originalName(), stored.mimeType(),
-          stored.byteSize(), stored.sha256());
     } catch (RuntimeException failure) {
       evidenceStorage.deleteQuietly(stored.objectKey());
       throw failure;
     }
+    return stored;
   }
 
+  // Xem chứng từ trả lương theo khoản thanh toán đã ghi nhận.
   public Map<String, Object> paymentEvidence(Identity actor, UUID paymentId) {
     financeAccess.accountant(actor);
-    var rows = payrollRepository.findPaymentEvidence(paymentId);
+    return readEvidence(payrollRepository.findPaymentEvidence(paymentId));
+  }
+
+  public Map<String, Object> batchEvidence(Identity actor, UUID batchId) {
+    financeAccess.accountant(actor);
+    return readEvidence(payrollRepository.findBatchEvidence(batchId));
+  }
+
+  private Map<String, Object> readEvidence(List<Map<String, Object>> rows) {
     if (rows.isEmpty()) throw new AuthFailure(404, "form", "Không tìm thấy bằng chứng trả lương.");
     var file = rows.get(0);
     try { file.put("bytes", evidenceStorage.read((String) file.get("object_key"))); }
@@ -605,6 +641,7 @@ public class PayrollService {
     return pay(actor, value, input, Map.of());
   }
 
+  // BR-66: chỉ kế toán ghi nhận thanh toán lương sau khi phần lương đã được xác nhận.
   public Map<String, Object> pay(Identity actor, String value, Payments input, Map<String, MultipartFile> proofs) {
     financeAccess.accountant(actor);
     financeAccess.lock();
@@ -659,7 +696,7 @@ public class PayrollService {
         );
         continue;
       }
-      // Unconfirmed attempts stay FAILED in storage so another confirmed attempt can be recorded.
+      // BR-80: lần chi chưa xác nhận hoặc thất bại giữ FAILED, nhân viên chưa được đánh dấu đã trả.
       String status = "PAID".equals(payment.result()) ? "PAID" : "FAILED";
       UUID id = UUID.randomUUID();
       payrollRepository.insertSalaryPayment(id, entry.get("id"), amount, status,
@@ -691,6 +728,7 @@ public class PayrollService {
   }
 
   @Transactional(readOnly = true)
+  // Lịch sử trả lương lọc các lần ghi nhận theo tháng và cơ sở.
   public List<Map<String, Object>> paymentHistory(Identity actor, String value, UUID branchId) {
     financeAccess.accountant(actor);
     LocalDate monthStart = month(value);
@@ -699,21 +737,35 @@ public class PayrollService {
       Timestamp.from(monthStart.plusMonths(1).atStartOfDay(ZONE).toInstant()), branchId);
   }
 
+  // Xuất danh sách chuyển lương lấy thông tin người nhận từ đúng lô nhân viên đã chọn.
   public List<Map<String, Object>> exportBatchRecipients(Identity actor, String value, BatchSelection selection) {
     financeAccess.accountant(actor);
     financeAccess.lock();
     return batchEntries(period(month(value), false), selection, batchEmployeeIds(selection));
   }
 
+  // Thanh toán lương theo lô ghi nhận lô chuyển khoản đã thực hiện và tạo bút toán chi cho từng nhân viên.
   public Map<String, Object> payBatch(Identity actor, String value, PaymentBatch command) {
     financeAccess.accountant(actor);
+    return recordBatch(actor, value, command, null);
+  }
+
+  public Map<String, Object> payBatchWithEvidence(Identity actor, String value, PaymentBatch command, MultipartFile proof) {
+    financeAccess.accountant(actor);
+    if (proof == null || proof.isEmpty() || proof.getSize() > 20_000_000L) {
+      throw bad("Vui lòng tải chứng từ lô có dung lượng lớn hơn 0 và tối đa 20 MB.");
+    }
+    return recordBatch(actor, value, command, proof);
+  }
+
+  private Map<String, Object> recordBatch(Identity actor, String value, PaymentBatch command, MultipartFile proof) {
     if (command == null || command.requestId() == null || command.paymentDate() == null
         || command.paymentDate().isBefore(LocalDate.of(2000, 1, 1))
         || command.paymentDate().isAfter(LocalDate.now(ZONE))) {
       throw bad("Vui lòng nhập ngày chuyển khoản hợp lệ, không sau ngày hôm nay.");
     }
-    String bankName = batchText(command.bankName(), "Ngân hàng chuyển");
-    String reference = batchText(command.reference(), "Mã giao dịch lô");
+    String bankName = proof == null ? batchText(command.bankName(), "Ngân hàng chuyển") : null;
+    String reference = proof == null ? batchText(command.reference(), "Mã giao dịch lô") : null;
     BatchSelection selection = command.selection();
     Set<UUID> employeeIds = batchEmployeeIds(selection);
 
@@ -722,25 +774,39 @@ public class PayrollService {
     if (payrollPeriod == null) throw conflict("Chưa có bảng lương.");
     Object periodId = payrollPeriod.get("id");
     UUID batchId = command.requestId();
+    // Gửi lại cùng mã lô trả kết quả cũ khi thông tin khớp, tránh ghi thêm bút toán chi lương.
     var recorded = payrollRepository.findPaymentBatch(batchId);
     if (!recorded.isEmpty()) {
       var existing = recorded.get(0);
       if (!periodId.equals(existing.get("payroll_period_id")) || !selection.branchId().equals(existing.get("branch_id"))
           || !command.paymentDate().toString().equals(existing.get("payment_date").toString())
-          || !bankName.equals(existing.get("bank_name")) || !reference.equals(existing.get("external_reference"))
+          || !Objects.equals(bankName, existing.get("bank_name")) || !Objects.equals(reference, existing.get("external_reference"))
           || !actor.id().equals(existing.get("created_by"))
-          || !employeeIds.equals(new HashSet<>(payrollRepository.findBatchEmployees(batchId)))) {
+          || !employeeIds.equals(new HashSet<>(payrollRepository.findBatchEmployees(batchId)))
+          || (proof != null && !sameBatchEvidence(batchId, proof))) {
         throw conflict("Mã yêu cầu đã được dùng cho lô khác. Vui lòng kiểm tra lịch sử thanh toán.");
       }
       return Map.of("batchId", batchId, "count", employeeIds.size());
     }
 
     var entries = batchEntries(payrollPeriod, selection, employeeIds);
+    // BR-81: tổng cần trả của đợt bằng tổng lương cuối cùng của nhân viên được chọn.
     BigDecimal total = entries.stream().map(entry -> (BigDecimal) entry.get("net_amount"))
       .reduce(BigDecimal.ZERO, BigDecimal::add);
     LocalDate paymentDate = command.paymentDate();
     var outflow = prepareOutflow(null, total, paymentDate);
     payrollRepository.insertPaymentBatch(batchId, periodId, selection.branchId(), paymentDate, bankName, reference, actor.id());
+    var audit = new LinkedHashMap<String, Object>(Map.of("payrollMonth", value, "paymentDate", paymentDate,
+      "employeeIds", selection.employeeIds(), "total", total));
+    if (proof != null) {
+      var stored = storePaymentEvidence(proof);
+      payrollRepository.insertBatchEvidence(batchId, stored.objectKey(), stored.originalName(), stored.mimeType(),
+        stored.byteSize(), stored.sha256());
+      audit.put("evidenceName", stored.originalName());
+    } else {
+      audit.put("bankName", bankName);
+      audit.put("reference", reference);
+    }
     Timestamp paidAt = Timestamp.from(paymentDate.atStartOfDay(ZONE).toInstant());
     for (var entry : entries) {
       UUID paymentId = UUID.randomUUID();
@@ -750,11 +816,22 @@ public class PayrollService {
       payrollRepository.insertPayrollOutflow(UUID.randomUUID(), outflow.periodId(), paymentDate,
         false, paymentId, actor.id(), outflow.accountId(), selection.branchId(), amount);
     }
-    financeAccess.audit(actor, selection.branchId(), batchId, "RECORD_SALARY_PAYMENT_BATCH", null,
-      Map.of("payrollMonth", value, "paymentDate", paymentDate, "bankName", bankName, "reference", reference,
-        "employeeIds", selection.employeeIds(), "total", total));
+    financeAccess.audit(actor, selection.branchId(), batchId, "RECORD_SALARY_PAYMENT_BATCH", null, audit);
     increment(payrollPeriod);
     return Map.of("batchId", batchId, "count", entries.size());
+  }
+
+  private boolean sameBatchEvidence(UUID batchId, MultipartFile proof) {
+    var evidence = payrollRepository.findBatchEvidence(batchId);
+    if (evidence.isEmpty() || ((Number) evidence.get(0).get("byte_size")).longValue() != proof.getSize()) return false;
+    try {
+      var digest = MessageDigest.getInstance("SHA-256").digest(proof.getBytes());
+      return HexFormat.of().formatHex(digest).equals(evidence.get(0).get("sha256"));
+    } catch (IOException failure) {
+      throw bad("Không đọc được chứng từ lô. Vui lòng chọn lại tệp.");
+    } catch (NoSuchAlgorithmException failure) {
+      throw new IllegalStateException("SHA-256 unavailable", failure);
+    }
   }
 
   private static String batchText(String value, String label) {
@@ -836,6 +913,7 @@ public class PayrollService {
     return export(actor, value, null);
   }
 
+  // Xuất bảng lương tháng giới hạn dữ liệu theo cơ sở nếu người dùng chọn.
   public List<Map<String, Object>> export(Identity actor, String value, UUID branch) {
     var result = view(actor, value);
     @SuppressWarnings("unchecked")

@@ -4,7 +4,7 @@
 
 Một VPS Ubuntu 24.04 LTS, tối thiểu cấu hình khởi đầu 2 vCPU / 4 GB RAM. Compose chạy ba service: `web` phục vụ React bằng Caddy và chuyển nguyên đường dẫn `/api` đến `backend`; `backend` chạy Java 17 / Spring Boot profile `prod`; `db` chạy PostgreSQL 18. Chỉ web được xuất cổng; backend và database không mở ra Internet. Caddy được dùng để tự cấp/gia hạn HTTPS khi có tên miền.
 
-Bản triển khai thực tế và kết quả kiểm tra: [VPS Deployment 2026-11-13](VPS%20Deployment%202026-11-13.md).
+Bản triển khai hiện tại và kết quả kiểm tra được ghi tại [VPS Deployment 2026-11-29](VPS%20Deployment%202026-11-29.md). Biên bản khởi tạo nằm tại [VPS Deployment 2026-11-13](VPS%20Deployment%202026-11-13.md).
 
 Đây là cấu hình cho một bản demo/test của nhóm, chưa phải cam kết chịu được 30 người thực hiện mọi thao tác cùng lúc. Cần đo tải trên VPS thực tế. Giới hạn RAM container: backend 1536 MB (Java heap tối đa 768 MB), database 768 MB, web 256 MB; phần còn lại dành cho hệ điều hành và khoảng dự phòng. Build có thể dùng thêm RAM ngoài các giới hạn chạy này: build tuần tự và nên thực hiện khi nhóm không test.
 
@@ -97,6 +97,7 @@ Cho demo chưa mua tên miền, có thể dùng hostname nhúng IP từ [sslip.i
 
 ## 5. Tích hợp để test đầy đủ
 
+- Trợ lý kinh doanh: đặt `GCMB_AI_ENABLED=true` và điền `GEMINI_API_KEY` riêng cho VPS trong `/opt/gcmb/.env`. `GCMB_AI_MODEL` mặc định là `gemini-3.5-flash-lite`. Sau khi lưu, chạy `docker compose up -d --no-deps --no-build --force-recreate backend` và thử một câu hỏi từ tài khoản QLCC. Giữ khóa trong biến môi trường backend và cấp quyền đọc `.env` bằng `chmod 600 .env`. Xem [cách tạo khóa Gemini](https://aistudio.google.com/docs/api-key).
 - SMTP: điền `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`; xác nhận VPS kết nối được SMTP. Thiếu SMTP vẫn đăng nhập được, nhưng không gửi mã quên mật khẩu.
 - SePay: điền các biến `SEPAY_*`, đăng ký webhook `https://TEN_MIEN/api/v1/payments/sepay/webhook` và cùng khóa `Apikey`. Thiếu cấu hình thì không có luồng chuyển khoản QR đầy đủ. Chỉ test giao dịch theo kế hoạch của nhóm; không coi tiền test là giao dịch giả lập tự động.
 - Ảnh thiết bị: lưu trong volume `attachments`, tiếp tục tồn tại khi recreate container.

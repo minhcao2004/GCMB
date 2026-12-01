@@ -79,6 +79,7 @@ export default function ShiftCashHandoverPanel({ user, manager = false, readOnly
     setError('');
     setNotice('');
   };
+  // Bàn giao hoặc nhận tiền theo ca gửi số thực đếm vào API tương ứng với vai trò trong ca.
   const save = async (event) => {
     event.preventDefault();
     if (!selected || !confirmed || actual === '' || busy || readOnly) return;
@@ -152,7 +153,7 @@ export default function ShiftCashHandoverPanel({ user, manager = false, readOnly
               <section className="cash-handover-step" key={title} aria-label={title}>
                 <h4>{title} · {labels[entry.status]}</h4>
                 <p>{entry.actor_name} · {new Date(entry[time]).toLocaleString('vi-VN')}</p>
-                <dl><dt>{title === 'Người giao' || !dispatch ? 'Tiền két theo hệ thống' : 'Số tiền ca trước giao'}</dt><dd>{vnd(entry.expected_amount)}</dd>
+                <dl><dt>{title === 'Người giao' || !dispatch ? 'Tiền két theo hệ thống' : 'Tiền dự kiến nhận'}</dt><dd>{vnd(entry.expected_amount)}</dd>
                   <dt>{title === 'Người giao' ? 'Thực đếm khi giao' : 'Thực đếm khi nhận'}</dt><dd>{vnd(entry.actual_amount)}</dd>
                   <dt>Chênh lệch</dt><dd>{vnd(entry.variance)}</dd></dl>
                 {entry.note && <p>Lý do: {entry.note}</p>}
@@ -184,7 +185,9 @@ export default function ShiftCashHandoverPanel({ user, manager = false, readOnly
         <form className="cash-handover-form" onSubmit={save}>
         <div className="cash-handover-dialog-body">
         {error && <p className="finance-error" role="alert">{error}</p>}
-        <p>{selected.dispatching ? 'Tiền két theo hệ thống' : 'Số tiền ca trước giao'}: <strong>{vnd(selected.expected)}</strong></p>
+        <p>{selected.dispatching ? 'Tiền két theo hệ thống' : 'Tiền dự kiến nhận'}: <strong>{vnd(selected.expected)}</strong></p>
+        {!selected.dispatching && Number(selected.remittedAfterDispatch) > 0 &&
+          <p>Đã nộp khỏi két sau khi ca trước giao: {vnd(selected.remittedAfterDispatch)}.</p>}
         <label>Tiền mặt thực đếm (đ)<MoneyInput required value={actual} onValueChange={(value) => {
           setActual(value); setConfirmed(false);
         }} disabled={busy || readOnly} /></label>

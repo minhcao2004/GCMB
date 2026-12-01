@@ -7,6 +7,7 @@ import { PaginatedTable } from '../../../shared/components/Pagination';
  * Updated: 15/10/2026 - Hiển thị cọc đã áp dụng và phần tiền còn phải thu.
  */
 import CheckoutReceipt, { Info, Lines, Summary } from '../components/CheckoutReceipt';
+import CheckoutPrintReceipt from '../components/CheckoutPrintReceipt';
 import MoneyInput from '../../../shared/components/MoneyInput';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -142,6 +143,7 @@ export default function CheckoutPage() {
       setBusy(false);
     }
   }
+  // Lập hóa đơn kiểm tra dữ liệu phụ phí trước khi gửi kết quả kiểm tra phòng và số tiền lên API checkout.
   function issue(event) {
     event.preventDefault();
     if (discountError) return;
@@ -172,6 +174,7 @@ export default function CheckoutPage() {
           overtimeConfirmed,
           overtimeAmount: data.overtimeAmount,
           unservedConfirmed,
+          // Gửi lại mốc thời gian và mã báo giá đã hiển thị để server kiểm tra lúc lập bill.
           quotedAt: data.checkoutAt,
           quoteToken: data.quoteToken,
           payableAmount: paymentDue,
@@ -196,6 +199,7 @@ export default function CheckoutPage() {
       navigate(`/le-tan/bills/${result.id}`);
     });
   }
+  // Chọn phương thức thanh toán gửi phân bổ tiền mặt và chuyển khoản của hóa đơn.
   function pay(event) {
     event.preventDefault();
     if (method !== 'BANK_TRANSFER' && !Number.isInteger(Number(cashTendered))) {
@@ -260,7 +264,9 @@ export default function CheckoutPage() {
   const discountAmount = bookingId && discountPoints > 0 && !discountError
     ? Number((window.BigInt(grossAmount) * window.BigInt(discountPoints) + 5000n) / 10000n) : 0;
   const amount = grossAmount - discountAmount;
-  const depositAmount = Number(data?.depositApplied ?? data?.depositBalance ?? 0);
+  const depositBalance = Number(data?.depositBalance ?? 0);
+  const depositAmount = bookingId ? Math.min(Math.max(0, depositBalance), amount) : Number(data?.depositApplied ?? 0);
+  const refundAmount = bookingId ? Math.max(0, depositBalance - depositAmount) : Number(data?.depositRefundAmount ?? 0);
   const rawPreviewDue = Math.max(0, amount - depositAmount);
   const paymentDue = Number(data?.remaining ?? roundToNearestThousand(rawPreviewDue));
   const roundingAdjustment = bookingId
@@ -302,17 +308,6 @@ export default function CheckoutPage() {
           </div>
           <button onClick={() => navigate('/le-tan/phong')}>‹ Về phòng</button>
         </header>
-        {data?.bookingId && (
-          <section className="co-card">
-            <h2>Yêu cầu hóa đơn thuế</h2>
-            <button
-              type="button"
-              onClick={() => navigate(`/le-tan/hoa-don-thue?booking=${data.bookingId}`)}
-            >
-              Ghi nhận / theo dõi yêu cầu hóa đơn
-            </button>
-          </section>
-        )}
         {error && (
           <div className="co-error" role="alert">
             {error}
@@ -404,34 +399,32 @@ export default function CheckoutPage() {
                 <h2>2 Order F&B</h2>
                 <Lines lines={data.lines.filter((line) => line.category === 'FNB')} />
                 {data.pendingOrders?.length > 0 && (
-                  <div className="co-warning">
-                    <p>
-                      Booking còn {data.unservedItemCount} món chưa phục vụ. Bạn vẫn có thể tiếp tục
-                      trả phòng.
-                    </p>
+                  <div className={`co-unserved${unservedConfirmed ? ' is-confirmed' : ''}`}>
+                    <div className="co-unserved-heading">
+                      <div>
+                        <span className="co-unserved-kicker">{unservedConfirmed ? 'ĐÃ XÁC NHẬN' : 'CẦN XÁC NHẬN'}</span>
+                        <h3>Order chưa phục vụ</h3>
+                      </div>
+                      <span className="co-unserved-count">{data.unservedItemCount} món</span>
+                    </div>
+                    <p>Bạn vẫn có thể tiếp tục trả phòng. Khi lập bill, các order này sẽ chuyển sang <strong>Đã hủy</strong>.</p>
                     <button
                       type="button"
+                      className="co-unserved-link"
                       disabled={busy}
                       onClick={() => navigate(`/le-tan/don-mon?bookingId=${data.bookingId}`)}
                     >
-                      Xem chi tiết order
+                      Xem chi tiết order <span aria-hidden="true">→</span>
                     </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        setUnservedConfirmed(
-                          window.confirm(
-                            `Booking còn ${data.unservedItemCount} món chưa phục vụ. Bạn vẫn có thể tiếp tục trả phòng. Bạn có muốn tiếp tục?`
-                          )
-                        )
-                      }
-                    >
-                      Xác nhận tiếp tục trả phòng
-                    </button>
-                    {unservedConfirmed && (
-                      <p role="status">Đã xác nhận tiếp tục với các món chưa phục vụ.</p>
-                    )}
+                    <label className="co-unserved-confirm">
+                      <input
+                        type="checkbox"
+                        checked={unservedConfirmed}
+                        disabled={busy}
+                        onChange={(event) => setUnservedConfirmed(event.target.checked)}
+                      />
+                      <span>Tôi xác nhận hủy các order chưa phục vụ khi lập bill</span>
+                    </label>
                   </div>
                 )}
               </section>
@@ -506,6 +499,23 @@ export default function CheckoutPage() {
                 ))}
                 <small>Chỉ thêm phụ phí khi có lý do.</small>
               </section>
+              <section className="co-card co-discount-field">
+                <label htmlFor="co-discount-percent">Giảm giá (%)</label>
+                <input
+                  id="co-discount-percent"
+                  name="discountPercent"
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={discountInput}
+                  disabled={user.readOnly || busy}
+                  aria-invalid={Boolean(discountError)}
+                  aria-describedby="co-discount-help"
+                  onChange={(event) => setDiscountInput(event.target.value)}
+                />
+                <small id="co-discount-help" role={discountError ? 'alert' : undefined}>
+                  {discountError || 'Nhập tỷ lệ giảm giá đã được duyệt.'}
+                </small>
+              </section>
               <section className="co-card">
                 <h2>4 Tình trạng phòng</h2>
                 <label className="co-inspection">
@@ -529,32 +539,15 @@ export default function CheckoutPage() {
                     Cọc đang có yêu cầu hoàn xử lý. Cần giải quyết yêu cầu trước khi lập bill.
                   </div>
                 )}
-                {depositAmount > amount && (
+                {depositBalance < 0 && (
                   <div className="co-warning">
-                    Số dư cọc vượt tổng bill. Cần kiểm tra cọc trước khi thanh toán.
+                    Số dư cọc không hợp lệ. Cần kiểm tra cọc trước khi thanh toán.
                   </div>
                 )}
               </section>
             </div>
             <aside className="co-card co-summary">
               <h2>Tóm tắt thanh toán</h2>
-              <div className="co-discount-field">
-                <label htmlFor="co-discount-percent">Giảm giá (%)</label>
-                <input
-                  id="co-discount-percent"
-                  name="discountPercent"
-                  inputMode="decimal"
-                  placeholder="0"
-                  value={discountInput}
-                  disabled={user.readOnly || busy}
-                  aria-invalid={Boolean(discountError)}
-                  aria-describedby="co-discount-help"
-                  onChange={(event) => setDiscountInput(event.target.value)}
-                />
-                <small id="co-discount-help" role={discountError ? 'alert' : undefined}>
-                  {discountError || 'Nhập tỷ lệ giảm giá đã được duyệt.'}
-                </small>
-              </div>
               <Summary
                 lines={data.lines}
                 extra={extra}
@@ -565,6 +558,9 @@ export default function CheckoutPage() {
                 paymentDue={paymentDue}
                 preview
               />
+              {refundAmount > 0 && (
+                <p className="co-warning" role="status">Cọc dư {formatVnd(refundAmount)} sẽ được gửi Kế toán hoàn khi hoàn tất bill.</p>
+              )}
               {roundingAdjustment !== 0 && (
                 <dl className="co-totals">
                   <Info
@@ -583,7 +579,7 @@ export default function CheckoutPage() {
                   !inspected ||
                   (data.overtime?.length > 0 && !overtimeConfirmed) ||
                   data.hasPendingRefund ||
-                  depositAmount > amount ||
+                  depositBalance < 0 ||
                   (!!data.pendingOrders?.length && !unservedConfirmed)
                 }
               >
@@ -607,15 +603,34 @@ export default function CheckoutPage() {
                 {settled ? (
                   <>
                     <div className="co-success">
-                      Đã hoàn tất hóa đơn. Phòng đã trở về Trống và sẵn sàng nhận khách tiếp theo.
+                      Đã hoàn tất hóa đơn và ghi nhận trả phòng.
                     </div>
-                    <button onClick={() => window.print()}>In hóa đơn</button>
+                    {refundAmount > 0 && (
+                      <p className="co-warning" role="status">
+                        {data.depositRefundStatus === 'PAID' ? 'Đã hoàn cọc'
+                          : data.depositRefundStatus === 'FAILED' ? 'Hoàn cọc thất bại'
+                          : data.depositRefundStatus === 'REJECTED' ? 'Yêu cầu hoàn cọc bị từ chối'
+                          : 'Chờ hoàn cọc'} · {formatVnd(refundAmount)}
+                      </p>
+                    )}
+                    <div className="co-settled-actions">
+                      <button type="button" onClick={() => window.print()}>In hóa đơn</button>
+                      {data.bookingId && (
+                        <button type="button" onClick={() => navigate(`/le-tan/hoa-don-thue?booking=${data.bookingId}`)}>
+                          Yêu cầu hóa đơn thuế
+                        </button>
+                      )}
+                    </div>
+                    <CheckoutPrintReceipt data={data} fallbackBranchName={user.branchName} />
                   </>
                 ) : paymentDue === 0 && !planned ? (
                   <>
                     <div className="co-success">
                       Số tiền còn phải thu là 0 đ. Bạn có thể hoàn tất hóa đơn.
                     </div>
+                    {refundAmount > 0 && (
+                      <p className="co-warning" role="status">Cọc dư {formatVnd(refundAmount)} sẽ được gửi Kế toán hoàn khi hoàn tất bill.</p>
+                    )}
                     <button
                       className="co-primary"
                       disabled={busy}
@@ -831,7 +846,7 @@ export default function CheckoutPage() {
                   </>
                 )}
               </section>
-              <div className="co-card co-summary co-print">
+              <div className="co-card co-summary">
                 <CheckoutReceipt data={data} className="co-receipt-body" />
                 {roundingAdjustment !== 0 && (
                   <dl className="co-totals">

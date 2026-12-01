@@ -68,6 +68,7 @@ public class DrawerFundingService {
     return row;
   }
 
+  // Bổ sung thông tin nhận tiền cấp két từ hồ sơ của quản lý đã gửi yêu cầu.
   public Map<String,Object> completeRecipient(Identity actor,UUID fundingId) {
     financeAccess.lock();
     boolean accounting="ACCOUNTANT".equals(actor.role());
@@ -88,6 +89,7 @@ public class DrawerFundingService {
     return publicRow(drawerFundingRepository.getFunding(fundingId));
   }
 
+  // Yêu cầu cấp két khi số dư không dương, từ 500.000 đến 1.000.000 VND và không có yêu cầu chờ.
   public Map<String,Object> request(Identity actor,Request input) {
     financeAccess.lock();
     UUID branchId=financeAccess.branch(actor,true);
@@ -105,8 +107,8 @@ public class DrawerFundingService {
     }
     var preview=cashClosingService.preview(actor,null);
     UUID accountId=(UUID)preview.get("accountId");
-    if(new BigDecimal(preview.get("currentBalance").toString()).signum()!=0)
-      throw conflict("Cần nộp hết tiền trong két, đưa số dư về 0đ trước khi yêu cầu cấp lại.");
+    if(new BigDecimal(preview.get("currentBalance").toString()).signum()>0)
+      throw conflict("Chỉ được yêu cầu cấp két khi số dư két bằng 0đ hoặc âm.");
     if(drawerFundingRepository.hasPendingRequest(accountId)) throw conflict("Két đã có yêu cầu cấp tiền đang chờ kế toán.");
     UUID fundingId=UUID.randomUUID();
     var recipient=recipient(actor.id(),true);
@@ -122,6 +124,7 @@ public class DrawerFundingService {
     return pay(actor,fundingId,input,null);
   }
 
+  // BR-84, BR-85, BR-240: kế toán cấp két bằng chuyển quỹ nội bộ, ghi giảm quỹ nguồn và tăng két cùng khoản tiền.
   public Map<String,Object> pay(Identity actor,UUID fundingId,Payment input,MultipartFile proof) {
     financeAccess.accountant(actor);
     financeAccess.lock(); // Same lock as expense and payroll payments; one shared fund cannot be overspent.
@@ -129,6 +132,7 @@ public class DrawerFundingService {
     if(current.get("recipient_name")==null) throw conflict("Yêu cầu chưa có thông tin nhận tiền. QLCS đã gửi cần bổ sung từ Thông tin tài khoản trước khi thanh toán.");
     if(!input.confirmed()) throw bad("Vui lòng xác nhận đã thực tế thanh toán tiền cấp két cho cơ sở.");
     var account=drawerFundingRepository.lockDrawerAccount(current.get("account_id"));
+    // BR-212: không cấp két cho cơ sở hoặc két đã ngừng hoạt động.
     if(!Boolean.TRUE.equals(account.get("active")) || !"CASH_DRAWER".equals(account.get("kind"))
       || !"ACTIVE".equals(account.get("status")) || !Objects.equals(account.get("branch_id"),current.get("branch_id")))
       throw conflict("Cơ sở hoặc két tiền mặt đã ngừng hoạt động; chưa thể thanh toán yêu cầu.");
@@ -161,6 +165,7 @@ public class DrawerFundingService {
     return publicRow(drawerFundingRepository.getFunding(fundingId));
   }
 
+  // Từ chối cấp két đóng yêu cầu đang chờ và lưu lý do.
   public Map<String,Object> reject(Identity actor,UUID fundingId,Payment input) {
     financeAccess.accountant(actor);
     financeAccess.lock();

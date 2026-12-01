@@ -1,3 +1,4 @@
+import { normalizeSearch } from '../../../shared/utils/searchText';
 import { useEffect, useRef, useState } from 'react';
 import { PaginatedList } from '../../../shared/components/Pagination';
 
@@ -51,10 +52,10 @@ export default function ComboGiftPicker({ drinkSelections, setDrinkSelections, f
   const pickerCategories = [...new Map(pickerItems.map((item) => [
     (item.category || '').trim().toLocaleLowerCase('vi-VN'), item.category,
   ]).filter(([key]) => key)).values()];
-  const normalizedGiftSearch = giftSearch.trim().toLocaleLowerCase('vi-VN');
+  const normalizedGiftSearch = normalizeSearch(giftSearch);
   const filteredPickerItems = pickerItems.filter((item) => {
     const selectable = !item.stockTracked || Number(item.stockQuantity || 0) > (pickerUsedElsewhere[item.id] || 0);
-    const matchesSearch = !normalizedGiftSearch || `${item.name} ${item.category}`.toLocaleLowerCase('vi-VN').includes(normalizedGiftSearch);
+    const matchesSearch = !normalizedGiftSearch || normalizeSearch(`${item.name} ${item.category}`).includes(normalizedGiftSearch);
     const matchesCategory = giftCategoryFilter === 'all' || (item.category || '').toLocaleLowerCase('vi-VN') === giftCategoryFilter;
     const matchesStock = giftStockFilter === 'all'
       || (giftStockFilter === 'available' && selectable)
@@ -92,9 +93,9 @@ export default function ComboGiftPicker({ drinkSelections, setDrinkSelections, f
             <option value="all">Tất cả danh mục</option>
             {pickerCategories.map((category) => <option key={category} value={(category || '').toLocaleLowerCase('vi-VN')}>{category}</option>)}
           </select></label>
-          <div className="booking-gift-picker-stock-filter" role="group" aria-label="Lọc theo tồn kho">
+          {giftPicker.prefix === 'food' && <div className="booking-gift-picker-stock-filter" role="group" aria-label="Lọc theo tồn kho">
             {[['all', 'Tất cả'], ['available', 'Có thể chọn'], ['untracked', 'Không theo dõi tồn'], ['out', 'Hết tồn']].map(([value, label]) => <button key={value} type="button" className={giftStockFilter === value ? 'is-active' : ''} aria-pressed={giftStockFilter === value} onClick={() => setGiftStockFilter(value)}>{label}</button>)}
-          </div>
+          </div>}
         </div>
         <PaginatedList pageSize={10} resetKey={`${giftSearch}:${giftCategoryFilter}:${giftStockFilter}`} className="booking-gift-picker-list" aria-live="polite">
           {filteredPickerItems.length ? filteredPickerItems.map((item) => {

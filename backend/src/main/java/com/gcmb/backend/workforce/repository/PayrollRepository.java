@@ -343,14 +343,6 @@ public class PayrollRepository {
     return !jdbcTemplate.queryForList("SELECT id FROM gcmb.salary_advance WHERE idempotency_key=?", idempotencyKey).isEmpty();
   }
 
-  public boolean payrollAlreadySubmitted(Object periodId, UUID employeeId) {
-    return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
-      SELECT EXISTS(SELECT 1 FROM gcmb.payroll_entry
-      WHERE period_id=? AND employee_id=? AND submitted_branch_id IS NOT NULL)
-      OR EXISTS(SELECT 1 FROM gcmb.branch_payroll_submission WHERE period_id=? AND employee_id=?)
-      """, Boolean.class, periodId, employeeId, periodId, employeeId));
-  }
-
   public boolean finalSalaryPaid(Object periodId, UUID employeeId) {
     return !jdbcTemplate.queryForList(
       "SELECT s.id FROM gcmb.salary_payment s JOIN gcmb.payroll_entry e ON e.id=s.payroll_entry_id WHERE e.period_id=? AND e.employee_id=? AND s.status='PAID'",
@@ -395,6 +387,18 @@ public class PayrollRepository {
 
   public List<Map<String, Object>> findPaymentEvidence(UUID paymentId) {
     return jdbcTemplate.queryForList("SELECT * FROM gcmb.salary_payment_evidence WHERE payment_id=?", paymentId);
+  }
+
+  public void insertBatchEvidence(UUID batchId, String objectKey, String originalName, String mimeType,
+      long byteSize, String sha256) {
+    jdbcTemplate.update("""
+      INSERT INTO gcmb.salary_payment_batch_evidence(batch_id,object_key,original_name,mime_type,byte_size,sha256)
+      VALUES (?,?,?,?,?,?)
+      """, batchId, objectKey, originalName, mimeType, byteSize, sha256);
+  }
+
+  public List<Map<String, Object>> findBatchEvidence(UUID batchId) {
+    return jdbcTemplate.queryForList("SELECT * FROM gcmb.salary_payment_batch_evidence WHERE batch_id=?", batchId);
   }
 
   public List<Map<String, Object>> findEntry(Object periodId, UUID employeeId) {
@@ -470,7 +474,8 @@ public class PayrollRepository {
         COALESCE(batch.created_at,p.created_at) AS recorded_at,
         to_char(period.month,'YYYY-MM') AS payroll_month, branch.name AS branch_name,
         n.code AS employee_code,n.full_name AS employee_name,
-        actor.username AS recorded_by, proof.original_name AS evidence_name
+        actor.username AS recorded_by, proof.original_name AS evidence_name,
+        batch_proof.original_name AS batch_evidence_name
       FROM gcmb.salary_payment p
       JOIN gcmb.payroll_entry e ON e.id=p.payroll_entry_id
       JOIN gcmb.payroll_period period ON period.id=e.period_id
@@ -479,6 +484,7 @@ public class PayrollRepository {
       LEFT JOIN gcmb.salary_payment_batch batch ON batch.id=p.batch_id
       LEFT JOIN gcmb.branch branch ON branch.id=COALESCE(batch.branch_id,e.submitted_branch_id)
       LEFT JOIN gcmb.salary_payment_evidence proof ON proof.payment_id=p.id
+      LEFT JOIN gcmb.salary_payment_batch_evidence batch_proof ON batch_proof.batch_id=batch.id
       WHERE COALESCE(p.paid_at,p.created_at)>=? AND COALESCE(p.paid_at,p.created_at)<?
         AND (CAST(? AS uuid) IS NULL OR batch.branch_id=? OR (p.batch_id IS NULL AND
           (e.submitted_branch_id=? OR EXISTS(

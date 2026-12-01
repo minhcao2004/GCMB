@@ -49,6 +49,7 @@ public class SessionFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         try {
             Identity identity = authService.authenticate(token(request));
+            // Xác thực phạm vi cơ sở theo từng request để các tab quản lý có thể làm việc ở các cơ sở khác nhau.
             String branch = request.getHeader("X-GCMB-Branch-Id");
             if (
                 identity != null &&

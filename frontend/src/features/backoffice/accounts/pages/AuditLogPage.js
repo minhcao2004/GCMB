@@ -306,6 +306,7 @@ export default function AuditLogPage({ onAccounts }) {
           accountAccessApi.actions(),
         ]);
         if (active) {
+          // Nếu số bản ghi giảm sau khi tải lại, đưa người dùng về trang cuối còn dữ liệu.
           const lastPage = Math.max(0, Math.ceil(result.total / 5) - 1);
           if (filters.page > lastPage) setFilters((old) => ({ ...old, page: lastPage }));
           setPage(result);
@@ -438,13 +439,6 @@ export default function AuditLogPage({ onAccounts }) {
             <Pagination page={filters.page} pageSize={5} total={page.total} disabled={loading} onPageChange={(page) => setFilters((old) => ({ ...old, page }))} label="Phân trang nhật ký" />
           </>
         )}
-      </div>
-      <div className="account-access-note audit-readonly">
-        <strong>Nhật ký chỉ đọc</strong>
-        <p>
-          Các thay đổi được giữ lại phục vụ tra cứu và kiểm tra. Thời gian hiển thị theo giờ Việt
-          Nam.
-        </p>
       </div>
       {selected && <AuditDetail id={selected} onClose={() => setSelected(null)} />}
     </section>
