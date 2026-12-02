@@ -1,5 +1,7 @@
 # Gộp database còn 39 bảng (V84, 02/12/2026)
 
+Với cụm GCMB tại `127.0.0.1:55459/gcmb` đã chạy đến V86, cấu hình Flyway dùng `classpath:db/migration,classpath:db/migration-equipment-first,classpath:db/migration-salary-first,classpath:db/migration-store39`. V84 nằm ở thư mục migration chung và hai migration đã áp dụng cho meInvoice và VAT nằm ở `migration-store39`. Lịch sử và checksum của các migration này phải khớp trước khi khởi động backend.
+
 ## Kết quả
 
 Migration `V84__consolidate_into_39_store_tables.sql` chuyển toàn bộ dữ liệu nghiệp vụ từ 112 bảng trong schema `gcmb` sang **39 bảng vật lý** trong schema `gcmb_store`, theo thiết kế `gcmb-39-erd.sql`.

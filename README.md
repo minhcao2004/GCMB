@@ -270,6 +270,8 @@ Open **http://localhost:3000/dang-nhap**. The consolidated Windows development d
 
 If you already started Spring Boot in step 3, run `npm.cmd run start:frontend` on Windows or `npm run start:frontend` on macOS/Linux. Use `frontend/.env.local` with `REACT_APP_API_BASE_URL=http://localhost:8080/api/v1` if you need to set the API URL for that standalone frontend.
 
+On Windows, running `npm.cmd start` again reuses this checkout's healthy backend on `8080` and frontend proxy on `3000`. The launcher prints the existing login URL and exits successfully. A port held by another application or an incomplete GCMB session still produces a port conflict.
+
 ### Troubleshooting
 
 Backend entry point: `com.gcmb.backend.BackendApplication`, tại `backend/src/main/java/com/gcmb/backend/BackendApplication.java`. Maven chỉ định lớp này trong `pom.xml`; cấu hình Run của IDE cũng cần dùng đúng tên package. Nếu IDE còn chọn `com.gcmb.BackendApplication`, xóa cấu hình Run cũ và chọn lại lớp hiện tại.
