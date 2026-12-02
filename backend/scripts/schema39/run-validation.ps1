@@ -1,0 +1,40 @@
+# Start the real-data validation copy with this checkout's existing API code.
+$ErrorActionPreference = 'Stop'
+$projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
+$backend = Join-Path $projectRoot 'backend'
+$readEnv = "const f=require('fs'),u=require('util');process.stdout.write(JSON.stringify(u.parseEnv(f.readFileSync(process.argv[1],'utf8'))))"
+$configuration = (& node -e $readEnv (Join-Path $backend '.env')) | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'Cannot read private backend configuration.' }
+foreach ($property in $configuration.PSObject.Properties) {
+    [Environment]::SetEnvironmentVariable($property.Name, [string]$property.Value, 'Process')
+}
+$env:PGPASSWORD = $configuration.DB_PASSWORD
+$psql = 'C:/Program Files/PostgreSQL/18/bin/psql.exe'
+$actual = & $psql -X -w -qAt -h 127.0.0.1 -p 55459 -U gcmb_dev -d gcmb_schema39_validation `
+    -v ON_ERROR_STOP=1 -c "SELECT json_build_object('directory',current_setting('data_directory'),'tables',(SELECT count(*) FROM pg_tables WHERE schemaname='gcmb'))"
+if ($LASTEXITCODE -ne 0) { throw 'Validation copy is not available.' }
+$identity = $actual | ConvertFrom-Json
+$expected = [System.IO.Path]::GetFullPath((Join-Path $projectRoot '.local/schema39-live/pgdata'))
+if ([System.IO.Path]::GetFullPath($identity.directory) -ne $expected -or $identity.tables -ne 39) {
+    throw 'Expected the39-table validation copy in this checkout.'
+}
+$env:PGPASSWORD = ''
+$env:DB_URL = 'jdbc:postgresql://127.0.0.1:55459/gcmb_schema39_validation'
+$env:SERVER_PORT = '18059'
+$env:SERVER_ADDRESS = '127.0.0.1'
+$env:SPRING_DEVTOOLS_RESTART_ENABLED = 'false'
+$env:SPRING_DEVTOOLS_LIVERELOAD_ENABLED = 'false'
+$env:GCMB_AI_ENABLED = 'false'
+$env:SMTP_HOST = '127.0.0.1'
+$env:SMTP_PORT = '1'
+$env:SMTP_USERNAME = ''
+$env:SMTP_PASSWORD = ''
+$env:SPRING_FLYWAY_LOCATIONS = 'filesystem:src/main/resources/db/migration,filesystem:src/main/resources/db/migration-equipment-first,filesystem:src/main/resources/db/migration-salary-first'
+$temporary = Join-Path $projectRoot '.local/schema39-live/validation-java-tmp'
+New-Item -ItemType Directory -Path $temporary -Force | Out-Null
+$env:TEMP = $temporary
+$env:TMP = $temporary
+$env:JAVA_TOOL_OPTIONS = '-Djava.io.tmpdir="' + $temporary + '" -Dspring.devtools.restart.enabled=false'
+Push-Location $backend
+try { & ./mvnw.cmd -DskipTests spring-boot:run }
+finally { Pop-Location }

@@ -145,6 +145,28 @@ async function startLocalPostgres(config) {
   }
 }
 
+// Fail before starting Java if this checkout's migrated database was replaced.
+async function assertSchema39(config) {
+  if (config.GCMB_SCHEMA39_REQUIRED !== 'true') return;
+  const endpoint = new URL((config.SPRING_DATASOURCE_URL || config.DB_URL || '').replace(/^jdbc:/, ''));
+  if (endpoint.hostname !== '127.0.0.1' || !config.GCMB_LOCAL_PGDATA) {
+    throw new Error('Schema39 local cần DB_URL trên 127.0.0.1 và GCMB_LOCAL_PGDATA của cụm đã chuyển.');
+  }
+  const executable = process.platform === 'win32' ? 'psql.exe' : 'psql';
+  const psql = path.join(path.dirname(config.GCMB_LOCAL_PG_CTL), executable);
+  const sql = "SELECT json_build_object('tables',(SELECT count(*) FROM pg_tables WHERE schemaname='gcmb'),'data',current_setting('data_directory'))";
+  const { stdout } = await runFile(psql, ['-X', '-w', '-qAt', '-h', endpoint.hostname,
+    '-p', endpoint.port || '5432', '-U', config.DB_USERNAME,
+    '-d', decodeURIComponent(endpoint.pathname.slice(1)), '-v', 'ON_ERROR_STOP=1', '-c', sql], {
+    cwd: backend, windowsHide: true, timeout: 10000,
+    env: { ...process.env, PGPASSWORD: config.DB_PASSWORD },
+  });
+  const actual = JSON.parse(stdout.trim());
+  if (actual.tables !== 39 || path.resolve(actual.data) !== path.resolve(backend, config.GCMB_LOCAL_PGDATA)) {
+    throw new Error('Project này yêu cầu database39 bảng đã chuyển, đúng thư mục dữ liệu được cấu hình.');
+  }
+}
+
 // Báo lỗi rõ ràng nếu cổng loopback cần dùng đã bị chiếm.
 async function assertFree(port) {
   // Hai server chỉ nghe trên 127.0.0.1; tiến trình IPv6 chỉ nghe ở ::1 không cản phiên này.
@@ -223,6 +245,7 @@ async function main() {
   await assertFree(8080);
   await assertFree(3000);
   await startLocalPostgres(config);
+  await assertSchema39(config);
   const temporary = path.join(backend, 'target', 'dev-tmp');
   const migrationOutput = path.join(backend, 'target', 'classes', 'db');
   // Rebuild all generated Flyway locations after switching a database's migration track.

@@ -40,3 +40,6 @@ Thumbs.db
 !docs/database-design/gcmb-erd-v67.drawio
 !docs/database-design/features/*.drawio
 /output/sequence-diagrams/
+
+# Local schema39 database, migration backups and private configuration snapshots
+.local/

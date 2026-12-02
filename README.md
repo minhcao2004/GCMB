@@ -8,6 +8,8 @@ The project aims to reduce duplicate data entry and manual reconciliation caused
 **Architecture:** Modular Monolith + Feature-based Structure  
 **Stack:** React (JavaScript/JSX + plain CSS), Java 17, Spring Boot, PostgreSQL
 
+**Schema39 cho dữ liệu vận hành:** Quy trình chuyển project GCMB gốc từ 112 bảng sang 39 bảng vật lý, giữ dữ liệu và tài khoản hiện có, được mô tả trong [biên bản chuyển schema39](docs/Schema39%20Migration.md). Database đích riêng ở `127.0.0.1:55459/gcmb`; database nguồn `55433/gcmb` được giữ để đối chiếu và quay lại. Đây là luồng chuyển dữ liệu thật, tách với bản prototype dùng seed.
+
 > This README describes the agreed project structure and development setup. Feature descriptions represent the planned scope, not a completion checklist. The source repository was not supplied for verification; configuration examples below must match the actual `pom.xml`, `package.json`, and API implementation.
 
 ## Table of Contents
@@ -266,7 +268,7 @@ npm ci
 npm start
 ```
 
-Open **http://localhost:3000/dang-nhap**. The consolidated Windows development database uses the PostgreSQL service at `127.0.0.1:5432/gcmb`. See the [local V83 cutover record](docs/Flyway%20V66-V67%20Compatibility.md#database-local-hợp-nhất-tại-cổng-5432-01122026) for its Flyway locations. If you run a separate restored cluster, the launcher can start it when `GCMB_LOCAL_PGDATA` and `GCMB_LOCAL_PG_CTL` are set in `backend/.env`.
+Open **http://localhost:3000/dang-nhap**. The launcher connects using `backend/.env`; the schema39 operating-data target is `127.0.0.1:55459/gcmb`, as described in the [schema39 migration record](docs/Schema39%20Migration.md). The launcher starts a configured local cluster when `GCMB_LOCAL_PGDATA` and `GCMB_LOCAL_PG_CTL` are set. The [earlier V83 cutover record](docs/Flyway%20V66-V67%20Compatibility.md#database-local-hợp-nhất-tại-cổng-5432-01122026) describes the separate database at `5432`; select Flyway locations from the history of the database actually being used.
 
 If you already started Spring Boot in step 3, run `npm.cmd run start:frontend` on Windows or `npm run start:frontend` on macOS/Linux. Use `frontend/.env.local` with `REACT_APP_API_BASE_URL=http://localhost:8080/api/v1` if you need to set the API URL for that standalone frontend.
 
@@ -426,12 +428,14 @@ Draw.io files (`*.drawio`), their companion files (`*.drawio.*`), and all genera
 ## Documentation
 
 - [GCMB database design through V67](docs/database-design/README.md) — full PostgreSQL ERD, editable Draw.io file, and views by business area.
+- [Isolated 39-table prototype](docs/Schema%2039%20Prototype.md) — V83 storage layout, local startup, and API comparison with the 112-table reference.
+- [Chuyển dữ liệu vận hành sang schema39](docs/Schema39%20Migration.md) — cấu hình project gốc, đối chiếu dữ liệu, phạm vi kiểm thử và cách quay lại database 112 bảng.
 
 Local database reset (13/11/2026): database `gcmb` trên máy phát triển đã được nạp lại seed V1–V58 theo xác nhận của người dùng, còn 18 cơ sở, 108 phòng và 6 tài khoản; mật khẩu hiện tại của sáu tài khoản được giữ nguyên. Xem [biên bản và vị trí bản sao lưu](docs/Local%20Database%20Reset%202026-11-13.md). Đây là thao tác local, không phải yêu cầu reset các môi trường khác.
 
 Dashboard preview data (22/11/2026): the local `gcmb` database has a clearly marked `PV-DASH` fixture for `qlcs.hoabang`, including linked room/F&B bills and payments, low stock, attendance, and one pending approval. It changes local financial reports and the local approval queue; never run it against production. See [the local database record](docs/Local%20Database%20Reset%202026-11-13.md#bộ-dữ-liệu-xem-trước-dashboard-quản-lý-cơ-sở-và-cấp-cao-22112026) and `backend/scripts/seed_branch_dashboard_preview.sql`.
 
-Real operating data (23/11/2026): the user-provided February–November 2026 dump is restored in a separate local PostgreSQL 18 cluster under ignored `backend/target/`, and `backend/.env` points the local app at it. The existing `localhost:5432/gcmb` database is untouched. See [restore counts and scope](docs/Local%20Database%20Reset%202026-11-13.md#bản-dump-vận-hành-10-tháng-23112026); the dump itself is not committed.
+Real operating data restore record (23/11/2026): the user-provided February–November 2026 dump was restored in a separate local PostgreSQL 18 cluster under ignored `backend/target/` at `55433/gcmb`. This is the source retained for the [schema39 transfer](docs/Schema39%20Migration.md). The existing `localhost:5432/gcmb` database is untouched. See [restore counts and scope](docs/Local%20Database%20Reset%202026-11-13.md#bản-dump-vận-hành-10-tháng-23112026); the dump itself is not committed.
 
 The detailed project references are:
 
