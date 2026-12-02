@@ -1,0 +1,126 @@
+{
+  "mode": "MOCK",
+  "backendPort": 18059,
+  "bookingId": "a77e418f-9e49-4b23-9700-a540ed5398bd",
+  "cases": [
+    {
+      "name": "MOCK mode ready without credentials",
+      "passed": true
+    },
+    {
+      "name": "Checkout advertises prices excluding VAT",
+      "passed": true
+    },
+    {
+      "name": "F&B requires explicit classification before collection",
+      "passed": true
+    },
+    {
+      "name": "Quote adds mixed VAT to discounted prices before payment",
+      "passed": true
+    },
+    {
+      "name": "Issued bill preserves the exact VAT quote",
+      "passed": true
+    },
+    {
+      "name": "Database rejects changing VAT after bill issuance",
+      "passed": true
+    },
+    {
+      "name": "Customer pays VAT inclusive amount and completion is idempotent",
+      "passed": true
+    },
+    {
+      "name": "Legacy bills remain unchanged",
+      "passed": true
+    },
+    {
+      "name": "VAT is calculated before deposit application (False)",
+      "passed": true
+    },
+    {
+      "name": "Deposit checkout settles without charging the deposit again (False)",
+      "passed": true
+    },
+    {
+      "name": "VAT is calculated before deposit application (True)",
+      "passed": true
+    },
+    {
+      "name": "Deposit checkout settles without charging the deposit again (True)",
+      "passed": true
+    },
+    {
+      "name": "Excess deposit produces the existing refund request after VAT",
+      "passed": true
+    },
+    {
+      "name": "Request can still be inserted through schema39 view",
+      "passed": true
+    },
+    {
+      "name": "Changing tax rates after collection is rejected",
+      "passed": true
+    },
+    {
+      "name": "Reception cannot issue",
+      "passed": true
+    },
+    {
+      "name": "Preview reconciles with full settled bill",
+      "passed": true
+    },
+    {
+      "name": "Preview includes amount in words",
+      "passed": true
+    },
+    {
+      "name": "Cash compensation excluded from VAT invoice",
+      "passed": true
+    },
+    {
+      "name": "Legacy bills cannot be retroactively taxed or issued by new flow",
+      "passed": true
+    },
+    {
+      "name": "Explicit confirmation required",
+      "passed": true
+    },
+    {
+      "name": "Changed preview rejected",
+      "passed": true
+    },
+    {
+      "name": "Mock result cannot be mistaken for a legal invoice",
+      "passed": true
+    },
+    {
+      "name": "Concurrent and repeated submission has only one claim",
+      "passed": true
+    },
+    {
+      "name": "Mock cannot be manually marked delivered as a real invoice",
+      "passed": true
+    },
+    {
+      "name": "Mock cannot download a real tax invoice PDF",
+      "passed": true
+    },
+    {
+      "name": "Bill payments and applied deposits unchanged",
+      "passed": true
+    },
+    {
+      "name": "Account password hashes unchanged",
+      "passed": true
+    },
+    {
+      "name": "Schema still has39 physical tables",
+      "passed": true
+    }
+  ],
+  "passed": 29,
+  "total": 29,
+  "success": true
+}
