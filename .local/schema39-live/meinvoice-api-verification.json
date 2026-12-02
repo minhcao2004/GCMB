@@ -1,5 +1,6 @@
 {
   "mode": "MOCK",
+  "database": "gcmb_schema39_validation",
   "backendPort": 18059,
   "bookingId": "a77e418f-9e49-4b23-9700-a540ed5398bd",
   "cases": [
