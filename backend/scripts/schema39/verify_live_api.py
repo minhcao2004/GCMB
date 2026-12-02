@@ -53,7 +53,7 @@ def read_password():
 
 
 class Database:
-    def __init__(self, psql, database):
+    def __init__(self, psql, database, storage_schema=None):
         if database != DATABASE:
             raise ValueError("Only the disposable validation database is allowed.")
         self.database = database
@@ -61,14 +61,22 @@ class Database:
                         str(DATABASE_PORT), "-U", DATABASE_USER, "-d", database,
                         "-v", "ON_ERROR_STOP=1"]
         self.environment = {**os.environ, "PGPASSWORD": read_password(), "PGCLIENTENCODING": "UTF8"}
-        expected = (LAB / "pgdata").resolve().as_posix()
+        if storage_schema is None:
+            configuration = (ROOT / 'backend/.env').read_text(encoding='utf-8-sig')
+            storage_schema = 'gcmb_store' if re.search(r'^GCMB_SCHEMA39_STORAGE_SCHEMA=gcmb_store\s*$', configuration, re.MULTILINE) else 'gcmb'
+        if storage_schema not in {'gcmb', 'gcmb_store'}:
+            raise ValueError('Unsupported39-table layout.')
+        self.storage_schema = storage_schema
+        expected = ((ROOT / 'backend/data/postgres-schema39') if storage_schema == 'gcmb_store' else (LAB / 'pgdata')).resolve().as_posix()
+        view_count = 120 if storage_schema == 'gcmb_store' else 86
         self.guard = f"""
 DO $$ BEGIN
   IF current_database() <> {literal(database)} OR inet_server_port() <> {DATABASE_PORT}
      OR current_user <> {literal(DATABASE_USER)}
      OR lower(replace(current_setting('data_directory'),chr(92),'/')) <> lower({literal(expected)})
-     OR (SELECT count(*) FROM pg_tables WHERE schemaname='gcmb') <> 39
-     OR (SELECT count(*) FROM pg_views WHERE schemaname='gcmb') <> 86 THEN
+     OR (SELECT count(*) FROM pg_tables WHERE schemaname='{storage_schema}') <> 39
+     OR (SELECT count(*) FROM pg_tables WHERE schemaname IN ('gcmb','gcmb_store') AND schemaname<>'{storage_schema}') <> 0
+     OR (SELECT count(*) FROM pg_views WHERE schemaname='gcmb') <> {view_count} THEN
     RAISE EXCEPTION 'Expected the disposable schema39 validation database in this checkout';
   END IF;
 END $$;

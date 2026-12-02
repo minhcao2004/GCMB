@@ -60,7 +60,9 @@ Kiểm tra API dùng bản sao demo **39 bảng/86 view**, database `gcmb_staff_
 python -B backend/scripts/schema39/staff_availability_smoke.py
 ```
 
-Runner chỉ tạo database có tên cố định trên cụm lab đã xác minh, không ghi đè database có sẵn và không đọc/sửa `backend/.env`. Nó dùng bộ seed prototype39 V83 đã có trong repository, sau đó nâng V84/V85 của nhánh meInvoice. Hai SQL cùng mang số V84 đang hiện diện trong thư mục migration chung; runner tạo thư mục migration riêng cho bản sao này và loại bản `V84__consolidate_into_39_store_tables.sql` của biến thể `gcmb_store`, không sửa/xóa các file nguồn. Không dùng runner để triển khai database thật hoặc biến thể `gcmb_store`.
+Runner chỉ tạo database có tên cố định trên cụm lab đã xác minh, không ghi đè database có sẵn và không đọc/sửa `backend/.env`. Nó dùng seed prototype39 V83 rồi nâng V84/V85 từ `migration-wide39`, tách với nhánh `migration-store39` của project hiện tại. Không dùng runner lab để triển khai database thật.
+
+Với bản sao của database `gcmb_store` hiện hành, chạy backend bằng `run-validation.ps1`, sau đó `python -B backend/scripts/schema39/staff_availability_smoke.py --store39`. Chế độ này chỉ chấp nhận `55459/gcmb_schema39_validation` đúng thư mục `backend/data/postgres-schema39`,39 bảng và120 view; không chấp nhận database chính. Script tạo thêm phòng thử khi bản sao không có đủ hai phòng trống để kiểm tra race giữa hai booking.
 
 Script API tạo ca làm hiện tại và dữ liệu order thử, giữ nguyên mật khẩu, dọn phiên tạm. Không gọi ngân hàng, MISA hoặc gửi thư. Chạy lại trên bản sao mới hoặc giải quyết các order thử còn bận trước khi chạy lại; script không tự xóa giao dịch để làm sạch dữ liệu.
 
@@ -68,6 +70,8 @@ Ngày 02/12/2026: 6 kiểm thử Java, 6 kiểm thử giao diện và 13 kiểm 
 
 ## Tình trạng chạy trên database thật
 
+Project đã được bật lại trên `55459/gcmb`, dùng39 bảng trong `gcmb_store`, dữ liệu ở `backend/data/postgres-schema39`. Nguồn112 bảng, mốc dữ liệu và các giới hạn khôi phục được ghi trong [Database39 đang dùng](Database%2039%20Tables%20Active.md). Chức năng sẵn sàng/bận đã qua13 kiểm tra API trên bản validation theo đúng thiết kế39 bảng mới. Hai nhánh V84 đã được tách thư mục, không còn cùng nằm trong migration chung.
+
 Tại thời điểm kiểm tra ngày 02/12/2026, cấu hình project trỏ `127.0.0.1:55459/gcmb` nhưng cổng không nhận kết nối. Thư mục `.local/schema39-live/pgdata` không còn tệp dữ liệu, gồm cả `PG_VERSION` và `global/pg_control`; các thư mục sao lưu trong `.local/schema39-live` cũng không còn file dump. Không khởi tạo đè hoặc thay dữ liệu bằng bộ seed. Cần bản sao lưu mới nhất do chủ dự án xác định để khôi phục đúng dữ liệu trước khi restart/áp dụng tính năng trên database thật.
 
-Trước khi khởi động lại môi trường thật, đội cần kiểm tra hai migration V84 thuộc hai phương án lưu trữ khác nhau và chọn đúng nhánh cho database được khôi phục. Tính năng trạng thái nhân viên không yêu cầu áp thêm migration. Các nguồn migration, kết nối `.env` và thư mục dữ liệu vận hành không bị thay đổi trong tác vụ này.
+Ghi chú trên về thư mục cũ là lịch sử sự cố ngày02/12, không phải cấu hình vận hành hiện tại. Tính năng trạng thái nhân viên không cần thêm migration riêng; lần kích hoạt lại database đã chọn nhánh `store39` và giữ nguyên các thay đổi mã nguồn của tính năng.

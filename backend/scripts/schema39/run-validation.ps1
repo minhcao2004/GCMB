@@ -11,10 +11,12 @@ foreach ($property in $configuration.PSObject.Properties) {
 $env:PGPASSWORD = $configuration.DB_PASSWORD
 $psql = 'C:/Program Files/PostgreSQL/18/bin/psql.exe'
 $actual = & $psql -X -w -qAt -h 127.0.0.1 -p 55459 -U gcmb_dev -d gcmb_schema39_validation `
-    -v ON_ERROR_STOP=1 -c "SELECT json_build_object('directory',current_setting('data_directory'),'tables',(SELECT count(*) FROM pg_tables WHERE schemaname='gcmb'))"
+    -v ON_ERROR_STOP=1 -c "SELECT json_build_object('directory',current_setting('data_directory'),'tables',(SELECT count(*) FROM pg_tables WHERE schemaname IN ('gcmb','gcmb_store')))"
 if ($LASTEXITCODE -ne 0) { throw 'Validation copy is not available.' }
 $identity = $actual | ConvertFrom-Json
-$expected = [System.IO.Path]::GetFullPath((Join-Path $projectRoot '.local/schema39-live/pgdata'))
+$storeLayout = $configuration.GCMB_SCHEMA39_STORAGE_SCHEMA -eq 'gcmb_store'
+$dataRelative = if ($storeLayout) { 'backend/data/postgres-schema39' } else { '.local/schema39-live/pgdata' }
+$expected = [System.IO.Path]::GetFullPath((Join-Path $projectRoot $dataRelative))
 if ([System.IO.Path]::GetFullPath($identity.directory) -ne $expected -or $identity.tables -ne 39) {
     throw 'Expected the39-table validation copy in this checkout.'
 }
@@ -35,7 +37,8 @@ $env:SMTP_HOST = '127.0.0.1'
 $env:SMTP_PORT = '1'
 $env:SMTP_USERNAME = ''
 $env:SMTP_PASSWORD = ''
-$env:SPRING_FLYWAY_LOCATIONS = 'filesystem:src/main/resources/db/migration,filesystem:src/main/resources/db/migration-equipment-first,filesystem:src/main/resources/db/migration-salary-first,filesystem:src/main/resources/db/migration-wide39'
+$storageTrack = if ($storeLayout) { 'store39' } else { 'wide39' }
+$env:SPRING_FLYWAY_LOCATIONS = 'filesystem:src/main/resources/db/migration,filesystem:src/main/resources/db/migration-equipment-first,filesystem:src/main/resources/db/migration-salary-first,filesystem:src/main/resources/db/migration-' + $storageTrack
 $temporary = Join-Path $projectRoot '.local/schema39-live/validation-java-tmp'
 New-Item -ItemType Directory -Path $temporary -Force | Out-Null
 $env:TEMP = $temporary

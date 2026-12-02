@@ -8,7 +8,7 @@ The project aims to reduce duplicate data entry and manual reconciliation caused
 **Architecture:** Modular Monolith + Feature-based Structure  
 **Stack:** React (JavaScript/JSX + plain CSS), Java 17, Spring Boot, PostgreSQL
 
-**Schema39 cho dữ liệu vận hành:** Quy trình chuyển project GCMB gốc từ 112 bảng sang 39 bảng vật lý, giữ dữ liệu và tài khoản hiện có, được mô tả trong [biên bản chuyển schema39](docs/Schema39%20Migration.md). Database đích riêng ở `127.0.0.1:55459/gcmb`; database nguồn `55433/gcmb` được giữ để đối chiếu và quay lại. Đây là luồng chuyển dữ liệu thật, tách với bản prototype dùng seed.
+**Database hiện hành:** Project dùng **39 bảng vật lý trong `gcmb_store`**, theo file `gcmb-39-erd.sql`, ở `127.0.0.1:55459/gcmb`. Xem [cấu hình, nguồn dữ liệu và hướng dẫn pgAdmin](docs/Database%2039%20Tables%20Active.md). Cụm PostgreSQL nằm tại `backend/data/postgres-schema39`; schema `gcmb` giữ120 view tương thích/báo cáo. Dữ liệu lấy từ bản112 bảng còn nguyên, không dùng seed thử; giới hạn thời điểm dữ liệu được ghi rõ trong tài liệu. [Biên bản phương án cũ](docs/Schema39%20Migration.md) được giữ để đối chiếu.
 
 > This README describes the agreed project structure and development setup. Feature descriptions represent the planned scope, not a completion checklist. The source repository was not supplied for verification; configuration examples below must match the actual `pom.xml`, `package.json`, and API implementation.
 

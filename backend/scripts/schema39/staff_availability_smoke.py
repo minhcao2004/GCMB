@@ -13,9 +13,13 @@ OUTPUT=ROOT/'backend/target/staff-status'
 DATABASE='gcmb_staff_availability_test'
 PRIVATE=OUTPUT/'ui.private.json'
 PSQL=r'C:/Program Files/PostgreSQL/18/bin/psql.exe'
+STORE_LAYOUT=False
 
 def literal(value):return "'"+str(value).replace("'","''")+"'"
 def sql(statement,write=False):
+    if STORE_LAYOUT:
+        from verify_live_api import Database as StoreDatabase
+        return StoreDatabase(Path(PSQL),'gcmb_schema39_validation','gcmb_store').sql(statement,write=write)
     directory=(ROOT/'backend/target/schema39-lab/pgdata').as_posix()
     guard=f"""DO $$ BEGIN
       IF current_database()<>{literal(DATABASE)} OR inet_server_port()<>55439
@@ -36,10 +40,17 @@ def client(token):
     return api
 
 def main():
+    global STORE_LAYOUT,OUTPUT,PRIVATE
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--keep-ui-session',action='store_true')
     parser.add_argument('--cleanup-ui',action='store_true')
+    parser.add_argument('--store39',action='store_true',help='Use the guarded store39 validation copy on55459.')
     args=parser.parse_args()
+    STORE_LAYOUT=args.store39
+    if STORE_LAYOUT:
+        OUTPUT=ROOT/'backend/target/store39-activation/staff-status'
+        OUTPUT.mkdir(parents=True,exist_ok=True)
+        PRIVATE=OUTPUT/'ui.private.json'
     if args.cleanup_ui:
         if PRIVATE.exists():
             saved=json.loads(PRIVATE.read_text());identifier=str(UUID(saved['sessionId']))
@@ -82,7 +93,14 @@ def main():
             'category':'Đồ ăn','kind':'PREPARED','salePrice':20000,'active':True,'description':'Fixture for serving availability'},files={})
         rooms=reception.request('GET','/reception/rooms');ready={row['id'] for row in manager.request('GET','/branch-management/rooms') if row['bookingStatus']=='READY'}
         chosen=[row for row in rooms if row['id'] in ready and row['operatingStatus']=='AVAILABLE' and row['capacity']>=2][:2]
-        if len(chosen)!=2:raise RuntimeError('Need two ready rooms in disposable test copy.')
+        if len(chosen)!=2:
+            options=reception.request('GET','/reception/booking-options')
+            room_type=next(t for t in options['roomTypes'] if t['capacity']>=2)
+            while len(chosen)<2:
+                code='READY-'+uuid4().hex[:8].upper()
+                fixture=manager.request('POST','/branch-management/rooms',{'code':code,'name':'TEST phục vụ '+code,
+                    'floorNumber':1,'roomTypeId':room_type['id'],'capacity':2,'description':'Isolated availability test fixture'})
+                chosen.append({'id':fixture['id']})
         bookings=[];pending=[];guests=[]
         for room in chosen:
             created=reception.request('POST','/reception/bookings/walk-in',{'roomId':room['id'],'durationMinutes':60,
@@ -121,8 +139,8 @@ def main():
         reception.request('POST','/reception/orders',{**staff,'idempotencyKey':'READY-STAFF-'+uuid4().hex},expected=(409,))
         check('Another reception order cannot be assigned while busy',True)
         check('Password hashes were never changed',passwords==sql('SELECT md5(jsonb_object_agg(id::text,password_hash)::text) FROM gcmb.user_account;'))
-        check('Database remains39 physical tables',sql("SELECT count(*) FROM pg_tables WHERE schemaname='gcmb';")=='39')
-        report={'database':DATABASE,'port':55439,'backendPort':18059,'cases':cases,'passed':sum(case['passed'] for case in cases),'total':len(cases),'success':True}
+        check('Database remains39 physical tables',sql("SELECT count(*) FROM pg_tables WHERE schemaname IN ('gcmb','gcmb_store');")=='39')
+        report={'database':'gcmb_schema39_validation' if STORE_LAYOUT else DATABASE,'port':55459 if STORE_LAYOUT else 55439,'backendPort':18059,'cases':cases,'passed':sum(case['passed'] for case in cases),'total':len(cases),'success':True}
         (OUTPUT/'api-verification.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
         if args.keep_ui_session:
             PRIVATE.write_text(json.dumps({'token':tokens['letan.hoabang'],'sessionId':session_ids['letan.hoabang'],

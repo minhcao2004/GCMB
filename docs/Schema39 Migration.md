@@ -1,5 +1,7 @@
 # Chuyển dữ liệu vận hành của GCMB sang schema39
 
+**Cấu hình hiện hành đã chuyển sang phương án `gcmb_store` theo file ERD39 bảng**, thư mục dữ liệu `backend/data/postgres-schema39`. Xem [Database39 đang dùng](Database%2039%20Tables%20Active.md). Phần dưới lưu lịch sử phương án34+5 trước đây; không dùng đường dẫn `.local/schema39-live/pgdata` để khởi động project hiện tại.
+
 Theo lựa chọn của người dùng ngày 02/12/2026, đợt chuyển đổi này áp dụng vào project gốc `D:/GenZ_TOTNGHIEP/GCMB`. Database đích dùng dữ liệu từ database 112 bảng đang được cấu hình cho project. Không dùng bộ seed hoặc SQL demo của bản Git `GCMB_SCHEMA39` làm dữ liệu thay thế.
 
 ## Nguồn, đích và cấu trúc

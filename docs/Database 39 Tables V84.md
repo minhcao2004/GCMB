@@ -1,5 +1,7 @@
 # Gộp database còn 39 bảng (V84, 02/12/2026)
 
+**Cấu hình vận hành hiện tại:** `127.0.0.1:55459/gcmb`,39 bảng trong `gcmb_store`, dữ liệu ở `backend/data/postgres-schema39`, Flyway V86. Xem [nguồn dữ liệu và kiểm chứng hiện hành](Database%2039%20Tables%20Active.md). Migration gộp đã chuyển nguyên checksum sang thư mục `db/migration-store39`; các mục bên dưới ghi lại thiết kế và các lần thử trước, không thay cho cấu hình hiện hành.
+
 ## Kết quả
 
 Migration `V84__consolidate_into_39_store_tables.sql` chuyển toàn bộ dữ liệu nghiệp vụ từ 112 bảng trong schema `gcmb` sang **39 bảng vật lý** trong schema `gcmb_store`, theo thiết kế `gcmb-39-erd.sql`.

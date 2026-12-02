@@ -189,7 +189,7 @@ def main():
         check('Mock cannot download a real tax invoice PDF',True)
         check('Bill payments and applied deposits unchanged',payment_before==payment_state())
         check('Account password hashes unchanged',before_passwords==db.password_state())
-        check('Schema still has39 physical tables',db.sql("SELECT count(*) FROM pg_tables WHERE schemaname='gcmb';")=='39')
+        check('Schema still has39 physical tables',db.sql("SELECT count(*) FROM pg_tables WHERE schemaname IN ('gcmb','gcmb_store');")=='39')
         report={'mode':'MOCK','database':DATABASE,'backendPort':18059,'bookingId':booking,
             'cases':cases,'passed':sum(c['passed'] for c in cases),'total':len(cases),'success':all(c['passed'] for c in cases)}
         (LAB/'meinvoice-api-verification.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')

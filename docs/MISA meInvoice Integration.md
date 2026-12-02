@@ -1,5 +1,7 @@
 # MISA meInvoice và VAT trước thanh toán
 
+**Database hiện hành:**39 bảng trong `gcmb_store`, V86, thư mục `backend/data/postgres-schema39`. Xem [cấu hình đang dùng](Database%2039%20Tables%20Active.md). meInvoice tiếp tục chạy MOCK.
+
 ## Phạm vi đã xác nhận
 
 Đơn vị dùng phương pháp khấu trừ, xuất hóa đơn GTGT. Giá phòng, F&B và phụ thu **chưa gồm VAT**. Phòng Music Box chỉ nghe nhạc/giải trí, không có karaoke. Người dùng chưa có tài khoản MISA sandbox hoặc hình thức ký số; ứng dụng hiện dùng **MOCK**.
@@ -108,12 +110,12 @@ HSM trả số/mã tra cứu trước khi xác minh cơ quan thuế: lưu `PUBLI
 
 | Migration | Dữ liệu vật lý mới | View tương thích |
 | --- | --- | --- |
-| V84 | `booking_records.t9_einvoice` JSONB | `tax_invoice_request.einvoice` |
-| V85 | `booking_records.t4_vat_amount`, `t4_vat_snapshot` | `bill.vat_amount`, `bill.vat_snapshot` |
+| V85 (`migration-store39`) | `gcmb_store.booking.tax_invoice_request__einvoice` JSONB | `tax_invoice_request.einvoice` |
+| V86 (`migration-store39`) | `gcmb_store.booking.bill__vat_amount`, `bill__vat_snapshot` | `bill.vat_amount`, `bill.vat_snapshot` |
 
-V85 cập nhật `v_bill_balance` để số còn phải thu gồm VAT, giữ nguyên các cột cũ của view. Cột mới nullable, không sửa dữ liệu bill cũ. Tổng vẫn **39 bảng vật lý,86 view** (78 tương thích +8 báo cáo). Migration cũng hỗ trợ database112 bảng vật lý bằng cột trực tiếp trên bill/yêu cầu.
+V86 cập nhật `v_bill_balance` để số còn phải thu gồm VAT, giữ nguyên các cột cũ của view. Cột mới nullable, không sửa dữ liệu bill cũ. Tổng hiện tại là **39 bảng vật lý,120 view** (112 tương thích +8 báo cáo).
 
-Các ERD/schema prototype V83 là mốc trước tích hợp; phần bổ sung V84/V85 mô tả ở đây. Không chạy công cụ gộp lại database vận hành. Không sửa checksum migration đã áp dụng.
+Nhánh cũ34+5 giữ nguyên V84/V85 trong `migration-wide39`, với các cột `booking_records.t9_einvoice`, `t4_vat_amount`, `t4_vat_snapshot`; nhánh đó cũng hỗ trợ112 bảng native. Chọn đúng một nhánh Flyway lưu trữ, không chạy cả `store39` và `wide39`. Không sửa checksum migration đã áp dụng hoặc chạy lại công cụ gộp trên database đang vận hành.
 
 ## Kiểm thử
 

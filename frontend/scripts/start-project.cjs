@@ -148,13 +148,15 @@ async function startLocalPostgres(config) {
 // Fail before starting Java if this checkout's migrated database was replaced.
 async function assertSchema39(config) {
   if (config.GCMB_SCHEMA39_REQUIRED !== 'true') return;
+  const storageSchema = config.GCMB_SCHEMA39_STORAGE_SCHEMA || 'gcmb';
+  if (!['gcmb', 'gcmb_store'].includes(storageSchema)) throw new Error('Schema lưu trữ39 bảng không hợp lệ.');
   const endpoint = new URL((config.SPRING_DATASOURCE_URL || config.DB_URL || '').replace(/^jdbc:/, ''));
   if (endpoint.hostname !== '127.0.0.1' || !config.GCMB_LOCAL_PGDATA) {
     throw new Error('Schema39 local cần DB_URL trên 127.0.0.1 và GCMB_LOCAL_PGDATA của cụm đã chuyển.');
   }
   const executable = process.platform === 'win32' ? 'psql.exe' : 'psql';
   const psql = path.join(path.dirname(config.GCMB_LOCAL_PG_CTL), executable);
-  const sql = "SELECT json_build_object('tables',(SELECT count(*) FROM pg_tables WHERE schemaname='gcmb'),'data',current_setting('data_directory'))";
+  const sql = `SELECT json_build_object('database',current_database(),'tables',(SELECT count(*) FROM pg_tables WHERE schemaname='${storageSchema}'),'otherTables',(SELECT count(*) FROM pg_tables WHERE schemaname IN ('gcmb','gcmb_store') AND schemaname<>'${storageSchema}'),'data',current_setting('data_directory'))`;
   const { stdout } = await runFile(psql, ['-X', '-w', '-qAt', '-h', endpoint.hostname,
     '-p', endpoint.port || '5432', '-U', config.DB_USERNAME,
     '-d', decodeURIComponent(endpoint.pathname.slice(1)), '-v', 'ON_ERROR_STOP=1', '-c', sql], {
@@ -162,9 +164,10 @@ async function assertSchema39(config) {
     env: { ...process.env, PGPASSWORD: config.DB_PASSWORD },
   });
   const actual = JSON.parse(stdout.trim());
-  if (actual.tables !== 39 || path.resolve(actual.data) !== path.resolve(backend, config.GCMB_LOCAL_PGDATA)) {
+  if (actual.tables !== 39 || actual.otherTables !== 0 || path.resolve(actual.data) !== path.resolve(backend, config.GCMB_LOCAL_PGDATA)) {
     throw new Error('Project này yêu cầu database39 bảng đã chuyển, đúng thư mục dữ liệu được cấu hình.');
   }
+  console.log(`[GenZ] Đã xác minh ${actual.database}:39 bảng vật lý trong ${storageSchema}.`);
 }
 
 // Báo lỗi rõ ràng nếu cổng loopback cần dùng đã bị chiếm.
@@ -239,9 +242,36 @@ function backendReady() {
   });
 }
 
+async function reuseRunningProject(config) {
+  if (process.platform !== 'win32') return false;
+  let owners;
+  try {
+    const { stdout } = await runFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', path.join(__dirname, 'project-processes.ps1')], {
+      cwd: frontend, windowsHide: true, timeout: 15000,
+      env: { ...process.env, GCMB_CHECK_BACKEND: backend, GCMB_CHECK_FRONTEND: frontend },
+    });
+    owners = JSON.parse(stdout.trim());
+  } catch { return false; }
+  if (!owners['8080'] || !owners['3000'] || !(await backendReady())) return false;
+  const frontendReady = await new Promise((resolve) => {
+    const request = http.get('http://127.0.0.1:3000/dang-nhap', { headers: { Accept: 'text/html' }, timeout: 3000 }, (response) => {
+      response.resume(); resolve(response.statusCode === 200);
+    });
+    request.on('timeout', () => request.destroy()); request.on('error', () => resolve(false));
+  });
+  if (!frontendReady) return false;
+  await startLocalPostgres(config);
+  await assertSchema39(config);
+  console.log('[GenZ] GCMB đang chạy sẵn tại http://localhost:3000/dang-nhap. Dùng phiên hiện có.');
+  console.log('[GenZ] Để khởi động lại backend, nhấn Ctrl+C ở terminal của phiên cũ rồi chạy npm start.');
+  return true;
+}
+
 // Khởi động backend trước, đợi sẵn sàng rồi mới mở frontend.
 async function main() {
   const config = readConfig();
+  if (await reuseRunningProject(config)) return;
   await assertFree(8080);
   await assertFree(3000);
   await startLocalPostgres(config);
@@ -249,6 +279,9 @@ async function main() {
   const temporary = path.join(backend, 'target', 'dev-tmp');
   const migrationOutput = path.join(backend, 'target', 'classes', 'db');
   // Rebuild all generated Flyway locations after switching a database's migration track.
+  if (!path.resolve(migrationOutput).startsWith(path.resolve(backend, 'target') + path.sep)) {
+    throw new Error('Đường dẫn build migration nằm ngoài backend/target.');
+  }
   fs.rmSync(migrationOutput, { recursive: true, force: true });
   fs.mkdirSync(temporary, { recursive: true });
   const backendEnv = {
