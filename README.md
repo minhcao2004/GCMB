@@ -341,6 +341,8 @@ The directory alone does not run migrations. If the team selects Flyway, configu
 
 Add a new migration for changes to an already-shared schema. Preserve applied migrations and test changes against a development database.
 
+V84 (02/12/2026) stores all business data in 39 physical tables in schema `gcmb_store`; the 112 former `gcmb` table names remain as updatable views, so application SQL is unchanged. Later migrations must alter the `gcmb_store` table (`<kind>__<column>`) and recreate the matching view instead of altering `gcmb.<table>`. See [Database 39 tables (V84)](docs/Database%2039%20Tables%20V84.md).
+
 Khôi phục tính tương thích Flyway (11/11/2026): giữ nội dung đã phát hành tại các phiên bản V32–V40; các migration payroll mới được đặt tiếp theo ở V41–V43. Không đổi SQL của các migration V32–V40 đã áp dụng. V3–V5 được khôi phục theo checksum của database phát triển đang dùng: V3 `1759023455`, V4 `2097460310`, V5 `-262747397`; phần khác biệt trước đó chỉ là chú thích đầu file. Không chạy `repair` để đánh dấu migration mới là đã áp dụng. Nếu một database khác có checksum V3–V5 khác, so sánh lịch sử của database và nội dung SQL trước khi sửa checksum; không xóa schema hoặc dữ liệu.
 
 Đối chiếu database local sau merge (11/11/2026): lịch sử thực tế còn lưu payroll ở V32–V33, combo/thiết bị ở V34–V41 và payroll parts ở V42. Đã so sánh đủ 42 migration: SQL của các file chuyển phiên bản không đổi, V3–V5 chỉ khác chú thích copyright so với commit `d143a7b`. Đã sao lưu lịch sử vào `backend/target/flyway-history-before-20261111.json`, rồi chuyển metadata sang đúng phiên bản/file hiện tại bằng [script đối chiếu có điều kiện](backend/scripts/reconcile_legacy_flyway_20261111.sql). Bản sao lưu chỉ nằm trên máy local; cần lưu ra nơi riêng trước khi xóa `target`.
@@ -444,6 +446,7 @@ The detailed project references are:
 - [Finance Fund and Expense Workflow](docs/Finance%20Fund%20and%20Expense%20Workflow.md) — fund receipt confirmation, category maintenance, branch expense requests, approval thresholds, payment, reimbursement, and evidence access.
 - [UI Pagination](docs/UI%20Pagination.md) — quy tắc 5/10 mục mỗi trang, các màn đã tích hợp và phạm vi kiểm tra.
 - [Business Assistant](docs/Business%20Assistant.md) — trợ lý QLCC tra cứu báo cáo theo ngày, nhân sự toàn chuỗi, ca làm và chấm công.
+- [Database 39 tables (V84)](docs/Database%2039%20Tables%20V84.md) — gộp 112 bảng thành 39 bảng, cách giữ nghiệp vụ và kết quả kiểm thử trên dữ liệu thật.
 - [Merge resolution 23/11/2026](docs/Merge%20Resolution%202026-11-23.md) — cách giữ naming convention, kết hợp các luồng và kết quả kiểm tra sau gộp main/Huy.
 
 
