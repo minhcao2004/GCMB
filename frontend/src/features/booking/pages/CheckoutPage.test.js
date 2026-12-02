@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { authApi } from '../../auth/services/authApi';
 import { checkoutApi } from '../services/checkoutApi';
 import CheckoutPage from './CheckoutPage';
@@ -11,7 +11,7 @@ jest.mock('react-router-dom', () => ({
   useParams: () => mockParams(),
 }));
 jest.mock('../../auth/services/authApi', () => ({ authApi: { me: jest.fn() } }));
-jest.mock('../services/checkoutApi', () => ({ checkoutApi: { bill: jest.fn(), preview: jest.fn(), complete: jest.fn() } }));
+jest.mock('../services/checkoutApi', () => ({ checkoutApi: { bill: jest.fn(), preview: jest.fn(), complete: jest.fn(), vatQuote: jest.fn(), issue: jest.fn() } }));
 jest.mock('./BookingManagementPage', () => ({ AppShell: ({ children }) => children }));
 
 const bill = {
@@ -37,8 +37,30 @@ const bill = {
 };
 
 beforeEach(() => {
+  jest.clearAllMocks();
   authApi.me.mockResolvedValue({ role: 'RECEPTIONIST', branchName: 'Tên cơ sở trong phiên' });
   mockParams.mockReturnValue({ billId: 'bill-1' });
+});
+
+test('requires F&B classification and server VAT quote before collecting payment', async () => {
+  mockParams.mockReturnValue({ bookingId: 'booking-vat' });
+  checkoutApi.preview.mockResolvedValue({ amount: 120000, depositBalance: 20000, vatRequired: true,
+    checkoutAt: '2026-12-02T05:00:00Z', quoteToken: 'token', overtimeAmount: 0,
+    lines: [{ category: 'ROOM', taxKey: 'ROOM:room', description: 'Tiền phòng', quantity: 1, amount: 100000 },
+      { category: 'FNB', taxKey: 'FNB:food', description: 'Đồ uống', quantity: 1, amount: 20000 }] });
+  checkoutApi.vatQuote.mockResolvedValue({ vatAmount: 10000, amount: 130000, payableAmount: 110000 });
+  checkoutApi.issue.mockResolvedValue({ id: 'vat-bill' });
+  render(<CheckoutPage />);
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Đã kiểm tra phòng và xác nhận các khoản phí' }));
+  expect(screen.getByRole('button', { name: 'Tiếp tục thanh toán' })).toBeDisabled();
+  expect(checkoutApi.vatQuote).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Phân loại thuế: Đồ uống'), { target: { value: 'FNB_EXCLUDED' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Tiếp tục thanh toán' })).toBeEnabled());
+  expect(screen.getByText('Tổng sau VAT').parentElement).toHaveTextContent('130.000đ');
+  fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
+  await waitFor(() => expect(checkoutApi.issue).toHaveBeenCalledWith('booking-vat', expect.objectContaining({
+    payableAmount: 110000, vatProfiles: { 'FNB:food': 'FNB_EXCLUDED' },
+  })));
 });
 
 test('prints the settled bill with its own branch and recorded payment amounts', async () => {
@@ -46,7 +68,7 @@ test('prints the settled bill with its own branch and recorded payment amounts',
   const print = jest.spyOn(window, 'print').mockImplementation(() => {});
   try {
     render(<CheckoutPage />);
-    const button = await screen.findByRole('button', { name: 'In hóa đơn' });
+    const button = await screen.findByRole('button', { name: 'In phiếu thanh toán' });
     const receipt = within(screen.getByRole('article', { name: 'Phiếu tính tiền' }));
 
     expect(receipt.getByText(bill.branchName)).toBeInTheDocument();

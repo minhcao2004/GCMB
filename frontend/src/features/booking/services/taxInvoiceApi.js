@@ -17,6 +17,12 @@ export const taxInvoiceApi = {
   update: (id, body) => write(`${base(true)}/${id}`, body, 'put'),
   unread: async () => (await api.get(`${base(true)}/unread`)).data,
   read: (id) => write(`${base(true)}/${id}/read`, {}),
+  meInvoiceConfig: async () => (await api.get(`${base(true)}/meinvoice/config`)).data,
+  meInvoiceTemplates: async (id) => (await api.get(`${base(true)}/${id}/meinvoice/templates`)).data,
+  meInvoicePreview: (id, body) => write(`${base(true)}/${id}/meinvoice/preview`, body),
+  meInvoiceIssue: (id, body) => write(`${base(true)}/${id}/meinvoice/issue`, body),
+  meInvoiceSync: (id) => write(`${base(true)}/${id}/meinvoice/sync`, {}),
+  meInvoiceView: (id, accounting) => write(`${base(accounting)}/${id}/meinvoice/view`, {}),
 };
 export const invoiceStatuses = {
   REQUESTED: 'Đã gửi kế toán',

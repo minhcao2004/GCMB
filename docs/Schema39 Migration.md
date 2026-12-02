@@ -131,6 +131,8 @@ Không xóa cụm nguồn hoặc bản sao lưu sau chuyển đổi. Bản ngu�
 
 ## Handoff cho đội phát triển
 
+Sau mốc chuyển V83, tính năng VAT trước thanh toán và meInvoice bổ sung migration V84/V85 trên cùng schema39. V84 thêm `booking_records.t9_einvoice`; V85 thêm `t4_vat_amount` và `t4_vat_snapshot`, mở qua các view tương thích. Không tạo thêm bảng vật lý: vẫn 39 bảng, 86 view. Bill lịch sử không bị cộng VAT hồi tố. Quy tắc, API, cấu hình, giới hạn và kiểm thử được cập nhật trong [MISA meInvoice Integration](MISA%20meInvoice%20Integration.md).
+
 Schema gộp giữ API và DTO hiện có thông qua lớp view. Khi thêm migration sau V83, kiểm tra đối tượng bị tác động là bảng hay view, cập nhật bảng lưu trữ và ánh xạ tương ứng, rồi kiểm thử ràng buộc, truy vấn và thao tác ghi. Migration vốn giả định 112 bảng vật lý cần được đánh giá riêng trước khi chạy trên schema39. Không sửa checksum của migration đã áp dụng.
 
 ## Project gốc đã chạy sau chuyển đổi

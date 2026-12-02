@@ -8,6 +8,7 @@ import { PaginatedTable } from '../../../shared/components/Pagination';
  */
 import CheckoutReceipt, { Info, Lines, Summary } from '../components/CheckoutReceipt';
 import CheckoutPrintReceipt from '../components/CheckoutPrintReceipt';
+import CheckoutVatSelection, { VatProfileSelect } from '../components/CheckoutVatSelection';
 import MoneyInput from '../../../shared/components/MoneyInput';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -63,6 +64,10 @@ export default function CheckoutPage() {
   const [inspectionNote, setInspectionNote] = useState('');
   const [fees, setFees] = useState([]);
   const [discountInput, setDiscountInput] = useState('');
+  const [vatProfiles, setVatProfiles] = useState({});
+  const [vatQuote, setVatQuote] = useState(null);
+  const [vatBusy, setVatBusy] = useState(false);
+  const [vatError, setVatError] = useState('');
   const [method, setMethod] = useState('CASH');
   const [cashTendered, setCashTendered] = useState('');
   useEffect(() => {
@@ -111,6 +116,27 @@ export default function CheckoutPage() {
       active = false;
     };
   }, [bookingId, billId, navigate]);
+
+  useEffect(() => {
+    if (!bookingId || !data?.vatRequired) return undefined;
+    setVatQuote(null); setVatError(''); setVatBusy(false);
+    if (discountBasisPoints(discountInput) == null) return undefined;
+    if (fees.some((fee) => !fee.reason.trim() || Number(fee.amount) <= 0 || !fee.taxProfile)) {
+      setVatError('Hoàn tất số tiền, lý do và phân loại thuế cho phụ thu.'); return undefined;
+    }
+    if (data.lines.some((line) => line.category !== 'ROOM' && !line.vatProfile && !vatProfiles[line.taxKey])) {
+      setVatError('Chọn phân loại thuế cho từng dòng F&B/phụ thu.'); return undefined;
+    }
+    let active = true; setVatBusy(true);
+    const timer = setTimeout(() => api.vatQuote(bookingId, {
+      quotedAt: data.checkoutAt, quoteToken: data.quoteToken,
+      discountPercent: discountBasisPoints(discountInput) / 100,
+      vatProfiles, surcharges: fees.map((fee) => ({ reason: fee.reason, amount: Number(fee.amount), taxProfile: fee.taxProfile })),
+    }).then((result) => { if (active) setVatQuote(result); })
+      .catch((failure) => { if (active) setVatError(errorText(failure)); })
+      .finally(() => { if (active) setVatBusy(false); }), 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [bookingId, data, discountInput, fees, vatProfiles]);
 
   // Chỉ đọc trạng thái server, không tự xác nhận thanh toán dựa trên giao diện.
   useEffect(() => {
@@ -178,10 +204,12 @@ export default function CheckoutPage() {
           quotedAt: data.checkoutAt,
           quoteToken: data.quoteToken,
           payableAmount: paymentDue,
+          vatProfiles,
           ...(discountPoints > 0 ? { discountPercent: discountPoints / 100 } : {}),
           surcharges: fees.map((fee) => ({
             reason: fee.reason,
             amount: Number(fee.amount),
+            taxProfile: fee.taxProfile,
           })),
         });
       } catch (failure) {
@@ -257,18 +285,20 @@ export default function CheckoutPage() {
   const planned = Boolean(data?.request || Number(data?.plannedCash) > 0 || data?.payments?.length);
   const settled = data?.status === 'SETTLED';
   const extra = fees.reduce((sum, fee) => sum + Number(fee.amount || 0), 0);
-  const grossAmount = Number(data?.amount || 0) + (bookingId ? extra : 0);
+  const grossAmount = Number(bookingId ? data?.amount || 0 : data?.grossAmount ?? data?.amount ?? 0) + (bookingId ? extra : 0);
   const discountPoints = discountBasisPoints(discountInput);
   const discountError = discountPoints == null ? discountInputError
     : discountPoints > 0 && !Number.isSafeInteger(grossAmount) ? 'Tổng tiền không hợp lệ để áp dụng giảm giá.' : '';
   const discountAmount = bookingId && discountPoints > 0 && !discountError
     ? Number((window.BigInt(grossAmount) * window.BigInt(discountPoints) + 5000n) / 10000n) : 0;
-  const amount = grossAmount - discountAmount;
+  const preTaxAmount = bookingId ? grossAmount - discountAmount : Number(data?.preTaxAmount ?? data?.amount ?? 0);
+  const vatAmount = Number(bookingId ? vatQuote?.vatAmount || 0 : data?.vatAmount || 0);
+  const amount = bookingId ? preTaxAmount + vatAmount : Number(data?.amount || 0);
   const depositBalance = Number(data?.depositBalance ?? 0);
   const depositAmount = bookingId ? Math.min(Math.max(0, depositBalance), amount) : Number(data?.depositApplied ?? 0);
   const refundAmount = bookingId ? Math.max(0, depositBalance - depositAmount) : Number(data?.depositRefundAmount ?? 0);
   const rawPreviewDue = Math.max(0, amount - depositAmount);
-  const paymentDue = Number(data?.remaining ?? roundToNearestThousand(rawPreviewDue));
+  const paymentDue = Number(data?.remaining ?? vatQuote?.payableAmount ?? roundToNearestThousand(rawPreviewDue));
   const roundingAdjustment = bookingId
     ? paymentDue - rawPreviewDue
     : Number(data?.roundingAdjustment || 0);
@@ -495,10 +525,15 @@ export default function CheckoutPage() {
                     >
                       ×
                     </button>
+                    {data.vatRequired && <VatProfileSelect category="SURCHARGE" label={`Phân loại phụ thu ${index + 1}`}
+                      value={fee.taxProfile} disabled={busy || user.readOnly}
+                      onChange={(taxProfile) => setFees(fees.map((item, i) => i === index ? { ...item, taxProfile } : item))} />}
                   </div>
                 ))}
                 <small>Chỉ thêm phụ phí khi có lý do.</small>
               </section>
+              <CheckoutVatSelection data={data} selected={vatProfiles} onChange={setVatProfiles}
+                disabled={busy || user.readOnly} error={vatError} busy={vatBusy} />
               <section className="co-card co-discount-field">
                 <label htmlFor="co-discount-percent">Giảm giá (%)</label>
                 <input
@@ -554,6 +589,10 @@ export default function CheckoutPage() {
                 grossAmount={grossAmount}
                 discountAmount={discountAmount}
                 amount={amount}
+                preTaxAmount={preTaxAmount}
+                vatAmount={vatAmount}
+                hasVat={Boolean(data.vatRequired)}
+                pendingVat={Boolean(data.vatRequired && !vatQuote)}
                 depositAmount={depositAmount}
                 paymentDue={paymentDue}
                 preview
@@ -576,6 +615,7 @@ export default function CheckoutPage() {
                   user.readOnly ||
                   busy ||
                   Boolean(discountError) ||
+                  (data.vatRequired && (!vatQuote || vatBusy || Boolean(vatError))) ||
                   !inspected ||
                   (data.overtime?.length > 0 && !overtimeConfirmed) ||
                   data.hasPendingRefund ||
@@ -614,13 +654,14 @@ export default function CheckoutPage() {
                       </p>
                     )}
                     <div className="co-settled-actions">
-                      <button type="button" onClick={() => window.print()}>In hóa đơn</button>
+                      <button type="button" onClick={() => window.print()}>In phiếu thanh toán</button>
                       {data.bookingId && (
                         <button type="button" onClick={() => navigate(`/le-tan/hoa-don-thue?booking=${data.bookingId}`)}>
                           Yêu cầu hóa đơn thuế
                         </button>
                       )}
                     </div>
+                    <p>Yêu cầu xuất hóa đơn thuế được chuyển đến kế toán để kiểm tra và xử lý.</p>
                     <CheckoutPrintReceipt data={data} fallbackBranchName={user.branchName} />
                   </>
                 ) : paymentDue === 0 && !planned ? (

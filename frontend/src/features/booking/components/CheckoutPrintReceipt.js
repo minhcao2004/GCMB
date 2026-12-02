@@ -74,6 +74,10 @@ export default function CheckoutPrintReceipt({ data, fallbackBranchName }) {
       <dl className="co-print-amounts">
         <ReceiptAmount label="Tổng tiền hàng" value={formatVnd(data.grossAmount ?? data.amount)} />
         <ReceiptAmount label="Chiết khấu" value={discount > 0 ? `−${formatVnd(discount)}` : formatVnd(0)} />
+        {data.vatSnapshot && <>
+          <ReceiptAmount label="Tiền trước VAT sau giảm giá" value={formatVnd(data.preTaxAmount)} />
+          <ReceiptAmount label="VAT" value={formatVnd(data.vatAmount)} />
+        </>}
         {rounding !== 0 && <ReceiptAmount label="Điều chỉnh làm tròn" value={`${rounding > 0 ? '+' : '−'}${formatVnd(Math.abs(rounding))}`} />}
         <ReceiptAmount label="Tổng cộng" value={formatVnd(Number(data.amount) + rounding)} className="co-print-total" />
       </dl>

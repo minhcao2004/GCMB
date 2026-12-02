@@ -36,6 +36,9 @@ export default function CheckoutReceipt({ data, className = 'co-card' }) {
         grossAmount={Number(data.grossAmount ?? amount)}
         discountAmount={Number(data.discountAmount || 0)}
         amount={amount}
+        preTaxAmount={Number(data.preTaxAmount ?? amount)}
+        vatAmount={Number(data.vatAmount || 0)}
+        hasVat={Boolean(data.vatSnapshot)}
         depositAmount={depositAmount}
         paid={Number(data.paid || 0)}
         paymentDue={paymentDue}
@@ -89,6 +92,10 @@ export function Summary({
   paid = 0,
   paymentDue,
   preview = false,
+  preTaxAmount = amount,
+  vatAmount = 0,
+  hasVat = false,
+  pendingVat = false,
 }) {
   return (
     <>
@@ -111,11 +118,13 @@ export function Summary({
             )}
           />
         ))}
-        <Info label="Tổng hóa đơn (gồm phụ phí)" value={formatVnd(grossAmount)} />
+        <Info label={hasVat ? 'Tiền hàng trước VAT (gồm phụ thu)' : 'Tổng hóa đơn (gồm phụ phí)'} value={formatVnd(grossAmount)} />
         {discountAmount > 0 && <>
           <Info label="Giảm giá" value={`−${formatVnd(discountAmount)}`} />
-          <Info label="Tổng sau giảm giá" value={formatVnd(amount)} />
+          <Info label="Tổng sau giảm giá" value={formatVnd(preTaxAmount)} />
         </>}
+        {hasVat && <Info label="VAT" value={pendingVat ? 'Chưa chốt' : formatVnd(vatAmount)} />}
+        {hasVat && <Info label="Tổng sau VAT" value={pendingVat ? 'Chờ tính VAT' : formatVnd(amount)} />}
         <Info
           label={preview ? 'Tiền cọc sẽ áp dụng' : 'Tiền cọc đã áp dụng'}
           value={depositAmount > 0 ? `−${formatVnd(depositAmount)}` : formatVnd(0)}
@@ -124,7 +133,7 @@ export function Summary({
       </dl>
       <div className="co-total">
         <small>CÒN PHẢI THANH TOÁN</small>
-        <strong>{formatVnd(paymentDue)}</strong>
+        <strong>{pendingVat ? 'Chờ tính VAT' : formatVnd(paymentDue)}</strong>
       </div>
     </>
   );

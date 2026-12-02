@@ -44,7 +44,9 @@ public class CheckoutService {
     private final ObjectMapper objectMapper;
     private final FoodOrderService foodOrderService;
     private final FinancialPeriodService financialPeriodService;
+    private final CheckoutVatPolicy vatPolicy;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public CheckoutService(
         CheckoutRepository checkoutRepository,
         BookingRepository bookingRepository,
@@ -52,7 +54,8 @@ public class CheckoutService {
         SePaySettings sePaySettings,
         ObjectMapper objectMapper,
         FoodOrderService foodOrderService,
-        FinancialPeriodService financialPeriodService
+        FinancialPeriodService financialPeriodService,
+        CheckoutVatPolicy vatPolicy
     ) {
         this.checkoutRepository = checkoutRepository;
         this.bookingRepository = bookingRepository;
@@ -61,6 +64,13 @@ public class CheckoutService {
         this.objectMapper = objectMapper;
         this.foodOrderService = foodOrderService;
         this.financialPeriodService = financialPeriodService;
+        this.vatPolicy=vatPolicy;
+    }
+
+    public CheckoutService(CheckoutRepository checkoutRepository,BookingRepository bookingRepository,
+        BookingService bookingService,SePaySettings settings,ObjectMapper mapper,FoodOrderService orders,
+        FinancialPeriodService periods) {
+        this(checkoutRepository,bookingRepository,bookingService,settings,mapper,orders,periods,new CheckoutVatPolicy(false));
     }
 
     private Map<String, Object> depositStatus(Identity actor, UUID bookingId) {
@@ -115,6 +125,9 @@ public class CheckoutService {
 
     // Xem trước checkout lấy các khoản phải thu và tình trạng cọc của booking trước khi lập hóa đơn.
     public Map<String, Object> preview(Identity actor, UUID bookingId) {
+        return previewAt(actor,bookingId,Instant.now());
+    }
+    private Map<String,Object> previewAt(Identity actor,UUID bookingId,Instant checkoutAt) {
         UUID branchId = branch(actor);
         var booking = bookingRepository.booking(bookingId, branchId);
         if (booking == null) throw fail(404, "Không tìm thấy booking trong cơ sở của bạn.");
@@ -127,7 +140,6 @@ public class CheckoutService {
         result.put("customer", booking.contactName());
         result.put("checkin", booking.actualCheckin());
         result.put("plannedEnd", booking.plannedEnd());
-        Instant checkoutAt = Instant.now();
         result.put("checkoutAt", checkoutAt);
         var allocation = bookingRepository.currentAllocation(bookingId);
         result.put(
@@ -142,6 +154,11 @@ public class CheckoutService {
             overtime.stream().map(Overtime::amount).reduce(BigDecimal.ZERO, BigDecimal::add)
         );
         result.put("lines", lines);
+        for(int i=0;i<lines.size();i++) {
+            lines.set(i,new LinkedHashMap<>(lines.get(i)));
+            lines.get(i).put("taxKey",CheckoutVatPolicy.key(lines.get(i),i));
+        }
+        result.put("vatRequired",vatPolicy.enabled);result.put("vatPolicy",vatPolicy.configuration());
         BigDecimal amount = total(lines);
         BigDecimal depositBalance = bookingRepository.depositBalance(bookingId);
         BigDecimal rawPayable = amount.subtract(depositBalance);
@@ -157,6 +174,34 @@ public class CheckoutService {
         result.put("depositBalance", depositBalance);
         result.put("hasPendingRefund", hasPendingRefund(bookingId));
         result.put("sepayReady", sePaySettings.ready());
+        return result;
+    }
+
+    public Map<String,Object> vatQuote(Identity actor,UUID bookingId,VatQuote input) {
+        if(input==null || input.quotedAt()==null || input.quotedAt().isAfter(Instant.now())
+            ||input.quotedAt().isBefore(Instant.now().minusSeconds(300))) throw fail(409,"Báo giá đã hết hiệu lực, cập nhật tiền phòng trước.");
+        var result=previewAt(actor,bookingId,input.quotedAt());
+        if(result.get("id")!=null) return result;
+        if(!java.util.Objects.equals(input.quoteToken(),result.get("quoteToken"))) throw fail(409,"Báo giá đã thay đổi, vui lòng tải lại.");
+        if(!vatPolicy.enabled)return result;
+        var lines=new java.util.ArrayList<Map<String,Object>>((List<Map<String,Object>>)result.get("lines"));
+        var fees=input.surcharges()==null?List.<Surcharge>of():input.surcharges();
+        if(fees.size()>20)throw fail(400,"Tối đa20 phụ phí.");
+        for(int i=0;i<fees.size();i++) {
+            var fee=fees.get(i);
+            if(fee==null||fee.reason()==null||fee.reason().isBlank()||fee.reason().length()>180)throw fail(400,"Bổ sung lý do phụ phí hợp lệ.");
+            money(fee.amount(),"Phụ phí");if(fee.amount().signum()<=0)throw fail(400,"Phụ phí phải lớn hơn0đ.");
+            var line=new LinkedHashMap<String,Object>();line.put("description",fee.reason());line.put("amount",fee.amount());
+            line.put("unitPrice",fee.amount());line.put("quantity",BigDecimal.ONE);line.put("category","SURCHARGE");
+            line.put("taxKey","FEE:"+i);line.put("vatProfile",fee.taxProfile());lines.add(line);
+        }
+        BigDecimal gross=total(lines),discount=gross.multiply(validateDiscountPercent(input.discountPercent())).movePointLeft(2).setScale(0,RoundingMode.HALF_UP);
+        var tax=vatPolicy.calculate(lines,discount,input.vatProfiles(),input.quotedAt().atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate());
+        BigDecimal amount=decimal(tax,"totalAmount"),deposit=decimal(result,"depositBalance").max(BigDecimal.ZERO).min(amount);
+        BigDecimal raw=amount.subtract(deposit),payable=roundToNearestThousand(raw);
+        result.put("grossAmount",gross);result.put("discountAmount",discount);result.put("preTaxAmount",gross.subtract(discount));
+        result.put("vatAmount",tax.get("vatAmount"));result.put("vatSnapshot",tax);result.put("amount",amount);
+        result.put("payableAmount",payable);result.put("roundingAdjustment",payable.subtract(raw));
         return result;
     }
 
@@ -251,7 +296,8 @@ public class CheckoutService {
                     400, "Phụ phí phải lớn hơn 0 đ."
                 );
                 money(surcharge.amount(), "Phụ phí");
-                checkoutRepository.insertSurcharge(bookingId, surcharge.reason().trim(), surcharge.amount());
+                if(vatPolicy.enabled) checkoutRepository.insertSurcharge(bookingId,surcharge.reason().trim(),surcharge.amount(),surcharge.taxProfile());
+                else checkoutRepository.insertSurcharge(bookingId, surcharge.reason().trim(), surcharge.amount());
             }
         }
         List<Map<String, Object>> lines = sourceLines(bookingId);
@@ -260,11 +306,15 @@ public class CheckoutService {
         money(grossAmount);
         BigDecimal discountAmount = grossAmount.multiply(discountPercent).movePointLeft(2).setScale(0, RoundingMode.HALF_UP);
         BigDecimal amount = grossAmount.subtract(discountAmount);
+        Map<String,Object> vatSnapshot=vatPolicy.enabled?vatPolicy.calculate(lines,discountAmount,input.vatProfiles(),
+            quotedAt.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate()):null;
+        BigDecimal vat=vatSnapshot==null?BigDecimal.ZERO:decimal(vatSnapshot,"vatAmount");
+        BigDecimal collectionAmount=amount.add(vat);
         BigDecimal heldDeposit = bookingRepository.depositBalance(bookingId);
         if (heldDeposit.signum() < 0) throw fail(409, "Số dư cọc không hợp lệ. Cần kiểm tra cọc trước khi thanh toán.");
-        BigDecimal depositApplied = heldDeposit.min(amount);
+        BigDecimal depositApplied = heldDeposit.min(collectionAmount);
         // BR-24: chỉ điều chỉnh khoản phải thu sau khi trừ cọc; net_amount và bill_line giữ nguyên giá trị hóa đơn.
-        BigDecimal rawPayable = amount.subtract(depositApplied);
+        BigDecimal rawPayable = collectionAmount.subtract(depositApplied);
         BigDecimal payableAmount = roundToNearestThousand(rawPayable);
         BigDecimal roundingAdjustment = payableAmount.subtract(rawPayable);
         money(payableAmount);
@@ -276,7 +326,10 @@ public class CheckoutService {
         UUID billId = UUID.randomUUID();
         String billNumber =
             "HD" + UUID.randomUUID().toString().replace("-", "").substring(0, 20).toUpperCase();
-        checkoutRepository.insertBill(
+        if(vatSnapshot!=null) checkoutRepository.insertBillWithVat(billId,bookingId,branchId,billNumber,grossAmount,
+            discountAmount,amount,roundingAdjustment,Timestamp.from(quotedAt),input.inspectionNote()==null?"":input.inspectionNote().trim(),
+            actor.id(),vat,objectMapper.writeValueAsString(vatSnapshot));
+        else checkoutRepository.insertBill(
             billId,
             bookingId,
             branchId,
@@ -310,6 +363,7 @@ public class CheckoutService {
         auditDetails.put("grossAmount", grossAmount);
         auditDetails.put("discountPercent", discountPercent);
         auditDetails.put("discountAmount", discountAmount);
+        auditDetails.put("vatAmount",vat);auditDetails.put("collectionAmount",collectionAmount);
         auditDetails.put("roundingAdjustment", roundingAdjustment);
         auditDetails.put("payableAmount", payableAmount);
         auditDetails.put("depositAmount", depositApplied);
@@ -325,6 +379,8 @@ public class CheckoutService {
         var rows = checkoutRepository.findBill(billId, branch(actor));
         if (rows.isEmpty()) throw fail(404, "Không tìm thấy bill trong cơ sở của bạn.");
         var result = new LinkedHashMap<>(rows.get(0));
+        Object taxJson=result.remove("vatSnapshotJson");
+        result.put("vatSnapshot",taxJson==null?null:objectMapper.readValue(taxJson.toString(),Map.class));
         if ("ISSUED".equals(result.get("status")) && decimal(result, "amount").compareTo(decimal(result, "depositApplied")) == 0) {
             var depositBalance = bookingRepository.depositBalance((UUID) result.get("bookingId"));
             result.put("depositRefundAmount", depositBalance.max(BigDecimal.ZERO));

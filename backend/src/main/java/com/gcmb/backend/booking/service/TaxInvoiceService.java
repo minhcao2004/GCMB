@@ -90,13 +90,16 @@ public class TaxInvoiceService {
     // Danh sách yêu cầu hóa đơn thuế giới hạn kết quả theo vai trò và cơ sở.
     public List<Map<String, Object>> list(Identity actor) {
         authorize(actor, false);
-        return taxInvoiceRepository.findRequestsInScope(actor.role(), actor.branchId());
+        var rows=taxInvoiceRepository.findRequestsInScope(actor.role(), actor.branchId());
+        rows.forEach(this::invoiceState);
+        return rows;
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> detail(Identity actor, UUID bookingId) {
         var bookingRow = booking(actor, bookingId, false);
         var requests = taxInvoiceRepository.findRequest(bookingId);
+        requests.forEach(this::invoiceState);
         var result = new LinkedHashMap<String, Object>();
         result.put("bookingId", bookingId);
         result.put("bookingCode", bookingRow.get("code"));
@@ -105,6 +108,8 @@ public class TaxInvoiceService {
         result.put("bill", null);
         if (!bills.isEmpty()) {
             var bill = bills.get(0);
+            Object taxJson=bill.remove("vatSnapshotJson");
+            bill.put("vatSnapshot",taxJson==null?null:objectMapper.readValue(taxJson.toString(),Map.class));
             bill.put("lines", taxInvoiceRepository.findBillLines(bill.get("id")));
             result.put("bill", bill);
         }
@@ -167,6 +172,12 @@ public class TaxInvoiceService {
             "Booking chưa có yêu cầu hóa đơn thuế."
         );
         var current = rows.get(0);
+        if (current.get("einvoice")!=null) {
+            var provider=objectMapper.readTree(current.get("einvoice").toString());
+            if (!"ISSUED".equals(provider.path("state").asText())
+                || !"production".equals(provider.path("environment").asText())) throw new AuthFailure(409,"form",
+                "Yêu cầu đang dùng meInvoice; chỉ cập nhật giao khách khi hóa đơn thật đã được xác nhận phát hành.");
+        }
         if (
             input == null ||
             input.version() == null ||
@@ -234,6 +245,16 @@ public class TaxInvoiceService {
             bookingId,
             objectMapper.writeValueAsString(after)
         );
+    }
+
+    Map<String,Object> invoiceScope(Identity actor,UUID bookingId,boolean writing) {
+        if(actor==null || !"ACCOUNTANT".equals(actor.role())) throw denied();
+        return booking(actor,bookingId,writing);
+    }
+
+    private void invoiceState(Map<String,Object> row) {
+        Object json=row.remove("eInvoiceJson");
+        row.put("eInvoice",json==null?Map.of():objectMapper.readValue(json.toString(),Map.class));
     }
 
     private static String optional(String value, String field, String label, int max) {

@@ -14,6 +14,8 @@ The project aims to reduce duplicate data entry and manual reconciliation caused
 
 ## Table of Contents
 
+Tích hợp hóa đơn điện tử: [MISA meInvoice, chế độ mô phỏng và cấu hình API](docs/MISA%20meInvoice%20Integration.md).
+
 - [About the Project](#about-the-project)
 - [Features](#features)
 - [Tech Stack](#tech-stack)
@@ -64,7 +66,7 @@ The current scope excludes a customer booking portal, hardware barcode-scanner i
 | Backend | Java 17, Spring Boot, Maven Wrapper |
 | Database | PostgreSQL with version-controlled SQL migration scripts |
 | Communication | REST API with JSON |
-| External integrations | SePay, email service |
+| External integrations | SePay, email service, MISA meInvoice (MOCK; khung API HSM) |
 | Version control | Git and GitHub |
 | Testing | JUnit and API testing tools such as Postman |
 | Deployment target | Docker on VPS/Cloud |

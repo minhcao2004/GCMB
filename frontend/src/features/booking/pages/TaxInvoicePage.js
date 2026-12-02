@@ -7,6 +7,7 @@ import { PaginatedTable, PaginatedList } from '../../../shared/components/Pagina
  * Description: UC-127/BR-125 đã thống nhất lại: lễ tân gửi yêu cầu, kế toán cập nhật tiến độ xử lý bên ngoài.
  */
 import CheckoutReceipt from '../components/CheckoutReceipt';
+import MeInvoicePanel from '../components/MeInvoicePanel';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -23,6 +24,11 @@ import {
 import '../../workforce/styles/staff.css';
 import '../styles/tax-invoice.css';
 const errorText = (error) => Object.values(apiErrors(error)).join(' ');
+const providerActions = {
+  REQUEST_MEINVOICE_ISSUE: 'Gửi yêu cầu meInvoice',
+  RESULT_MEINVOICE_ISSUE: 'Nhận kết quả meInvoice',
+  SYNC_MEINVOICE_STATUS: 'Tra cứu trạng thái meInvoice',
+};
 const empty = {
   buyerName: '',
   taxCode: '',
@@ -363,7 +369,11 @@ export default function TaxInvoicePage({ accounting = false }) {
               {!accounting && !detail.request && detail.bill?.status !== 'SETTLED' && (
                 <p>Có thể gửi yêu cầu hóa đơn thuế sau khi thanh toán hoàn tất.</p>
               )}
-              {((accounting && detail.request) || (!accounting && !detail.request && detail.bill?.status === 'SETTLED')) && (
+              {detail.request && <MeInvoicePanel key={detail.bookingId} detail={detail} accounting={accounting}
+                readOnly={user.readOnly} onUpdated={(result) => { setDetail(result); setForm({ ...empty, ...result.request }); setReview(false); }} />}
+              {((accounting && detail.request && (!detail.request.eInvoice?.state
+                || (detail.request.eInvoice.state === 'ISSUED' && detail.request.eInvoice.environment === 'production')))
+                || (!accounting && !detail.request && detail.bill?.status === 'SETTLED')) && (
                 <form onSubmit={submit}>
                   <fieldset
                     disabled={busy || user.readOnly}
@@ -478,7 +488,10 @@ export default function TaxInvoicePage({ accounting = false }) {
                   {<PaginatedList pageSize={5}>{detail.history.map((historyItem, i) => (
                     <p key={i}>
                       {new Date(historyItem.createdAt).toLocaleString('vi-VN')} ·{' '}
-                      {historyItem.action === 'CREATE_TAX_INVOICE_REQUEST'
+                      {providerActions[historyItem.action] ? (
+                        <>{providerActions[historyItem.action]}{JSON.parse(historyItem.data).message
+                          ? ` · ${JSON.parse(historyItem.data).message}` : ''}</>
+                      ) : <>{historyItem.action === 'CREATE_TAX_INVOICE_REQUEST'
                         ? 'Ghi nhận yêu cầu'
                         : 'Cập nhật tiến độ'}{' '}
                       · {statuses[JSON.parse(historyItem.data).status]} ·{' '}
@@ -486,7 +499,7 @@ export default function TaxInvoicePage({ accounting = false }) {
                         ? deliveryLabel(JSON.parse(historyItem.data).deliveryResult)
                         : historyItem.action === 'CREATE_TAX_INVOICE_REQUEST'
                           ? JSON.parse(historyItem.data).note
-                          : ''}
+                          : ''}</>}
                     </p>
                   ))}</PaginatedList>}
                 </div>

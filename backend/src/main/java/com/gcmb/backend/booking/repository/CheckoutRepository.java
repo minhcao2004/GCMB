@@ -80,7 +80,7 @@ public class CheckoutRepository {
 
     public List<Map<String, Object>> findRecentBills(UUID branchId) {
         return jdbcTemplate.queryForList("""
-            SELECT b.id,b.number,b.status,b.net_amount AS amount,k.contact_name AS customer
+            SELECT b.id,b.number,b.status,b.net_amount+COALESCE(b.vat_amount,0) AS amount,k.contact_name AS customer
             FROM gcmb.bill b JOIN gcmb.booking k ON k.id=b.booking_id
             WHERE b.branch_id=? ORDER BY b.created_at DESC LIMIT 100
             """, branchId);
@@ -88,7 +88,8 @@ public class CheckoutRepository {
 
     public List<Map<String, Object>> findBill(UUID billId, UUID branchId) {
         return jdbcTemplate.queryForList("""
-            SELECT b.id,b.booking_id AS "bookingId",b.number,b.status,b.net_amount AS amount,
+            SELECT b.id,b.booking_id AS "bookingId",b.number,b.status,b.net_amount+COALESCE(b.vat_amount,0) AS amount,
+                b.net_amount AS "preTaxAmount",COALESCE(b.vat_amount,0) AS "vatAmount",b.vat_snapshot::text AS "vatSnapshotJson",
                 br.name AS "branchName",br.phone AS "branchPhone",br.timezone AS "branchTimezone",
                 b.gross_amount AS "grossAmount",b.discount_amount AS "discountAmount",
                 b.checkout_rounding_adjustment AS "roundingAdjustment",
@@ -133,10 +134,13 @@ public class CheckoutRepository {
     }
 
     public void insertSurcharge(UUID bookingId, String reason, BigDecimal amount) {
+        insertSurcharge(bookingId,reason,amount,null);
+    }
+    public void insertSurcharge(UUID bookingId,String reason,BigDecimal amount,String taxProfile) {
         jdbcTemplate.update("""
             INSERT INTO gcmb.booking_charge(booking_id,kind,description,quantity,unit_price,amount,pricing_snapshot,status)
-            VALUES (?,'SURCHARGE',?,1,?,?,jsonb_build_object('source','CHECKOUT','reason',CAST(? AS text)),'ACTIVE')
-            """, bookingId, reason, amount, amount, reason);
+            VALUES (?,'SURCHARGE',?,1,?,?,jsonb_build_object('source','CHECKOUT','reason',CAST(? AS text),'vatProfile',CAST(? AS text)),'ACTIVE')
+            """, bookingId, reason, amount, amount, reason,taxProfile);
     }
 
     public void insertBill(UUID billId, UUID bookingId, UUID branchId, String number, BigDecimal grossAmount,
@@ -156,6 +160,17 @@ public class CheckoutRepository {
             INSERT INTO gcmb.bill_line(bill_id,booking_charge_id,order_line_id,description,quantity,unit_price,amount)
             VALUES (?,?,?,?,?,?,?)
             """, billId, chargeId, orderLineId, description, quantity, unitPrice, amount);
+    }
+
+    public void insertBillWithVat(UUID billId,UUID bookingId,UUID branchId,String number,BigDecimal gross,
+        BigDecimal discount,BigDecimal net,BigDecimal rounding,Timestamp checkoutAt,String note,UUID actor,
+        BigDecimal vat,String snapshot) {
+        jdbcTemplate.update("""
+            INSERT INTO gcmb.bill(id,booking_id,branch_id,number,status,gross_amount,discount_amount,net_amount,
+                checkout_rounding_adjustment,issued_at,checkout_at,inspection_note,issued_by,discount_by,vat_amount,vat_snapshot)
+            VALUES(?,?,?,?,'ISSUED',?,?,?,?,CURRENT_TIMESTAMP,?,?,?,?,?,CAST(? AS jsonb))
+            """,billId,bookingId,branchId,number,gross,discount,net,rounding,checkoutAt,note,actor,
+            discount.signum()>0?actor:null,vat,snapshot);
     }
 
     public void insertDepositApplication(UUID depositId, BigDecimal amount, UUID billId, UUID actorId, String idempotencyKey) {
@@ -252,10 +267,11 @@ public class CheckoutRepository {
     public List<Map<String, Object>> findChargeAndServedOrderLines(UUID bookingId) {
         return jdbcTemplate.queryForList("""
             SELECT c.id AS "chargeId",NULL::uuid AS "orderId",c.description,c.quantity,c.unit_price AS "unitPrice",c.amount,
-                CASE WHEN c.kind='SURCHARGE' THEN 'SURCHARGE' ELSE 'ROOM' END AS category,c.kind AS "chargeKind"
+                CASE WHEN c.kind='SURCHARGE' THEN 'SURCHARGE' ELSE 'ROOM' END AS category,c.kind AS "chargeKind",
+                c.pricing_snapshot->>'vatProfile' AS "vatProfile"
             FROM gcmb.booking_charge c WHERE c.booking_id=? AND c.status='ACTIVE'
             UNION ALL
-            SELECT NULL::uuid,l.id,l.name_snapshot,l.quantity,l.unit_price,round(l.quantity*l.unit_price),'FNB','FNB'
+            SELECT NULL::uuid,l.id,l.name_snapshot,l.quantity,l.unit_price,round(l.quantity*l.unit_price),'FNB','FNB',NULL::text
             FROM gcmb.order_line l JOIN gcmb.fb_order o ON o.id=l.order_id
             WHERE l.booking_id=? AND o.status='SERVED' AND l.unit_price>0
             """, bookingId, bookingId);
