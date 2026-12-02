@@ -16,6 +16,8 @@ The project aims to reduce duplicate data entry and manual reconciliation caused
 
 Tích hợp hóa đơn điện tử: [MISA meInvoice, chế độ mô phỏng và cấu hình API](docs/MISA%20meInvoice%20Integration.md).
 
+Phân công phục vụ F&B: [Trạng thái sẵn sàng/bận của nhân viên trong ca](docs/Food%20Order%20Staff%20Availability.md).
+
 - [About the Project](#about-the-project)
 - [Features](#features)
 - [Tech Stack](#tech-stack)

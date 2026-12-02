@@ -35,7 +35,7 @@ $env:SMTP_HOST = '127.0.0.1'
 $env:SMTP_PORT = '1'
 $env:SMTP_USERNAME = ''
 $env:SMTP_PASSWORD = ''
-$env:SPRING_FLYWAY_LOCATIONS = 'filesystem:src/main/resources/db/migration,filesystem:src/main/resources/db/migration-equipment-first,filesystem:src/main/resources/db/migration-salary-first'
+$env:SPRING_FLYWAY_LOCATIONS = 'filesystem:src/main/resources/db/migration,filesystem:src/main/resources/db/migration-equipment-first,filesystem:src/main/resources/db/migration-salary-first,filesystem:src/main/resources/db/migration-wide39'
 $temporary = Join-Path $projectRoot '.local/schema39-live/validation-java-tmp'
 New-Item -ItemType Directory -Path $temporary -Force | Out-Null
 $env:TEMP = $temporary

@@ -29,7 +29,7 @@ public final class FoodOrderDtos {
     public record ActiveBooking(UUID id, String code, String roomCode, String roomName,
                                 String customerName, Instant checkInAt) {}
     public record OrderRoom(UUID id, String name) {}
-    public record ServingEmployee(UUID id, String fullName) {}
+    public record ServingEmployee(UUID id, String fullName, String serviceStatus, int activeOrderCount) {}
     public record OrderItem(UUID id, UUID menuItemId, String name, BigDecimal quantity,
                             BigDecimal unitPrice, BigDecimal amount, boolean includedInCombo) {}
     public record OrderView(UUID id, String code, UUID bookingId, String bookingCode,

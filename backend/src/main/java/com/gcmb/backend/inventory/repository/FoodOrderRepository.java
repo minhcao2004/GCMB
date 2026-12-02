@@ -24,6 +24,12 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class FoodOrderRepository {
+    private static final String ACTIVE_SERVICE_ORDER = """
+        o.status='ACCEPTED' AND EXISTS (
+            SELECT 1 FROM gcmb.booking bk
+            WHERE bk.id=o.booking_id AND bk.branch_id=o.branch_id AND bk.status='IN_HOUSE'
+        )
+        """;
     private final JdbcTemplate jdbcTemplate;
 
     public FoodOrderRepository(JdbcTemplate jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
@@ -158,7 +164,7 @@ public class FoodOrderRepository {
 
     public List<ServingEmployee> onShiftEmployees(UUID branchId) {
         return jdbcTemplate.query("""
-            SELECT e.id,e.full_name
+            WITH eligible AS (SELECT e.id,e.full_name
             FROM gcmb.scheduled_shift s
             JOIN gcmb.shift_assignment sa ON sa.shift_id=s.id AND sa.status='CONFIRMED'
             JOIN gcmb.employee e ON e.id=sa.employee_id AND e.status='ACTIVE' AND e.user_id IS NOT NULL
@@ -169,9 +175,31 @@ public class FoodOrderRepository {
                 AND (ea.valid_to IS NULL OR ea.valid_to>CURRENT_TIMESTAMP)
             WHERE s.branch_id=? AND s.status='OPEN'
                 AND s.starts_at<=CURRENT_TIMESTAMP AND s.ends_at>CURRENT_TIMESTAMP
-            GROUP BY e.id,e.full_name
-            ORDER BY lower(e.full_name),e.id
-            """, (resultSet, row) -> new ServingEmployee(resultSet.getObject("id", UUID.class), resultSet.getString("full_name")), branchId);
+            GROUP BY e.id,e.full_name), workload AS (
+                SELECT o.assigned_employee_id,count(*) AS active_order_count
+                FROM gcmb.fb_order o WHERE o.branch_id=? AND
+            """ + ACTIVE_SERVICE_ORDER + """
+                GROUP BY o.assigned_employee_id
+            )
+            SELECT e.id,e.full_name,COALESCE(w.active_order_count,0)::int AS active_order_count
+            FROM eligible e LEFT JOIN workload w ON w.assigned_employee_id=e.id
+            ORDER BY COALESCE(w.active_order_count,0),lower(e.full_name),e.id
+            """, (resultSet, row) -> {
+                int count=resultSet.getInt("active_order_count");
+                return new ServingEmployee(resultSet.getObject("id", UUID.class),resultSet.getString("full_name"),
+                    count==0?"READY":"BUSY",count);
+            }, branchId,branchId);
+    }
+
+    // Lock first, then check workload in a separate statement so a waiting
+    // transaction sees the previous assignment after it commits (READ COMMITTED).
+    public boolean lockServingEmployee(UUID employeeId) {
+        return !jdbcTemplate.queryForList("SELECT id FROM gcmb.employee WHERE id=? FOR UPDATE",UUID.class,employeeId).isEmpty();
+    }
+
+    public int activeServiceOrderCount(UUID employeeId,UUID branchId) {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM gcmb.fb_order o WHERE o.assigned_employee_id=? AND o.branch_id=? AND "
+            +ACTIVE_SERVICE_ORDER,Integer.class,employeeId,branchId);
     }
 
     public boolean eligibleOnShift(UUID employeeId, UUID branchId) {

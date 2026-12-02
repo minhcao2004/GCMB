@@ -1,5 +1,6 @@
 import { PaginatedList } from '../../../shared/components/Pagination';
 import { useEffect, useRef, useState } from 'react';
+import ServingEmployeeSelect, { canAssignEmployee, isReadyEmployee } from './ServingEmployeeSelect';
 import './incoming-room-order-dialog.css';
 
 const formatVnd = (value) => new Intl.NumberFormat('vi-VN').format(Number(value || 0)) + 'đ';
@@ -7,6 +8,7 @@ const formatVnd = (value) => new Intl.NumberFormat('vi-VN').format(Number(value 
 export default function IncomingRoomOrderDialog({
   orders,
   employees,
+  employeeError,
   busy,
   error,
   notice,
@@ -28,8 +30,8 @@ export default function IncomingRoomOrderDialog({
   }, [order]);
 
   useEffect(() => {
-    if (order && !assignedEmployeeId && employees.length > 0) {
-      setAssignedEmployeeId(employees[0].id);
+    if (order && !assignedEmployeeId) {
+      setAssignedEmployeeId(employees.find(isReadyEmployee)?.id || '');
     }
   }, [assignedEmployeeId, employees, order]);
 
@@ -103,13 +105,8 @@ export default function IncomingRoomOrderDialog({
       {error && <div className="incoming-order-error" role="alert">{error}</div>}
 
       {/* BR-123: lựa chọn nhân viên chỉ lấy từ danh sách lễ tân đang làm ca tại cơ sở. */}
-      <label className="incoming-order-assignee">Nhân viên phục vụ
-        <select value={assignedEmployeeId} onChange={(event) => setAssignedEmployeeId(event.target.value)} disabled={busy || employees.length === 0}>
-          <option value="">Chọn nhân viên đang làm ca</option>
-          {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.fullName}</option>)}
-        </select>
-      </label>
-      {employees.length === 0 && <p className="incoming-order-empty-staff">Chưa có lễ tân đang làm ca tại cơ sở của booking để phụ trách order.</p>}
+      <ServingEmployeeSelect label="Nhân viên phục vụ" className="incoming-order-assignee" employees={employees}
+        value={assignedEmployeeId} onChange={setAssignedEmployeeId} disabled={busy} error={employeeError} />
 
       <PaginatedList as="div" pageSize={10} className="incoming-order-lines" aria-label="Món khách đã gọi">
         {order.items.map((item) => {
@@ -127,7 +124,7 @@ export default function IncomingRoomOrderDialog({
         <div className="incoming-order-actions">
           <button type="button" className="incoming-order-decline" disabled={busy} onClick={() => onReject(order)}>Từ chối</button>
           <button type="button" className="incoming-order-defer" disabled={busy} onClick={() => onDefer(order.id)}>Để sau</button>
-          <button type="button" className="incoming-order-confirm" disabled={busy || !assignedEmployeeId || acceptedCount <= 0} onClick={submitConfirmation}>{busy ? 'Đang lưu…' : 'Xác nhận order'}</button>
+          <button type="button" className="incoming-order-confirm" disabled={busy || !canAssignEmployee(employees, assignedEmployeeId) || acceptedCount <= 0} onClick={submitConfirmation}>{busy ? 'Đang lưu…' : 'Xác nhận order'}</button>
         </div>
       </footer>
     </section>

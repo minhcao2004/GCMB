@@ -33,7 +33,7 @@ $env:SPRING_APPLICATION_JSON = @{
         profiles = @{ active = 'dev' }
         flyway = @{
             enabled = $true; 'validate-on-migrate' = $true; 'out-of-order' = $false
-            locations = @('filesystem:src/main/resources/db/migration', 'filesystem:src/main/resources/db/migration-equipment-first', 'filesystem:src/main/resources/db/migration-checkout-first')
+            locations = @('filesystem:src/main/resources/db/migration', 'filesystem:src/main/resources/db/migration-equipment-first', 'filesystem:src/main/resources/db/migration-checkout-first', 'filesystem:src/main/resources/db/migration-wide39')
         }
         devtools = @{ restart = @{ enabled = $false }; livereload = @{ enabled = $false } }
         config = @{ import = '' }

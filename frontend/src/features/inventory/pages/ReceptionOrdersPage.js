@@ -8,6 +8,7 @@ import { apiErrors, authApi } from '../../auth/services/authApi';
 import { AppShell } from '../../booking/pages/BookingManagementPage';
 import { formatVnd } from '../../booking/data/bookingData';
 import { foodOrderApi } from '../services/foodOrderApi';
+import ServingEmployeeSelect, { ServingEmployeeAvailability, canAssignEmployee, isReadyEmployee } from '../components/ServingEmployeeSelect';
 import '../../booking/styles/rooms.css';
 import './food-orders.css';
 
@@ -38,6 +39,7 @@ export default function ReceptionOrdersPage() {
   const [roomFilterError, setRoomFilterError] = useState('');
   const [bookings, setBookings] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [employeeError, setEmployeeError] = useState('');
   const [menu, setMenu] = useState([]);
   const [bookingId, setBookingId] = useState('');
   const [employeeId, setEmployeeId] = useState('');
@@ -54,6 +56,7 @@ export default function ReceptionOrdersPage() {
   const [incomingOrderAlert, setIncomingOrderAlert] = useState(null);
   const knownPendingOrderIds = useRef(null);
   const orderPollInProgress = useRef(false);
+  const employeeRequest = useRef(0);
 
   const applyOrderRows = useCallback((rows) => {
     setOrders(rows);
@@ -71,10 +74,23 @@ export default function ReceptionOrdersPage() {
     });
   }, []);
 
+  const refreshEmployees = useCallback(async () => {
+    const request = ++employeeRequest.current;
+    try {
+      const rows = await foodOrderApi.servingEmployees();
+      if (request === employeeRequest.current) { setEmployees(rows); setEmployeeError(''); }
+      return rows;
+    } catch {
+      if (request === employeeRequest.current) { setEmployees([]); setEmployeeError('Chưa tải được trạng thái nhân viên. Hệ thống sẽ tự tải lại trước khi phân công.'); }
+      return [];
+    }
+  }, []);
+
   // shortcut: ALL returns at most 200 active-first orders; add server paging if the active queue exceeds that.
   const loadOrders = useCallback(async (filter = status) => {
-    applyOrderRows(await foodOrderApi.staffOrders(filter === 'ACTIVE' ? 'ALL' : filter, date, roomId));
-  }, [applyOrderRows, date, roomId, status]);
+    const [rows] = await Promise.all([foodOrderApi.staffOrders(filter === 'ACTIVE' ? 'ALL' : filter, date, roomId), refreshEmployees()]);
+    applyOrderRows(rows);
+  }, [applyOrderRows, date, refreshEmployees, roomId, status]);
 
   const loadPage = useCallback(async () => {
     setLoading(true);
@@ -89,7 +105,7 @@ export default function ReceptionOrdersPage() {
       const [rows, roomResult, activeBookings, servingEmployees, menuItems] = await Promise.all([
         foodOrderApi.staffOrders(status === 'ACTIVE' ? 'ALL' : status, date, roomId),
         foodOrderApi.orderRooms().then((items) => ({ items })).catch((requestError) => ({ requestError })),
-        foodOrderApi.activeBookings(), foodOrderApi.servingEmployees(), foodOrderApi.staffMenu(),
+        foodOrderApi.activeBookings(), refreshEmployees(), foodOrderApi.staffMenu(),
       ]);
       if (knownPendingOrderIds.current === null && !date) {
         knownPendingOrderIds.current = new Set(rows.filter((order) => order.status === 'PENDING').map((order) => order.id));
@@ -103,17 +119,16 @@ export default function ReceptionOrdersPage() {
         : '');
       if (roomResult.requestError && roomId) setRoomId('');
       setBookings(activeBookings);
-      setEmployees(servingEmployees);
       setMenu(menuItems);
       setBookingId((current) => current || checkoutBookingId || activeBookings[0]?.id || '');
-      setEmployeeId((current) => current || servingEmployees[0]?.id || '');
+      setEmployeeId((current) => canAssignEmployee(servingEmployees, current) ? current : servingEmployees.find(isReadyEmployee)?.id || '');
     } catch (loadError) {
       if (loadError.response?.status === 401) navigate('/dang-nhap', { replace: true });
       else setError(errorText(loadError));
     } finally {
       setLoading(false);
     }
-  }, [applyOrderRows, checkoutBookingId, date, navigate, roomId, status]);
+  }, [applyOrderRows, checkoutBookingId, date, navigate, refreshEmployees, roomId, status]);
 
   useEffect(() => { loadPage(); }, [loadPage]);
 
@@ -128,7 +143,7 @@ export default function ReceptionOrdersPage() {
     if (orderPollInProgress.current) return;
     orderPollInProgress.current = true;
     try {
-      const pendingOrders = await foodOrderApi.staffOrders('PENDING');
+      const [pendingOrders] = await Promise.all([foodOrderApi.staffOrders('PENDING'), refreshEmployees()]);
       const knownIds = knownPendingOrderIds.current;
       if (knownIds === null) {
         knownPendingOrderIds.current = new Set(pendingOrders.map((order) => order.id));
@@ -151,7 +166,7 @@ export default function ReceptionOrdersPage() {
     } finally {
       orderPollInProgress.current = false;
     }
-  }, [applyOrderRows, date, roomId, status]);
+  }, [applyOrderRows, date, refreshEmployees, roomId, status]);
 
   useEffect(() => {
     if (!user || loading) return undefined;
@@ -192,14 +207,14 @@ export default function ReceptionOrdersPage() {
       await action();
       await loadOrders(status);
       setNotice(successMessage);
-    } catch (actionError) { setError(errorText(actionError)); }
+    } catch (actionError) { setError(errorText(actionError)); await refreshEmployees(); }
     finally { setBusy(false); }
   };
 
   // Thêm món từ lễ tân gửi booking đang sử dụng, danh sách món và người phụ trách.
   const addOrder = async (event) => {
     event.preventDefault();
-    if (!bookingId || !employeeId || draftLines.length === 0 || busy) return;
+    if (!bookingId || !canAssignEmployee(employees, employeeId) || draftLines.length === 0 || busy) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -215,7 +230,7 @@ export default function ReceptionOrdersPage() {
       setOrderDialogOpen(false);
       try { await loadOrders(status); setNotice('Đã thêm món vào booking và cập nhật tồn kho.'); }
       catch { setError('Order đã được ghi nhận nhưng chưa tải lại danh sách. Hệ thống sẽ tự thử lại.'); }
-    } catch (actionError) { setError(errorText(actionError)); }
+    } catch (actionError) { setError(errorText(actionError)); await refreshEmployees(); }
     finally { setBusy(false); }
   };
 
@@ -237,17 +252,18 @@ export default function ReceptionOrdersPage() {
     <div className="food-orders-staff">
        <header className="food-staff-heading"><div><span className="food-staff-eyebrow">VẬN HÀNH F&amp;B</span><h1>Order &amp; yêu cầu món</h1><p>Theo dõi yêu cầu từ phòng và xử lý từng order tại quầy.</p></div><div className="food-staff-heading-actions"><button type="button" className="food-primary" onClick={() => { setError(''); setOrderDialogOpen(true); }}>+ Ghi nhận order</button></div></header>
     <ToastStack error={error} notice={notice} onCloseError={() => setError('')} onCloseNotice={() => setNotice('')} />
+      <ServingEmployeeAvailability employees={employees} error={employeeError} />
       {incomingOrderAlert && <div className="food-alert food-alert--incoming" role="alert" aria-live="assertive"><div><strong>Khách vừa gửi {incomingOrderAlert.count} yêu cầu món mới.</strong><span>{incomingOrderAlert.roomNames.length > 0 ? `Phòng ${incomingOrderAlert.roomNames.slice(0, 3).join(', ')}${incomingOrderAlert.roomNames.length > 3 ? ` và ${incomingOrderAlert.roomNames.length - 3} phòng khác` : ''}.` : 'Vui lòng kiểm tra danh sách chờ xác nhận.'}</span></div><button type="button" onClick={() => { setIncomingOrderAlert(null); setStatus('PENDING'); setDate(''); setRoomId(''); document.getElementById('food-staff-order-queue')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>Xem yêu cầu</button></div>}
 
       <dialog ref={orderDialogRef} className="room-order-dialog food-staff-order-dialog" aria-labelledby="food-order-dialog-title" onClose={() => setOrderDialogOpen(false)} onCancel={(event) => { if (busy) event.preventDefault(); }}>
         <header><div><h2 id="food-order-dialog-title">Ghi nhận order{selectedOrderBooking?.roomName ? ` · ${selectedOrderBooking.roomName}` : ''}</h2><p>{selectedOrderBooking?.customerName || 'Chọn booking đang sử dụng'}</p></div><button type="button" aria-label="Đóng cửa sổ order" disabled={busy} onClick={() => setOrderDialogOpen(false)}>×</button></header>
         <p className="room-order-guidance">Chọn món và số lượng. Order sẽ được ghi nhận vào booking, cập nhật phí và tồn kho ngay. Với món tặng kèm combo, đặt giá áp dụng là 0 đ.</p>
         {error && <div className="room-order-error" role="alert">{error}</div>}
-        {bookings.length === 0 ? <p className="room-order-empty">Hiện không có booking đang ở phòng tại cơ sở này.</p> : employees.length === 0 ? <p className="room-order-empty">Chưa có lễ tân được xác nhận trong ca hiện tại. Chọn ca đang mở trong lịch phân ca rồi tải lại.</p> : availableMenu.length === 0 ? <p className="room-order-empty">Chưa có món khả dụng để order.</p> : <form aria-labelledby="food-order-dialog-title" onSubmit={addOrder}>
+        {bookings.length === 0 ? <p className="room-order-empty">Hiện không có booking đang ở phòng tại cơ sở này.</p> : employees.length === 0 ? <p className="room-order-empty" role={employeeError ? 'alert' : undefined}>{employeeError || 'Chưa có lễ tân được xác nhận trong ca hiện tại. Chọn ca đang mở trong lịch phân ca rồi tải lại.'}</p> : availableMenu.length === 0 ? <p className="room-order-empty">Chưa có món khả dụng để order.</p> : <form aria-labelledby="food-order-dialog-title" onSubmit={addOrder}>
           <div className="food-staff-order-context">
             <label className="room-order-employee">Booking đang sử dụng<select autoFocus value={bookingId} onChange={(event) => setBookingId(event.target.value)} required>{bookings.map((booking) => <option key={booking.id} value={booking.id}>{booking.roomName} · {booking.customerName}</option>)}</select></label>
             {/* BR-123: chỉ phân công cho lễ tân đang làm ca tại cơ sở của booking. */}
-            <label className="room-order-employee">Nhân viên phụ trách<select value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} required>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.fullName}</option>)}</select></label>
+            <ServingEmployeeSelect employees={employees} value={employeeId} onChange={setEmployeeId} disabled={busy} error={employeeError} className="room-order-employee" />
           </div>
           <search className="room-order-filters" aria-label="Lọc món">
             <label className="room-order-search">Tìm món<span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><input type="search" name="menuSearch" placeholder="Nhập tên món…" value={menuSearch} disabled={busy} aria-controls="food-staff-order-items" onChange={(event) => setMenuSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} /></span></label>
@@ -264,7 +280,7 @@ export default function ReceptionOrdersPage() {
               <div className="room-order-quantity"><button type="button" aria-label={`Giảm ${item.name}`} disabled={quantity === 0 || busy} onClick={() => changeDraft(item, quantity - 1)}>−</button><span>{quantity}</span><button type="button" aria-label={`Tăng ${item.name}`} disabled={busy} onClick={() => changeDraft(item, quantity + 1)}>+</button></div>
             </article>;
           })}</PaginatedList>
-          <footer className="room-order-footer"><span>Tạm tính <strong>{formatVnd(draftTotal)}</strong></span><button type="submit" disabled={busy || !bookingId || !employeeId || draftLines.length === 0}>{busy ? 'Đang lưu…' : 'Ghi nhận order'}</button></footer>
+          <footer className="room-order-footer"><span>Tạm tính <strong>{formatVnd(draftTotal)}</strong></span><button type="submit" disabled={busy || !bookingId || !canAssignEmployee(employees, employeeId) || draftLines.length === 0}>{busy ? 'Đang lưu…' : 'Ghi nhận order'}</button></footer>
         </form>}
       </dialog>
 
@@ -285,7 +301,7 @@ export default function ReceptionOrdersPage() {
           <footer><div className="food-order-total"><span>Tạm tính</span><strong>{formatVnd(order.status === 'PENDING'
             ? order.items.reduce((sum, item) => sum + Number(item.unitPrice) * (quantities[order.id]?.[item.menuItemId] ?? Number(item.quantity)), 0)
             : order.total)}</strong></div>
-            {order.status === 'PENDING' && <div className="food-order-actions"><label>Phân công<select value={assignments[order.id] || ''} onChange={(event) => setAssignments((current) => ({ ...current, [order.id]: event.target.value }))}><option value="">Chọn lễ tân đang trong ca</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.fullName}</option>)}</select></label><button className="food-primary" disabled={busy || !assignments[order.id]} onClick={() => withAction(() => foodOrderApi.confirmRoomOrder(order.id, { assignedEmployeeId: assignments[order.id], items: order.items.map((item) => ({ menuItemId: item.menuItemId, quantity: quantities[order.id]?.[item.menuItemId] ?? Number(item.quantity) })) }), 'Đã xác nhận order, ghi nhận phí và xử lý tồn kho.')}>Xác nhận</button><button className="food-danger-button" disabled={busy} onClick={() => withAction(() => foodOrderApi.rejectRoomOrder(order.id), 'Đã từ chối yêu cầu món.')}>Từ chối</button></div>}
+            {order.status === 'PENDING' && <div className="food-order-actions"><ServingEmployeeSelect label="Phân công" employees={employees} value={assignments[order.id]} onChange={(value) => setAssignments((current) => ({ ...current, [order.id]: value }))} disabled={busy} error={employeeError} /><button className="food-primary" disabled={busy || !canAssignEmployee(employees, assignments[order.id])} onClick={() => withAction(() => foodOrderApi.confirmRoomOrder(order.id, { assignedEmployeeId: assignments[order.id], items: order.items.map((item) => ({ menuItemId: item.menuItemId, quantity: quantities[order.id]?.[item.menuItemId] ?? Number(item.quantity) })) }), 'Đã xác nhận order, ghi nhận phí và xử lý tồn kho.')}>Xác nhận</button><button className="food-danger-button" disabled={busy} onClick={() => withAction(() => foodOrderApi.rejectRoomOrder(order.id), 'Đã từ chối yêu cầu món.')}>Từ chối</button></div>}
             {order.status === 'ACCEPTED' && <button className="food-primary" disabled={busy} onClick={() => withAction(() => foodOrderApi.markServed(order.id), 'Đã cập nhật order thành đã phục vụ.')}>Đánh dấu đã phục vụ</button>}
           </footer>
         </article>)}</PaginatedList>}
