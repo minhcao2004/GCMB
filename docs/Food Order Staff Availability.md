@@ -62,7 +62,7 @@ python -B backend/scripts/schema39/staff_availability_smoke.py
 
 Runner chỉ tạo database có tên cố định trên cụm lab đã xác minh, không ghi đè database có sẵn và không đọc/sửa `backend/.env`. Nó dùng seed prototype39 V83 rồi nâng V84/V85 từ `migration-wide39`, tách với nhánh `migration-store39` của project hiện tại. Không dùng runner lab để triển khai database thật.
 
-Với bản sao của database `gcmb_store` hiện hành, chạy backend bằng `run-validation.ps1`, sau đó `python -B backend/scripts/schema39/staff_availability_smoke.py --store39`. Chế độ này chỉ chấp nhận `55459/gcmb_schema39_validation` đúng thư mục `backend/data/postgres-schema39`,39 bảng và120 view; không chấp nhận database chính. Script tạo thêm phòng thử khi bản sao không có đủ hai phòng trống để kiểm tra race giữa hai booking.
+Với bản sao của database `gcmb_store` hiện hành, chạy backend bằng `run-validation.ps1`, sau đó `python -B backend/scripts/schema39/staff_availability_smoke.py --store39`. Chế độ này yêu cầu `55459/gcmb_schema39_validation`, thư mục `GCMB_LOCAL_PGDATA` đã cấu hình, 39 bảng và 120 view. Script tạo thêm phòng thử khi bản sao thiếu phòng trống để kiểm tra phân công đồng thời giữa hai booking.
 
 Script API tạo ca làm hiện tại và dữ liệu order thử, giữ nguyên mật khẩu, dọn phiên tạm. Không gọi ngân hàng, MISA hoặc gửi thư. Chạy lại trên bản sao mới hoặc giải quyết các order thử còn bận trước khi chạy lại; script không tự xóa giao dịch để làm sạch dữ liệu.
 
@@ -70,7 +70,20 @@ Ngày 02/12/2026: 6 kiểm thử Java, 6 kiểm thử giao diện và 13 kiểm 
 
 ## Tình trạng chạy trên database thật
 
-Project đã được bật lại trên `55459/gcmb`, dùng39 bảng trong `gcmb_store`, dữ liệu ở `backend/data/postgres-schema39`. Nguồn112 bảng, mốc dữ liệu và các giới hạn khôi phục được ghi trong [Database39 đang dùng](Database%2039%20Tables%20Active.md). Chức năng sẵn sàng/bận đã qua13 kiểm tra API trên bản validation theo đúng thiết kế39 bảng mới. Hai nhánh V84 đã được tách thư mục, không còn cùng nằm trong migration chung.
+Project chạy trên `55459/gcmb`, dùng 39 bảng trong `gcmb_store`. Nguồn 112 bảng, mốc dữ liệu và thư mục khôi phục được ghi trong [Database39 đang dùng](Database%2039%20Tables%20Active.md). Chức năng sẵn sàng/bận đã qua 13 kiểm tra API trên bản validation theo thiết kế này ngày 02/12/2026.
+
+Ngày 03/12/2026 đã bổ sung 16 lượt phân ca `CONFIRMED` tại **GenZ Cinema Hoa Bằng** trên database chính. Hai nhân viên mỗi ca trong ngày 03 và 04/12/2026, theo giờ Việt Nam:
+
+| Ca | Tài khoản đã phân ca |
+| --- | --- |
+| 00:00–07:00 | `builanhan`, `hoangbaohuyen` |
+| 07:00–12:00 | `hoangthanhthinh`, `huynhlanyen` |
+| 12:00–18:00 | `huynhnhulan`, `lamducduy` |
+| 18:00–00:00 | `lamthaoloan`, `nguyenminhdung` |
+
+Mở **Lễ tân → Order & yêu cầu món** tại cơ sở Hoa Bằng trong giờ của ca để xem danh sách. Khi có booking và order phù hợp, giao order cho một người sẵn sàng rồi đánh dấu đã phục vụ để kiểm tra chuyển trạng thái. Lượt phân ca thử có lý do `TEST F&B - phan ca Hoa Bang 2026-12-03`. Đây là phân ca thực trong lịch, nên quản lý cơ sở có thể nhận biết và xử lý trước khi dùng lịch để chấm công thực tế.
+
+Ngày 03/12/2026, hồ sơ **Nhân viên phục vụ thử** và hai lượt phân ca của hồ sơ này đã được gỡ khỏi database chính theo yêu cầu. Tài khoản `phucvu.test.hoabang` ở trạng thái `REVOKED` để giữ liên kết với hai sự kiện cập nhật trạng thái order đã ghi trong nhật ký. Hai tài khoản hiện có `builanhan` và `hoangbaohuyen` đã được cấp mật khẩu mới, đóng phiên đăng nhập cũ và kiểm tra đăng nhập thành công. Hai nhân viên vẫn sử dụng vai trò Lễ tân và lịch ca Hoa Bằng ở trên. Sau khi được giao order, đăng nhập rồi mở **Order F&B → Đang chuẩn bị → Đánh dấu đã phục vụ**.
 
 Tại thời điểm kiểm tra ngày 02/12/2026, cấu hình project trỏ `127.0.0.1:55459/gcmb` nhưng cổng không nhận kết nối. Thư mục `.local/schema39-live/pgdata` không còn tệp dữ liệu, gồm cả `PG_VERSION` và `global/pg_control`; các thư mục sao lưu trong `.local/schema39-live` cũng không còn file dump. Không khởi tạo đè hoặc thay dữ liệu bằng bộ seed. Cần bản sao lưu mới nhất do chủ dự án xác định để khôi phục đúng dữ liệu trước khi restart/áp dụng tính năng trên database thật.
 

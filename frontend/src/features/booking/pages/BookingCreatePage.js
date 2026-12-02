@@ -31,7 +31,7 @@ export default function BookingCreatePage({ user, options, optionsLoading, optio
   const savedDraft = useRef(readBookingDraft(user));
   const [form, setForm] = useState(() => ({
     contactName: '', contactPhone: '', date: initialDate, time: initialTime,
-    guestCount: '2', roomTypeId: '', pricingMode: 'COMBO', comboId: '',
+    roomTypeId: '', pricingMode: 'COMBO', comboId: '',
     durationHours: '2', note: '', depositEnabled: false,
     paymentMethod: 'BANK_TRANSFER', transaction: '',
     ...savedDraft.current?.form,
@@ -56,6 +56,7 @@ export default function BookingCreatePage({ user, options, optionsLoading, optio
 
   const roomTypes = useMemo(() => options?.roomTypes || [], [options?.roomTypes]);
   const selectedType = roomTypes.find((item) => item.id === form.roomTypeId) || roomTypes[0] || null;
+  const roomCapacityLabel = selectedType ? `Tối đa ${selectedType.capacity} người` : '—';
   const combos = selectedType?.combos || [];
   const selectedCombo = combos.find((item) => item.id === form.comboId) || combos[0] || null;
   const visibleCombos = combos.filter((combo) => matchesSearch(combo.name, comboSearch));
@@ -80,14 +81,6 @@ export default function BookingCreatePage({ user, options, optionsLoading, optio
   const depositAmount = form.depositEnabled ? Number(quote?.depositRequired ?? Math.ceil(estimatedAmount * 0.3 / 1000) * 1000) : 0;
   const paymentMethod = String(form.paymentMethod || '').trim().toUpperCase();
   const cashPayment = paymentMethod === 'CASH';
-  const guestCount = Number(form.guestCount);
-  // BR-128: kiểm tra sức chứa theo hạng phòng trước khi gán phòng cụ thể.
-  const guestCountError = !Number.isInteger(guestCount) || guestCount < 1
-    ? 'Số lượng khách phải là số nguyên lớn hơn 0.'
-    : selectedType && guestCount > selectedType.capacity
-      ? `Hạng phòng ${selectedType.name} chỉ phù hợp tối đa ${selectedType.capacity} khách. Vui lòng giảm số khách hoặc chọn hạng phòng khác.`
-      : '';
-  const guestCountValid = !guestCountError;
   const validSchedule = Boolean(plannedStart && plannedEnd && plannedStart > new Date() && plannedEnd > plannedStart);
   const pricingSelectionValid = form.pricingMode === 'COMBO' ? Boolean(selectedCombo) : hourlyDurationValid;
   const depositAmountValid = Number.isFinite(depositAmount) && depositAmount > 0;
@@ -103,9 +96,8 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
   if (!validSchedule) bookingBlockers.push(plannedStart && plannedStart <= new Date()
     ? 'Thời gian bắt đầu của booking đặt trước không được ở quá khứ. Vui lòng chọn lại thời gian.'
     : 'Nhập ngày hợp lệ và giờ theo định dạng HH:mm, từ 00:00 đến 23:59.');
-  if (guestCountError) bookingBlockers.push(guestCountError);
   if (!pricingSelectionValid) bookingBlockers.push(form.pricingMode === 'COMBO' ? 'Chọn một combo dịch vụ.' : 'Nhập thời lượng thuê từ 0,5 đến 24 giờ, theo bước 0,5 giờ.');
-  if (!loadingAvailability && !availableRooms.some((room) => room.capacity >= guestCount)) {
+  if (!loadingAvailability && availableRooms.length === 0) {
     bookingBlockers.push(availabilityError ? 'Không xác nhận được phòng trống; hãy đổi lịch hoặc hạng phòng để thử lại.' : 'Đổi thời gian hoặc hạng phòng để tìm phòng trống.');
   }
   if (form.depositEnabled && !depositAmountValid) bookingBlockers.push('Chưa tính được cọc 30%; hãy kiểm tra lại báo giá booking.');
@@ -114,7 +106,6 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
   const showContactNameError = Boolean(touched.contactName && !form.contactName.trim());
   const showContactPhoneError = Boolean((touched.contactPhone || form.contactPhone) && contactPhoneError);
   const showScheduleError = Boolean((touched.date || touched.time) && !validSchedule);
-  const showGuestCountError = Boolean(touched.guestCount && !guestCountValid);
   const showRoomTypeError = Boolean(touched.roomTypeId && !selectedType);
   const showComboError = Boolean(form.pricingMode === 'COMBO' && !selectedCombo && (touched.pricingMode || touched.comboId));
   const showDurationError = Boolean(form.pricingMode === 'HOURLY' && !hourlyDurationValid && touched.durationHours);
@@ -208,7 +199,6 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
         contactPhone: form.contactPhone.trim(),
         channel: form.channel,
         note: null,
-        guestCount: Number(form.guestCount),
         depositAmount: form.depositEnabled ? depositAmount : 0,
         paymentMethod: form.depositEnabled && depositAmount > 0 ? paymentMethod : null,
         paymentReference: form.depositEnabled && depositAmount > 0 ? form.transaction.trim() || null : null,
@@ -262,21 +252,20 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
             <TimeInput name="time" value={form.time} onChange={change} onBlur={() => markTouched('time')} required aria-invalid={showScheduleError} aria-describedby={showScheduleError ? 'booking-time-help booking-schedule-error' : 'booking-time-help'} />
             <small id="booking-time-help" className="booking-field-hint">Nhập theo định dạng 24 giờ, ví dụ 14:30.</small>
           </Field>
-          <Field label="Số lượng khách *" className={showGuestCountError ? 'is-invalid' : ''}>
-            <input type="number" name="guestCount" min="1" value={form.guestCount} onChange={change} onBlur={() => markTouched('guestCount')} required aria-invalid={showGuestCountError} aria-describedby={showGuestCountError ? 'booking-guest-count-error' : undefined} />
-            {showGuestCountError && <small id="booking-guest-count-error" className="booking-field-error" aria-live="polite">{guestCountError}</small>}
-          </Field>
           <Field label="Hạng phòng *" className={showRoomTypeError ? 'is-invalid' : ''}>
-             <select name="roomTypeId" value={selectedType?.id || ''} onChange={(event) => { markTouched('roomTypeId'); setFormError(''); setForm((current) => ({ ...current, roomTypeId: event.target.value })); }} required aria-invalid={showRoomTypeError} aria-describedby={showRoomTypeError ? 'booking-room-type-error' : undefined}>
+             <select id="booking-room-type" name="roomTypeId" value={selectedType?.id || ''} onChange={(event) => { markTouched('roomTypeId'); setFormError(''); setForm((current) => ({ ...current, roomTypeId: event.target.value })); }} required aria-invalid={showRoomTypeError} aria-describedby={showRoomTypeError ? 'booking-room-type-error' : undefined}>
               <option value="" disabled>Chọn hạng phòng</option>{roomTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
             </select>
             {showRoomTypeError && <small id="booking-room-type-error" className="booking-field-error" aria-live="polite">Chọn hạng phòng.</small>}
+          </Field>
+          <Field label="Sức chứa hạng phòng">
+            <output className="booking-capacity-value" htmlFor="booking-room-type">{roomCapacityLabel}</output>
           </Field>
         </div>
         {showScheduleError && <small id="booking-schedule-error" className="booking-field-error booking-schedule-error" aria-live="polite">{scheduleErrorMessage}</small>}
 
         <div className={`booking-availability-banner${availabilityError ? ' is-error' : ''}`} role="status">
-           {loadingAvailability ? 'Đang kiểm tra phòng trống…' : availabilityError || `Còn ${availableRooms.filter((room) => room.capacity >= guestCount).length} phòng hạng ${selectedType?.name || ''} phù hợp lúc ${form.time}, ${formatDate(form.date)}. Chọn phòng cụ thể khi check-in.`}
+           {loadingAvailability ? 'Đang kiểm tra phòng trống…' : availabilityError || `Còn ${availableRooms.length} phòng hạng ${selectedType?.name || ''} phù hợp lúc ${form.time}, ${formatDate(form.date)}. Chọn phòng cụ thể khi check-in.`}
         </div>
 
         <div className="booking-form-divider" />
@@ -345,7 +334,7 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
           <div><dt>Nguồn khách</dt><dd>{({ FACEBOOK: 'FB', TIKTOK: 'TikTok', ZALO: 'Zalo', INSTAGRAM: 'IG', WALK_IN: 'Khách ngoài' })[form.channel] || 'Chưa chọn'}</dd></div>
           <div><dt>Ngày giờ</dt><dd>{form.time} · {formatDate(form.date)}</dd></div>
           <div><dt>Khách</dt><dd>{form.contactName || '—'}</dd></div>
-          <div><dt>Số khách</dt><dd>{form.guestCount} người</dd></div>
+          <div><dt>Sức chứa</dt><dd>{roomCapacityLabel}</dd></div>
            <div><dt>Phòng</dt><dd>Chọn khi check-in</dd></div>
           <div><dt>Hạng phòng</dt><dd>{selectedType?.name || '—'}</dd></div>
           <div><dt>Gói</dt><dd>{form.pricingMode === 'COMBO' ? selectedCombo?.name || 'Chưa chọn combo' : `Tính giờ · ${form.durationHours} giờ`}</dd></div>

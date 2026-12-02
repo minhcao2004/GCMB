@@ -15,13 +15,18 @@ $actual = & $psql -X -w -qAt -h 127.0.0.1 -p 55459 -U gcmb_dev -d gcmb_schema39_
 if ($LASTEXITCODE -ne 0) { throw 'Validation copy is not available.' }
 $identity = $actual | ConvertFrom-Json
 $storeLayout = $configuration.GCMB_SCHEMA39_STORAGE_SCHEMA -eq 'gcmb_store'
-$dataRelative = if ($storeLayout) { 'backend/data/postgres-schema39' } else { '.local/schema39-live/pgdata' }
-$expected = [System.IO.Path]::GetFullPath((Join-Path $projectRoot $dataRelative))
+$dataDirectory = Join-Path $projectRoot '.local/schema39-live/pgdata'
+if ($storeLayout) {
+    if (-not $configuration.GCMB_LOCAL_PGDATA) { throw 'GCMB_LOCAL_PGDATA is required for store39 validation.' }
+    $dataDirectory = [System.IO.Path]::Combine($backend, $configuration.GCMB_LOCAL_PGDATA)
+}
+$expected = [System.IO.Path]::GetFullPath($dataDirectory)
 if ([System.IO.Path]::GetFullPath($identity.directory) -ne $expected -or $identity.tables -ne 39) {
     throw 'Expected the39-table validation copy in this checkout.'
 }
 $env:PGPASSWORD = ''
 $env:DB_URL = 'jdbc:postgresql://127.0.0.1:55459/gcmb_schema39_validation'
+$env:SPRING_DATASOURCE_URL = $env:DB_URL
 $env:SERVER_PORT = '18059'
 $env:SERVER_ADDRESS = '127.0.0.1'
 $env:SPRING_DEVTOOLS_RESTART_ENABLED = 'false'

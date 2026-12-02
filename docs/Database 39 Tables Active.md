@@ -8,7 +8,7 @@ Project gốc dùng thiết kế trong `D:/GenZ_TOTNGHIEP/gcmb-39-erd.sql`: **39
 | --- | --- |
 | Database chính | `127.0.0.1:55459/gcmb` |
 | User PostgreSQL | `gcmb_dev` |
-| Thư mục dữ liệu | `backend/data/postgres-schema39` |
+| Thư mục dữ liệu trên máy hiện tại | `backend/secrets/local-gcmb-recovery-20261203/pgdata` |
 | Schema chứa39 bảng | `gcmb_store` |
 | Backend / frontend | `127.0.0.1:8080` / `127.0.0.1:3000` |
 | Bản kiểm thử riêng | `127.0.0.1:55459/gcmb_schema39_validation`, backend18059 |
@@ -34,7 +34,7 @@ Launcher đọc `backend/.env`, bật đúng cụm PostgreSQL local, kiểm tra 
 ```dotenv
 DB_URL=jdbc:postgresql://127.0.0.1:55459/gcmb
 DB_USERNAME=gcmb_dev
-GCMB_LOCAL_PGDATA=data/postgres-schema39
+GCMB_LOCAL_PGDATA=secrets/local-gcmb-recovery-20261203/pgdata
 GCMB_LOCAL_PG_CTL="C:/Program Files/PostgreSQL/18/bin/pg_ctl.exe"
 GCMB_SCHEMA39_REQUIRED=true
 GCMB_SCHEMA39_STORAGE_SCHEMA=gcmb_store
@@ -56,7 +56,9 @@ Sao lưu riêng của đợt chuyển:
 - Baseline39 được chụp trước khi tạo bất kỳ phiên/giao dịch thử nào trong bản validation; database `gcmb` chính phục hồi từ baseline này.
 - Trạng thái/đường dẫn kiểm chứng trong `backend/target/store39-activation/state.json`; dữ liệu backup và password không commit Git.
 
-Thư mục PostgreSQL mới nằm ngoài `backend/target`, được Git bỏ qua. Sao lưu database riêng trước khi chuyển máy; không dùng bản seed thử để thay dữ liệu vận hành. File ERD chỉ mô tả cấu trúc, không chứa dữ liệu cũ để tự phục hồi.
+Ngày 03/12/2026, PostgreSQL mất tệp trong thư mục `backend/data/postgres-schema39` sau khi đổi nhánh. Cụm hiện tại được khôi phục tại đường dẫn trong bảng trên từ ảnh chụp cục bộ lúc 00:31 ngày 03/12/2026. PostgreSQL chạy phục hồi WAL thành công. Đã xác minh 39 bảng vật lý, 120 view, 34.037 booking và 64.501 khoản thanh toán, rồi lưu `backend/secrets/local-gcmb-recovery-20261203/gcmb-before-shift-seed.dump` trước khi nạp các ca thử. Các phát sinh sau ảnh chụp chưa được đối chiếu.
+
+Giá trị `GCMB_LOCAL_PGDATA` trỏ tới cụm của máy đang chạy. Giữ thư mục PostgreSQL và bản sao ngoài các đường dẫn được Git theo dõi ở những nhánh sử dụng. File ERD chỉ mô tả cấu trúc. Sao lưu database riêng trước khi chuyển máy.
 
 ## Migration và giữ chức năng
 
@@ -91,7 +93,7 @@ SELECT count(*) AS views FROM pg_views WHERE schemaname='gcmb';
 SELECT code, name FROM gcmb.room LIMIT 20;
 ```
 
-Đối chiếu dữ liệu sử dụng120 quan hệ logic, chiếu đúng các cột gốc và so SHA-256 của COPY binary đã sắp xếp, không chỉ so số dòng. Kiểm thử ghi chỉ dùng database validation, không thêm booking/payment/session giả lập vào database `gcmb` chính.
+Đợt chuyển dữ liệu đối chiếu 120 quan hệ logic, chiếu đúng các cột gốc và so SHA-256 của COPY binary đã sắp xếp. Kiểm thử thêm booking, thanh toán và phiên giả lập dùng database validation. Dữ liệu phân ca Hoa Bằng do người dùng yêu cầu được nạp riêng trên database chính và được ghi trong [Trạng thái nhân viên phục vụ order](Food%20Order%20Staff%20Availability.md).
 
 Baseline validation khớp120/120 quan hệ trước khi ứng dụng mở cho người dùng. Sau khi ứng dụng chính chạy, có phát sinh ca làm và đăng nhập; giữ nguyên các phát sinh đó, đối chiếu lại từng dòng gốc của những bảng liên quan. Timestamps `last_login_at` thay đổi khi đăng nhập không phải sai lệch mật khẩu hoặc mất dữ liệu.
 

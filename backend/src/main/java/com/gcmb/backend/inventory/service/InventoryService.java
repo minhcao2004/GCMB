@@ -275,10 +275,6 @@ public class InventoryService {
             BigDecimal received = quantity(line.quantity(), "Số lượng nhận", false);
             BigDecimal unitCost = money(line.unitCost(), "Đơn giá");
             LocalDate expiryDate = line.expiryDate();
-            String category = item.category().strip();
-            if (expiryDate == null && ("Đồ ăn".equalsIgnoreCase(category) || "Đồ uống".equalsIgnoreCase(category))) {
-                throw bad("Vui lòng bổ sung hạn sử dụng cho mặt hàng " + item.name() + ".");
-            }
             if (expiryDate != null && expiryDate.isBefore(receivedDate)) {
                 throw bad("Hạn sử dụng không được trước ngày nhận hàng.");
             }

@@ -33,8 +33,8 @@ def literal(value):
     return "'" + value.replace("'", "''") + "'"
 
 
-def read_password():
-    """Read local credentials without executing or displaying .env content."""
+def read_configuration():
+    """Read local configuration without executing or displaying .env content."""
     values = {}
     for line in (ROOT / "backend" / ".env").read_text(encoding="utf-8-sig").splitlines():
         line = line.strip()
@@ -49,7 +49,7 @@ def read_password():
         raise RuntimeError("The validation tool requires the dedicated gcmb_dev cluster role.")
     if not values.get("DB_PASSWORD"):
         raise RuntimeError("DB_PASSWORD is missing from backend/.env.")
-    return values["DB_PASSWORD"]
+    return values
 
 
 class Database:
@@ -60,14 +60,20 @@ class Database:
         self.command = [str(psql), "-X", "-w", "-qAt", "-h", "127.0.0.1", "-p",
                         str(DATABASE_PORT), "-U", DATABASE_USER, "-d", database,
                         "-v", "ON_ERROR_STOP=1"]
-        self.environment = {**os.environ, "PGPASSWORD": read_password(), "PGCLIENTENCODING": "UTF8"}
+        configuration = read_configuration()
+        self.environment = {**os.environ, "PGPASSWORD": configuration["DB_PASSWORD"], "PGCLIENTENCODING": "UTF8"}
         if storage_schema is None:
-            configuration = (ROOT / 'backend/.env').read_text(encoding='utf-8-sig')
-            storage_schema = 'gcmb_store' if re.search(r'^GCMB_SCHEMA39_STORAGE_SCHEMA=gcmb_store\s*$', configuration, re.MULTILINE) else 'gcmb'
+            storage_schema = 'gcmb_store' if configuration.get('GCMB_SCHEMA39_STORAGE_SCHEMA') == 'gcmb_store' else 'gcmb'
         if storage_schema not in {'gcmb', 'gcmb_store'}:
             raise ValueError('Unsupported39-table layout.')
         self.storage_schema = storage_schema
-        expected = ((ROOT / 'backend/data/postgres-schema39') if storage_schema == 'gcmb_store' else (LAB / 'pgdata')).resolve().as_posix()
+        data_directory = LAB / 'pgdata'
+        if storage_schema == 'gcmb_store':
+            configured_directory = configuration.get('GCMB_LOCAL_PGDATA')
+            if not configured_directory:
+                raise RuntimeError('GCMB_LOCAL_PGDATA is required for store39 validation.')
+            data_directory = ROOT / 'backend' / configured_directory
+        expected = data_directory.resolve().as_posix()
         view_count = 120 if storage_schema == 'gcmb_store' else 86
         self.guard = f"""
 DO $$ BEGIN

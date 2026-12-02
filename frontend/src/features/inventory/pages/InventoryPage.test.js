@@ -8,6 +8,7 @@ import InventoryPage from './InventoryPage';
 jest.mock('../services/inventoryApi', () => ({
   items: jest.fn(),
   metadata: jest.fn(),
+  createItem: jest.fn(),
   receive: jest.fn(),
 }));
 jest.mock('../services/menuItemApi', () => ({ list: jest.fn() }));
@@ -66,7 +67,7 @@ test('marks receipt evidence as required and keeps the selected file until remov
   expect(screen.queryByText(evidence.name)).not.toBeInTheDocument();
 });
 
-test('requires expiry for food and drink and submits materials with no expiry', async () => {
+test('shows optional expiry for food and drink and clears it when switching to materials', async () => {
   inventoryApi.items.mockResolvedValue([
     { id: 'drink', sku: 'NUOC', name: 'Nước', category: 'Đồ uống', unitName: 'Chai', active: true },
     { id: 'food', sku: 'BANH', name: 'Bánh', category: 'Đồ ăn', unitName: 'Hộp', active: true },
@@ -78,17 +79,17 @@ test('requires expiry for food and drink and submits materials with no expiry', 
 
   fireEvent.click(screen.getByRole('button', { name: 'Chọn mặt hàng' }));
   fireEvent.click(screen.getByRole('button', { name: /NUOC · Nước/ }));
-  expect(screen.getByLabelText('Hạn sử dụng *')).toBeRequired();
+  expect(screen.getByLabelText('Hạn sử dụng (không bắt buộc)')).not.toBeRequired();
 
   fireEvent.click(screen.getByRole('button', { name: 'NUOC · Nước' }));
   fireEvent.click(screen.getByRole('button', { name: /BANH · Bánh/ }));
-  expect(screen.getByLabelText('Hạn sử dụng *')).toBeRequired();
+  const expiry = screen.getByLabelText('Hạn sử dụng (không bắt buộc)');
+  expect(expiry).not.toBeRequired();
+  fireEvent.change(expiry, { target: { value: '2099-01-01' } });
 
   fireEvent.click(screen.getByRole('button', { name: 'BANH · Bánh' }));
   fireEvent.click(screen.getByRole('button', { name: /GIAY · Giấy/ }));
-  const expiry = screen.getByLabelText('Hạn sử dụng');
-  expect(expiry).not.toBeRequired();
-  expect(expiry).toHaveValue('');
+  expect(screen.queryByLabelText(/Hạn sử dụng/)).not.toBeInTheDocument();
 
   fireEvent.change(screen.getByLabelText('Tên phiếu nhập *'), { target: { value: 'Nhập giấy' } });
   fireEvent.change(screen.getByLabelText('Nhà cung cấp *'), { target: { value: 'Nhà phân phối' } });
@@ -97,11 +98,35 @@ test('requires expiry for food and drink and submits materials with no expiry', 
   fireEvent.input(screen.getByLabelText('Đơn giá / Gói *'), { target: { value: '1000' } });
   const evidence = new File(['receipt'], 'phieu-nhap.pdf', { type: 'application/pdf' });
   userEvent.upload(screen.getByLabelText('Chứng từ *'), evidence);
-  fireEvent.submit(expiry.form);
+  fireEvent.submit(screen.getByLabelText('Tên phiếu nhập *').form);
 
   await screen.findByText('Đã tạo phiếu nhập.');
   expect(inventoryApi.receive).toHaveBeenCalledWith(expect.objectContaining({
     receiptName: 'Nhập giấy',
     items: [{ inventoryItemId: 'supply', quantity: '2', unitCost: '1000', expiryDate: null }],
   }), evidence);
+});
+
+test('carries the optional expiry from a new item to its first receipt', async () => {
+  inventoryApi.items.mockResolvedValue([]);
+  inventoryApi.metadata.mockResolvedValue({
+    units: [{ id: 'bottle', name: 'Chai' }], categories: ['Đồ uống', 'Vật tư tiêu hao'],
+  });
+  inventoryApi.createItem.mockResolvedValue({ id: 'water', sku: 'NUOC', name: 'Nước', category: 'Đồ uống', unitName: 'Chai', active: true });
+  render(<InventoryPage user={{ branchName: 'Cơ sở 1' }} />);
+  await screen.findByText('Chưa có mặt hàng kho');
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm mặt hàng' }));
+  fireEvent.change(screen.getByLabelText('Tên mặt hàng *'), { target: { value: 'Nước' } });
+
+  const category = screen.getByLabelText('Nhóm hàng *');
+  expect(screen.getByLabelText(/Hạn sử dụng lô đầu/)).not.toBeRequired();
+  fireEvent.change(category, { target: { value: 'Vật tư tiêu hao' } });
+  expect(screen.queryByLabelText(/Hạn sử dụng/)).not.toBeInTheDocument();
+  fireEvent.change(category, { target: { value: 'Đồ uống' } });
+  fireEvent.change(screen.getByLabelText(/Hạn sử dụng lô đầu/), { target: { value: '2099-01-01' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo và mở phiếu nhập' }));
+
+  expect(await screen.findByLabelText('Hạn sử dụng (không bắt buộc)')).toHaveValue('2099-01-01');
+  expect(screen.getByRole('button', { name: 'NUOC · Nước' })).toBeInTheDocument();
+  expect(inventoryApi.createItem.mock.calls[0][0]).not.toHaveProperty('expiryDate');
 });

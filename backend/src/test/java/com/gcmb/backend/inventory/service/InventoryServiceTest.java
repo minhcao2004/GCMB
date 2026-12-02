@@ -45,19 +45,9 @@ class InventoryServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Đồ ăn", "  ĐỒ UỐNG "})
-    void rejectsMissingExpiryForFoodAndDrink(String category) {
+    @ValueSource(strings = {"Đồ ăn", "  ĐỒ UỐNG ", "Vật tư tiêu hao"})
+    void storesMissingExpiryInEveryCategory(String category) {
         givenItem(category);
-
-        var error = assertThrows(ResponseStatusException.class, () -> service.receive(actor, command(null), null));
-
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
-        assertEquals("Vui lòng bổ sung hạn sử dụng cho mặt hàng Hàng mẫu.", error.getReason());
-    }
-
-    @Test
-    void storesMissingExpiryForConsumables() {
-        givenItem("Vật tư tiêu hao");
         var file = new MockMultipartFile("evidence", "receipt.pdf", "application/pdf", new byte[] {1});
         var stored = new StoredEvidence(UUID.randomUUID(), "receipt.pdf", "receipt.pdf", "application/pdf", 1, "digest");
         UUID receiptId = UUID.randomUUID();
