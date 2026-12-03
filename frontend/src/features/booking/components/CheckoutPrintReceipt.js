@@ -28,7 +28,9 @@ export default function CheckoutPrintReceipt({ data, fallbackBranchName }) {
   const checkInTime = receiptDate(data.checkin, timezone, timeOptions);
   const checkoutTime = receiptDate(data.checkoutAt, timezone, timeOptions);
   const rounding = Number(data.roundingAdjustment || 0);
-  const discount = Number(data.discountAmount || 0);
+  const receipt = data.paymentReceipt;
+  const lines = receipt?.lines ?? data.lines ?? [];
+  const discount = Number(receipt?.discountAmount ?? data.discountAmount ?? 0);
   const deposit = Number(data.depositApplied || 0);
   const payments = new Map();
   if (deposit > 0) payments.set('Tiền cọc đã áp dụng', deposit);
@@ -61,7 +63,7 @@ export default function CheckoutPrintReceipt({ data, fallbackBranchName }) {
       <table className="co-print-lines">
         <colgroup><col /><col /><col /><col /></colgroup>
         <thead><tr><th scope="col">Tên hàng</th><th scope="col">Đơn giá</th><th scope="col">SL</th><th scope="col">Thành tiền</th></tr></thead>
-        <tbody>{(data.lines || []).map((line, index) => (
+        <tbody>{lines.map((line, index) => (
           <tr key={index}>
             <td>{line.description}</td>
             <td>{line.unitPrice == null ? '—' : money.format(line.unitPrice)}</td>
@@ -72,9 +74,11 @@ export default function CheckoutPrintReceipt({ data, fallbackBranchName }) {
       </table>
 
       <dl className="co-print-amounts">
-        <ReceiptAmount label="Tổng tiền hàng" value={formatVnd(data.grossAmount ?? data.amount)} />
+        <ReceiptAmount label="Tổng tiền hàng" value={formatVnd(receipt?.grossAmount ?? data.grossAmount ?? data.amount)} />
         <ReceiptAmount label="Chiết khấu" value={discount > 0 ? `−${formatVnd(discount)}` : formatVnd(0)} />
-        {data.vatSnapshot && <>
+        {receipt || !data.vatSnapshot ? (
+          <ReceiptAmount label="VAT cộng trên phiếu" value={formatVnd(receipt?.vatAddedAmount ?? 0)} />
+        ) : <>
           <ReceiptAmount label="Tiền trước VAT sau giảm giá" value={formatVnd(data.preTaxAmount)} />
           <ReceiptAmount label="VAT" value={formatVnd(data.vatAmount)} />
         </>}

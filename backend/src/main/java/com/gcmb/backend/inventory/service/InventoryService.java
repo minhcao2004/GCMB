@@ -89,7 +89,12 @@ public class InventoryService {
         if (input == null) throw bad("Vui lòng bổ sung thông tin mặt hàng.");
         // Mã mặt hàng được cấp tự động trong phạm vi từng cơ sở.
         InventoryItemCommand command = validate(new InventoryItemCommand(inventoryRepository.nextInventorySku(branchId),
-            input.name(), input.category(), input.unitId(), input.trackingMode(), input.minimumQuantity(), input.active()), branchId);
+            input.name(), input.category(), input.unitId(), input.trackingMode(), input.minimumQuantity(), input.active(),
+            input.initialExpiryDate()), branchId);
+        if (("Đồ ăn".equalsIgnoreCase(command.category()) || "Đồ uống".equalsIgnoreCase(command.category()))
+                && command.initialExpiryDate() == null) {
+            throw bad("Vui lòng nhập hạn sử dụng lô đầu cho đồ ăn hoặc đồ uống.");
+        }
         try {
             UUID id = inventoryRepository.create(branchId, command.sku(), command.name(), command.category(), command.unitId(),
                 command.trackingMode(), command.minimumQuantity());
@@ -298,7 +303,7 @@ public class InventoryService {
         if (!TRACKING_MODES.contains(tracking)) throw bad("Vui lòng chọn cách theo dõi tồn hợp lệ.");
         BigDecimal minimum = quantity(input.minimumQuantity(), "Ngưỡng tồn thấp", true);
         return new InventoryItemCommand(sku, name, category, input.unitId(), tracking, minimum,
-            input.active() == null || input.active());
+            input.active() == null || input.active(), input.initialExpiryDate());
     }
 
     private BigDecimal quantity(BigDecimal value, String field, boolean allowZero) {

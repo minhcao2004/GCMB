@@ -25,7 +25,8 @@ class MeInvoicePayloadTest {
         return new MeInvoicePayload.Command(1L,"MOCK-2026",LocalDate.of(2026,12,2),rates,false,null);
     }
     Map<String,Object> build(Map<String,Object> bill,List<Map<String,Object>> lines,Map<String,String> rates) {
-        return builder.build(booking,Map.of("buyerName","Khách thử","taxCode","","buyerAddress","","contactEmail",""),
+        return builder.build(booking,Map.of("buyerName","Đơn vị thử","customer","Người đặt thử","taxCode","0100000000",
+                "buyerAddress","Địa chỉ thử","contactEmail","buyer@example.invalid"),
             bill,lines,command(rates),settings);
     }
     @Test void previewJsonDoesNotRequireIssuanceConfirmation() {
@@ -35,34 +36,58 @@ class MeInvoicePayloadTest {
         assertNull(command.confirmed());
         assertEquals(LocalDate.of(2026,12,2),command.invoiceDate());
     }
-    @Test void usesVatAddedBeforePaymentWithoutSubtractingDepositOrAddingSettlementRounding() {
+    @Test void extractsVatFromTheRoomPriceWithoutSubtractingDepositOrAddingSettlementRounding() {
         var lines=List.of(line("ROOM:a","ROOM",100000));
         var result=build(bill(lines,0,Map.of()),lines,Map.of());
-        assertEquals(new BigDecimal("100000"),result.get("TotalAmountWithoutVATOC"));
-        assertEquals(new BigDecimal("8000"),result.get("TotalVATAmountOC"));
-        assertEquals(new BigDecimal("108000"),result.get("TotalAmountOC"));
+        assertEquals(new BigDecimal("92593"),result.get("TotalAmountWithoutVATOC"));
+        assertEquals(new BigDecimal("7407"),result.get("TotalVATAmountOC"));
+        assertEquals(new BigDecimal("100000"),result.get("TotalAmountOC"));
+        assertEquals("Người đặt thử", result.get("BuyerFullName"));
+        assertEquals("Đơn vị thử", result.get("BuyerLegalName"));
+        assertEquals("0100000000", result.get("BuyerTaxCode"));
         assertEquals(false,result.get("IsSendEmail"));
     }
     @Test void keepsMixedRatesAndTheDiscountFrozenAtCheckout() {
         var lines=List.of(line("ROOM:a","ROOM",100000),line("FNB:b","FNB",100000));
         var result=build(bill(lines,10001,Map.of("FNB:b","FNB_EXCLUDED")),lines,Map.of());
-        assertEquals(new BigDecimal("189999"),result.get("TotalAmountWithoutVATOC"));
-        assertEquals(new BigDecimal("17100"),result.get("TotalVATAmountOC"));
-        assertEquals(new BigDecimal("207099"),result.get("TotalAmountOC"));
+        assertEquals(new BigDecimal("182962"),result.get("TotalAmountWithoutVATOC"));
+        assertEquals(new BigDecimal("16537"),result.get("TotalVATAmountOC"));
+        assertEquals(new BigDecimal("199499"),result.get("TotalAmountOC"));
         assertEquals(2,((List<?>)result.get("TaxRateInfo")).size());
     }
     @Test void excludesCashCompensationButKeepsCollectionReconciled() {
         var lines=List.of(line("ROOM:a","ROOM",100000),line("SURCHARGE:b","SURCHARGE",20000));
         var value=bill(lines,0,Map.of("SURCHARGE:b","FEE_COMPENSATION"));
         var result=build(value,lines,Map.of());
-        assertEquals(new BigDecimal("128000"),value.get("amount"));
-        assertEquals(new BigDecimal("108000"),result.get("TotalAmountOC"));
+        assertEquals(new BigDecimal("120000"),value.get("amount"));
+        assertEquals(new BigDecimal("100000"),result.get("TotalAmountOC"));
         assertEquals(1,((List<?>)result.get("InvoiceDetail")).size());
     }
     @Test void oldBillsAndChangingRatesAfterPaymentAreRejected() {
         var lines=List.of(line("ROOM:a","ROOM",100000));
         assertThrows(AuthFailure.class,()->build(Map.of("status","SETTLED"),lines,Map.of()));
         assertThrows(AuthFailure.class,()->build(bill(lines,0,Map.of()),lines,Map.of("ROOM:a","10%")));
+    }
+
+    @Test void keepsTheAmountAlreadyCollectedOnAnOlderExclusiveSnapshot() {
+        var lines=List.of(line("ROOM:a","ROOM",100000));
+        var row=Map.of("sourceKey","ROOM:a","amount",100000,"quantity",1,"invoiceEligible",true,
+            "discount",0,"base",100000,"vat",8000,"rate",8);
+        var snapshot=Map.of("priceBasis","EXCLUSIVE","method","DEDUCTION","gross",100000,"discount",0,
+            "totalAmount",108000,"nonInvoiceAmount",0,"lines",List.of(row));
+        var previous=Map.of("status","SETTLED","grossAmount",100000,"discountAmount",0,"amount",108000,"vatSnapshot",snapshot);
+
+        assertEquals(new BigDecimal("108000"), build(previous,lines,Map.of()).get("TotalAmountOC"));
+    }
+
+    @Test void aBuyerMustHaveAnAddressATaxIdentifierAndAnEmail() {
+        assertThrows(AuthFailure.class, () -> TaxInvoiceService.validateBuyer("Tên",null,"Địa chỉ","buyer@example.invalid"));
+        assertThrows(AuthFailure.class, () -> TaxInvoiceService.validateBuyer("Tên","0100000000","","buyer@example.invalid"));
+        assertThrows(AuthFailure.class, () -> TaxInvoiceService.validateBuyer("Tên","0100000000","Địa chỉ","sai"));
+        var branch = TaxInvoiceService.validateBuyer("Tên","0100000000001","Địa chỉ","Buyer@example.invalid");
+        assertEquals("0100000000-001", branch.taxCode());
+        assertEquals("buyer@example.invalid", branch.email());
+        assertEquals("012345678901", TaxInvoiceService.validateBuyer("Tên","012345678901","Địa chỉ","buyer@example.invalid").taxCode());
     }
     @Test void rejectsUnsettledOrChangedBillLines() {
         var lines=List.of(line("ROOM:a","ROOM",100000));

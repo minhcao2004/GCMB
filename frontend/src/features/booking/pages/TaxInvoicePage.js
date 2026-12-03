@@ -28,6 +28,13 @@ const providerActions = {
   REQUEST_MEINVOICE_ISSUE: 'Gửi yêu cầu meInvoice',
   RESULT_MEINVOICE_ISSUE: 'Nhận kết quả meInvoice',
   SYNC_MEINVOICE_STATUS: 'Tra cứu trạng thái meInvoice',
+  UPDATE_TAX_INVOICE_BUYER: 'Cập nhật thông tin người mua',
+  SIMULATE_MEINVOICE_EMAIL: 'Mô phỏng gửi email hóa đơn',
+  REQUEST_MEINVOICE_EMAIL: 'Gửi yêu cầu email hóa đơn',
+  RESULT_MEINVOICE_EMAIL: 'Nhận kết quả gửi email',
+  SYNC_MEINVOICE_EMAIL: 'Tra cứu trạng thái email',
+  REQUEST_SAMPLE_EMAIL: 'Gửi email hóa đơn mẫu',
+  RESULT_SAMPLE_EMAIL: 'Kết quả gửi email hóa đơn mẫu',
 };
 const empty = {
   buyerName: '',
@@ -52,6 +59,7 @@ export default function TaxInvoicePage({ accounting = false }) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [review, setReview] = useState(false);
+  const [editingBuyer, setEditingBuyer] = useState(false);
   const [revision, setRevision] = useState(0);
   const [search, setSearch] = useState('');
   // Bản nháp chỉ giữ trong bộ nhớ của màn hình, theo từng booking; không lưu dữ liệu khách vào storage.
@@ -81,6 +89,7 @@ export default function TaxInvoicePage({ accounting = false }) {
     setError('');
     setDetail(null);
     setReview(false);
+    setEditingBuyer(false);
     (bookingId ? taxInvoiceApi.detail(bookingId, accounting) : taxInvoiceApi.list(accounting))
       .then((data) => {
         if (!active) return;
@@ -94,6 +103,7 @@ export default function TaxInvoicePage({ accounting = false }) {
               ? draft.form
               : {
                   ...empty,
+                  buyerName: data.customer || '',
                   ...(data.request || {}),
                   ...(accounting && data.request?.version === 0 ? { note: '' } : {}),
                 }
@@ -145,19 +155,24 @@ export default function TaxInvoicePage({ accounting = false }) {
     setBusy(true);
     setError('');
     try {
-      const result = detail.request
-        ? await taxInvoiceApi.update(bookingId, {
+      let result;
+      if (editingBuyer) {
+        const { buyerName, taxCode, buyerAddress, contactEmail } = form;
+        result = await taxInvoiceApi.updateBuyer(bookingId, { buyerName, taxCode, buyerAddress, contactEmail, version: detail.request.version });
+      } else if (detail.request) {
+        result = await taxInvoiceApi.update(bookingId, {
             status: form.status,
             deliveryResult: form.deliveryResult,
             version: detail.request.version,
-          })
-        : await taxInvoiceApi.create(bookingId, form);
+        });
+      } else result = await taxInvoiceApi.create(bookingId, form);
       drafts.current.delete(bookingId);
       setDetail(result);
       setForm({ ...empty, ...result.request });
       setReview(false);
+      setEditingBuyer(false);
       setNotice(
-        detail.request
+        editingBuyer ? 'Đã cập nhật thông tin người mua.' : detail.request
           ? 'Đã cập nhật yêu cầu hóa đơn thuế.'
           : 'Đã tạo yêu cầu hóa đơn thuế.'
       ); // MSG10/11
@@ -183,9 +198,16 @@ export default function TaxInvoicePage({ accounting = false }) {
     }
   }
   if (!user) return <p role={error ? 'alert' : 'status'}>{error || 'Đang kiểm tra tài khoản…'}</p>;
-  const handlingLabel = (request) =>
-    request.deliveryResult ? deliveryLabel(request.deliveryResult) : 'Chưa giao thành công';
+  const handlingLabel = (request) => {
+    if (request.deliveryResult) return deliveryLabel(request.deliveryResult);
+    if (request.eInvoice?.sampleDelivery?.status === 'SMTP_ACCEPTED') return 'Máy chủ thư đã nhận bản mẫu';
+    if (request.eInvoice?.state === 'SIMULATED') return 'Đã tạo hóa đơn mẫu';
+    return 'Chưa giao thành công';
+  };
   const handlingValue = form.deliveryResult ? `RESULT:${form.deliveryResult}` : '';
+  const buyerEditable = accounting && !user.readOnly && ['REQUESTED', 'PREPARING'].includes(detail?.request?.status)
+    && ['', 'REJECTED'].includes(detail?.request?.eInvoice?.state || '');
+  const showBuyerFields = !detail?.request || editingBuyer;
   const visibleRows = rows.filter((row) =>
     matchesSearch(`${row.bookingCode} ${row.customer} ${row.branchName}`, search)
   );
@@ -215,6 +237,9 @@ export default function TaxInvoicePage({ accounting = false }) {
           type={key === 'contactEmail' ? 'email' : 'text'}
           maxLength={max}
           required={required}
+          pattern={key === 'taxCode' ? '(?:[0-9]{10}(?:-?[0-9]{3})?|[0-9]{12})' : undefined}
+          title={key === 'taxCode' ? 'Mã số thuế 10 hoặc 13 chữ số, hoặc số định danh cá nhân 12 chữ số' : undefined}
+          autoComplete={key === 'contactEmail' ? 'email' : undefined}
           onChange={(e) => change(key, e.target.value)}
         />
       )}
@@ -335,19 +360,24 @@ export default function TaxInvoicePage({ accounting = false }) {
                 <>
                   <h3>Thông tin đã lưu</h3>
                   <dl className="staff-summary">
+                    <dt>Người đặt dịch vụ</dt>
+                    <dd>{detail.customer || '—'}</dd>
                     <dt>Người mua / đơn vị</dt>
                     <dd>{detail.request.buyerName}</dd>
                     <dt>Mã số thuế</dt>
                     <dd>{detail.request.taxCode || '—'}</dd>
                     <dt>Địa chỉ</dt>
                     <dd>{detail.request.buyerAddress || '—'}</dd>
-                    <dt>Email liên hệ</dt>
+                    <dt>Email nhận hóa đơn</dt>
                     <dd>{detail.request.contactEmail || '—'}</dd>
                     <dt>Trạng thái xử lý</dt>
                     <dd>{handlingLabel(detail.request)}</dd>
                     <dt>Yêu cầu bổ sung của khách</dt>
                     <dd>{customerNote || 'Không có'}</dd>
                   </dl>
+                  {buyerEditable && !editingBuyer && <button type="button" disabled={busy} onClick={() => {
+                    setForm({ ...empty, ...detail.request }); setReview(false); setEditingBuyer(true);
+                  }}>Sửa thông tin người mua</button>}
                 </>
               )}
               {!accounting && detail.request && (
@@ -369,9 +399,9 @@ export default function TaxInvoicePage({ accounting = false }) {
               {!accounting && !detail.request && detail.bill?.status !== 'SETTLED' && (
                 <p>Có thể gửi yêu cầu hóa đơn thuế sau khi thanh toán hoàn tất.</p>
               )}
-              {detail.request && <MeInvoicePanel key={detail.bookingId} detail={detail} accounting={accounting}
+              {detail.request && !editingBuyer && <MeInvoicePanel key={detail.bookingId} detail={detail} accounting={accounting}
                 readOnly={user.readOnly} onUpdated={(result) => { setDetail(result); setForm({ ...empty, ...result.request }); setReview(false); }} />}
-              {((accounting && detail.request && (!detail.request.eInvoice?.state
+              {(editingBuyer || (accounting && detail.request && (!detail.request.eInvoice?.state
                 || (detail.request.eInvoice.state === 'ISSUED' && detail.request.eInvoice.environment === 'production')))
                 || (!accounting && !detail.request && detail.bill?.status === 'SETTLED')) && (
                 <form onSubmit={submit}>
@@ -380,12 +410,13 @@ export default function TaxInvoicePage({ accounting = false }) {
                     className="staff-form-grid"
                     style={{ border: 0, padding: 0 }}
                   >
-                    {!detail.request ? (
+                    {showBuyerFields ? (
                       <>
+                        {detail.customer && <p className="staff-help full">Người đặt dịch vụ: {detail.customer}</p>}
                         {field('buyerName', 'Người mua / đơn vị', 200, true)}
-                        {field('taxCode', 'Mã số thuế', 30)}
-                        {field('buyerAddress', 'Địa chỉ', 2000)}
-                        {field('contactEmail', 'Email liên hệ', 254)}
+                        {field('taxCode', 'Mã số thuế hoặc số định danh cá nhân', 14, true)}
+                        {field('buyerAddress', 'Địa chỉ người mua', 2000, true)}
+                        {field('contactEmail', 'Email nhận hóa đơn', 254, true)}
                       </>
                     ) : (
                       <label className="staff-field full">
@@ -444,12 +475,10 @@ export default function TaxInvoicePage({ accounting = false }) {
                           {detail.bookingCode}?
                         </strong>
                         <p>
-                          {detail.request
-                            ? `${handlingLabel(form)}`
-                            : `${form.buyerName} · ${form.taxCode || 'Không có mã số thuế'} · ${form.contactEmail || 'Không có email'}`}
+                          {showBuyerFields ? `${form.buyerName} · ${form.taxCode} · ${form.contactEmail}` : handlingLabel(form)}
                         </p>
                         <p>
-                          {detail.request
+                          {editingBuyer ? 'Lưu thông tin người mua trước khi kế toán phát hành.' : detail.request
                             ? 'Lưu tiến độ và kết quả xử lý bên ngoài. Tiền đặt phòng và khoản thanh toán vẫn giữ nguyên.'
                             : 'Ghi nhận yêu cầu và gửi thông báo trong hệ thống cho kế toán.'}
                         </p>
@@ -470,6 +499,9 @@ export default function TaxInvoicePage({ accounting = false }) {
                               : 'Xác nhận gửi kế toán'
                             : 'Kiểm tra thông tin'}
                       </button>
+                      {editingBuyer && <button type="button" onClick={() => {
+                        setForm({ ...empty, ...detail.request }); setEditingBuyer(false); setReview(false);
+                      }}>Hủy sửa</button>}
                       {!accounting && (
                         <button
                           type="button"

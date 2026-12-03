@@ -1,4 +1,6 @@
 # Start the real-data validation copy with this checkout's existing API code.
+param([switch]$SampleEmailSmtpTest)
+
 $ErrorActionPreference = 'Stop'
 $projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
 $backend = Join-Path $projectRoot 'backend'
@@ -37,11 +39,23 @@ $env:CHECKOUT_VAT_ENABLED = 'true'
 $env:MEINVOICE_MODE = 'MOCK'
 $env:MEINVOICE_ACCESS_TOKEN = ''
 $env:MEINVOICE_ENVIRONMENT = 'sandbox'
+$env:MEINVOICE_SAMPLE_EMAIL_ENABLED = 'false'
 $env:FRONTEND_ORIGIN = 'http://127.0.0.1:30059'
 $env:SMTP_HOST = '127.0.0.1'
 $env:SMTP_PORT = '1'
 $env:SMTP_USERNAME = ''
 $env:SMTP_PASSWORD = ''
+if ($SampleEmailSmtpTest) {
+    $env:MEINVOICE_SAMPLE_EMAIL_ENABLED = 'true'
+    $env:SMTP_PORT = '18025'
+    $env:SMTP_FROM = 'gcmb-validation@example.invalid'
+    $env:SMTP_AUTH = 'false'
+    $env:SMTP_STARTTLS = 'false'
+    $env:SPRING_MAIL_HOST = $env:SMTP_HOST
+    $env:SPRING_MAIL_PORT = $env:SMTP_PORT
+    $env:SPRING_MAIL_USERNAME = ''
+    $env:SPRING_MAIL_PASSWORD = ''
+}
 $storageTrack = if ($storeLayout) { 'store39' } else { 'wide39' }
 $env:SPRING_FLYWAY_LOCATIONS = 'filesystem:src/main/resources/db/migration,filesystem:src/main/resources/db/migration-equipment-first,filesystem:src/main/resources/db/migration-salary-first,filesystem:src/main/resources/db/migration-' + $storageTrack
 $temporary = Join-Path $projectRoot '.local/schema39-live/validation-java-tmp'

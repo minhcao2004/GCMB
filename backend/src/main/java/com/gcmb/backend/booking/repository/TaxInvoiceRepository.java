@@ -35,7 +35,7 @@ public class TaxInvoiceRepository {
 
     public List<Map<String, Object>> findBookingWithBranch(UUID bookingId, boolean lockForWrite) {
         return jdbcTemplate.queryForList(
-            "SELECT b.id,b.code,b.branch_id,br.name,br.status FROM gcmb.booking b JOIN gcmb.branch br ON br.id=b.branch_id WHERE b.id=?" +
+            "SELECT b.id,b.code,b.branch_id,b.contact_name,br.name,br.status FROM gcmb.booking b JOIN gcmb.branch br ON br.id=b.branch_id WHERE b.id=?" +
                 (lockForWrite ? " FOR UPDATE OF b FOR SHARE OF br" : ""),
             bookingId);
     }
@@ -52,6 +52,14 @@ public class TaxInvoiceRepository {
 
     public Map<String, Object> getRequest(UUID bookingId) {
         return jdbcTemplate.queryForMap(REQUEST_VIEW + " WHERE t.booking_id=?", bookingId);
+    }
+
+    public String findSimulatedDocument(UUID bookingId) {
+        return jdbcTemplate.queryForList("""
+            SELECT einvoice::text FROM gcmb.tax_invoice_request WHERE booking_id=?
+                AND einvoice->>'mode'='MOCK' AND einvoice->>'state'='SIMULATED'
+                AND jsonb_typeof(einvoice->'payload')='object'
+            """, String.class, bookingId).stream().findFirst().orElse(null);
     }
 
     public List<Map<String, Object>> findBillsForBooking(UUID bookingId) {
@@ -106,6 +114,13 @@ public class TaxInvoiceRepository {
             bookingId, buyerName, taxCode, buyerAddress, contactEmail, note, actorId, actorId);
     }
 
+    public void updateBuyer(UUID bookingId, String name, String taxCode, String address, String email, UUID actorId) {
+        jdbcTemplate.update("""
+            UPDATE gcmb.tax_invoice_request SET buyer_name=?,tax_code=?,buyer_address=?,contact_email=?,
+                version=version+1,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE booking_id=?
+            """, name, taxCode, address, email, actorId, bookingId);
+    }
+
     public List<Map<String, Object>> lockRequestProgress(UUID bookingId) {
         return jdbcTemplate.queryForList(
             "SELECT version,status,delivery_result,einvoice::text FROM gcmb.tax_invoice_request WHERE booking_id=? FOR UPDATE",
@@ -121,9 +136,19 @@ public class TaxInvoiceRepository {
     public void updateEInvoice(UUID bookingId,String state,boolean issued,UUID actorId) {
         jdbcTemplate.update("""
             UPDATE gcmb.tax_invoice_request SET einvoice=CAST(? AS jsonb),
-                status=CASE WHEN ? THEN 'ISSUED' ELSE 'PREPARING' END,
+                status=CASE WHEN NOT ? THEN 'PREPARING'
+                    WHEN status IN ('DELIVERED','DELIVERY_FAILED') THEN status ELSE 'ISSUED' END,
                 version=version+1,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE booking_id=?
             """,state,issued,actorId,bookingId);
+    }
+
+    public void updateEInvoiceDelivery(UUID bookingId, String state, boolean delivered, UUID actorId) {
+        jdbcTemplate.update("""
+            UPDATE gcmb.tax_invoice_request SET einvoice=CAST(? AS jsonb),
+                status=CASE WHEN ? THEN 'DELIVERED' ELSE status END,
+                delivery_result=CASE WHEN ? THEN 'EMAIL' ELSE delivery_result END,
+                version=version+1,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE booking_id=?
+            """, state, delivered, delivered, actorId, bookingId);
     }
 
     public Long countUnread(UUID userId) {

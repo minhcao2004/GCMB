@@ -24,7 +24,9 @@ export default function CheckoutVatSelection({ data, selected, onChange, disable
   const manual = data.lines.filter((line) => line.category !== 'ROOM' && !line.vatProfile);
   return <section className="co-card co-vat-selection" aria-label="Thuế VAT trước thanh toán">
     <h2>VAT trước thanh toán</h2>
-    <p>Giá chưa gồm VAT. Phòng nghe nhạc/giải trí không karaoke: 8%. Chính sách được đối chiếu cho năm 2026.</p>
+    <p>{data.vatPolicy?.roomPriceBasis === 'INCLUSIVE'
+      ? 'Giá phòng nghe nhạc/giải trí không karaoke đã gồm VAT 8%. VAT của F&B và phụ thu chịu thuế được tính thêm.'
+      : 'Giá chưa gồm VAT. Phòng nghe nhạc/giải trí không karaoke: 8%.'} Chính sách được đối chiếu cho năm 2026.</p>
     <p>F&B cần phân loại từng dòng. Không tự suy đoán thành phần đường hoặc loại hàng từ tên sản phẩm.</p>
     {manual.map((line) => <VatProfileSelect key={line.taxKey} category={line.category}
       label={`Phân loại thuế: ${line.description}`} value={selected[line.taxKey]}

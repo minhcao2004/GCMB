@@ -166,12 +166,15 @@ class Suite:
         metadata = api.request("GET", url + "/metadata")
         command = {"sku": self.label, "name": self.label, "category": metadata["categories"][0],
                    "unitId": metadata["units"][0]["id"], "trackingMode": "AUTO_ON_SALE", "minimumQuantity": 2, "active": True}
+        expiry_date = (self.today + timedelta(days=7)).isoformat()
+        if command["category"].casefold() in {"đồ ăn", "đồ uống"}:
+            command["initialExpiryDate"] = expiry_date
         item = api.request("POST", url + "/items/with-menu", {"item": command, "salePrice": 15000})
         target = url + "/items/" + item["id"]
         received = api.request("POST", url + "/receipts", {
             "supplierName": "Schema39 Test", "receiptName": self.label, "receivedAt": datetime.now(timezone.utc).isoformat(),
             "items": [{"inventoryItemId": item["id"], "quantity": 10, "unitCost": 7000,
-                       "expiryDate": (self.today + timedelta(days=7)).isoformat()}],
+                       "expiryDate": expiry_date}],
         }, files={"evidence": ("receipt.png", "image/png", PNG)})
         check(received["totalValue"] == 70000, "Incorrect stock receipt total")
         history = api.request("GET", target + "/movements")
@@ -322,7 +325,8 @@ class Suite:
         booking = getattr(self, "paid_booking", None)
         check(booking, "Requires the settled cash booking from the preceding case")
         request = api.request("POST", f"/reception/tax-invoices/{booking}", {
-            "buyerName": "GCMB Lab", "contactEmail": "test@example.invalid",
+            "buyerName": "GCMB Lab", "taxCode": "0100000000", "buyerAddress": "Địa chỉ kiểm thử",
+            "contactEmail": "test@example.invalid",
         })["request"]
         route = f"/accounting/tax-invoices/{booking}"
         check(request["status"] == "REQUESTED", "Tax invoice request not created")

@@ -34,7 +34,7 @@ public class MeInvoiceSettings {
         if (!mock() && !java.util.Set.of("sandbox","production").contains(environment)) return "Môi trường MISA không hợp lệ.";
         if (!mock() && (token.isBlank() || sellerTaxCode.isBlank() || sellerName.isBlank() || sellerAddress.isBlank()))
             return "Chưa cấu hình token API và thông tin pháp lý người bán trên meInvoice.";
-        if (!mock() && !pricingConfirmed) return "Chưa xác nhận cơ chế giá chưa thuế và cộng VAT trước thanh toán.";
+        if (!mock() && !pricingConfirmed) return "Chưa xác nhận cách tính giá và VAT được lưu khi thanh toán.";
         return "";
     }
 
@@ -50,6 +50,6 @@ public class MeInvoiceSettings {
     Map<String,Object> description() {
         return Map.of("enabled",enabled,"mode",mode,"environment",environment,
             "ready",problem().isEmpty(),"reason",problem(),"signType",2,
-            "priceBasis","EXCLUSIVE","pricingConfirmed",pricingConfirmed);
+            "priceBasis","MIXED","pricingConfirmed",pricingConfirmed);
     }
 }

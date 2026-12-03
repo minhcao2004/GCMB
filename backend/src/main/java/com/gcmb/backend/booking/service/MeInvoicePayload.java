@@ -29,9 +29,9 @@ public class MeInvoicePayload {
                 ||money(snapshot.get("gross")).compareTo(money(bill.get("grossAmount")))!=0
                 ||money(snapshot.get("discount")).compareTo(money(bill.get("discountAmount")))!=0)
             throw fail("Snapshot VAT không khớp bill đã thu.");
-        if(!settings.mock()&&!Objects.toString(request.get("taxCode"),"").isBlank()
-                &&Objects.toString(request.get("buyerAddress"),"").isBlank())
-            throw fail("Người mua có mã số thuế cần địa chỉ hợp lệ trước khi phát hành.");
+        var buyer = TaxInvoiceService.validateBuyer(Objects.toString(request.get("buyerName"), null),
+            Objects.toString(request.get("taxCode"), null), Objects.toString(request.get("buyerAddress"), null),
+            Objects.toString(request.get("contactEmail"), null));
         var frozen=(List<Map<String,Object>>)snapshot.get("lines");
         if(frozen==null||frozen.size()!=lines.size())throw fail("Dòng bill không khớp snapshot VAT.");
         var saved=new HashMap<String,Map<String,Object>>();
@@ -46,12 +46,28 @@ public class MeInvoicePayload {
                     ||decimal(row.get("quantity")).compareTo(decimal(line.get("quantity")))!=0)
                 throw fail("Nội dung dòng bill khác snapshot VAT đã thu.");
             if(!Boolean.TRUE.equals(row.get("invoiceEligible")))continue;
-            BigDecimal amount=money(row.get("amount")),cut=money(row.get("discount"));
+            BigDecimal price=money(row.get("amount")),discountFromPrice=money(row.get("discount"));
             BigDecimal rowBase=money(row.get("base")),rowTax=money(row.get("vat"));
             int rate=((Number)row.get("rate")).intValue();
-            if(amount.subtract(cut).compareTo(rowBase)!=0||rowBase.multiply(BigDecimal.valueOf(rate))
-                    .movePointLeft(2).setScale(0,RoundingMode.HALF_UP).compareTo(rowTax)!=0)
+            BigDecimal amount = price, cut = discountFromPrice;
+            if ("INCLUSIVE".equals(row.get("priceBasis"))) {
+                BigDecimal payable = price.subtract(discountFromPrice);
+                amount = money(row.get("invoiceAmount"));
+                cut = money(row.get("invoiceDiscount"));
+                if (!"INCLUSIVE".equals(snapshot.get("roomPriceBasis"))
+                        || !Objects.toString(line.get("taxKey"), "").startsWith("ROOM:")
+                        || amount.compareTo(CheckoutVatPolicy.netFromGross(price, rate)) != 0
+                        || rowBase.compareTo(CheckoutVatPolicy.netFromGross(payable, rate)) != 0
+                        || rowBase.add(rowTax).compareTo(payable) != 0) {
+                    throw fail("Tiền phòng và thuế đã gồm trong giá không khớp snapshot VAT.");
+                }
+            } else if (rowBase.multiply(BigDecimal.valueOf(rate)).movePointLeft(2)
+                    .setScale(0, RoundingMode.HALF_UP).compareTo(rowTax) != 0) {
                 throw fail("Số tiền thuế trong snapshot không hợp lệ.");
+            }
+            if (cut.signum() < 0 || amount.subtract(cut).compareTo(rowBase) != 0) {
+                throw fail("Tiền hàng và chiết khấu trên hóa đơn GTGT không khớp snapshot VAT.");
+            }
             String rateName=rate+"%";BigDecimal quantity=decimal(line.get("quantity"));
             var item=new LinkedHashMap<String,Object>();
             item.put("ItemType",1);item.put("LineNumber",++position);item.put("SortOrder",position);
@@ -70,6 +86,9 @@ public class MeInvoicePayload {
         BigDecimal total=base.add(vat);
         if(total.add(money(snapshot.get("nonInvoiceAmount"))).compareTo(money(bill.get("amount")))!=0)
             throw fail("Tổng hóa đơn thuế và khoản thu riêng không khớp tổng bill.");
+        if (snapshot.containsKey("totalVatAmount") && vat.compareTo(money(snapshot.get("totalVatAmount"))) != 0) {
+            throw fail("Tổng tiền VAT không khớp snapshot đã thu.");
+        }
         var payload=new LinkedHashMap<String,Object>();
         payload.put("RefID",bookingId.toString());payload.put("InvSeries",input.series());
         payload.put("InvoiceName","Hóa đơn giá trị gia tăng");payload.put("InvDate",input.invoiceDate().toString());
@@ -77,8 +96,10 @@ public class MeInvoicePayload {
         payload.put("SellerTaxCode",settings.mock()?"MO_PHONG":settings.sellerTaxCode);
         payload.put("SellerLegalName",settings.mock()?"GCMB - MÔ PHỎNG":settings.sellerName);
         payload.put("SellerAddress",settings.mock()?"MÔ PHỎNG":settings.sellerAddress);
-        payload.put("BuyerLegalName",request.get("buyerName"));payload.put("BuyerTaxCode",request.get("taxCode"));
-        payload.put("BuyerAddress",request.get("buyerAddress"));payload.put("BuyerEmail",request.get("contactEmail"));
+        String customer = Objects.toString(request.get("customer"), "");
+        payload.put("BuyerFullName", customer.isBlank() ? buyer.name() : customer);
+        payload.put("BuyerLegalName", buyer.name()); payload.put("BuyerTaxCode", buyer.taxCode());
+        payload.put("BuyerAddress", buyer.address()); payload.put("BuyerEmail", buyer.email());
         payload.put("IsSendEmail",false);payload.put("DiscountRate",0);
         payload.put("TotalSaleAmountOC",sale);payload.put("TotalSaleAmount",sale);
         payload.put("TotalDiscountAmountOC",discount);payload.put("TotalDiscountAmount",discount);
@@ -94,6 +115,7 @@ public class MeInvoicePayload {
             "QuantityDecimalDigits","6","CoefficientDecimalDigits","4","ExchangRateDecimalDigits","0"));
         return payload;
     }
+
     static BigDecimal decimal(Object value){return CheckoutVatPolicy.decimal(value);}
     static BigDecimal money(Object value){return CheckoutVatPolicy.money(value);}
     static AuthFailure fail(String message){return new AuthFailure(400,"form",message);}

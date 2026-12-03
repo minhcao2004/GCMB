@@ -108,8 +108,9 @@ public class BookingController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime plannedStart,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime plannedEnd,
             @RequestParam(defaultValue = "HOURLY") String pricingMode,
-            @RequestParam(required = false) UUID comboId) {
-        return bookingService.availability(identity, roomTypeId, plannedStart.toInstant(), plannedEnd.toInstant(), pricingMode, comboId);
+            @RequestParam(required = false) UUID comboId,
+            @RequestParam(required = false) Integer guestCount) {
+        return bookingService.availability(identity, roomTypeId, plannedStart.toInstant(), plannedEnd.toInstant(), pricingMode, comboId, guestCount);
     }
 
     @GetMapping("/bookings")

@@ -24,6 +24,8 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -308,8 +310,8 @@ public class CheckoutService {
         BigDecimal amount = grossAmount.subtract(discountAmount);
         Map<String,Object> vatSnapshot=vatPolicy.enabled?vatPolicy.calculate(lines,discountAmount,input.vatProfiles(),
             quotedAt.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate()):null;
-        BigDecimal vat=vatSnapshot==null?BigDecimal.ZERO:decimal(vatSnapshot,"vatAmount");
-        BigDecimal collectionAmount=amount.add(vat);
+        BigDecimal addedVat = vatSnapshot == null ? BigDecimal.ZERO : decimal(vatSnapshot, "vatAmount");
+        BigDecimal collectionAmount = amount.add(addedVat);
         BigDecimal heldDeposit = bookingRepository.depositBalance(bookingId);
         if (heldDeposit.signum() < 0) throw fail(409, "Số dư cọc không hợp lệ. Cần kiểm tra cọc trước khi thanh toán.");
         BigDecimal depositApplied = heldDeposit.min(collectionAmount);
@@ -328,7 +330,7 @@ public class CheckoutService {
             "HD" + UUID.randomUUID().toString().replace("-", "").substring(0, 20).toUpperCase();
         if(vatSnapshot!=null) checkoutRepository.insertBillWithVat(billId,bookingId,branchId,billNumber,grossAmount,
             discountAmount,amount,roundingAdjustment,Timestamp.from(quotedAt),input.inspectionNote()==null?"":input.inspectionNote().trim(),
-            actor.id(),vat,objectMapper.writeValueAsString(vatSnapshot));
+            actor.id(),addedVat,objectMapper.writeValueAsString(vatSnapshot));
         else checkoutRepository.insertBill(
             billId,
             bookingId,
@@ -363,7 +365,7 @@ public class CheckoutService {
         auditDetails.put("grossAmount", grossAmount);
         auditDetails.put("discountPercent", discountPercent);
         auditDetails.put("discountAmount", discountAmount);
-        auditDetails.put("vatAmount",vat);auditDetails.put("collectionAmount",collectionAmount);
+        auditDetails.put("vatAmount", addedVat);auditDetails.put("collectionAmount",collectionAmount);
         auditDetails.put("roundingAdjustment", roundingAdjustment);
         auditDetails.put("payableAmount", payableAmount);
         auditDetails.put("depositAmount", depositApplied);
@@ -379,13 +381,19 @@ public class CheckoutService {
         var rows = checkoutRepository.findBill(billId, branch(actor));
         if (rows.isEmpty()) throw fail(404, "Không tìm thấy bill trong cơ sở của bạn.");
         var result = new LinkedHashMap<>(rows.get(0));
-        Object taxJson=result.remove("vatSnapshotJson");
-        result.put("vatSnapshot",taxJson==null?null:objectMapper.readValue(taxJson.toString(),Map.class));
+        Object taxJson = result.remove("vatSnapshotJson");
+        Map<?, ?> taxSnapshot = taxJson == null ? null : objectMapper.readValue(taxJson.toString(), Map.class);
+        result.put("vatSnapshot", taxSnapshot);
         if ("ISSUED".equals(result.get("status")) && decimal(result, "amount").compareTo(decimal(result, "depositApplied")) == 0) {
             var depositBalance = bookingRepository.depositBalance((UUID) result.get("bookingId"));
             result.put("depositRefundAmount", depositBalance.max(BigDecimal.ZERO));
         }
-        result.put("lines", checkoutRepository.findBillLines(billId));
+        var billLines = checkoutRepository.findBillLines(billId);
+        result.put("lines", billLines);
+        if (taxSnapshot != null) {
+            var receipt = paymentReceipt(billLines, taxSnapshot, decimal(result, "amount"));
+            if (receipt != null) result.put("paymentReceipt", receipt);
+        }
         result.put(
             "remaining",
             decimal(result, "amount")
@@ -423,6 +431,44 @@ public class CheckoutService {
         }
         result.put("payments", checkoutRepository.findBillPayments(billId));
         return result;
+    }
+
+    // The payment receipt lists gross amounts. The frozen tax snapshot remains available for a GTGT invoice.
+    static Map<String, Object> paymentReceipt(List<Map<String, Object>> lines, Map<?, ?> snapshot, BigDecimal amount) {
+        if (!(snapshot.get("lines") instanceof List<?> taxLines) || taxLines.size() != lines.size()) return null;
+        var taxByKey = new HashMap<Object, Map<?, ?>>();
+        for (Object entry : taxLines) {
+            if (!(entry instanceof Map<?, ?> taxLine) || taxLine.get("sourceKey") == null
+                || taxByKey.put(taxLine.get("sourceKey"), taxLine) != null) return null;
+        }
+
+        var receiptLines = new ArrayList<Map<String, Object>>();
+        BigDecimal subtotal = BigDecimal.ZERO;
+        BigDecimal discountedTotal = BigDecimal.ZERO;
+        for (var line : lines) {
+            var taxLine = taxByKey.remove(line.get("taxKey"));
+            if (taxLine == null || !(taxLine.get("rate") instanceof Number rate)) return null;
+            BigDecimal listedAmount = CheckoutVatPolicy.money(taxLine.get("amount"));
+            BigDecimal lineTotal = CheckoutVatPolicy.money(taxLine.get("total"));
+            if (listedAmount.compareTo(decimal(line, "amount")) != 0) return null;
+
+            var receiptLine = new LinkedHashMap<>(line);
+            BigDecimal gross = listedAmount;
+            if (!"INCLUSIVE".equals(taxLine.get("priceBasis"))) {
+                gross = gross.add(CheckoutVatPolicy.vatOn(listedAmount, rate.intValue()));
+                if (line.get("unitPrice") != null) {
+                    receiptLine.put("unitPrice", decimal(line, "unitPrice")
+                        .multiply(BigDecimal.valueOf(100L + rate.intValue())).movePointLeft(2));
+                }
+            }
+            receiptLine.put("amount", gross);
+            receiptLines.add(receiptLine);
+            subtotal = subtotal.add(gross);
+            discountedTotal = discountedTotal.add(lineTotal);
+        }
+        if (discountedTotal.compareTo(amount) != 0 || subtotal.compareTo(amount) < 0) return null;
+        return Map.of("lines", receiptLines, "grossAmount", subtotal, "discountAmount", subtotal.subtract(amount),
+            "vatAddedAmount", BigDecimal.ZERO);
     }
 
     // BR-25/26/144/145/160/161/162/167: tiền mặt đủ phần cần thu, QR đúng phần chuyển khoản và hạn 30 phút.

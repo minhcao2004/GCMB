@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import secrets
+import time
 from urllib.request import build_opener,HTTPCookieProcessor
 from uuid import uuid4,UUID
 import sys
@@ -29,6 +30,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--keep-ui-session',action='store_true')
     parser.add_argument('--cleanup-ui',action='store_true')
+    parser.add_argument('--sample-email',action='store_true',help='Expect a loopback SMTP capture started for validation on port 18025.')
     args=parser.parse_args()
     db=Database(Path(r'C:/Program Files/PostgreSQL/18/bin/psql.exe'),DATABASE)
     if args.cleanup_ui:
@@ -56,6 +58,7 @@ def main():
         accountant=client(tokens['ACCOUNTANT']);reception=client(tokens['RECEPTIONIST'])
         cfg=accountant.request('GET','/accounting/tax-invoices/meinvoice/config')
         check('MOCK mode ready without credentials',cfg['ready'] and cfg['mode']=='MOCK' and 'token' not in cfg)
+        check('Sample SMTP is enabled only for the requested validation run',cfg['sampleEmailReady']==args.sample_email)
         branch=next(a['branch_id'] for a in accounts if a['role']=='RECEPTIONIST')
         manager=client(tokens['BRANCH_MANAGER'])
         legacy_before=db.sql("SELECT md5(COALESCE(jsonb_agg(to_jsonb(b) ORDER BY b.id)::text,'')) FROM gcmb.bill b WHERE vat_snapshot IS NULL;")
@@ -63,7 +66,13 @@ def main():
         rooms=reception.request('GET','/reception/rooms')
         states=manager.request('GET','/branch-management/rooms')
         ready={r['id'] for r in states if r['bookingStatus']=='READY'}
-        room=next(r for r in rooms if r['id'] in ready and r['operatingStatus']=='AVAILABLE' and r['capacity']>=2)
+        room=next((r for r in rooms if r['id'] in ready and r['operatingStatus']=='AVAILABLE' and r['capacity']>=2),None)
+        if room is None:
+            room_type=next(t for t in reception.request('GET','/reception/booking-options')['roomTypes'] if t['capacity']>=2)
+            code='VAT-'+uuid4().hex[:8].upper()
+            fixture=manager.request('POST','/branch-management/rooms',{'code':code,'name':'TEST hóa đơn '+code,
+                'floorNumber':1,'roomTypeId':room_type['id'],'capacity':2,'description':'Phòng thử trên database validation'})
+            room={'id':fixture['id'],'roomTypeId':room_type['id']}
         created=reception.request('POST','/reception/bookings/walk-in',{
             'roomId':room['id'],'durationMinutes':60,'pricingMode':'HOURLY','guestCount':2,
             'contactName':'Mô phỏng VAT meInvoice','contactPhone':'0900000001'})
@@ -83,7 +92,13 @@ def main():
                 literal('Mô phỏng phân loại '+str(i))+ ",1,"+str(price)+");",write=True)
         checkout=f'/reception/bookings/{booking}/checkout'
         base=reception.request('GET',checkout)
-        check('Checkout advertises prices excluding VAT',base['vatRequired'] and base['vatPolicy']['priceBasis']=='EXCLUSIVE')
+        # Hourly rental contributes no line until at least one whole second has elapsed.
+        for _ in range(6):
+            if any(row['category']=='ROOM' and row['amount']>0 for row in base['lines']): break
+            time.sleep(0.5)
+            base=reception.request('GET',checkout)
+        check('Hourly booking has a billable room line',any(row['category']=='ROOM' and row['amount']>0 for row in base['lines']))
+        check('Checkout advertises room prices including VAT',base['vatRequired'] and base['vatPolicy']['roomPriceBasis']=='INCLUSIVE')
         profiles={row['taxKey']:('FNB_EXCLUDED' if row['amount']==30000 else 'FNB_STANDARD') for row in base['lines'] if row['category']=='FNB'}
         fees=[{'reason':'Dịch vụ bổ sung mô phỏng','amount':10000,'taxProfile':'FEE_SERVICE'},
               {'reason':'Bồi thường bằng tiền mô phỏng','amount':20000,'taxProfile':'FEE_COMPENSATION'}]
@@ -93,8 +108,14 @@ def main():
         check('F&B requires explicit classification before collection',True)
         quoted=reception.request('POST',checkout+'/vat-quote',quote_body)
         tax=quoted['vatSnapshot']
-        expected_vat=sum(int((Decimal(str(row['base']))*Decimal(str(row['rate']))/100).quantize(Decimal('1'),rounding=ROUND_HALF_UP)) for row in tax['lines'])
-        check('Quote adds mixed VAT to discounted prices before payment',quoted['vatAmount']==expected_vat and quoted['amount']==quoted['preTaxAmount']+expected_vat and {row['rate'] for row in tax['lines']}=={0,8,10})
+        expected_added=sum(row['vat'] for row in tax['lines'] if row['priceBasis']=='EXCLUSIVE')
+        room_lines=[row for row in tax['lines'] if row['priceBasis']=='INCLUSIVE']
+        check('Room VAT is extracted from the discounted price',bool(room_lines)
+            and all(row['vatAddedAmount']==0 and row['total']==row['amount']-row['discount']
+                and row['base']==int((Decimal(str(row['total']))*100/(100+row['rate'])).quantize(Decimal('1'),rounding=ROUND_HALF_UP)) for row in room_lines))
+        check('Other taxable lines add VAT before payment',quoted['vatAmount']==expected_added
+            and quoted['amount']==quoted['preTaxAmount']+expected_added and tax['totalVatAmount']==sum(row['vat'] for row in tax['lines'])
+            and {row['rate'] for row in tax['lines']}=={0,8,10})
         issued_bill=reception.request('POST',checkout,{
             **quote_body,'inspected':True,'inspectionNote':'Validation only','overtimeConfirmed':True,
             'overtimeAmount':base['overtimeAmount'],'unservedConfirmed':True,'payableAmount':quoted['payableAmount']})
@@ -109,6 +130,10 @@ def main():
         paid=reception.request('POST',bill_path+'/complete')
         again=reception.request('POST',bill_path+'/complete')
         check('Customer pays VAT inclusive amount and completion is idempotent',paid['status']=='SETTLED' and paid['remaining']==0 and paid['paid']==quoted['payableAmount'] and len(paid['payments'])==len(again['payments'])==1)
+        receipt=paid['paymentReceipt']
+        check('Printed payment amounts already include VAT and reconcile with the settled bill',receipt['vatAddedAmount']==0
+            and sum(row['amount'] for row in receipt['lines'])==receipt['grossAmount']
+            and receipt['grossAmount']-receipt['discountAmount']==paid['amount'])
         check('Legacy bills remain unchanged',legacy_before==db.sql("SELECT md5(COALESCE(jsonb_agg(to_jsonb(b) ORDER BY b.id)::text,'')) FROM gcmb.bill b WHERE vat_snapshot IS NULL;"))
         # Existing deposit and refund flows must apply VAT before consuming the deposit.
         for covered in (False,True):
@@ -150,10 +175,15 @@ def main():
               "'payments',(SELECT json_agg(p ORDER BY p.id) FROM gcmb.payment p WHERE bill_id="+literal(bill)+"::uuid),"
               "'deposit',(SELECT json_agg(d ORDER BY d.id) FROM gcmb.deposit_entry d WHERE bill_id="+literal(bill)+"::uuid))::text);")
         payment_before=payment_state()
-        detail=reception.request('POST',f'/reception/tax-invoices/{booking}',{
-            'buyerName':'Mô phỏng meInvoice','taxCode':'','buyerAddress':'Địa chỉ thử',
-            'contactEmail':'','note':'Chỉ dữ liệu thử trong database validation'})
+        buyer={'buyerName':'Mô phỏng meInvoice','taxCode':'0100000000','buyerAddress':'Địa chỉ thử',
+            'contactEmail':'buyer@example.invalid','note':'Chỉ dữ liệu thử trong database validation'}
+        reception.request('POST',f'/reception/tax-invoices/{booking}',{**buyer,'taxCode':''},expected=(400,))
+        check('Buyer tax identifier is required',True)
+        detail=reception.request('POST',f'/reception/tax-invoices/{booking}',buyer)
         check('Request can still be inserted through schema39 view',detail['request']['status']=='REQUESTED')
+        detail=accountant.request('PUT',f'/accounting/tax-invoices/{booking}/buyer',
+            {**buyer,'version':detail['request']['version'],'buyerAddress':'Địa chỉ đã đối chiếu'})
+        check('Accountant can correct buyer data before issuing',detail['request']['buyerAddress']=='Địa chỉ đã đối chiếu')
         templates=accountant.request('GET',f'/accounting/tax-invoices/{booking}/meinvoice/templates')
         payload={'version':detail['request']['version'],'series':templates[0]['InvSeries'],
             'invoiceDate':datetime.now(timezone(timedelta(hours=7))).date().isoformat(),
@@ -163,13 +193,21 @@ def main():
         accountant.request('POST',path+'/preview',denied,expected=(400,));check('Changing tax rates after collection is rejected',True)
         reception.request('POST',path+'/preview',payload,expected=(403,));check('Reception cannot issue',True)
         preview=accountant.request('POST',path+'/preview',payload)
+        accountant.request('POST',path+'/template-preview',{**payload,'previewHash':preview['previewHash']},expected=(409,))
+        check('Provider template preview requires a connected MISA Sandbox',True)
+        accountant.request('GET',path+'/sample',expected=(409,))
+        check('The frozen sample is available only after simulated issuance',True)
         check('Preview reconciles with full settled bill',preview['mock'] and preview['payload']['TotalAmountOC']+tax['nonInvoiceAmount']==detail['bill']['amount'])
+        check('GTGT separates the booking contact, buyer details, net and VAT',preview['payload']['BuyerFullName']==detail['customer']
+            and preview['payload']['BuyerTaxCode']==buyer['taxCode'] and preview['payload']['BuyerAddress']=='Địa chỉ đã đối chiếu'
+            and preview['payload']['TotalVATAmountOC']==tax['totalVatAmount']
+            and preview['payload']['TotalAmountWithoutVATOC']+preview['payload']['TotalVATAmountOC']==preview['payload']['TotalAmountOC'])
         check('Preview includes amount in words',bool(preview['payload'].get('TotalAmountInWords')))
         check('Cash compensation excluded from VAT invoice',len(preview['payload']['InvoiceDetail'])==len(detail['bill']['lines'])-1)
         if old_booking:
             old_request=reception.request('GET',f'/reception/tax-invoices/{old_booking}')
             if not old_request.get('request'):
-                old_request=reception.request('POST',f'/reception/tax-invoices/{old_booking}',{'buyerName':'Bill lịch sử mô phỏng'})
+                old_request=reception.request('POST',f'/reception/tax-invoices/{old_booking}',{**buyer,'buyerName':'Bill lịch sử mô phỏng'})
             accountant.request('POST',f'/accounting/tax-invoices/{old_booking}/meinvoice/preview',{**payload,'version':old_request['request']['version']},expected=(400,))
             check('Legacy bills cannot be retroactively taxed or issued by new flow',True)
         submit={**payload,'confirmed':False,'previewHash':preview['previewHash']}
@@ -181,8 +219,43 @@ def main():
         issued=accountant.request('POST',path+'/issue',submit)
         state=issued['request']['eInvoice']
         check('Mock result cannot be mistaken for a legal invoice',state['state']=='SIMULATED' and state['invoiceNumber'].startswith('MOCK-') and issued['request']['status']=='PREPARING')
+        sample=accountant.request('GET',path+'/sample').decode('utf-8')
+        reception_sample=reception.request('GET',f'/reception/tax-invoices/{booking}/meinvoice/sample').decode('utf-8')
+        manager.request('GET',path+'/sample',expected=(403,))
+        check('The HTML invoice sample renders buyer data and frozen figures for the two scoped roles',sample==reception_sample
+            and 'MẪU MÔ PHỎNG GCMB' in sample and state['invoiceNumber'] in sample and buyer['taxCode'] in sample
+            and 'Tiền hàng chưa VAT' in sample and 'Tiền VAT' in sample and 'Tổng thanh toán' in sample)
         claims=int(db.sql("SELECT count(*) FROM gcmb.audit_event WHERE entity_id="+literal(booking)+"::uuid AND action='REQUEST_MEINVOICE_ISSUE';"))
         check('Concurrent and repeated submission has only one claim',claims==1)
+        email={'version':issued['request']['version'],'recipientName':detail['customer'],
+            'recipientEmail':'receipt@example.invalid','confirmed':True}
+        reception.request('POST',path+'/send-email',email,expected=(403,))
+        accountant.request('POST',path+'/send-email',{**email,'confirmed':False},expected=(400,))
+        check('Delivery requires an accountant and explicit confirmation',True)
+        delivered=accountant.request('POST',path+'/send-email',email)
+        repeat=accountant.request('POST',path+'/send-email',email)
+        delivery=delivered['request']['eInvoice']['delivery']
+        check('Local email simulation is idempotent and does not mark a real invoice delivered',delivery['status']=='SIMULATED'
+            and delivery['environment']=='local' and delivered['request']['status']=='PREPARING'
+            and repeat['request']['version']==delivered['request']['version'])
+        check('Email simulation preserves the issued sample',accountant.request('GET',path+'/sample').decode('utf-8')==sample)
+        accountant.request('PUT',f'/accounting/tax-invoices/{booking}/buyer',
+            {**buyer,'version':delivered['request']['version']},expected=(409,))
+        check('Buyer details are frozen after issuing',True)
+        if args.sample_email:
+            sample_email={**email,'version':delivered['request']['version'],'recipientEmail':'sample-inbox@example.invalid'}
+            reception.request('POST',path+'/sample-email',sample_email,expected=(403,))
+            accountant.request('POST',path+'/sample-email',{**sample_email,'confirmed':False},expected=(400,))
+            sent_sample=accountant.request('POST',path+'/sample-email',sample_email)
+            same_sample=accountant.request('POST',path+'/sample-email',sample_email)
+            sample_status=sent_sample['request']['eInvoice']['sampleDelivery']
+            check('SMTP accepts the actual sample after prior simulation and sends only once',sample_status['status']=='SMTP_ACCEPTED'
+                and sample_status['recipientEmail']==sample_email['recipientEmail']
+                and sent_sample['request']['version']==same_sample['request']['version']
+                and sent_sample['request']['eInvoice']['delivery']['status']=='SIMULATED'
+                and sent_sample['request']['status']=='PREPARING')
+            delivered=sent_sample
+        issued=delivered
         accountant.request('PUT',f'/accounting/tax-invoices/{booking}',{'version':issued['request']['version'],'status':'DELIVERED','deliveryResult':'EMAIL'},expected=(409,))
         check('Mock cannot be manually marked delivered as a real invoice',True)
         reception.request('POST',f'/reception/tax-invoices/{booking}/meinvoice/view',{},expected=(409,))

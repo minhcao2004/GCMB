@@ -293,7 +293,7 @@ export default function CheckoutPage() {
     ? Number((window.BigInt(grossAmount) * window.BigInt(discountPoints) + 5000n) / 10000n) : 0;
   const preTaxAmount = bookingId ? grossAmount - discountAmount : Number(data?.preTaxAmount ?? data?.amount ?? 0);
   const vatAmount = Number(bookingId ? vatQuote?.vatAmount || 0 : data?.vatAmount || 0);
-  const amount = bookingId ? preTaxAmount + vatAmount : Number(data?.amount || 0);
+  const amount = bookingId ? Number(vatQuote?.amount ?? (preTaxAmount + vatAmount)) : Number(data?.amount || 0);
   const depositBalance = Number(data?.depositBalance ?? 0);
   const depositAmount = bookingId ? Math.min(Math.max(0, depositBalance), amount) : Number(data?.depositApplied ?? 0);
   const refundAmount = bookingId ? Math.max(0, depositBalance - depositAmount) : Number(data?.depositRefundAmount ?? 0);
@@ -592,6 +592,7 @@ export default function CheckoutPage() {
                 preTaxAmount={preTaxAmount}
                 vatAmount={vatAmount}
                 hasVat={Boolean(data.vatRequired)}
+                roomVatIncluded={data.vatPolicy?.roomPriceBasis === 'INCLUSIVE'}
                 pendingVat={Boolean(data.vatRequired && !vatQuote)}
                 depositAmount={depositAmount}
                 paymentDue={paymentDue}

@@ -45,10 +45,11 @@ beforeEach(() => {
 test('requires F&B classification and server VAT quote before collecting payment', async () => {
   mockParams.mockReturnValue({ bookingId: 'booking-vat' });
   checkoutApi.preview.mockResolvedValue({ amount: 120000, depositBalance: 20000, vatRequired: true,
+    vatPolicy: { roomPriceBasis: 'INCLUSIVE' },
     checkoutAt: '2026-12-02T05:00:00Z', quoteToken: 'token', overtimeAmount: 0,
     lines: [{ category: 'ROOM', taxKey: 'ROOM:room', description: 'Tiền phòng', quantity: 1, amount: 100000 },
       { category: 'FNB', taxKey: 'FNB:food', description: 'Đồ uống', quantity: 1, amount: 20000 }] });
-  checkoutApi.vatQuote.mockResolvedValue({ vatAmount: 10000, amount: 130000, payableAmount: 110000 });
+  checkoutApi.vatQuote.mockResolvedValue({ vatAmount: 2000, amount: 122000, payableAmount: 102000 });
   checkoutApi.issue.mockResolvedValue({ id: 'vat-bill' });
   render(<CheckoutPage />);
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Đã kiểm tra phòng và xác nhận các khoản phí' }));
@@ -56,10 +57,11 @@ test('requires F&B classification and server VAT quote before collecting payment
   expect(checkoutApi.vatQuote).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText('Phân loại thuế: Đồ uống'), { target: { value: 'FNB_EXCLUDED' } });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Tiếp tục thanh toán' })).toBeEnabled());
-  expect(screen.getByText('Tổng sau VAT').parentElement).toHaveTextContent('130.000đ');
+  expect(screen.getByText('VAT cộng thêm').parentElement).toHaveTextContent('2.000đ');
+  expect(screen.getByText('Tổng phải thu').parentElement).toHaveTextContent('122.000đ');
   fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
   await waitFor(() => expect(checkoutApi.issue).toHaveBeenCalledWith('booking-vat', expect.objectContaining({
-    payableAmount: 110000, vatProfiles: { 'FNB:food': 'FNB_EXCLUDED' },
+    payableAmount: 102000, vatProfiles: { 'FNB:food': 'FNB_EXCLUDED' },
   })));
 });
 
@@ -77,6 +79,7 @@ test('prints the settled bill with its own branch and recorded payment amounts',
     expect(receipt.getByText('Giờ vào 00:33')).toBeInTheDocument();
     expect(receipt.getByText('Giờ ra 06:50')).toBeInTheDocument();
     expect(receipt.getByRole('columnheader', { name: 'Đơn giá' })).toBeInTheDocument();
+    expect(receipt.getByText('VAT cộng trên phiếu').parentElement).toHaveTextContent('0đ');
     expect(receipt.getByText('Tổng cộng').parentElement).toHaveTextContent('321.000đ');
     expect(receipt.getByText('Tiền cọc đã áp dụng').parentElement).toHaveTextContent('20.000đ');
     expect(receipt.getByText('Tiền mặt').parentElement).toHaveTextContent('100.000đ');
@@ -86,6 +89,24 @@ test('prints the settled bill with its own branch and recorded payment amounts',
   } finally {
     print.mockRestore();
   }
+});
+
+test('prints VAT-inclusive room and food amounts with no VAT added on the receipt', async () => {
+  const food = { category: 'FNB', description: 'Đồ uống', quantity: 1, unitPrice: 20000, amount: 20000 };
+  const room = { category: 'ROOM', description: 'Tiền phòng', quantity: 1, unitPrice: 108000, amount: 108000 };
+  checkoutApi.bill.mockResolvedValue({ ...bill, amount: 117000, grossAmount: 128000, discountAmount: 12800,
+    vatAmount: 1800, vatSnapshot: { roomPriceBasis: 'INCLUSIVE', totalVatAmount: 9000 }, roundingAdjustment: 0,
+    lines: [room, food], paymentReceipt: { grossAmount: 130000, discountAmount: 13000, vatAddedAmount: 0,
+      lines: [room, { ...food, unitPrice: 22000, amount: 22000 }] } });
+  render(<CheckoutPage />);
+
+  const receipt = within(await screen.findByRole('article', { name: 'Phiếu tính tiền' }));
+  expect(receipt.getByRole('row', { name: /Tiền phòng/ })).toHaveTextContent('108.000');
+  expect(receipt.getByRole('row', { name: /Đồ uống/ })).toHaveTextContent('22.000');
+  expect(receipt.getByText('Tổng tiền hàng').parentElement).toHaveTextContent('130.000đ');
+  expect(receipt.getByText('Chiết khấu').parentElement).toHaveTextContent('−13.000đ');
+  expect(receipt.getByText('VAT cộng trên phiếu').parentElement).toHaveTextContent('0đ');
+  expect(receipt.getByText('Tổng cộng').parentElement).toHaveTextContent('117.000đ');
 });
 
 test('shows the payment form before the bill is settled', async () => {

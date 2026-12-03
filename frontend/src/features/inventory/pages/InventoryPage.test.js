@@ -107,26 +107,56 @@ test('shows optional expiry for food and drink and clears it when switching to m
   }), evidence);
 });
 
-test('carries the optional expiry from a new item to its first receipt', async () => {
+test.each(['Đồ ăn', 'Đồ uống'])('requires initial expiry for a new %s item and carries it to its first receipt', async (categoryName) => {
   inventoryApi.items.mockResolvedValue([]);
   inventoryApi.metadata.mockResolvedValue({
-    units: [{ id: 'bottle', name: 'Chai' }], categories: ['Đồ uống', 'Vật tư tiêu hao'],
+    units: [{ id: 'bottle', name: 'Chai' }], categories: [categoryName, 'Vật tư tiêu hao'],
   });
-  inventoryApi.createItem.mockResolvedValue({ id: 'water', sku: 'NUOC', name: 'Nước', category: 'Đồ uống', unitName: 'Chai', active: true });
+  inventoryApi.createItem.mockClear();
+  inventoryApi.createItem.mockResolvedValue({ id: 'water', sku: 'NUOC', name: 'Nước', category: categoryName, unitName: 'Chai', active: true });
   render(<InventoryPage user={{ branchName: 'Cơ sở 1' }} />);
   await screen.findByText('Chưa có mặt hàng kho');
   fireEvent.click(screen.getByRole('button', { name: 'Thêm mặt hàng' }));
   fireEvent.change(screen.getByLabelText('Tên mặt hàng *'), { target: { value: 'Nước' } });
 
   const category = screen.getByLabelText('Nhóm hàng *');
-  expect(screen.getByLabelText(/Hạn sử dụng lô đầu/)).not.toBeRequired();
+  expect(screen.getByLabelText(/Hạn sử dụng lô đầu/)).toBeRequired();
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo và mở phiếu nhập' }));
+  expect(screen.getByText(/Vui lòng nhập hạn sử dụng lô đầu/)).toBeInTheDocument();
+  expect(inventoryApi.createItem).not.toHaveBeenCalled();
   fireEvent.change(category, { target: { value: 'Vật tư tiêu hao' } });
   expect(screen.queryByLabelText(/Hạn sử dụng/)).not.toBeInTheDocument();
-  fireEvent.change(category, { target: { value: 'Đồ uống' } });
+  fireEvent.change(category, { target: { value: categoryName } });
   fireEvent.change(screen.getByLabelText(/Hạn sử dụng lô đầu/), { target: { value: '2099-01-01' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo và mở phiếu nhập' }));
 
-  expect(await screen.findByLabelText('Hạn sử dụng (không bắt buộc)')).toHaveValue('2099-01-01');
+  const receiptExpiry = await screen.findByLabelText('Hạn sử dụng *');
+  expect(receiptExpiry).toHaveValue('2099-01-01');
+  expect(receiptExpiry).toBeRequired();
   expect(screen.getByRole('button', { name: 'NUOC · Nước' })).toBeInTheDocument();
-  expect(inventoryApi.createItem.mock.calls[0][0]).not.toHaveProperty('expiryDate');
+  expect(inventoryApi.createItem).toHaveBeenCalledWith(expect.objectContaining({ initialExpiryDate: '2099-01-01' }));
+});
+
+test('requires expiry before creating a food item inside an unfinished receipt', async () => {
+  inventoryApi.items.mockResolvedValue([{ id: 'existing', sku: 'SKU-01', name: 'Giấy', active: true }]);
+  inventoryApi.metadata.mockResolvedValue({
+    units: [{ id: 'box', name: 'Hộp' }], categories: ['Đồ ăn'],
+  });
+  inventoryApi.createItem.mockClear();
+  inventoryApi.createItem.mockResolvedValue({ id: 'cake', sku: 'BANH', name: 'Bánh', category: 'Đồ ăn', unitName: 'Hộp', active: true });
+  await openReceipt();
+  fireEvent.click(screen.getByRole('button', { name: '+ Tạo mặt hàng mới' }));
+  fireEvent.change(screen.getByLabelText('Tên mặt hàng *'), { target: { value: 'Bánh' } });
+
+  const expiry = screen.getByLabelText('Hạn sử dụng lô đầu *');
+  expect(expiry).toHaveAttribute('aria-required', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo và chọn mặt hàng' }));
+  expect(expiry).toHaveFocus();
+  expect(screen.getByText(/Vui lòng nhập hạn sử dụng lô đầu/)).toBeInTheDocument();
+  expect(inventoryApi.createItem).not.toHaveBeenCalled();
+
+  fireEvent.change(expiry, { target: { value: '2099-01-01' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo và chọn mặt hàng' }));
+  expect(await screen.findByLabelText('Hạn sử dụng *')).toHaveValue('2099-01-01');
+  expect(inventoryApi.createItem).toHaveBeenCalledWith(expect.objectContaining({ initialExpiryDate: '2099-01-01' }));
 });

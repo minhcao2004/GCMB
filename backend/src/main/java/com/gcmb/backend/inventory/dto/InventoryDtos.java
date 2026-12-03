@@ -10,7 +10,8 @@ public final class InventoryDtos {
     private InventoryDtos() {}
 
     public record InventoryItemCommand(String sku, String name, String category, UUID unitId,
-                                       String trackingMode, BigDecimal minimumQuantity, Boolean active) {}
+                                       String trackingMode, BigDecimal minimumQuantity, Boolean active,
+                                       LocalDate initialExpiryDate) {}
 
     public record InventoryItemWithMenuCommand(InventoryItemCommand item, BigDecimal salePrice) {}
 

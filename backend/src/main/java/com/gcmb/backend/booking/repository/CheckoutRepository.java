@@ -111,6 +111,8 @@ public class CheckoutRepository {
     public List<Map<String, Object>> findBillLines(UUID billId) {
         return jdbcTemplate.queryForList("""
             SELECT l.description,l.quantity,l.unit_price AS "unitPrice",l.amount,
+                (CASE WHEN l.order_line_id IS NOT NULL THEN 'FNB' WHEN c.kind='SURCHARGE' THEN 'SURCHARGE' ELSE 'ROOM' END)
+                    ||':'||COALESCE(l.order_line_id,l.booking_charge_id)::text AS "taxKey",
                 CASE WHEN l.order_line_id IS NOT NULL THEN 'FNB'
                     WHEN c.kind='SURCHARGE' THEN 'SURCHARGE' ELSE 'ROOM' END AS category
             FROM gcmb.bill_line l LEFT JOIN gcmb.booking_charge c ON c.id=l.booking_charge_id

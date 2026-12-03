@@ -5,15 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.booking.service.RefundEvidenceStorageService;
 import com.gcmb.backend.booking.service.RefundEvidenceStorageService.StoredEvidence;
+import com.gcmb.backend.inventory.dto.InventoryDtos.InventoryItemCommand;
 import com.gcmb.backend.inventory.dto.InventoryDtos.InventoryItemView;
+import com.gcmb.backend.inventory.dto.InventoryDtos.InventoryItemWithMenuCommand;
 import com.gcmb.backend.inventory.dto.InventoryDtos.ReceiptLineCommand;
 import com.gcmb.backend.inventory.dto.InventoryDtos.StockReceiptCommand;
+import com.gcmb.backend.inventory.dto.InventoryDtos.UnitOption;
 import com.gcmb.backend.inventory.repository.InventoryRepository;
 import com.gcmb.backend.inventory.repository.InventoryRepository.LockedItem;
 import java.math.BigDecimal;
@@ -42,6 +46,34 @@ class InventoryServiceTest {
     @BeforeEach
     void activeBranch() {
         when(repository.activeBranch(branchId)).thenReturn(true);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Đồ ăn", "Đồ uống"})
+    void rejectsMissingInitialExpiryForNewFoodAndDrink(String category) {
+        givenItemOptions();
+        var item = itemCommand(category, null);
+
+        var direct = assertThrows(ResponseStatusException.class, () -> service.create(actor, item));
+        var withMenu = assertThrows(ResponseStatusException.class,
+            () -> service.createWithMenu(actor, new InventoryItemWithMenuCommand(item, BigDecimal.TEN)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, direct.getStatusCode());
+        assertEquals("Vui lòng nhập hạn sử dụng lô đầu cho đồ ăn hoặc đồ uống.", direct.getReason());
+        assertEquals(direct.getReason(), withMenu.getReason());
+        verify(repository, never()).create(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Đồ uống", "Vật tư"})
+    void createsFoodWithExpiryOrSuppliesWithoutExpiry(String category) {
+        givenItemOptions();
+        givenItem(category);
+        when(repository.create(branchId, "MH-01", "Hàng mẫu", category, unitId, "MANUAL", BigDecimal.ONE))
+            .thenReturn(itemId);
+        LocalDate expiry = "Vật tư".equals(category) ? null : LocalDate.of(2026, 12, 31);
+
+        assertEquals(itemId, service.create(actor, itemCommand(category, expiry)).id());
     }
 
     @ParameterizedTest
@@ -74,6 +106,17 @@ class InventoryServiceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
         assertEquals("Hạn sử dụng không được trước ngày nhận hàng.", error.getReason());
+    }
+
+    private void givenItemOptions() {
+        when(repository.nextInventorySku(branchId)).thenReturn("MH-01");
+        when(repository.categories(branchId)).thenReturn(List.of("Đồ ăn", "Đồ uống", "Vật tư"));
+        when(repository.units()).thenReturn(List.of(new UnitOption(unitId, "GOI", "Gói")));
+    }
+
+    private InventoryItemCommand itemCommand(String category, LocalDate initialExpiryDate) {
+        return new InventoryItemCommand(null, "Hàng mẫu", category, unitId, "MANUAL", BigDecimal.ONE, true,
+            initialExpiryDate);
     }
 
     private void givenItem(String category) {
