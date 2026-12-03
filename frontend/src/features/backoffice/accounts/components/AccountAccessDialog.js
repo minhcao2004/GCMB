@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiErrors } from '../../../auth/services/authApi';
 import { accountAccessApi, roleNames } from '../services/accountAccessApi';
-import '../styles/accountAccess.css';
+import '../styles/account-access.css';
 
 export default function AccountAccessDialog({
   account,
@@ -60,6 +60,7 @@ export default function AccountAccessDialog({
     };
   }, []);
 
+  // Vô hiệu hóa, kích hoạt lại và phân quyền tài khoản gọi API theo thao tác đã chọn trong hộp thoại.
   async function submit(event) {
     event.preventDefault();
     if (busy || immutable) return;

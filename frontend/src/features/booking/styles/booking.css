@@ -110,7 +110,7 @@
 .booking-pagination button { min-height: 30px; border: 1px solid #d6e2e8; border-radius: 7px; padding: 4px 10px; color: #087f93; background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .booking-pagination button:disabled { opacity: .45; cursor: default; }
 .booking-pagination button:focus-visible { outline: 2px solid #087f93; outline-offset: 2px; }
-.booking-table-scroll { position: relative; overflow: auto; min-height: 460px; max-height: calc(100vh - 390px); }
+.booking-table-scroll { position: relative; overflow: auto; max-height: calc(100vh - 390px); }
 .booking-table { width: 100%; min-width: 740px; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 10px; }
 .booking-table th { position: sticky; top: 0; z-index: 1; height: 55px; padding: 0 12px; color: #687587; background: #f8fafc; font-size: 10px; font-weight: 700; white-space: nowrap; }
 .booking-table th:first-child { padding-left: 18px; border-radius: 13px 0 0 0; }
@@ -569,11 +569,12 @@
     flex: 1 1 0;
     min-height: 0;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
     gap: 12px;
   }
   .booking-app--fit .booking-content-grid.has-details { grid-template-columns: minmax(0, 2fr) minmax(280px, .94fr); }
-  .booking-app--fit .booking-table-card { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+  .booking-app--fit .booking-table-card { align-self: start; max-height: 100%; min-height: 0; display: flex; flex-direction: column; }
   .booking-app--fit .booking-table-scroll { flex: 1 1 auto; height: auto; min-height: 0; max-height: none; }
   .booking-app--fit .booking-table-card > .gcmb-pagination { flex: 0 0 auto; }
   .booking-app--fit .booking-table th { height: 38px; }

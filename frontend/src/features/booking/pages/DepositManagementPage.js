@@ -153,8 +153,8 @@ function RefundEvidenceGallery({ evidence }) {
             <span>{dateTimeText(image.paidAt)}</span>
           </div>
           {image.externalReference && <small className="deposit-evidence-reference">Mã giao dịch: {image.externalReference}</small>}
-          <a className="deposit-evidence-preview" href={image.url} target="_blank" rel="noreferrer" aria-label={`Xem ảnh chứng từ ${image.originalName || ''}`}>
-            <img src={image.url} alt={`Ảnh chứng từ hoàn cọc ${image.originalName || ''}`} />
+          <a className="deposit-evidence-preview" href={image.url} target="_blank" rel="noreferrer" aria-label="Xem ảnh chứng từ hoàn cọc">
+            <img src={image.url} alt="Ảnh chứng từ hoàn cọc" />
           </a>
           <div className="deposit-evidence-actions">
             <a href={image.url} target="_blank" rel="noreferrer">Xem ảnh</a>

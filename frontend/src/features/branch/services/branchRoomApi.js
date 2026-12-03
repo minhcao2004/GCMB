@@ -12,6 +12,7 @@ const base='/branch-management/rooms';
 // Gắn cơ sở vào từng request để các tab đang xem cơ sở khác không ghi nhầm dữ liệu.
 export const branchRoomApi={
   forBranch(branchId) {
+    // Gửi cơ sở của tab hiện tại để SessionFilter kiểm tra quyền trước khi đọc hoặc sửa phòng.
     const headers = { 'X-GCMB-Branch-Id': branchId };
     async function mutate(method,url,data){const {data:csrf}=await api.get('/auth/csrf');return (await api.request({method,url,data,headers:{...headers,[csrf.headerName]:csrf.token}})).data;}
     return {

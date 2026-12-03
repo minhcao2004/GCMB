@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+// Mỗi vai trò có một tuỳ chọn thu gọn thanh bên riêng trong trình duyệt.
 function readCollapsed(audience) {
   try {
     return window.localStorage.getItem(`gcmb:${audience}:sidebar-collapsed`) === 'true';
@@ -14,7 +15,7 @@ export default function AppShell({
   sidebarLabel,
   brand,
   roleLabel,
-  navigation,
+  renderNavigation,
   footer,
   renderTopbar,
   mainClassName = '',
@@ -37,7 +38,7 @@ export default function AppShell({
       <aside id="app-sidebar" className="gcmb-ui-app-shell__sidebar" aria-label={sidebarLabel}>
         {brand && <div className="gcmb-ui-app-shell__brand">{brand}</div>}
         {roleLabel && <p className="gcmb-ui-app-shell__role">{roleLabel}</p>}
-        {navigation}
+        {renderNavigation?.({ sidebarExpanded: !collapsed })}
         {footer && <div className="gcmb-ui-app-shell__footer">{footer}</div>}
       </aside>
       <div className="gcmb-ui-app-shell__workspace">

@@ -105,6 +105,7 @@ public class EquipmentAssetService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiết bị mới phải được tạo trước khi chuyển hoặc ngừng sử dụng");
         CodeSeries series = equipmentAssetRepository.codeSeries(authorizedBranch);
         if (series == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cơ sở để tạo thiết bị.");
+        // Mã nhập trên form dùng để khởi tạo dãy của cơ sở. Sau đó số tiếp theo lấy từ bộ đếm đã lưu.
         BigInteger startingNumber = series.lastNumber() == null
             ? firstCodeNumber(command.code(), series.prefix()) : series.lastNumber().add(BigInteger.ONE);
         try {
@@ -118,7 +119,7 @@ public class EquipmentAssetService {
 
     private BigInteger firstCodeNumber(String input, String prefix) {
         if (input == null || input.isBlank())
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng nhập mã thiết bị đầu tiên của cơ sở.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng bổ sung mã thiết bị.");
         String value = input.strip().toUpperCase(Locale.ROOT);
         String digits = value.startsWith(prefix) ? value.substring(prefix.length()) : value;
         if (!digits.matches("[0-9]{1,52}") || digits.chars().allMatch(digit -> digit == '0'))

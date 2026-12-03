@@ -26,6 +26,7 @@ public class AuditService {
         this.auditRepository = auditRepository;
     }
 
+    // Nhật ký thao tác lọc sự kiện theo điều kiện tra cứu và phân trang kết quả.
     public AuditPage list(
         String q,
         String action,
@@ -56,6 +57,7 @@ public class AuditService {
         return auditRepository.actions();
     }
 
+    // Chi tiết nhật ký tải một sự kiện để xem thông tin và dữ liệu ghi nhận của thao tác.
     public AuditDetail detail(UUID id) {
         AuditDetail detail = auditRepository.detail(id);
         if (detail == null) {

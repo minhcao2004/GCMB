@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 
-export default function SidebarNavigationGroup({ label, isActive, children }) {
+export default function SidebarNavigationGroup({ label, isActive, compact, children }) {
   const [expanded, setExpanded] = useState(isActive);
   const contentId = useId();
 
@@ -9,7 +9,7 @@ export default function SidebarNavigationGroup({ label, isActive, children }) {
   }, [isActive]);
 
   return <div className="manager-nav-group">
-    <button
+    {!compact && <button
       type="button"
       className="manager-nav-group__toggle"
       aria-controls={contentId}
@@ -17,8 +17,8 @@ export default function SidebarNavigationGroup({ label, isActive, children }) {
       onClick={() => setExpanded((value) => !value)}
     >
       {label}
-    </button>
-    <div id={contentId} className="manager-nav-group__content" hidden={!expanded}>
+    </button>}
+    <div id={contentId} className="manager-nav-group__content" hidden={!compact && !expanded}>
       {children}
     </div>
   </div>;

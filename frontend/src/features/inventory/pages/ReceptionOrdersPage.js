@@ -1,3 +1,4 @@
+import { normalizeSearch } from '../../../shared/utils/searchText';
 import { PaginatedList } from '../../../shared/components/Pagination';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,8 +22,6 @@ const todayInVietnam = () => {
   const value = (type) => parts.find((part) => part.type === type)?.value;
   return `${value('year')}-${value('month')}-${value('day')}`;
 };
-const normalizeOrderSearch = (value) => String(value || '').trim().toLocaleLowerCase('vi-VN')
-  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 
 export default function ReceptionOrdersPage() {
   const navigate = useNavigate();
@@ -134,6 +133,7 @@ export default function ReceptionOrdersPage() {
       if (knownIds === null) {
         knownPendingOrderIds.current = new Set(pendingOrders.map((order) => order.id));
       } else {
+        // So với các đơn đã thấy để mỗi đơn QR mới chỉ được tính một lần vào thông báo.
         const newOrders = pendingOrders.filter((order) => !knownIds.has(order.id));
         pendingOrders.forEach((order) => knownIds.add(order.id));
         if (newOrders.length > 0) {
@@ -162,10 +162,10 @@ export default function ReceptionOrdersPage() {
 
   const availableMenu = useMemo(() => menu.filter((item) => item.available), [menu]);
   const visibleMenu = useMemo(() => {
-    const keyword = normalizeOrderSearch(menuSearch);
+    const keyword = normalizeSearch(menuSearch);
     return availableMenu.filter((item) =>
-      (menuCategory === 'all' || normalizeOrderSearch(item.category) === normalizeOrderSearch(menuCategory))
-      && (!keyword || normalizeOrderSearch(item.name).includes(keyword)));
+      (menuCategory === 'all' || normalizeSearch(item.category) === normalizeSearch(menuCategory))
+      && (!keyword || normalizeSearch(item.name).includes(keyword)));
   }, [availableMenu, menuSearch, menuCategory]);
   // BR-117: chỉ gửi món có số lượng nguyên dương, kể cả khi đang bị bộ lọc ẩn.
   const draftLines = useMemo(() => availableMenu.filter((item) => draft[item.id] > 0), [availableMenu, draft]);
@@ -196,6 +196,7 @@ export default function ReceptionOrdersPage() {
     finally { setBusy(false); }
   };
 
+  // Thêm món từ lễ tân gửi booking đang sử dụng, danh sách món và người phụ trách.
   const addOrder = async (event) => {
     event.preventDefault();
     if (!bookingId || !employeeId || draftLines.length === 0 || busy) return;

@@ -1,53 +1,382 @@
-import { PaginatedTable, PaginatedList } from '../../../shared/components/Pagination';
+import AttachmentInput from '../../../shared/components/AttachmentInput';
+/* global BigInt */
+import { PaginatedTable } from '../../../shared/components/Pagination';
 /**
  * Copyright (c) 2026 SEP490-G12.
  * Author: TrongNV
  * Created: 28/10
  * Description: Màn hình báo cáo, theo dõi, đánh giá và ghi kết quả sửa chữa thiết bị UC70–UC73.
  */
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import { ToastStack } from '../../../shared/components/Feedback';
+import { Button } from '../../../shared/components/Controls';
+import { Drawer } from '../../../shared/components/Overlays';
+import { formatDateLabel } from '../../../shared/utils/dateLabel';
 import MoneyInput from '../../../shared/components/MoneyInput';
 import apiClient from '../../../api/client';
+import IncidentAssessmentForm from '../components/IncidentAssessmentForm';
+import IncidentRepairForm from '../components/IncidentRepairForm';
+import IncidentDateInput, { incidentDateIso, incidentToday } from '../components/IncidentDateInput';
 import {equipmentIncidentApi} from '../services/equipmentIncidentApi';
 import './equipment-incidents.css';
 import './equipment-harmony.css';
-const blank={assetId:'',description:'',roomUnusable:false,severity:'MEDIUM',priority:'NORMAL',expectedCompletionOn:'',handlingPlan:'REPAIR',serviceProvider:'',replacementDetails:'',estimatedCost:'',proposedSolution:''};
-const labels={REPORTED:'Chờ duyệt',WAITING_APPROVAL:'Chờ duyệt',REJECTED:'Bị từ chối',ASSESSED:'Đã duyệt',IN_PROGRESS:'Đang xử lý',VERIFIED:'Hoàn tất chờ đóng',CLOSED:'Đã đóng'};
+const blank={assetId:'',description:'',roomUnusable:false,severity:'MEDIUM',priority:'NORMAL'};
+const severityLabels={LOW:'Thấp',MEDIUM:'Trung bình',HIGH:'Cao',CRITICAL:'Nghiêm trọng'};
+const priorityLabels={LOW:'Thấp',NORMAL:'Bình thường',HIGH:'Cao',URGENT:'Khẩn cấp'};
+const labels={REPORTED:'Chờ duyệt',WAITING_APPROVAL:'Chờ duyệt',REJECTED:'Bị từ chối',ASSESSED:'Đã duyệt',IN_PROGRESS:'Đang xử lý',VERIFIED:'Đã lưu kết quả',CLOSED:'Đã hoàn tất'};
+const planLabels = { REPAIR: 'Sửa chữa', REPLACE: 'Thay thế', NO_ACTION: 'Không cần xử lý' };
+const pendingStatuses = ['WAITING_APPROVAL', 'REPORTED'];
+const clockLabel = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const plannedCost = (incident) => incident.planningDetails?.estimatedCost ?? incident.estimatedCost;
+const incidentMoney = (value) => `${(typeof value === 'string' && /^\d+$/.test(value) ? BigInt(value) : Number(value)).toLocaleString('vi-VN')} ₫`;
+
+function incidentDateTime(value) {
+  const date = formatDateLabel(value);
+  return date !== '—' && value.includes('T') ? `${date} · ${clockLabel.format(new Date(value))}` : date;
+}
 // BR-111: Hiển thị lỗi kiểm tra nghiệp vụ trả về từ máy chủ.
 const errorText=e=>e.response?.data?.detail||e.response?.data?.message||e.response?.data?.errors?.form||'Không thể hoàn tất thao tác.';
 // UC-70–UC-73: Giao diện báo cáo, tra cứu, đánh giá và nghiệm thu sự cố theo cơ sở.
 export default function EquipmentIncidentsPage({user,headOffice=false,initialIncidentId='',initialBranchId=''}){
  const [rows,setRows]=useState([]),[assets,setAssets]=useState([]),[search,setSearch]=useState(''),[status,setStatus]=useState(''),[date,setDate]=useState('');
  const [mode,setMode]=useState(''),[selected,setSelected]=useState(null),[form,setForm]=useState(blank),[busy,setBusy]=useState(false),[assetsLoading,setAssetsLoading]=useState(false),[error,setError]=useState('');
- const [branches,setBranches]=useState([]),[branchId,setBranchId]=useState(headOffice?(initialBranchId||''):user?.branchId||''),[history,setHistory]=useState([]),[repairDocs,setRepairDocs]=useState({}),[repairDocsLoading,setRepairDocsLoading]=useState(false);
+ const [branches,setBranches]=useState([]),[branchId,setBranchId]=useState(headOffice?(initialBranchId||''):user?.branchId||''),[repairDocs,setRepairDocs]=useState({}),[repairDocsLoading,setRepairDocsLoading]=useState(false);
+ const [notice, setNotice] = useState('');
+ const [assessmentNotice, setAssessmentNotice] = useState('');
+ const [editingAssessment, setEditingAssessment] = useState(false);
+ const [repairOpen, setRepairOpen] = useState(false);
+ const listRequest = useRef(0);
+ const searchRef = useRef(null);
  const role=headOffice?'HEAD_OFFICE_MANAGER':user?.role;
- useEffect(()=>{if(headOffice)apiClient.get('/head-office/branches').then(r=>setBranches(r.data||[])).catch(e=>setError(errorText(e)))},[headOffice]);
+ const isBranchManager = role === 'BRANCH_MANAGER';
+ const isReceptionist = role === 'RECEPTIONIST';
+ const canReview = isBranchManager && pendingStatuses.includes(selected?.status);
+ const canAssess = isBranchManager && ['IN_PROGRESS', 'ASSESSED'].includes(selected?.status);
+ const hasAssessment = Boolean(selected?.assessmentNote && selected?.handlingPlan);
+ const showAssessmentForm = canAssess && (!hasAssessment || editingAssessment);
+ const canRecordRepair = canAssess && hasAssessment && ['REPAIR', 'REPLACE'].includes(selected.handlingPlan);
+ const hasSavedRepair = Boolean(selected?.repairVersion || selected?.outcome || selected?.actualCost != null);
+ const canEditRepair = isBranchManager && Boolean(selected?.repairVersion) && ['VERIFIED', 'CLOSED'].includes(selected.status);
+ const filteredRows = incidentDateIso(date) ? rows.filter((row) => formatDateLabel(row.createdAt) === date) : rows;
+ useEffect(()=>{if(headOffice)apiClient.get('/head-office/branches').then(response=>setBranches(response.data||[])).catch(e=>setError(errorText(e)))},[headOffice]);
  // UC-72: Tải kết quả tìm kiếm/lọc theo cơ sở và trạng thái được chọn.
- const load=useCallback(async()=>{try{const params={search,status};if(headOffice&&branchId)params.branchId=branchId;setRows(await equipmentIncidentApi.list(params,role))}catch(e){setError(errorText(e))}},[search,status,headOffice,branchId,role]);
+ const load = useCallback(async () => {
+   const request = ++listRequest.current;
+   try {
+     const params = { search, status, ...(headOffice && branchId ? { branchId } : {}) };
+     const incidents = await equipmentIncidentApi.list(params, role);
+     if (request === listRequest.current) setRows(incidents);
+   } catch (e) {
+     if (request === listRequest.current) setError(errorText(e));
+   }
+ }, [search, status, headOffice, branchId, role]);
  useEffect(()=>{load()},[load]);
+ useEffect(() => {
+   if (notice && !selected) searchRef.current?.focus({ preventScroll: true });
+ }, [notice, selected]);
  useEffect(()=>{if(headOffice&&initialBranchId)setBranchId(initialBranchId)},[headOffice,initialBranchId]);
  useEffect(()=>{if(initialIncidentId){const incident=rows.find(row=>String(row.id)===String(initialIncidentId));if(incident)setSelected(incident)}},[initialIncidentId,rows]);
- useEffect(()=>{if(selected?.id)equipmentIncidentApi.history(selected.id,role).then(setHistory).catch(()=>setHistory([]));else setHistory([])},[selected?.id,role]);
- useEffect(()=>{let active=true;const urls=[];setRepairDocs({});if(!selected?.id||!selected?.outcome){setRepairDocsLoading(false);return()=>{active=false}}setRepairDocsLoading(true);Promise.all(['invoice','transfer-proof'].map(async kind=>{try{const response=await equipmentIncidentApi.document(selected.id,kind,role);if(!active)return;const url=URL.createObjectURL(response.data);urls.push(url);setRepairDocs(current=>({...current,[kind]:{url,mimeType:response.data.type,name:kind==='invoice'?'Hóa đơn sửa chữa':'Chứng từ chuyển khoản'}}))}catch{if(active)setRepairDocs(current=>({...current,[kind]:{error:true,name:kind==='invoice'?'Hóa đơn sửa chữa':'Chứng từ chuyển khoản'}}))}})).finally(()=>{if(active)setRepairDocsLoading(false)});return()=>{active=false;urls.forEach(URL.revokeObjectURL)}},[selected?.id,selected?.outcome,role]);
+ useEffect(()=>{let active=true;const urls=[];setRepairDocs({});if(!selected?.id||!hasSavedRepair){setRepairDocsLoading(false);return()=>{active=false}}setRepairDocsLoading(true);Promise.all(['invoice','transfer-proof'].map(async kind=>{try{const response=await equipmentIncidentApi.document(selected.id,kind,role);if(!active)return;const url=URL.createObjectURL(response.data);urls.push(url);setRepairDocs(current=>({...current,[kind]:{url,mimeType:response.data.type,name:kind==='invoice'?'Hóa đơn sửa chữa':'Chứng từ chuyển khoản'}}))}catch{if(active)setRepairDocs(current=>({...current,[kind]:{error:true,name:kind==='invoice'?'Hóa đơn sửa chữa':'Chứng từ chuyển khoản'}}))}})).finally(()=>{if(active)setRepairDocsLoading(false)});return()=>{active=false;urls.forEach(url=>URL.revokeObjectURL(url))}},[selected?.id,selected?.repairVersion,hasSavedRepair,role]);
  // UC-70/BR-41: Chỉ cho chọn tài sản đang hoạt động thuộc cơ sở phiên hiện tại.
- const openCreate=()=>{setMode('create');setSelected(null);setForm({...blank});setAssets([]);setAssetsLoading(true);setError('');equipmentIncidentApi.assets(role).then(setAssets).catch(e=>setError(errorText(e))).finally(()=>setAssetsLoading(false))};
- // BR-110: Nạp tài sản trong cơ sở trước khi chọn thiết bị thay thế đã đăng ký.
- const openAssessment=async()=>{setForm({plan:'',note:'',replacementAssetId:''});setError('');try{setAssets(await equipmentIncidentApi.assets('BRANCH_MANAGER'));setMode('assess')}catch(e){setError(errorText(e))}};
+ const openCreate = () => {
+   setMode('create');
+   setSelected(null);
+   setForm(isReceptionist ? { ...blank } : {
+     ...blank, handlingPlan: 'REPAIR', replacementDetails: '', proposedSolution: '',
+     expectedCompletionOn: '', serviceProvider: '', estimatedCost: '',
+   });
+   setAssets([]);
+   setAssetsLoading(true);
+   setError('');
+   equipmentIncidentApi.assets(role).then(setAssets).catch(e => setError(errorText(e))).finally(() => setAssetsLoading(false));
+ };
  // UC-70/BR-115/BR-116: Gửi báo cáo và chứng cứ tùy chọn để máy chủ xác minh loại file/dung lượng.
- const submit=async e=>{e.preventDefault();setBusy(true);setError('');try{const {evidence,...command}=form;command.estimatedCost=command.estimatedCost===''?null:Number(command.estimatedCost);await equipmentIncidentApi.create(command,evidence,role);setMode('');await load()}catch(x){setError(errorText(x))}finally{setBusy(false)}};
- // UC-71/UC-73: Lưu đánh giá hoặc kết quả sửa chữa theo quyền quản lý cơ sở.
- const submitAction=async e=>{e.preventDefault();setBusy(true);setError('');try{if(mode==='assess')await equipmentIncidentApi.assess(selected.id,form);else {const {invoice,transferProof,...command}=form;await equipmentIncidentApi.repair(selected.id,command,invoice,transferProof)}setMode('');setSelected(null);await load()}catch(x){setError(errorText(x))}finally{setBusy(false)}};
- const quickAction=async(type)=>{const note=window.prompt(type==='close'?'Ghi chú đóng sự cố:':type==='suggest'?'Đề xuất phương án xử lý:':type==='approve'?'Ghi chú duyệt:':type==='reject'?'Lý do từ chối:':'Ghi nhận tiến trình:');if(!note?.trim())return;const expected=type==='progress'?window.prompt('Ngày dự kiến hoàn tất (YYYY-MM-DD):',selected.expectedCompletionOn||''):selected.expectedCompletionOn;try{if(type==='approve'||type==='reject')await equipmentIncidentApi.review(selected.id,type==='approve',note);else if(type==='close')await equipmentIncidentApi.close(selected.id,note);else if(type==='suggest')await equipmentIncidentApi.suggest(selected.id,note);else await equipmentIncidentApi.progress(selected.id,{status:'IN_PROGRESS',note,expectedCompletionOn:expected||null});setSelected(null);await load()}catch(e){setError(errorText(e))}};
- const branchName=headOffice?(branchId?(branches.find(b=>(b.id||b.branchId)===branchId)?.name||branches.find(b=>(b.id||b.branchId)===branchId)?.branchName||'Cơ sở đã chọn'):'Tất cả cơ sở'):user?.branchName||'Cơ sở được phân quyền';
+ const submit = async (event) => {
+   event.preventDefault();
+   setBusy(true);
+   setError('');
+   try {
+     const { evidence, ...command } = form;
+     if (!isReceptionist) {
+       command.expectedCompletionOn = incidentDateIso(command.expectedCompletionOn);
+       if (command.expectedCompletionOn && command.expectedCompletionOn < incidentToday()) {
+         setError('Ngày dự kiến hoàn thành phải từ hôm nay trở đi.');
+         return;
+       }
+       command.estimatedCost = command.estimatedCost === '' ? null : Number(command.estimatedCost);
+     }
+     await equipmentIncidentApi.create(command, evidence, role);
+     setMode('');
+     await load();
+   } catch (requestError) {
+     setError(errorText(requestError));
+   } finally {
+     setBusy(false);
+   }
+ };
+ async function submitRepair(command, invoice, transferProof) {
+   if (busy) return;
+   setBusy(true);
+   setError('');
+   try {
+     // Dùng phiên bản hiện tại khi sửa kết quả nghiệm thu để API phát hiện cập nhật từ người khác.
+     const { data } = canEditRepair
+       ? await equipmentIncidentApi.updateRepair(selected.id, selected.repairVersion, command, invoice, transferProof)
+       : await equipmentIncidentApi.repair(selected.id, command, invoice, transferProof);
+     setRepairOpen(false);
+     setSelected({ ...selected, ...command, ...data, status: canEditRepair ? selected.status : 'VERIFIED' });
+     setNotice(canEditRepair ? 'Đã cập nhật kết quả sửa chữa.' : 'Lưu kết quả thành công.');
+     await load();
+   } catch (requestError) {
+     setError(errorText(requestError));
+   } finally {
+     setBusy(false);
+   }
+ }
+
+ async function saveAssessment(command, replacement) {
+   if (busy) return;
+   setBusy(true);
+   setError('');
+   setAssessmentNotice('');
+   try {
+     await equipmentIncidentApi.assess(selected.id, command);
+     setSelected({
+       ...selected, ...command.planningDetails, planningDetails: command.planningDetails,
+       handlingPlan: command.plan, assessmentNote: command.note, status: command.plan === 'NO_ACTION' ? 'CLOSED' : 'ASSESSED',
+       replacementAssetId: command.replacementAssetId,
+       replacementAssetCode: replacement?.code, replacementAssetName: replacement?.name,
+     });
+     setAssessmentNotice(command.plan === 'NO_ACTION' ? 'Lưu kết quả thành công.' : 'Đã lưu đánh giá và kế hoạch xử lý.');
+     setEditingAssessment(false);
+     setRepairOpen(['REPAIR', 'REPLACE'].includes(command.plan));
+     void load();
+   } catch (requestError) {
+     setError(errorText(requestError));
+   } finally {
+     setBusy(false);
+   }
+ }
+
+ async function reviewReport(approved) {
+   if (busy) return;
+   const note = approved ? undefined : window.prompt('Lý do từ chối:')?.trim();
+   if (!approved && !note) return;
+   setBusy(true);
+   setError('');
+   setNotice('');
+   try {
+     await equipmentIncidentApi.review(selected.id, approved, note);
+     setSelected(null);
+     setNotice(approved ? 'Duyệt thành công.' : 'Đã từ chối báo cáo.');
+     void load();
+   } catch (requestError) {
+     setError(errorText(requestError));
+   } finally {
+     setBusy(false);
+   }
+ }
+
+ async function suggestPlan() {
+   const note = window.prompt('Đề xuất phương án xử lý:')?.trim();
+   if (!note) return;
+   try {
+     await equipmentIncidentApi.suggest(selected.id, note);
+     setSelected(null);
+     await load();
+   } catch (requestError) {
+     setError(errorText(requestError));
+   }
+ }
+
+ function openDetails(incident) {
+   setError('');
+   setNotice('');
+   setAssessmentNotice('');
+   setEditingAssessment(false);
+   setRepairOpen(false);
+   setSelected(incident);
+ }
+
+ const branchName=headOffice?(branchId?(branches.find(branch=>(branch.id||branch.branchId)===branchId)?.name||branches.find(branch=>(branch.id||branch.branchId)===branchId)?.branchName||'Cơ sở đã chọn'):'Tất cả cơ sở'):user?.branchName||'Cơ sở được phân quyền';
  return <div className="equipment-incidents"><div className="ei-heading"><div><h1>Sự cố thiết bị</h1></div>{!headOffice&&<button type="button" className="ei-primary" onClick={openCreate}>＋ Báo sự cố</button>}</div>
- <section className="ei-filters"><label>Tìm kiếm<input placeholder="Tìm mã, thiết bị hoặc nội dung..." value={search} onChange={e=>setSearch(e.target.value)}/></label><label>Trạng thái<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(labels).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>{headOffice&&<label>Cơ sở<select value={branchId} onChange={e=>setBranchId(e.target.value)}><option value="">Tất cả cơ sở</option>{branches.map(b=><option key={b.id||b.branchId} value={b.id||b.branchId}>{b.name||b.branchName}</option>)}</select></label>}<label>Ngày báo cáo<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><small>Phạm vi: {branchName} · {rows.length} bản ghi</small></section>
+ <section className="ei-filters"><label>Tìm kiếm<input ref={searchRef} placeholder="Tìm mã, thiết bị hoặc nội dung..." value={search} onChange={e=>setSearch(e.target.value)}/></label><label>Trạng thái<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(labels).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>{headOffice&&<label>Cơ sở<select value={branchId} onChange={e=>setBranchId(e.target.value)}><option value="">Tất cả cơ sở</option>{branches.map(branch=><option key={branch.id||branch.branchId} value={branch.id||branch.branchId}>{branch.name||branch.branchName}</option>)}</select></label>}<label>Ngày báo cáo<IncidentDateInput value={date} onDateChange={setDate} /></label><small>Phạm vi: {branchName} · {filteredRows.length} bản ghi</small></section>
  {error&&!mode&&<p className="ei-error" role="alert">{error}</p>}
- <div className="ei-table-wrap"><PaginatedTable pageSize={5}><thead><tr><th>Mã / thiết bị</th>{headOffice&&<th>Cơ sở</th>}<th>Vị trí</th><th>Severity / Priority</th><th>Chi phí</th><th>Đơn vị sửa chữa/thay thế</th><th>Thời gian</th><th>Trạng thái</th></tr></thead><tbody>{rows.filter(x=>!date||x.createdAt?.startsWith(date)).map(x=><tr key={x.id} onClick={()=>setSelected(x)}><td><strong>{x.id?.slice(0,8).toUpperCase()}</strong><small>{x.assetCode} · {x.assetName}</small></td>{headOffice&&<td>{x.branchName}</td>}<td>{x.roomCode||x.location||'—'}</td><td>{x.severity} / {x.priority}<small>{x.handlingPlan==='REPLACE'?'Thay thế':'Sửa chữa'} · Hạn: {x.expectedCompletionOn||'—'}</small></td><td>{x.actualCost!=null?`${Number(x.actualCost).toLocaleString('vi-VN')} ₫`:x.estimatedCost!=null?`Dự kiến ${Number(x.estimatedCost).toLocaleString('vi-VN')} ₫`:'Chưa có'}</td><td>{x.vendorName||x.serviceProvider||'Chưa phân công'}</td><td>{x.createdAt?new Date(x.createdAt).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'}):'—'}</td><td><span className={`ei-status ${x.status?.toLowerCase()}`}>{labels[x.status]||x.status}</span><small>{x.outcome||x.assessmentNote||"Chưa cập nhật tiến trình"}</small></td></tr>)}{!rows.length&&<tr><td colSpan={headOffice?8:7} className="ei-empty">Chưa có sự cố phù hợp.</td></tr>}</tbody></PaginatedTable></div><p className="ei-footnote">Lịch sử sự cố được lưu cùng thiết bị · {headOffice?'Đang xem sự cố của mọi cơ sở':'Chỉ thao tác trong cơ sở được phân quyền'}</p>
- {mode&&<div className="ei-overlay" onMouseDown={e=>e.target===e.currentTarget&&setMode('')}><aside className="ei-drawer"><header><div><h2>{mode==='create'?'Báo sự cố thiết bị':mode==='assess'?'Đánh giá & kế hoạch xử lý':'Ghi kết quả sửa chữa'}</h2><p>{branchName}</p></div><button onClick={()=>setMode('')} aria-label="Đóng">×</button></header><form onSubmit={mode==='create'?submit:submitAction}><div className="ei-fields">{mode==='create'?<><label>Thiết bị *<select required disabled={assetsLoading||!assets.length} value={form.assetId} onChange={e=>setForm({...form,assetId:e.target.value})}><option value="">Chọn thiết bị</option>{assets.map(a=><option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select></label>{assetsLoading&&<small>Đang tải thiết bị của cơ sở…</small>}{!assetsLoading&&!assets.length&&<p className="ei-error" role="alert">Cơ sở chưa có thiết bị đang hoạt động để báo sự cố. Vui lòng nhờ quản lý cơ sở kiểm tra danh sách thiết bị.</p>}<label className="wide">Mô tả sự cố *<textarea required rows="4" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label><label>Mức độ nghiêm trọng *<select value={form.severity} onChange={e=>setForm({...form,severity:e.target.value})}><option value="LOW">Thấp</option><option value="MEDIUM">Trung bình</option><option value="HIGH">Cao</option><option value="CRITICAL">Nghiêm trọng</option></select></label><label>Mức độ khẩn cấp *<select value={form.priority} onChange={e=>setForm({...form,priority:e.target.value})}><option value="LOW">Thấp</option><option value="NORMAL">Bình thường</option><option value="HIGH">Cao</option><option value="URGENT">Khẩn cấp</option></select></label><label>Phương án xử lý *<select required value={form.handlingPlan} onChange={e=>setForm({...form,handlingPlan:e.target.value})}><option value="REPAIR">Sửa chữa</option><option value="REPLACE">Thay thế</option></select></label><label>Ngày dự kiến hoàn thành *<input type="date" required value={form.expectedCompletionOn||""} onChange={e=>setForm({...form,expectedCompletionOn:e.target.value})}/></label><label className="wide">Đề xuất phương án sửa<textarea rows="3" value={form.proposedSolution} onChange={e=>setForm({...form,proposedSolution:e.target.value})}/></label><label>Chi phí dự kiến<MoneyInput  min="0"  value={form.estimatedCost||""} onValueChange={value =>setForm({...form,estimatedCost:value})}/></label><label>Đơn vị sửa chữa/thay thế *<input required maxLength="200" value={form.serviceProvider||""} onChange={e=>setForm({...form,serviceProvider:e.target.value})}/></label>{form.handlingPlan==="REPLACE"&&<label className="wide">Thiết bị/hạng mục dự kiến thay thế *<textarea required rows="3" value={form.replacementDetails||""} onChange={e=>setForm({...form,replacementDetails:e.target.value})}/></label>}<label>Ảnh/chứng cứ<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={e=>setForm({...form,evidence:e.target.files?.[0]||null})}/><small>Tối đa 20 MB · tối đa 5 ảnh mỗi báo cáo</small></label><label className="ei-check"><input type="checkbox" checked={form.roomUnusable} onChange={e=>setForm({...form,roomUnusable:e.target.checked})}/> Sự cố khiến phòng không thể phục vụ</label></>:mode==='assess'?<><label>Phương án *<select required value={form.plan||''} onChange={e=>setForm({...form,plan:e.target.value})}><option value="">Chọn phương án</option><option value="REPAIR">Sửa chữa</option><option value="REPLACE">Thay thế</option><option value="NO_ACTION">Không cần xử lý</option></select></label>{form.plan==='REPLACE'&&<label>Thiết bị thay thế *<select required value={form.replacementAssetId||''} onChange={e=>setForm({...form,replacementAssetId:e.target.value})}><option value="">Chọn thiết bị đã đăng ký</option>{assets.map(a=><option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select></label>}<label className="wide">Đánh giá &amp; ghi chú *<textarea required rows="4" value={form.note||''} onChange={e=>setForm({...form,note:e.target.value})}/></label></>:<><label>Đơn vị sửa chữa *<input required value={form.vendorName||''} onChange={e=>setForm({...form,vendorName:e.target.value})}/></label><label>Ngày hoàn tất *<input type="date" required value={form.completedOn||''} onChange={e=>setForm({...form,completedOn:e.target.value})}/></label><label>Chi phí thực tế *<MoneyInput  min="0"  required value={form.actualCost??''} onValueChange={value =>setForm({...form,actualCost:value})}/></label><label>Tình trạng thiết bị *<select required value={form.assetCondition||''} onChange={e=>setForm({...form,assetCondition:e.target.value})}><option value="">Chọn tình trạng</option><option value="IN_USE">Sẵn sàng sử dụng</option><option value="BROKEN">Chưa khắc phục</option><option value="REPAIRING">Cần sửa tiếp</option></select></label><label className="wide">Kết quả sửa chữa *<textarea required rows="4" value={form.outcome||''} onChange={e=>setForm({...form,outcome:e.target.value})}/></label><label>Hóa đơn sửa chữa *<input type="file" required accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={e=>setForm({...form,invoice:e.target.files?.[0]||null})}/><small>Ảnh hoặc PDF, tối đa 20 MB</small></label><label>Chứng từ chuyển khoản *<input type="file" required accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={e=>setForm({...form,transferProof:e.target.files?.[0]||null})}/><small>Ảnh hoặc PDF, tối đa 20 MB</small></label></>}</div>{error&&<p className="ei-error" role="alert">{error}</p>}<footer><button type="button" onClick={()=>setMode('')}>Quay lại</button><button className="ei-primary" disabled={busy||(mode==='create'&&(assetsLoading||!assets.length))}>{busy?'Đang lưu…':mode==='create'?'Gửi báo cáo':mode==='assess'?'Lưu đánh giá':'Lưu kết quả'}</button></footer></form></aside></div>}
+ <div className="ei-table-wrap">
+   <PaginatedTable pageSize={15} keepPageOnUpdate resetKey={JSON.stringify([search, status, date, branchId])} paginationLabel="Phân trang sự cố">
+     <thead><tr><th>Thiết bị</th>{headOffice && <th>Cơ sở</th>}<th>Vị trí</th><th>Mức độ / Ưu tiên</th><th>Chi phí</th><th>Đơn vị sửa chữa/thay thế</th><th>Thời gian</th><th>Trạng thái</th></tr></thead>
+     <tbody>
+       {filteredRows.map((incident) => <tr key={incident.id} onClick={() => openDetails(incident)}>
+         <td><button type="button" className="ei-details-link" onClick={(event) => { event.stopPropagation(); openDetails(incident); }}>{incident.assetName}</button></td>
+         {headOffice && <td>{incident.branchName}</td>}
+         <td>{incident.roomCode || incident.location || '—'}</td>
+         <td>{severityLabels[incident.severity] || '—'} / {priorityLabels[incident.priority] || '—'}
+           <small>{planLabels[incident.handlingPlan] || 'Chưa có phương án'}{incident.expectedCompletionOn && <> · Hạn {formatDateLabel(incident.expectedCompletionOn)}</>}</small>
+         </td>
+         <td>{incident.actualCost != null ? incidentMoney(incident.actualCost) : plannedCost(incident) != null ? 'Dự kiến ' + incidentMoney(plannedCost(incident)) : 'Chưa có'}</td>
+         <td>{incident.vendorName || incident.serviceProvider || 'Chưa phân công'}</td>
+         <td>{incidentDateTime(incident.createdAt)}</td>
+         <td><span className={'ei-status ' + incident.status?.toLowerCase()}>{labels[incident.status] || incident.status}</span>
+           <small>{incident.outcome || incident.latestProgressNote || incident.assessmentNote || 'Chưa cập nhật tiến trình'}</small>
+         </td>
+       </tr>)}
+       {!filteredRows.length && <tr><td colSpan={headOffice ? 8 : 7} className="ei-empty">Chưa có sự cố phù hợp.</td></tr>}
+     </tbody>
+   </PaginatedTable>
+ </div>
+ <p className="ei-footnote">Lịch sử sự cố được lưu cùng thiết bị · {headOffice ? 'Đang xem sự cố của mọi cơ sở' : 'Chỉ thao tác trong cơ sở được phân quyền'}</p>
+ {mode === 'create' && <div className="ei-overlay" onMouseDown={e=>e.target===e.currentTarget&&setMode('')}><aside className="ei-drawer"><header><div><h2>Báo sự cố thiết bị</h2><p>{branchName}</p></div><button onClick={()=>setMode('')} aria-label="Đóng">×</button></header><form onSubmit={submit}><div className="ei-fields">
+   <label>Thiết bị *
+     <select required disabled={assetsLoading || !assets.length} value={form.assetId} onChange={e => setForm({ ...form, assetId: e.target.value })}>
+       <option value="">Chọn thiết bị</option>
+       {assets.map(asset => <option key={asset.id} value={asset.id}>{asset.code} · {asset.name}</option>)}
+     </select>
+   </label>
+   {assetsLoading && <small>Đang tải thiết bị của cơ sở…</small>}
+   {!assetsLoading && !assets.length && <p className="ei-error" role="alert">Cơ sở chưa có thiết bị đang hoạt động để báo sự cố. Vui lòng nhờ quản lý cơ sở kiểm tra danh sách thiết bị.</p>}
+   <label className="wide">Mô tả sự cố *
+     <textarea required rows="4" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+   </label>
+   <label>Mức độ nghiêm trọng *
+     <select value={form.severity} onChange={e => setForm({ ...form, severity: e.target.value })}>
+       {Object.entries(severityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+     </select>
+   </label>
+   <label>Mức độ khẩn cấp *
+     <select value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })}>
+       {Object.entries(priorityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+     </select>
+   </label>
+   {!isReceptionist && <>
+     <label>Phương án xử lý *
+       <select required value={form.handlingPlan} onChange={e => setForm({ ...form, handlingPlan: e.target.value })}>
+         <option value="REPAIR">Sửa chữa</option>
+         <option value="REPLACE">Thay thế</option>
+       </select>
+     </label>
+     <label>Ngày dự kiến hoàn thành *
+       <IncidentDateInput required value={form.expectedCompletionOn} onDateChange={expectedCompletionOn => setForm({ ...form, expectedCompletionOn })} />
+     </label>
+     <label className="wide">Đề xuất phương án sửa
+       <textarea rows="3" value={form.proposedSolution} onChange={e => setForm({ ...form, proposedSolution: e.target.value })} />
+     </label>
+     <label>Chi phí dự kiến
+       <MoneyInput min="0" value={form.estimatedCost || ''} onValueChange={value => setForm({ ...form, estimatedCost: value })} />
+     </label>
+     <label>Đơn vị sửa chữa/thay thế *
+       <input required maxLength="200" value={form.serviceProvider || ''} onChange={e => setForm({ ...form, serviceProvider: e.target.value })} />
+     </label>
+   </>}
+   {!isReceptionist && form.handlingPlan === 'REPLACE' && <label className="wide">Thiết bị/hạng mục dự kiến thay thế *
+     <textarea required rows="3" value={form.replacementDetails || ''} onChange={e => setForm({ ...form, replacementDetails: e.target.value })} />
+   </label>}
+   <label>
+     <span>{isReceptionist ? 'Ảnh sự cố' : 'Ảnh/chứng cứ'}</span>
+     <AttachmentInput file={form.evidence ?? null} accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf"
+       aria-describedby="ei-report-evidence-hint" onChange={e => setForm({ ...form, evidence: e.target.files?.[0] || null })} />
+     <small id="ei-report-evidence-hint">Tối đa 20 MB{!isReceptionist && ' · tối đa 5 ảnh mỗi báo cáo'}</small>
+   </label>
+   <label className="ei-check">
+     <input type="checkbox" checked={form.roomUnusable} onChange={e => setForm({ ...form, roomUnusable: e.target.checked })} />
+     Sự cố khiến phòng không thể phục vụ
+   </label>
+</div>{error&&<p className="ei-error" role="alert">{error}</p>}<footer><button type="button" onClick={()=>setMode('')}>Quay lại</button><button className="ei-primary" disabled={busy||assetsLoading||!assets.length}>{busy?'Đang lưu…':'Gửi báo cáo'}</button></footer></form></aside></div>}
 
- {selected&&!mode&&<div className="ei-overlay" onMouseDown={e=>e.target===e.currentTarget&&setSelected(null)}><aside className="ei-drawer ei-details"><header><div><h2>Chi tiết sự cố</h2><p>{selected.assetCode} · {selected.assetName}</p></div><button onClick={()=>setSelected(null)} aria-label="Đóng">×</button></header><div className="ei-detail-body"><span className={`ei-status ${selected.status?.toLowerCase()}`}>{labels[selected.status]||selected.status}</span><p><b>Vị trí</b><br/>{selected.roomCode||selected.location||'—'}</p><p><b>Mô tả</b><br/>{selected.description}</p><p><b>Severity / Priority</b><br/>{selected.severity} / {selected.priority}</p><p><b>Phương án đề xuất</b><br/>{selected.handlingPlan==='REPLACE'?'Thay thế':'Sửa chữa'} · Dự kiến {selected.expectedCompletionOn||'—'}</p><p><b>Đơn vị sửa chữa/thay thế</b><br/>{selected.vendorName||selected.serviceProvider||'Chưa phân công'}</p>{selected.replacementDetails&&<p><b>Thông tin thiết bị thay thế</b><br/>{selected.replacementDetails}</p>}<p><b>Đánh giá</b><br/>{selected.assessmentNote||'Chưa đánh giá'}</p>{selected.outcome&&<><p><b>Kết quả sửa chữa</b><br/>{selected.outcome}</p><section className="ei-repair-documents"><b>Chứng từ sửa chữa</b><div className="ei-doc-grid">{['invoice','transfer-proof'].map(kind=>{const doc=repairDocs[kind];return <div className="ei-doc-preview" key={kind}><strong>{kind==='invoice'?'Hóa đơn sửa chữa':'Chứng từ chuyển khoản'}</strong>{doc?.url?(doc.mimeType?.startsWith('image/')?<a href={doc.url} target="_blank" rel="noreferrer"><img src={doc.url} alt={doc.name}/></a>:doc.mimeType==='application/pdf'?<iframe title={doc.name} src={doc.url}/>:<a href={doc.url} target="_blank" rel="noreferrer">Mở chứng từ</a>):<small>{repairDocsLoading?'Đang tải ảnh từ Google Drive…':doc?.error?'Không tải được chứng từ':'Chưa có chứng từ'}</small>}{doc?.url&&<a href={doc.url} download>{doc.name} · Mở/tải</a>}</div>})}</div></section></>}{selected.actualCost!=null&&<p><b>Chi phí thực tế</b><br/>{Number(selected.actualCost).toLocaleString('vi-VN')} ₫</p>}{selected.estimatedCost!=null&&<p><b>Chi phí dự kiến</b><br/>{Number(selected.estimatedCost).toLocaleString('vi-VN')} ₫</p>}<section><b>Tiến trình</b>{<PaginatedList pageSize={5}>{history.map(h=><p key={h.id}><small>{new Date(h.createdAt).toLocaleString('vi-VN')} · {h.status} · {h.loggedBy?.slice(0,8)}</small><br/>{h.note}{h.expectedCompletionOn&&<><br/>Dự kiến hoàn tất: {h.expectedCompletionOn}</>}</p>)}</PaginatedList>}{selected.proposedSolution&&<p><b>Đề xuất</b><br/>{selected.proposedSolution}</p>}<p><b>Người báo</b><br/>{selected.reportedBy?.slice(0,8)||'—'}</p>{selected.closedBy&&<p><b>Người đóng</b><br/>{selected.closedBy.slice(0,8)} · {selected.closedAt?new Date(selected.closedAt).toLocaleString('vi-VN'):''}</p>}</section></div><footer>{user?.role==='RECEPTIONIST'&&selected.status!=='CLOSED'&&<button onClick={()=>quickAction('suggest')}>Đề xuất thêm</button>}{user?.role==='BRANCH_MANAGER'&&['WAITING_APPROVAL','REPORTED'].includes(selected.status)&&<><button className="ei-primary" onClick={()=>quickAction('approve')}>Duyệt báo cáo</button><button onClick={()=>quickAction('reject')}>Từ chối</button></>}{user?.role==='BRANCH_MANAGER'&&selected.status==='IN_PROGRESS'&&<button onClick={openAssessment}>Đánh giá & kế hoạch xử lý</button>}{user?.role==='BRANCH_MANAGER'&&['IN_PROGRESS','ASSESSED'].includes(selected.status)&&<button onClick={()=>quickAction('progress')}>{selected.status==='ASSESSED'?'Bắt đầu xử lý':'Ghi tiến trình'}</button>}{user?.role==='BRANCH_MANAGER'&&selected.status==='ASSESSED'&&['NO_ACTION','REPLACE'].includes(selected.handlingPlan)&&<button className="ei-primary" onClick={()=>quickAction('close')}>Đóng sự cố</button>}{user?.role==='BRANCH_MANAGER'&&selected.status==='VERIFIED'&&<button className="ei-primary" onClick={()=>quickAction('close')}>Đóng sự cố</button>}{user?.role==='BRANCH_MANAGER'&&selected.status==='IN_PROGRESS'&&<button className="ei-primary" onClick={()=>{setForm({vendorName:'',outcome:'',actualCost:'',completedOn:'',assetCondition:''});setMode('repair')}}>Cập nhật kết quả / chi phí</button>}<button onClick={()=>setSelected(null)}>Đóng</button></footer></aside></div>}
 
- {selected&&!mode&&<div className="ei-overlay" onMouseDown={e=>e.target===e.currentTarget&&setSelected(null)}><aside className="ei-drawer ei-details"><header><div><h2>Chi tiết sự cố</h2><p>{selected.assetCode} · {selected.assetName}</p></div><button onClick={()=>setSelected(null)} aria-label="Đóng">×</button></header><div className="ei-detail-body"><span className={`ei-status ${selected.status?.toLowerCase()}`}>{labels[selected.status]||selected.status}</span><p><b>Vị trí</b><br/>{selected.roomCode||selected.location||'—'}</p><p><b>Mô tả</b><br/>{selected.description}</p><p><b>Severity / Priority</b><br/>{selected.severity} / {selected.priority}</p><p><b>Phương án đề xuất</b><br/>{selected.handlingPlan==='REPLACE'?'Thay thế':'Sửa chữa'} · Dự kiến {selected.expectedCompletionOn||'—'}</p><p><b>Đơn vị sửa chữa/thay thế</b><br/>{selected.vendorName||selected.serviceProvider||'Chưa phân công'}</p>{selected.replacementDetails&&<p><b>Thông tin thiết bị thay thế</b><br/>{selected.replacementDetails}</p>}<p><b>Đánh giá</b><br/>{selected.assessmentNote||'Chưa đánh giá'}</p>{selected.outcome&&<><p><b>Kết quả sửa chữa</b><br/>{selected.outcome}</p><section className="ei-repair-documents"><b>Chứng từ sửa chữa</b><div className="ei-doc-grid">{['invoice','transfer-proof'].map(kind=>{const doc=repairDocs[kind];return <div className="ei-doc-preview" key={kind}><strong>{kind==='invoice'?'Hóa đơn sửa chữa':'Chứng từ chuyển khoản'}</strong>{doc?.url?(doc.mimeType?.startsWith('image/')?<a href={doc.url} target="_blank" rel="noreferrer"><img src={doc.url} alt={doc.name}/></a>:doc.mimeType==='application/pdf'?<iframe title={doc.name} src={doc.url}/>:<a href={doc.url} target="_blank" rel="noreferrer">Mở chứng từ</a>):<small>{repairDocsLoading?'Đang tải chứng từ…':doc?.error?'Không tải được chứng từ':'Chưa có chứng từ'}</small>}{doc?.url&&<a href={doc.url} download>{doc.name} · Mở/tải</a>}</div>})}</div></section></>}{selected.actualCost!=null&&<p><b>Chi phí thực tế</b><br/>{Number(selected.actualCost).toLocaleString('vi-VN')} ₫</p>}{selected.estimatedCost!=null&&<p><b>Chi phí dự kiến</b><br/>{Number(selected.estimatedCost).toLocaleString('vi-VN')} ₫</p>}<section><b>Tiến trình</b>{<PaginatedList pageSize={5}>{history.map(h=><p key={h.id}><small>{new Date(h.createdAt).toLocaleString('vi-VN')} · {h.status} · {h.loggedBy?.slice(0,8)}</small><br/>{h.note}{h.expectedCompletionOn&&<><br/>Dự kiến hoàn tất: {h.expectedCompletionOn}</>}</p>)}</PaginatedList>}{selected.proposedSolution&&<p><b>Đề xuất</b><br/>{selected.proposedSolution}</p>}<p><b>Người báo</b><br/>{selected.reportedBy?.slice(0,8)||'—'}</p>{selected.closedBy&&<p><b>Người đóng</b><br/>{selected.closedBy.slice(0,8)} · {selected.closedAt?new Date(selected.closedAt).toLocaleString('vi-VN'):''}</p>}</section></div><footer>{user?.role==='RECEPTIONIST'&&selected.status!=='CLOSED'&&<button onClick={()=>quickAction('suggest')}>Đề xuất thêm</button>}{user?.role==='BRANCH_MANAGER'&&['WAITING_APPROVAL','REPORTED'].includes(selected.status)&&<><button className="ei-primary" onClick={()=>quickAction('approve')}>Duyệt báo cáo</button><button onClick={()=>quickAction('reject')}>Từ chối</button></>}{user?.role==='BRANCH_MANAGER'&&selected.status==='IN_PROGRESS'&&<button onClick={()=>quickAction('progress')}>Ghi tiến trình</button>}{user?.role==='BRANCH_MANAGER'&&selected.status==='VERIFIED'&&<button className="ei-primary" onClick={()=>quickAction('close')}>Đóng sự cố</button>}{user?.role==='BRANCH_MANAGER'&&selected.status==='IN_PROGRESS'&&<button className="ei-primary" onClick={()=>{setForm({vendorName:'',outcome:'',actualCost:'',completedOn:'',assetCondition:''});setMode('repair')}}>Cập nhật kết quả / chi phí</button>}<button onClick={()=>setSelected(null)}>Đóng</button></footer></aside></div>}
+ {selected && !mode && <Drawer
+   open
+   title="Chi tiết sự cố"
+   className="ei-incident-drawer"
+   closeDisabled={busy}
+   onClose={() => { setSelected(null); setNotice(''); }}
+   footer={<>
+     {isReceptionist && !['CLOSED', 'VERIFIED', 'REJECTED'].includes(selected.status) && <Button variant="secondary" disabled={busy} onClick={suggestPlan}>Đề xuất thêm</Button>}
+     {canReview && <>
+       <Button loading={busy} onClick={() => reviewReport(true)}>{busy ? 'Đang lưu…' : 'Duyệt báo cáo'}</Button>
+       <Button variant="secondary" disabled={busy} onClick={() => reviewReport(false)}>Từ chối</Button>
+     </>}
+     <Button variant="secondary" disabled={busy} onClick={() => { setSelected(null); setNotice(''); }}>Đóng</Button>
+   </>}
+ >
+   <div className="ei-incident-detail">
+     {notice && <p className="ei-assessment-success" role="status">{notice}</p>}
+     <section className="ei-detail-section" aria-labelledby="ei-report-title">
+       <header className="ei-detail-identity">
+         <div>
+           <small>{selected.assetCode} · {selected.id.slice(0, 8).toUpperCase()}</small>
+           <h3 id="ei-report-title">{selected.assetName}</h3>
+         </div>
+         <span className={'ei-status ' + selected.status?.toLowerCase()}>{labels[selected.status] || selected.status}</span>
+       </header>
+       <dl className="ei-detail-grid">
+         <div><dt>Vị trí</dt><dd>{selected.roomCode || selected.location || '—'}</dd></div>
+         <div><dt>Mức độ / Ưu tiên</dt><dd>{severityLabels[selected.severity] || '—'} / {priorityLabels[selected.priority] || '—'}</dd></div>
+         <div><dt>Ngày báo cáo</dt><dd>{incidentDateTime(selected.createdAt)}</dd></div>
+         <div><dt>Người báo</dt><dd>{selected.reporterName || '—'}</dd></div>
+         {selected.roomUnusable && <div><dt>Ảnh hưởng</dt><dd>Phòng không thể phục vụ</dd></div>}
+         <div className="ei-detail-wide"><dt>Mô tả</dt><dd className="ei-detail-text">{selected.description}</dd></div>
+       </dl>
+     </section>
+     {!showAssessmentForm && !repairOpen && error && <p className="ei-error" role="alert">{error}</p>}
+     <section className={`ei-detail-section${canAssess ? ' ei-assessment' : ''}`} aria-labelledby="ei-plan-title">
+       <header className="ei-section-heading">
+         <h3 id="ei-plan-title">Đánh giá và kế hoạch xử lý</h3>
+         {canAssess && hasAssessment && !showAssessmentForm && <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setError(''); setEditingAssessment(true); setRepairOpen(false); }}>Sửa đánh giá</Button>}
+       </header>
+       {assessmentNotice && <p className="ei-assessment-success" role="status">{assessmentNotice}</p>}
+       {showAssessmentForm ? <IncidentAssessmentForm key={selected.id} incident={selected} busy={busy} error={error} onSave={saveAssessment} /> : <dl className="ei-detail-grid">
+         <div><dt>Phương án xử lý</dt><dd>{planLabels[selected.handlingPlan] || 'Chưa có phương án'}</dd></div>
+         <div><dt>Ngày dự kiến hoàn thành</dt><dd>{formatDateLabel(selected.expectedCompletionOn)}</dd></div>
+         <div><dt>Đơn vị sửa chữa/thay thế</dt><dd>{selected.serviceProvider || 'Chưa phân công'}</dd></div>
+         <div><dt>Chi phí dự kiến</dt><dd>{plannedCost(selected) == null ? '—' : incidentMoney(plannedCost(selected))}</dd></div>
+         <div className="ei-detail-wide"><dt>Đánh giá</dt><dd className="ei-detail-text">{selected.assessmentNote || 'Chưa đánh giá'}</dd></div>
+       </dl>}
+       {((!showAssessmentForm && selected.replacementAssetName) || selected.replacementDetails || selected.proposedSolution) && <dl className="ei-detail-grid ei-plan-context">
+         {((!showAssessmentForm && selected.replacementAssetName) || selected.replacementDetails) && <div className="ei-detail-wide">
+           <dt>Thông tin thiết bị thay thế</dt>
+           {!showAssessmentForm && selected.replacementAssetName && <dd>{selected.replacementAssetCode} · {selected.replacementAssetName}</dd>}
+           {selected.replacementDetails && <dd className="ei-detail-text">{selected.replacementDetails}</dd>}
+         </div>}
+         {selected.proposedSolution && <div className="ei-detail-wide"><dt>Đề xuất</dt><dd className="ei-detail-text">{selected.proposedSolution}</dd></div>}
+       </dl>}
+     </section>
+     {(hasSavedRepair || (canRecordRepair && !showAssessmentForm)) && <section className="ei-detail-section" aria-labelledby="ei-repair-title">
+       <header className="ei-section-heading">
+         <h3 id="ei-repair-title">Kết quả sửa chữa</h3>
+         {canEditRepair && !repairOpen && <Button variant="secondary" size="sm" disabled={busy} onClick={() => {
+           setError(''); setNotice(''); setRepairOpen(true);
+         }}>Sửa kết quả</Button>}
+       </header>
+       {repairOpen ? <IncidentRepairForm key={selected.id} incident={selected} editing={canEditRepair} busy={busy} error={error}
+         onSave={submitRepair} onClose={() => { setError(''); setRepairOpen(false); }} />
+         : hasSavedRepair ? <>
+       <dl className="ei-detail-grid">
+         <div><dt>Ngày hoàn tất</dt><dd>{formatDateLabel(selected.completedOn)}</dd></div>
+         <div><dt>Chi phí thực tế</dt><dd>{selected.actualCost == null ? '—' : incidentMoney(selected.actualCost)}</dd></div>
+         {selected.vendorName && <div><dt>Đơn vị sửa chữa</dt><dd>{selected.vendorName}</dd></div>}
+         {['IN_USE', 'REPAIRING', 'BROKEN'].includes(selected.assetCondition) && <div><dt>Tình trạng thiết bị</dt>
+           <dd>{selected.assetCondition === 'IN_USE' ? 'Sẵn sàng sử dụng' : 'Cần sửa tiếp'}</dd></div>}
+         {selected.outcome && <div className="ei-detail-wide"><dt>Kết quả</dt><dd className="ei-detail-text">{selected.outcome}</dd></div>}
+       </dl>
+       <div className="ei-repair-documents">
+         <h4>Chứng từ sửa chữa</h4>
+         <div className="ei-doc-grid">{['invoice', 'transfer-proof'].map((kind) => {
+           const doc = repairDocs[kind];
+           return <div className="ei-doc-preview" key={kind}>
+             <strong>{kind === 'invoice' ? 'Hóa đơn sửa chữa' : 'Chứng từ chuyển khoản'}</strong>
+             {doc?.url ? <>
+               {doc.mimeType?.startsWith('image/') && <a href={doc.url} target="_blank" rel="noreferrer"><img src={doc.url} alt={doc.name} /></a>}
+               {doc.mimeType === 'application/pdf' && <iframe title={doc.name} src={doc.url} />}
+               <a href={doc.url} download>{doc.name} · Mở/tải</a>
+             </> : <small>{repairDocsLoading ? 'Đang tải chứng từ…' : doc?.error ? 'Không tải được chứng từ' : 'Chưa có chứng từ'}</small>}
+           </div>;
+         })}</div>
+       </div>
+       </> : <Button disabled={busy} onClick={() => { setError(''); setRepairOpen(true); }}>Cập nhật kết quả sửa chữa</Button>}
+     </section>}
+   </div>
+ </Drawer>}
+ <ToastStack notice={selected ? '' : notice} error={!selected && !mode ? error : ''} onCloseError={() => setError('')} onCloseNotice={() => setNotice('')} />
 
  </div>
 }

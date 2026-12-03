@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { PaginatedTable, PaginatedList } from '../../../shared/components/Pagination';
 /**
  * Copyright (c) 2026 SEP490-G12.
@@ -126,10 +127,11 @@ export default function TaxInvoicePage({ accounting = false }) {
     drafts.current.set(bookingId, { form: next, version: detail?.request?.version ?? null });
     setForm(next);
   };
+  // Yêu cầu hóa đơn thuế gửi thông tin xuất hóa đơn. Khi kế toán cập nhật, hàm gửi tiến độ xử lý thay cho tạo yêu cầu.
   async function submit(e) {
     e.preventDefault();
     if (busy || user.readOnly) return;
-    if (accounting ? !detail?.request : !!detail?.request) return;
+    if (accounting ? !detail?.request : detail?.request || detail?.bill?.status !== 'SETTLED') return;
     if (!review) {
       setReview(true);
       return;
@@ -160,6 +162,7 @@ export default function TaxInvoicePage({ accounting = false }) {
       setBusy(false);
     }
   }
+  // Đánh dấu đã đọc yêu cầu hóa đơn thuế khi kế toán xử lý thông báo.
   async function markRead() {
     setBusy(true);
     setError('');
@@ -177,10 +180,10 @@ export default function TaxInvoicePage({ accounting = false }) {
   const handlingLabel = (request) =>
     request.deliveryResult ? deliveryLabel(request.deliveryResult) : 'Chưa giao thành công';
   const handlingValue = form.deliveryResult ? `RESULT:${form.deliveryResult}` : '';
-  const visibleRows = rows.filter((r) =>
-    `${r.bookingCode} ${r.customer} ${r.branchName}`.toLowerCase().includes(search.toLowerCase())
+  const visibleRows = rows.filter((row) =>
+    matchesSearch(`${row.bookingCode} ${row.customer} ${row.branchName}`, search)
   );
-  const originalRequest = detail?.history?.find((h) => h.action === 'CREATE_TAX_INVOICE_REQUEST');
+  const originalRequest = detail?.history?.find((historyItem) => historyItem.action === 'CREATE_TAX_INVOICE_REQUEST');
   const customerNote = originalRequest
     ? JSON.parse(originalRequest.data).note
     : detail?.request?.version === 0
@@ -231,7 +234,7 @@ export default function TaxInvoicePage({ accounting = false }) {
             <h1>Yêu cầu hóa đơn thuế</h1>
           </div>
           <button
-            onClick={() => (bookingId ? open(null) : setRevision((v) => v + 1))}
+            onClick={() => (bookingId ? open(null) : setRevision((previousRevision) => previousRevision + 1))}
             disabled={busy}
           >
             {bookingId ? 'Danh sách yêu cầu' : 'Tải lại'}
@@ -252,7 +255,7 @@ export default function TaxInvoicePage({ accounting = false }) {
         {error && (
           <div role="alert" className="staff-banner error">
             {error}
-            <button onClick={() => setRevision((v) => v + 1)} disabled={busy}>
+            <button onClick={() => setRevision((previousRevision) => previousRevision + 1)} disabled={busy}>
               Tải lại dữ liệu
             </button>
           </div>
@@ -279,16 +282,16 @@ export default function TaxInvoicePage({ accounting = false }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map((r) => (
-                    <tr key={r.bookingId}>
+                  {visibleRows.map((visibleRow) => (
+                    <tr key={visibleRow.bookingId}>
                       <td>
-                        {r.bookingCode}
-                        <small>{r.customer}</small>
+                        {visibleRow.bookingCode}
+                        <small>{visibleRow.customer}</small>
                       </td>
-                      <td>{r.branchName}</td>
-                      <td>{handlingLabel(r)}</td>
+                      <td>{visibleRow.branchName}</td>
+                      <td>{handlingLabel(visibleRow)}</td>
                       <td>
-                        <button onClick={() => open(r.bookingId)}>Chi tiết</button>
+                        <button onClick={() => open(visibleRow.bookingId)}>Chi tiết</button>
                       </td>
                     </tr>
                   ))}
@@ -348,14 +351,19 @@ export default function TaxInvoicePage({ accounting = false }) {
                   <button
                     type="button"
                     className="staff-link"
-                    onClick={() => navigate(`/le-tan/bookings/${bookingId}/checkout`)}
+                    onClick={() => navigate(detail.bill?.status === 'SETTLED'
+                      ? `/le-tan/bills/${detail.bill.id}`
+                      : `/le-tan/bookings/${bookingId}/checkout`)}
                   >
                     Quay lại thanh toán
                   </button>
                 </div>
               )}
               {accounting && !detail.request && <p>Đặt phòng chưa có yêu cầu hóa đơn từ lễ tân.</p>}
-              {((accounting && detail.request) || (!accounting && !detail.request)) && (
+              {!accounting && !detail.request && detail.bill?.status !== 'SETTLED' && (
+                <p>Có thể gửi yêu cầu hóa đơn thuế sau khi thanh toán hoàn tất.</p>
+              )}
+              {((accounting && detail.request) || (!accounting && !detail.request && detail.bill?.status === 'SETTLED')) && (
                 <form onSubmit={submit}>
                   <fieldset
                     disabled={busy || user.readOnly}
@@ -467,17 +475,17 @@ export default function TaxInvoicePage({ accounting = false }) {
               {!!detail.history?.length && (
                 <div>
                   <h3>Lịch sử xử lý</h3>
-                  {<PaginatedList pageSize={5}>{detail.history.map((h, i) => (
+                  {<PaginatedList pageSize={5}>{detail.history.map((historyItem, i) => (
                     <p key={i}>
-                      {new Date(h.createdAt).toLocaleString('vi-VN')} ·{' '}
-                      {h.action === 'CREATE_TAX_INVOICE_REQUEST'
+                      {new Date(historyItem.createdAt).toLocaleString('vi-VN')} ·{' '}
+                      {historyItem.action === 'CREATE_TAX_INVOICE_REQUEST'
                         ? 'Ghi nhận yêu cầu'
                         : 'Cập nhật tiến độ'}{' '}
-                      · {statuses[JSON.parse(h.data).status]} ·{' '}
-                      {JSON.parse(h.data).deliveryResult
-                        ? deliveryLabel(JSON.parse(h.data).deliveryResult)
-                        : h.action === 'CREATE_TAX_INVOICE_REQUEST'
-                          ? JSON.parse(h.data).note
+                      · {statuses[JSON.parse(historyItem.data).status]} ·{' '}
+                      {JSON.parse(historyItem.data).deliveryResult
+                        ? deliveryLabel(JSON.parse(historyItem.data).deliveryResult)
+                        : historyItem.action === 'CREATE_TAX_INVOICE_REQUEST'
+                          ? JSON.parse(historyItem.data).note
                           : ''}
                     </p>
                   ))}</PaginatedList>}

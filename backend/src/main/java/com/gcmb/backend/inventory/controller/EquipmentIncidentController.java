@@ -11,8 +11,10 @@ import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.inventory.dto.EquipmentIncidentDtos.*;
 import com.gcmb.backend.inventory.dto.EquipmentIncidentDtos;
 import com.gcmb.backend.inventory.service.EquipmentIncidentService;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ContentDisposition;
@@ -46,8 +48,6 @@ public class EquipmentIncidentController {
     public void review(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody ReviewCommand command) { mutationAudit.record(command.approved()?"APPROVE_EQUIPMENT_INCIDENT":"REJECT_EQUIPMENT_INCIDENT","INCIDENT",id,()->{equipmentIncidentService.review(actor,null,id,command);return id;},x->x); }
     @PutMapping("/api/v1/reception/equipment-incidents/{id}/suggestion")
     public void suggest(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody java.util.Map<String,String> body) { mutationAudit.record("SUGGEST_EQUIPMENT_REPAIR","INCIDENT",id,()->{equipmentIncidentService.suggest(actor,null,id,body.get("solution"));return id;},x->x); }
-    @PutMapping("/api/v1/branch-management/equipment-incidents/{id}/progress")
-    public void progress(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody ProgressCommand command) { mutationAudit.record("UPDATE_EQUIPMENT_INCIDENT_PROGRESS","INCIDENT",id,()->{equipmentIncidentService.progress(actor,null,id,command);return id;},x->x); }
     @PutMapping("/api/v1/branch-management/equipment-incidents/{id}/close")
     public void close(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody java.util.Map<String,String> body) { mutationAudit.record("CLOSE_EQUIPMENT_INCIDENT","INCIDENT",id,()->{equipmentIncidentService.close(actor,null,id,body.get("note"));return id;},x->x); }
     // UC-73/BR-42: Ghi quyết định sửa chữa hoặc thay thế.
@@ -55,7 +55,19 @@ public class EquipmentIncidentController {
     public void assess(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody AssessmentCommand command) { mutationAudit.record("ASSESS_EQUIPMENT_INCIDENT","INCIDENT",id,()->{equipmentIncidentService.assess(actor,null,id,command);return id;},x->x); }
     // UC-71/BR-45: Lưu kết quả, chi phí thực tế, ngày hoàn tất và tình trạng sau nghiệm thu.
     @PostMapping(value="/api/v1/branch-management/equipment-incidents/{id}/repair-outcome",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
-    public void repair(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestPart("command") RepairCommand command,@RequestPart(value="invoice") MultipartFile invoice,@RequestPart(value="transferProof") MultipartFile transferProof) { mutationAudit.record("RECORD_EQUIPMENT_REPAIR_OUTCOME","INCIDENT",id,()->{equipmentIncidentService.repair(actor,null,id,command,invoice,transferProof);return id;},x->x); }
+    public RepairOutcomeState repair(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestPart("command") RepairCommand command,
+            @RequestPart("invoice") MultipartFile invoice,@RequestPart("transferProof") MultipartFile transferProof) {
+        return mutationAudit.record("RECORD_EQUIPMENT_REPAIR_OUTCOME","INCIDENT",id,
+            () -> equipmentIncidentService.repair(actor,null,id,command,invoice,transferProof), result -> id);
+    }
+
+    @PutMapping(value="/api/v1/branch-management/equipment-incidents/{id}/repair-outcome",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    public RepairOutcomeState updateRepair(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,
+            @RequestParam("version") @DateTimeFormat(iso=DateTimeFormat.ISO.DATE_TIME) OffsetDateTime version,
+            @RequestPart("command") RepairCommand command,@RequestPart(value="invoice",required=false) MultipartFile invoice,
+            @RequestPart(value="transferProof",required=false) MultipartFile transferProof) {
+        return equipmentIncidentService.updateRepair(actor,id,command,invoice,transferProof,version);
+    }
     // UC-74/BR-48: Chỉ quản lý cấp cao tạo yêu cầu, chưa đổi cơ sở tài sản.
     @PostMapping("/api/v1/head-office/equipment-transfers")
     public UUID transfer(@AuthenticationPrincipal Identity actor,@RequestBody TransferCommand command) { return mutationAudit.record("CREATE_EQUIPMENT_TRANSFER","TRANSFER",null,()->equipmentIncidentService.transfer(actor,command),x->x); }
@@ -65,7 +77,7 @@ public class EquipmentIncidentController {
     // UC-75/BR-49: Quản lý cơ sở nguồn xác nhận giao tài sản.
     @PutMapping("/api/v1/branch-management/equipment-transfers/{id}/handover")
     public void handover(@AuthenticationPrincipal Identity actor,@PathVariable UUID id) { mutationAudit.record("CONFIRM_EQUIPMENT_HANDOVER","TRANSFER",id,()->{equipmentIncidentService.handover(actor,id);return id;},x->x); }
-    // UC-76/BR-50/BR-51: Cơ sở đích xác nhận nhận và vị trí mới.
+    // UC-76/BR-50/BR-51: Cơ sở đích xác nhận nhận; vị trí phòng có thể được bổ sung sau.
     @PutMapping("/api/v1/branch-management/equipment-transfers/{id}/receipt")
-    public void receipt(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody TransferReceiptCommand command) { mutationAudit.record("CONFIRM_EQUIPMENT_RECEIPT","TRANSFER",id,()->{equipmentIncidentService.receive(actor,id,command);return id;},x->x); }
+    public void receipt(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody(required=false) TransferReceiptCommand command) { mutationAudit.record("CONFIRM_EQUIPMENT_RECEIPT","TRANSFER",id,()->{equipmentIncidentService.receive(actor,id,command);return id;},x->x); }
 }

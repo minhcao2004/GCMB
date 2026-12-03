@@ -26,14 +26,14 @@ public final class InventoryDtos {
     public record ReceiptLineCommand(UUID inventoryItemId, BigDecimal quantity, BigDecimal unitCost,
                                      LocalDate expiryDate) {}
 
-    public record StockReceiptCommand(Instant receivedAt, String supplierName, String supplierInvoice,
+    public record StockReceiptCommand(Instant receivedAt, String receiptName, String supplierName, String supplierInvoice,
                                       List<ReceiptLineCommand> items) {}
 
     public record ReceiptLineResult(UUID inventoryItemId, String sku, String name, String unitName,
                                    BigDecimal quantity, BigDecimal unitCost, BigDecimal amount,
                                    BigDecimal quantityAfter) {}
 
-    public record StockReceiptResult(String code, Instant receivedAt, int itemCount,
+    public record StockReceiptResult(String code, String receiptName, Instant receivedAt, int itemCount,
                                      BigDecimal totalQuantity, BigDecimal totalValue,
                                      List<ReceiptLineResult> items) {}
 

@@ -27,6 +27,8 @@ public class FinanceController {
 
     @GetMapping("/head-office/finance")
     public Map<String,Object> headOffice(@AuthenticationPrincipal Identity who) { return financeService.headOfficeSummary(who); }
+    @GetMapping("/head-office/finance/requests/pending")
+    public List<Map<String,Object>> headOfficePending(@AuthenticationPrincipal Identity who) { return financeService.headOfficePendingRequests(who); }
     @PostMapping("/head-office/finance/fund-transfers")
     public Map<String,Object> sendFund(@AuthenticationPrincipal Identity who,@RequestBody FundTransfer body) {
         return financeService.createFundTransfer(who,body.amount(),body.sentOn(),body.reference());
@@ -86,7 +88,7 @@ public class FinanceController {
     }
     @PostMapping(value="/accounting/finance/requests/{id}/pay",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String,Object> pay(@AuthenticationPrincipal Identity who,@PathVariable UUID id,
-            @RequestParam(required=false) String reference,@RequestPart("proof") MultipartFile proof,
+            @RequestParam(required=false) String reference,@RequestPart(value="proof",required=false) MultipartFile proof,
             @RequestParam String paymentMethod,@RequestParam(required=false) String bankAccount,
             @RequestParam(required=false) String bankName,
             @RequestParam(required=false) Integer allocationMonths,
@@ -109,7 +111,12 @@ public class FinanceController {
     @PostMapping("/branch-management/finance/requests")
     public Map<String,Object> createRequest(@AuthenticationPrincipal Identity who,@RequestBody ExpenseRequest body) {
         return financeService.createRequest(who,body.kind(),body.categoryId(),body.amount(),body.expenseOn(),body.description(),
-            body.beneficiaryName(),body.receiptIds());
+            body.beneficiaryName(),body.bankAccount(),body.bankName(),body.receiptIds());
+    }
+    @PutMapping("/branch-management/finance/requests/{id}/recipient")
+    public Map<String,Object> fillRequestRecipient(@AuthenticationPrincipal Identity who,@PathVariable UUID id,
+            @RequestBody ExpenseRecipient body) {
+        return financeService.fillRequestRecipient(who,id,body.bankAccount(),body.bankName());
     }
     @PostMapping(value="/branch-management/finance/requests/{id}/attachments",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String,Object> requestAttachment(@AuthenticationPrincipal Identity who,@PathVariable UUID id,
@@ -133,7 +140,8 @@ public class FinanceController {
     public record Review(boolean approve,String note) {}
     public record FundTransfer(BigDecimal amount,LocalDate sentOn,String reference) {}
     public record ExpenseRequest(String kind,UUID categoryId,BigDecimal amount,LocalDate expenseOn,
-            String description,String beneficiaryName,List<UUID> receiptIds) {}
+            String description,String beneficiaryName,String bankAccount,String bankName,List<UUID> receiptIds) {}
+    public record ExpenseRecipient(String bankAccount,String bankName) {}
     public record DirectExpenseRequest(UUID idempotencyKey,UUID branchId,UUID categoryId,BigDecimal amount,LocalDate expenseOn,
             String beneficiaryName,String bankAccount,String bankName,String paymentMethod,String description,String reference,
             Integer allocationMonths,LocalDate allocationStart) {}

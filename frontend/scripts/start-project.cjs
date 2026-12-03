@@ -12,12 +12,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const net = require('node:net');
 const http = require('node:http');
-const { parseEnv } = require('node:util');
-const { spawn } = require('node:child_process');
+const { parseEnv, promisify } = require('node:util');
+const { execFile, spawn } = require('node:child_process');
 
 const frontend = path.resolve(__dirname, '..');
 const backend = path.resolve(frontend, '..', 'backend');
 const localConfig = path.join(backend, '.env');
+const runFile = promisify(execFile);
 const children = new Set();
 let stopping = false;
 
@@ -96,7 +97,7 @@ async function assertFree(port) {
       const nextStep = error.code === 'EADDRINUSE'
         ? `Kiểm tra tiến trình đang nghe cổng ${port} rồi dừng đúng phiên cũ.`
         : 'Kiểm tra quyền mở socket hoặc cấu hình cổng loại trừ của Windows.';
-      reject(new Error(`Không mở được ${host}:${port} (${detail}). ${nextStep} Không tự động chuyển sang cổng khác.`));
+      reject(new Error(`Không mở được ${host}:${port} (${detail}). ${nextStep} Không tự động chuyển sang cổng khác.`, { cause: error }));
     });
     server.listen({ port, host, exclusive: true }, () => server.close(resolve));
   });
@@ -141,9 +142,12 @@ async function stop(code = 0) {
 }
 
 // Chỉ coi backend sẵn sàng khi health API trả đúng trạng thái UP.
-function backendReady() {
+function backendReady(port = 8080) {
   return new Promise((resolve) => {
-    const request = http.get('http://127.0.0.1:8080/api/v1/auth/health', { timeout: 1500 }, (response) => {
+    const request = http.get(`http://127.0.0.1:${port}/api/v1/auth/health`, {
+      timeout: 1500,
+      headers: { Accept: 'application/json' },
+    }, (response) => {
       let body = '';
       response.on('data', (chunk) => { if (body.length < 8192) body += chunk; });
       response.on('error', () => resolve(false));
@@ -157,17 +161,40 @@ function backendReady() {
   });
 }
 
+async function projectAlreadyRunning() {
+  if (process.platform !== 'win32') return false;
+
+  try {
+    const { stdout } = await runFile('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', path.join(__dirname, 'check-project-listeners.ps1'),
+      '-BackendDirectory', backend, '-FrontendDirectory', frontend,
+    ], { windowsHide: true, timeout: 10000 });
+    const listeners = JSON.parse(stdout);
+    if (listeners.backend !== true || listeners.frontend !== true) return false;
+  } catch {
+    return false;
+  }
+
+  const [backendUp, proxyUp] = await Promise.all([backendReady(), backendReady(3000)]);
+  return backendUp && proxyUp;
+}
+
 // Khởi động backend trước, đợi sẵn sàng rồi mới mở frontend.
 async function main() {
   const config = readConfig();
-  await assertFree(8080);
-  await assertFree(3000);
+  try {
+    await assertFree(8080);
+    await assertFree(3000);
+  } catch (error) {
+    if (error.cause?.code !== 'EADDRINUSE' || !(await projectAlreadyRunning())) throw error;
+    console.log('[GenZ] GCMB đang chạy tại http://localhost:3000/dang-nhap. Dùng phiên hiện có.');
+    return;
+  }
   await startLocalPostgres(config);
   const temporary = path.join(backend, 'target', 'dev-tmp');
-  const migrationOutput = path.join(backend, 'target', 'classes', 'db', 'migration');
-  // Maven's resources goal overwrites current migrations but leaves files whose
-  // versions were changed in place. Rebuild only this generated directory from
-  // source so Flyway cannot discover obsolete duplicate versions.
+  const migrationOutput = path.join(backend, 'target', 'classes', 'db');
+  // Rebuild all generated Flyway locations after switching a database's migration track.
   fs.rmSync(migrationOutput, { recursive: true, force: true });
   fs.mkdirSync(temporary, { recursive: true });
   const backendEnv = {

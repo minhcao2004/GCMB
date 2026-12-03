@@ -38,6 +38,7 @@ public class AttendanceService {
     }
 
     @Transactional(readOnly = true)
+    // Chấm công theo ngày tải ca, nhân viên và các bản ghi công hiện có của cơ sở.
     public Map<String, Object> daily(Identity actor, LocalDate date) {
         var branch = shiftService.scope(actor, false, true); // BR-59, BR-61 / MSG24: quản lý cơ sở.
         ZoneId zone = ZoneId.of((String) branch.get("timezone"));
@@ -57,6 +58,7 @@ public class AttendanceService {
     }
 
     @Transactional(readOnly = true)
+    // Bảng công tháng tổng hợp công và tình trạng chốt của cơ sở đang quản lý.
     public Map<String, Object> monthly(Identity actor, String month) {
         var branch = shiftService.scope(actor, false, true);
         return summary(actor.branchId(), branch, month(month, branch));
@@ -98,6 +100,7 @@ public class AttendanceService {
         return result;
     }
 
+    // Ghi nhận công thực tế theo phân ca. Bản ghi này là đầu vào để chốt công và tính lương.
     public Map<String, Object> record(Identity actor, UUID assignment, RecordCommand input) {
         var branch = shiftService.scope(actor, true, true); // BR-177 / MSG43, khóa chung với lịch ca.
         var row = attendanceRepository.row(actor.branchId(), assignment);
@@ -108,7 +111,7 @@ public class AttendanceService {
         );
         LocalDate date = LocalDate.parse((String) row.get("workDate"));
         if ("CLOSED".equals(row.get("periodStatus"))) throw new AuthFailure(
-            409, "form", "Công tháng của nhân viên này đã chốt, không được ghi hoặc sửa thêm."
+            409, "form", closedAttendanceMessage(date)
         );
         // HuyDV / UC-87: cho tích đủ công ca từ giờ bắt đầu, kể cả ca đang diễn ra.
         Instant now = Instant.now();
@@ -132,7 +135,7 @@ public class AttendanceService {
         Instant in = null;
         Instant out = null;
         int minutes = 0;
-        // HuyDV / UC-87: tích Đi làm nhận đủ công theo ca, muộn/về sớm ghi chú để xét phạt.
+        // BR-194, BR-204: vắng mặt giữ 0 phút; đi làm ghi đủ giờ của ca.
         if ("WORKED".equals(input.status())) {
             in = scheduledStart;
             out = scheduledEnd;
@@ -219,9 +222,13 @@ public class AttendanceService {
                 .map(e -> (UUID) e.get("employeeId"))
                 .toList();
         }
-        if (selected == null || selected.isEmpty()) throw bad(
+        if (selected == null) throw bad(
             "employeeIds", "Vui lòng chọn ít nhất một nhân viên để chốt công."
         );
+        if (selected.isEmpty() && !Boolean.TRUE.equals(current.get("canClosePeriod"))) {
+            throw new AuthFailure(409, "form", (String) current.get("periodCloseBlockReason"));
+        }
+        // Chốt công theo danh sách nhân viên đã chọn. Điều kiện đóng cả kỳ được kiểm tra riêng từ tổng hợp tháng.
         var ids = new LinkedHashSet<>(selected);
         if (ids.size() != selected.size() || ids.contains(null)) throw bad(
             "employeeIds", "Danh sách nhân viên không hợp lệ."
@@ -239,7 +246,7 @@ public class AttendanceService {
         var rows = (List<Map<String, Object>>) current.get("rows");
         LocalDate today = LocalDate.now(ZoneId.of((String) branch.get("timezone")));
         for (UUID employee : ids) {
-            // HuyDV / UC-89, thay đổi BR-62/63: hủy ca phía sau trong tháng trước khi khóa công.
+            // BR-235: khi chốt công sớm, hủy ca tương lai chưa có chấm công của nhân viên.
             for (var row : rows) {
                 if (employee.equals(row.get("employeeId")) &&
                     LocalDate.parse(row.get("workDate").toString()).isAfter(today) &&
@@ -255,12 +262,13 @@ public class AttendanceService {
                     (!LocalDate.parse(r.get("workDate").toString()).isAfter(today) || r.get("attendanceId") != null)).toList());
         }
         attendanceRepository.changed((UUID) period.get("id"));
-        if (Boolean.TRUE.equals(current.get("monthEnded")) && employees.stream().allMatch(e ->
+        if (Boolean.TRUE.equals(current.get("monthEnded")) && number(current, "missing") == 0
+            && number(current, "invalid") == 0 && number(current, "openIssues") == 0 && employees.stream().allMatch(e ->
             Boolean.TRUE.equals(e.get("closed")) || ids.contains(e.get("employeeId")))) {
             attendanceRepository.close((UUID) period.get("id"), actor.id());
         }
         attendanceRepository.audit(actor.id(), actor.branchId(), (UUID) period.get("id"),
-            "CLOSE_EMPLOYEE_MONTHLY_ATTENDANCE", existing,
+            ids.isEmpty() ? "CLOSE_MONTHLY_ATTENDANCE" : "CLOSE_EMPLOYEE_MONTHLY_ATTENDANCE", existing,
             Map.of("month", month.toString(), "employeeIds", ids, "confirmedCorrect", true));
         return summary(actor.branchId(), branch, month);
     }
@@ -379,6 +387,29 @@ public class AttendanceService {
                 .isBefore(Instant.now()) &&
             rows.stream().noneMatch(r -> time(r, "endsAt").isAfter(Instant.now()));
         result.put("monthEnded", ended);
+        var pendingEmployees = employees.values().stream()
+            .filter(employee -> !Boolean.TRUE.equals(employee.get("closed")))
+            .map(employee -> {
+                String reason = (String) employee.get("closeBlockReason");
+                return employee.get("code") + " · " + employee.get("fullName")
+                    + " (" + (reason.isEmpty() ? "Chưa chốt công tháng." : reason) + ")";
+            }).toList();
+        String periodCloseBlockReason = "";
+        if (period != null && "CLOSED".equals(period.get("status"))) {
+            periodCloseBlockReason = "Kỳ công tháng đã được chốt.";
+        } else if (!ended) {
+            periodCloseBlockReason = "Chỉ chốt kỳ công cơ sở sau khi tháng và tất cả ca trong tháng đã kết thúc.";
+        } else if (!"ACTIVE".equals(branch.get("status"))) {
+            periodCloseBlockReason = "Cơ sở đang tạm ngừng.";
+        } else if (!pendingEmployees.isEmpty()) {
+            periodCloseBlockReason = "Chưa thể chốt kỳ công tháng " + label(month)
+                + ". Cần xử lý " + String.join(", ", pendingEmployees);
+        } else if (missing > 0 || invalid > 0 || unresolved > 0) {
+            periodCloseBlockReason = "Còn " + missing + " ca chưa chấm công, " + invalid
+                + " bản ghi công chưa đúng và " + unresolved + " phản ánh chưa xử lý.";
+        }
+        result.put("canClosePeriod", periodCloseBlockReason.isEmpty());
+        result.put("periodCloseBlockReason", periodCloseBlockReason);
         result.put("canClose",employees.values().stream().anyMatch(e->Boolean.TRUE.equals(e.get("canClose"))));
         result.put("closedCount",employees.values().stream().filter(e->Boolean.TRUE.equals(e.get("closed"))).count());
         result.put("revision",digest(raw.toString()+issues+Objects.toString(period,"")+closures));
@@ -470,14 +501,16 @@ public class AttendanceService {
         if (date.getYear() < 1 || date.getYear() > 9998) throw bad("date", "Ngày không hợp lệ.");
     }
 
+    private static String closedAttendanceMessage(LocalDate date) {
+        return "Công tháng " + label(YearMonth.from(date)) + " đã được chốt nên không thể sửa trực tiếp bản ghi chấm công này.";
+    }
+
     private void requireOpen(Map<String, Object> period, LocalDate date) {
         if (period != null && !"OPEN".equals(period.get("status"))) {
             throw new AuthFailure(
                 409,
                 "form",
-                "Công tháng " +
-                    label(YearMonth.from(date)) +
-                    " đã được chốt nên không thể sửa trực tiếp bản ghi chấm công này."
+                closedAttendanceMessage(date)
             ); // BR-63 / MSG86.
         }
     }

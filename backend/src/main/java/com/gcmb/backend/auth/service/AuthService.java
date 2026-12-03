@@ -221,12 +221,14 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
+    // Bộ chọn cơ sở lấy các cơ sở đã phân công cho quản lý đang đăng nhập.
     public List<Map<String, Object>> managedBranches(Identity identity) {
         requireManager(identity);
         return authRepository.managedBranches(identity.id());
     }
 
     @Transactional
+    // Chuyển cơ sở đang quản lý cập nhật cơ sở trong phiên sau khi xác nhận quyền và trạng thái hoạt động.
     public Identity switchBranch(Identity identity, String token, UUID branchId) {
         requireManager(identity);
         if (branchId == null) throw new AuthFailure(400, "branchId", "Chọn cơ sở đang quản lý");
@@ -240,6 +242,7 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
+    // Kiểm tra quyền trên cơ sở được chọn cho từng request. Cơ sở tạm ngừng dùng ở chế độ chỉ đọc.
     public Identity forBranch(Identity identity, String branch) {
         requireManager(identity);
         UUID branchId;

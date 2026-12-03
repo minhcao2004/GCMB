@@ -54,6 +54,7 @@ public class FoodOrderService {
     }
 
     @Transactional
+    // Quét QR gọi món mở phiên khách gắn với lượt sử dụng phòng đang hoạt động.
     public GuestSession openRoomSession(String mrCode) {
         ActiveRoom active = activeRoom(mrCode);
         String token = authCrypto.token();
@@ -70,6 +71,7 @@ public class FoodOrderService {
     }
 
     @Transactional(readOnly = true)
+    // Theo dõi đơn gọi món qua QR lấy trạng thái đơn thuộc phiên của khách.
     public List<GuestOrderView> roomOrders(String mrCode, String token) {
         RoomQrSession session = roomSession(mrCode, token);
         return foodOrderRepository.qrOrders(session.id()).stream().map(FoodOrderService::guestView).toList();
@@ -108,6 +110,7 @@ public class FoodOrderService {
     }
 
     @Transactional(readOnly = true)
+    // Danh sách đơn F&B của lễ tân lọc theo trạng thái, ngày và phòng của cơ sở.
     public List<OrderView> list(Identity actor, String status, LocalDate date, UUID roomId) {
         UUID branchId = branch(actor);
         String normalized = status == null || status.isBlank() || "ALL".equalsIgnoreCase(status) ? null : status.trim().toUpperCase();
@@ -150,6 +153,7 @@ public class FoodOrderService {
     }
 
     @Transactional
+    // Tạo đơn quà combo từ các món đã chọn, gắn đơn với booking và lượt phòng tương ứng.
     public void createComboGiftOrder(Identity actor, UUID bookingId, UUID allocationId,
                                      List<com.gcmb.backend.booking.dto.BookingDtos.ComboGiftItem> drinks,
                                      List<com.gcmb.backend.booking.dto.BookingDtos.ComboGiftItem> food,
@@ -200,7 +204,11 @@ public class FoodOrderService {
     @Transactional
     public void deductComboGiftStock(Identity actor, UUID bookingId) {
         UUID branchId = branch(actor);
-        for (UUID orderId : foodOrderRepository.comboGiftOrderIds(branchId,bookingId))
+        // Serialize repeated requests before checking the stock ledger.
+        List<UUID> orderIds = foodOrderRepository.lockComboGiftOrderIds(branchId, bookingId);
+        if (orderIds.stream().anyMatch(foodOrderRepository::hasStockSale))
+            throw conflict("Quà combo đã được xuất kho. Vui lòng kiểm tra kết quả hiện có.");
+        for (UUID orderId : orderIds)
             deductAutomaticStock(orderId,branchId,actor.id(),"Xuất kho đồ ăn, đồ uống combo khi thanh toán bill booking");
     }
 
@@ -298,6 +306,7 @@ public class FoodOrderService {
 
         List<PendingLine> pending = foodOrderRepository.pendingLines(orderId);
         if (pending.isEmpty()) throw conflict("Yêu cầu không còn món để xác nhận.");
+        // Lễ tân có thể xác nhận một phần đơn QR. Món không được chọn bị bỏ khỏi đơn trước khi tính tồn kho và quyền lợi combo.
         LinkedHashMap<UUID, Integer> accepted = quantities(request.items(), true);
         Map<UUID, PendingLine> byMenuItem = pending.stream().collect(Collectors.toMap(
             PendingLine::menuItemId, Function.identity(), (first, ignored) -> first, LinkedHashMap::new));
@@ -329,6 +338,7 @@ public class FoodOrderService {
     }
 
     @Transactional
+    // Từ chối đơn gọi món qua QR chỉ áp dụng cho yêu cầu đang chờ của cơ sở.
     public OrderView rejectRequest(Identity actor, UUID orderId) {
         UUID branchId = branch(actor);
         OrderLock order = lockOrder(orderId, branchId);

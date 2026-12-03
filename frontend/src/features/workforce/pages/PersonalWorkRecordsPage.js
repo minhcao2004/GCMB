@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { PaginatedTable } from '../../../shared/components/Pagination';
 /**
  * Author: HuyDV
@@ -62,9 +63,7 @@ export default function PersonalWorkRecordsPage({ user }) {
           ? 'Vắng mặt'
           : 'Đi làm';
   const rows = (data?.rows || []).filter((row) => {
-    const matches = `${dateLabel(row.workDate)} ${row.branchName} ${row.note}`
-      .toLowerCase()
-      .includes(search.trim().toLowerCase());
+    const matches = matchesSearch(`${dateLabel(row.workDate)} ${row.branchName} ${row.note}`, search);
     return (
       matches &&
       (status === 'ALL' ||

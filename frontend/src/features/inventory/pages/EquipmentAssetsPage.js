@@ -1,3 +1,4 @@
+import AttachmentInput from '../../../shared/components/AttachmentInput';
 import { PaginatedTable } from '../../../shared/components/Pagination';
 import MoneyInput from '../../../shared/components/MoneyInput';
 import { ToastStack } from '../../../shared/components/Feedback';
@@ -25,7 +26,6 @@ const errorText = (error) => error.response?.data?.detail || error.response?.dat
 const dateValue = (value) => value || '';
 // UC-66: Trình bày ngày bảo hành theo định dạng ngày/tháng/năm.
 const formatDate = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString('vi-VN') : '—';
-const pageSizeForHeight = (height) => height < 700 ? 6 : height < 900 ? 8 : 10;
 
 export default function EquipmentAssetsPage({ user, headOffice = false }) {
   const [branches, setBranches] = useState([]), [branchId, setBranchId] = useState(user?.branchId || '');
@@ -35,19 +35,9 @@ export default function EquipmentAssetsPage({ user, headOffice = false }) {
   const [imageFile, setImageFile] = useState(null), [imagePreview, setImagePreview] = useState(''), [imageMime, setImageMime] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [pageSize, setPageSize] = useState(() => pageSizeForHeight(window.visualViewport?.height || window.innerHeight));
   const optionsRequest = useRef(0);
   const codeHintId = useId();
   const scopedHeadOffice = useMemo(() => headOffice, [headOffice]);
-  useEffect(() => {
-    const updatePageSize = () => setPageSize(pageSizeForHeight(window.visualViewport?.height || window.innerHeight));
-    window.addEventListener('resize', updatePageSize);
-    window.visualViewport?.addEventListener('resize', updatePageSize);
-    return () => {
-      window.removeEventListener('resize', updatePageSize);
-      window.visualViewport?.removeEventListener('resize', updatePageSize);
-    };
-  }, []);
 
   // UC-66: Quản lý cấp cao chọn chi nhánh; quản lý cơ sở nhận phạm vi từ phiên đăng nhập.
   useEffect(() => {
@@ -120,7 +110,7 @@ export default function EquipmentAssetsPage({ user, headOffice = false }) {
   const save = async (event) => {
     event.preventDefault(); setError('');
     if (!editing && !options.codePrefix) return;
-    if (requiresFirstCode && !form.code.trim()) { setError('Vui lòng nhập mã thiết bị đầu tiên của cơ sở.'); return; }
+    if (requiresFirstCode && !form.code.trim()) { setError('Vui lòng bổ sung mã thiết bị.'); return; }
     if (!form.name.trim()) { setError('Vui lòng bổ sung tên thiết bị.'); return; }
     if (!form.categoryId) { setError('Vui lòng bổ sung nhóm thiết bị.'); return; }
     if (!form.roomId && !form.locationNote.trim()) { setError('Vui lòng bổ sung vị trí thiết bị.'); return; }
@@ -201,7 +191,8 @@ export default function EquipmentAssetsPage({ user, headOffice = false }) {
       <small>Phạm vi: {branchName} · {rows.length} thiết bị</small>
     </section>
     {error && !drawer && <p className="ea-error" role="alert">{error}</p>}
-    <div className="ea-table-wrap"><PaginatedTable pageSize={pageSize}><thead><tr><th>Mã / tên</th><th>Nhóm</th><th>Vị trí</th><th>Bảo hành</th><th>Trạng thái</th><th>Sử dụng</th></tr></thead>
+    <div className="ea-table-wrap"><PaginatedTable pageSize={15} keepPageOnUpdate
+      resetKey={JSON.stringify([branchId, search, roomId, status, activeFilter])} paginationLabel="Phân trang thiết bị"><thead><tr><th>Mã / tên</th><th>Nhóm</th><th>Vị trí</th><th>Bảo hành</th><th>Trạng thái</th><th>Sử dụng</th></tr></thead>
       <tbody>{rows.map((item) => <tr key={item.id} onClick={() => openDrawer(item)} tabIndex="0" onKeyDown={(e) => e.key === 'Enter' && openDrawer(item)}>
         <td><strong>{item.code} · {item.name}</strong></td><td>{item.categoryName}</td><td>{item.roomCode ? `${item.roomCode}${item.roomName ? ` · ${item.roomName}` : ''}` : item.locationNote || '—'}</td><td>{formatDate(item.warrantyExpiry)}</td>
         <td>{statusName(item.status)}</td><td>{item.active ? 'Đang sử dụng' : 'Ngừng sử dụng'}</td>
@@ -235,7 +226,7 @@ export default function EquipmentAssetsPage({ user, headOffice = false }) {
               {statuses.filter(([key]) => key !== 'IN_TRANSIT' || key === form.status).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select></label>
             <label className="ea-image-label">Ảnh thiết bị
-              <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={chooseImage} />
+              <AttachmentInput file={imageFile} showPreview={false} accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf" onChange={chooseImage} />
               <small>JPEG, PNG, WebP, HEIC, HEIF hoặc PDF · tối đa 20 MB</small>
               {imagePreview && (imageMime === 'application/pdf' ? <a href={imagePreview} target="_blank" rel="noreferrer">Xem file đã chọn</a> : <img src={imagePreview} alt="Ảnh thiết bị" />)}
             </label>

@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { PaginatedTable, Pagination, PaginatedList } from '../../../shared/components/Pagination';
 /**
  * Copyright (c) 2026 SEP490-G12.
@@ -9,6 +10,7 @@ import { PaginatedTable, Pagination, PaginatedList } from '../../../shared/compo
 import { useEffect, useRef, useState } from 'react';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { branchAdministrationApi as api, branchError } from '../services/branchAdministrationApi';
+import { phoneFormatError } from '../../../shared/utils/formatters';
 import { actionNames } from '../../backoffice/accounts/services/accountAccessApi';
 import './branch-administration.css';
 
@@ -41,10 +43,7 @@ export default function BranchManagementPage({ onAccounts, initialBranchId = '',
   const selected = branches.find((branch) => branch.branchId === selectedId);
   const selectedManager = managers?.find((manager) => manager.userId === managerId);
   const isStatus = modal === 'SUSPENDED' || modal === 'ACTIVE';
-  const phoneError =
-    form.phone.trim() && !/^0[0-9]{6,14}$/.test(form.phone.trim())
-      ? 'Số điện thoại phải có từ 7 đến 15 chữ số, bắt đầu bằng 0; không được chứa dấu + hoặc ký tự định dạng.'
-      : '';
+  const phoneError = phoneFormatError(form.phone);
 
   async function refresh() {
     setLoading(true);
@@ -139,6 +138,7 @@ export default function BranchManagementPage({ onAccounts, initialBranchId = '',
     setModal(kind);
   }
 
+  // Quản lý cơ sở gửi API thêm, sửa, đổi trạng thái hoặc phân công quản lý theo hộp thoại đang mở.
   async function save(event) {
     event.preventDefault();
     if (busy) return;
@@ -184,14 +184,10 @@ export default function BranchManagementPage({ onAccounts, initialBranchId = '',
   const visible = branches.filter(
     (branch) =>
       (status === 'ALL' || branch.status === status) &&
-      `${branch.code} ${branch.branchName} ${branch.address}`
-        .toLocaleLowerCase('vi')
-        .includes(query.trim().toLocaleLowerCase('vi'))
+      matchesSearch(`${branch.code} ${branch.branchName} ${branch.address}`, query)
   );
   const managerOptions = (managers || []).filter((manager) =>
-    `${manager.fullName} ${manager.employeeCode || ''} ${manager.username}`
-      .toLocaleLowerCase('vi')
-      .includes(managerQuery.trim().toLocaleLowerCase('vi'))
+    matchesSearch(`${manager.fullName} ${manager.employeeCode || ''} ${manager.username}`, managerQuery)
   );
 
   return (
@@ -492,8 +488,8 @@ export default function BranchManagementPage({ onAccounts, initialBranchId = '',
                     Điện thoại liên hệ
                     <input
                       type="tel"
-                      inputMode="numeric"
-                      maxLength="15"
+                      inputMode="tel"
+                      maxLength="30"
                       value={form.phone}
                       aria-invalid={!!phoneError}
                       aria-describedby={phoneError ? 'branch-phone-error' : undefined}

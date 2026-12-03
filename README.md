@@ -85,7 +85,8 @@ The backend is deployed as one application. Its ten peer feature packages are `a
 ## Project Structure
 
 
-The tree below reflects the current repository structure. Dashboard reporting, financial transaction adjustments, financial-period closing, cash closing, payroll, funds, expenses, approvals, and reimbursements are active capabilities.
+The tree below reflects the current repositcd D:\DO_AN_2026\GCMB\frontend
+npm.cmd startory structure. Dashboard reporting, financial transaction adjustments, financial-period closing, cash closing, payroll, funds, expenses, approvals, and reimbursements are active capabilities.
 
 ```text
 GCMB/
@@ -106,11 +107,14 @@ GCMB/
 │   │   ├── application.yaml
 │   │   ├── application-dev.yml
 │   │   ├── application-prod.yml
-│   │   └── db/migration/
+│   │   ├── db/migration/
+│   │   ├── db/migration-equipment-first/
+│   │   ├── db/migration-notifications-first/
+│   │   ├── db/migration-checkout-first/
+│   │   ├── db/migration-salary-first/
+│   │   └── db/migration-store39/
 │   ├── src/test/
-│   ├── scripts/
 │   ├── .mvn/wrapper/
-│   ├── Dockerfile
 │   ├── pom.xml
 │   ├── mvnw
 │   └── mvnw.cmd
@@ -144,42 +148,45 @@ GCMB/
 │   │   ├── index.js
 │   │   └── index.css
 │   ├── package.json
-│   ├── Dockerfile
 │   └── package-lock.json
-├── deploy/
-│   ├── Caddyfile
-│   └── vps.env.example
-├── docs/
-├── compose.yaml
-├── .env.example
-├── package.json
 └── README.md
 ```
 
 | Module | Ownership |
 | --- | --- |
-| `auth` | Login/logout, sessions, password recovery/change, security configuration, recovery email, and head-office dashboard navigation restored from the URL. |
+| `auth` | Login/logout, sessions, password recovery/change, security configuration, recovery email, and head-office dashboard navigation restored from the URL, including the operating-policy screen. |
 | `accounts` | User accounts, personal profiles, roles, and access management. |
 | `audit` | Mutation audit recording and audit-history lookup. |
-| `shared` (frontend) | Shared admin `AppShell` for the head-office manager, branch manager, receptionist, and accountant with per-audience collapsed-sidebar persistence; presentational UI primitives for buttons, form controls, overlays, data tables, pagination, feedback, and page composition, styled with centralized design tokens and without business logic. |
+| `shared` (frontend) | Shared admin `AppShell` for the head-office manager, branch manager, receptionist, and accountant with per-audience collapsed-sidebar persistence; presentational UI primitives for buttons, form controls, overlays, data tables, feedback, and page composition, styled with centralized design tokens and without business logic. |
 | `branch` | Branches, manager assignments, rooms, room operating status, and branch-manager dashboard navigation restored from the URL. The dashboard renders one selected feature at a time and keeps scrolling inside the content area without a visible vertical scrollbar. |
 | `pricing` | Room types, room prices, pricing rules, and combo packages. |
-| `booking` | Reservations, walk-in check-in, room sessions, deposits and deposit refund processing, checkout bills, customer payments, and tax invoice request tracking. |
-| `inventory` | F&B catalog, guest QR menu and orders, reception order handling and service assignment, inventory items with selectable categories, stock receipts with item expiry dates and line costs used for reimbursement totals, supplier and expiry details in movement history, adjustments, equipment assets with branch-scoped code counters, incidents, and transfers. |
+| `booking` | Reservations by room type with the physical room selected at check-in, walk-in check-in, room sessions, deposits and deposit refund processing, checkout bills, customer payments, and tax invoice request tracking. |
+| `inventory` | F&B catalog, guest QR menu and orders, reception order handling and service assignment, inventory items, stock receipts with supplier and item expiry dates, adjustments, movement history, equipment assets, incidents, repair outcomes and evidence, and transfers. |
 | `workforce` | Staff records, branch assignments and transfers, shift schedules, attendance, and payroll. |
-| `dashboard` | Head-office chain overview with day/month/year controls, KPIs, revenue and profit trends, customer-source charts, branch ranking, pending approvals, and operational alerts linked to reports and branch or equipment screens; accountant finance reports with month/year/date-range/branch filters, income and expense charts, payment methods, source-import and paid-expense detail, category and branch drill-down, and CSV/XLSX export; branch-manager performance summaries and customer-source charts; receptionist room and booking status charts; read-only business assistant; financial-period operations and accountant Excel export with UC-123 performance summary and UC-125 recorded-ledger detail. |
-| `finance` (frontend) | Accountant fund and expense workflows, cash or bank selection for payment requests, reimbursements, and one-time direct expenses with actual payment method shown in history, branch-manager selection of stock receipts for automatically totaled reimbursement requests, single-line expense-category selection with derived rules, responsive eight-column category list without horizontal scrolling, accountant category presets and collapsible settings, recurring expense templates and monthly payment cycles with transfer proof only and in-app reminders, allocation schedules, daily cash-closing status by branch and submission notifications, cash closing, payroll, financial-period closing, transaction adjustments, and tax-accounting export screens. |
-| `finance` (backend) | Chain-wide funds, configurable expense categories, direct and approved expenses with requested and confirmed cash or bank payment methods, receipt-linked reimbursements with server-calculated totals and duplicate-claim protection, recurring templates and idempotent payment periods requiring transfer proof without a separate invoice upload, daily in-app reminders, allocated recognition, approvals, daily cash-closing status and accountant notifications on successful submission, cash reconciliation, financial transactions, and period closing. |
+| `dashboard` | Head-office chain overview with day/month/year controls, KPIs, revenue and profit trends, branch ranking, pending approvals, and a draggable notification bell for unread operational alerts linked to the relevant reports or branch/equipment screens; accountant finance reports with month/year/date-range/branch filters, income and expense charts, payment methods, source-import and paid-expense detail, category and branch drill-down, and CSV/XLSX export; branch-manager performance summaries with revenue, bill and F&B totals, room and attendance indicators, low-stock and incident summaries; financial-period operations and accountant Excel export with UC-123 performance summary and UC-125 recorded-ledger detail. |
+| `finance` (frontend) | Accountant fund and expense workflows with cash or bank payment selection, receipt-linked reimbursements, configurable expense categories, one-time direct expenses, recurring expense templates and idempotent monthly payment cycles with in-app reminders, allocation schedules, cash closing, payroll, financial-period closing, transaction adjustments, tax-accounting export screens, and head-office operating-policy configuration. |
+| `finance` (backend) | Chain-wide funds, configurable expense categories, direct and approved expenses with recorded payment methods, receipt-linked reimbursements, recurring templates and idempotent payment periods, daily in-app reminders, allocated recognition, approvals, cash reconciliation, financial transactions, period closing, and effective-dated operating-policy history for night premiums and branch payment approval limits. |
 
 F&B charges are linked to an active booking and included in its checkout bill. Order processing and inventory updates belong to `inventory`; bill calculation belongs to `booking`. Accountant responsibilities span `booking`, `workforce`, and `finance`.
 
 Within a backend feature, create `controller/`, `service/`, `repository/`, `entity/`, and `dto/` as needed. Within a frontend feature, use `pages/`, `components/`, `services/`, `hooks/`, and `styles/` as needed.
+
+The backend `dashboard` package places HTTP endpoints in `controller/`, report and assistant services in `service/`, JDBC queries in `repository/`, Excel and CSV generation in `export/`, and the report cache and its invalidation filter in `cache/`. Dashboard tests follow the packages of the controllers and services they cover.
 
 Backend package reorganization (24/10/2026): the former `backoffice/` directory and `com.gcmb.backend.administration.*` declarations are replaced by the six peer packages above. All existing classes are retained. `branch`, `pricing`, and `booking` keep their existing responsibilities; this change does not extract a `rooms` module or change API routes, database schema, or business behavior. Tests follow the same package hierarchy.
 
 `auth` has six direct subpackages: `controller`, `dto`, `repository`, `service`, `security`, and `exception`. Request/response records and `LoginResult` live in `dto`; internal JDBC models `Account` and `Reset` live in `repository/model`; `AuthMapper` lives in `repository`; `AuthValidation` lives in `service`; `AuthSecurity` and `AuthSettings` live in `security`. Internal models and `LoginResult` are not automatically exposed as HTTP responses by their package location.
 
 Frontend account management lives in `frontend/src/features/backoffice/accounts/`: `pages/` contains `AccountsPage` and `AuditLogPage`; `components/` contains account dialogs and the password form; `services/` contains API clients; `styles/` contains CSS. `CreateAccountDrawer` remains inside `pages/AccountsPage.js`. The parent dashboard remains at `frontend/src/features/auth/components/HeadOfficeDashboard.js`.
+
+### Tách tầng repository và quy ước đặt tên (25/11/2026)
+
+- **Quy tắc backend:** mọi câu SQL/`JdbcTemplate` chỉ nằm trong package `repository` của từng module. Controller và service không inject `JdbcTemplate`; service gọi repository qua các method có tên nghiệp vụ (`findPeriodEntries`, `lockOpenPeriod`, `insertPayrollOutflow`…). Đây là refactor cấu trúc, không đổi API, schema, câu SQL hay quy tắc nghiệp vụ.
+- Repository mới: `booking/repository/{CheckoutRepository,TaxInvoiceRepository}`, `finance/repository/{CashClosingRepository,DrawerFundingRepository,FinanceAccessRepository,FinanceRepository,FinancialPeriodRepository,ShiftCashHandoverRepository,RecurringExpenseRepository}`, `audit/repository/MutationAuditRepository`, `branch/repository/BranchRepository`, `pricing/repository/RoomCatalogRepository`, `workforce/repository/PayrollRepository`, `dashboard/repository/{DashboardRepository,MonthlyPerformanceRepository,AccountingWorkbookRepository,BusinessAssistantRepository,FinancialReportRepository}`. `AccountantFund` chuyển từ `finance/service` sang `finance/repository`.
+- `DashboardController` và `FinancialController` không còn SQL trực tiếp. Điều chỉnh bút toán (`POST /api/v1/accounting/transactions/{id}/adjustments`) chuyển từ `FinancialController.adjust` sang `dashboard/FinancialTransactionAdjustmentService`; controller chỉ nhận request và gọi service. Request/response, thông báo lỗi, audit `ADJUST_FINANCIAL_TRANSACTION` và việc xóa file chứng từ khi giao dịch thất bại giữ nguyên.
+- `PayrollService`: xóa ba method private không còn được gọi (`rebuild`, `earned`, `policy`) của luồng kế toán tự tính lương cũ; các API của luồng đó vẫn trả 403 như trước.
+- **Đặt tên Java:** không dùng biến một ký tự ngoài chỉ số vòng lặp (`i`, `j`); `ResultSet` đặt là `resultSet`, tham số dòng của `RowMapper` là `rowNumber`; command/tham số nghiệp vụ dùng tên đầy đủ (`command`, `monthStart`, `payrollPeriod`, `branchId`).
+- **Frontend:** file CSS đặt theo kebab-case (`account-access.css`, `account-profile.css`, `cash-handover.css`, `incoming-room-order-dialog.css`, `accountant-dashboard.css`); component dùng đuôi `.js` (bỏ `.jsx`). `features/dashboard/` được chia thành `pages/` (màn hình định tuyến), `components/` (biểu đồ, bộ lọc, bảng báo cáo dùng lại) và `styles/`. Đã xóa các file không còn được import: `PerformanceDashboard.js`, `MonthlyPerformanceSummary.js` + `monthly-performance-summary.css` (chỉ màn đó dùng), dữ liệu giả `executiveDashboardData.js` và `branch/components/branchDashboardMockData.js`. Biến/tham số một ký tự được đổi theo ngữ cảnh (`row`, `branch`, `response`, `previousRevision`, `left`/`right` cho hàm so sánh); giữ `e` cho sự kiện, `i`/`j` cho chỉ số và `x`/`y` cho tọa độ biểu đồ.
 
 ## Getting Started
 
@@ -242,15 +249,7 @@ The example configuration runs the backend at **http://localhost:8080**. Keep th
 
 ### 4. Configure and run the frontend
 
-Create `frontend/.env.local`:
-
-```dotenv
-REACT_APP_API_BASE_URL=http://localhost:8080/api/v1
-```
-
-`/api/v1` is the proposed API base path. Match it to the backend routes, and ensure the shared API client in `src/api/` reads `process.env.REACT_APP_API_BASE_URL`.
-
-Open a second terminal at the repository root.
+For single-terminal development, put the backend settings in `backend/.env` using `backend/.env.example` as a template. Start PostgreSQL, then run the following from the repository root. `npm start` reads `backend/.env`, starts Spring Boot, and starts React with an `/api/v1` proxy once the backend is ready.
 
 **Windows PowerShell:**
 
@@ -268,9 +267,11 @@ npm ci
 npm start
 ```
 
-`npm ci` requires a committed `package-lock.json` matching `package.json`. If the project has no lockfile yet, run `npm install` once and commit the generated lockfile.
+Open **http://localhost:3000/dang-nhap**. The consolidated Windows development database uses the PostgreSQL service at `127.0.0.1:5432/gcmb`. See the [local V83 cutover record](docs/Flyway%20V66-V67%20Compatibility.md#database-local-hợp-nhất-tại-cổng-5432-01122026) for its Flyway locations. If you run a separate restored cluster, the launcher can start it when `GCMB_LOCAL_PGDATA` and `GCMB_LOCAL_PG_CTL` are set in `backend/.env`.
 
-Open **http://localhost:3000**. Create React App uses `npm start`. Restart the frontend after changing `.env.local`.
+If you already started Spring Boot in step 3, run `npm.cmd run start:frontend` on Windows or `npm run start:frontend` on macOS/Linux. Use `frontend/.env.local` with `REACT_APP_API_BASE_URL=http://localhost:8080/api/v1` if you need to set the API URL for that standalone frontend.
+
+On Windows, running `npm.cmd start` again reuses this checkout's healthy backend on `8080` and frontend proxy on `3000`. The launcher prints the existing login URL and exits successfully. A port held by another application or an incomplete GCMB session still produces a port conflict.
 
 ### Troubleshooting
 
@@ -279,18 +280,27 @@ Backend entry point: `com.gcmb.backend.BackendApplication`, tại `backend/src/m
 | Problem | Check or action |
 | --- | --- |
 | PowerShell blocks `npm.ps1` | Use `npm.cmd` as shown above. |
-| Backend cannot connect to PostgreSQL | Check the database service, port, database name, username, and password. |
+| Backend cannot connect to PostgreSQL | Check the database service, port, database name, username, and password. For `127.0.0.1:55433`, see the [Windows startup settings for the restored database](docs/Local%20Database%20Reset%202026-11-13.md#khởi-động-cụm-dữ-liệu-đã-khôi-phục-trên-windows). |
 | Backend reports a missing table | Confirm the database migrations have been configured and applied. |
-| Flyway reports more than one migration with the same version after a migration was renamed or renumbered | Preserve migration versions that have already been applied, then run `cd backend; .\\mvnw.cmd clean spring-boot:run` on Windows (or `./mvnw clean spring-boot:run` on macOS/Linux) to remove stale migration files from `target/classes` and rebuild. If the duplicate is still reported, check `src/main/resources/db/migration/` for duplicate version prefixes. |
+| Flyway reports duplicate migration versions | Start with `npm.cmd start` from `frontend/` to rebuild the generated migration resources. Load the shared location plus one V66/V67 location and one V68–V73 location. Avoid Maven `clean` when PostgreSQL data lives under `backend/target/`. |
+| Flyway reports a checksum mismatch or `relation "salary_payment_batch" already exists` | Read `public.flyway_schema_history` and select the matching locations using the [Flyway compatibility guide](docs/Flyway%20V66-V67%20Compatibility.md). Keep validation enabled and preserve the recorded history. |
 | Frontend cannot call the API | Check the backend is running, the API base path is correct, and backend CORS allows `http://localhost:3000`. |
+| A form still receives an old validation error after updating the backend | Stop the current development session and run `npm.cmd start` from `frontend/` again. The launcher disables Spring DevTools restart, so changed Java rules only take effect in a new backend process. |
+| Frontend reports `Unexpected token` at `<<<<<<< HEAD` or a duplicated declaration after a merge | Compare both versions of the reported file and resolve the conflicting code. Check for remaining markers and run `npm.cmd run build` from `frontend/`. |
 | Java version mismatch | Check `java -version`, `JAVA_HOME`, and the IDE project SDK; use JDK 17. |
 | `Unresolved compilation problem` at `BackendApplication.main` while Maven says `Nothing to compile` | Stop the development servers, run `.\mvnw.cmd clean compile` from `backend/`, then run `npm.cmd start` from `frontend/`. This rebuilds generated classes after an IDE compilation or entry-point package change. Ensure the IDE uses `com.gcmb.backend.BackendApplication`. |
 
 ## Configuration
 
+### VPS deployment
+
+The repository includes `compose.yaml`, backend/frontend Dockerfiles, and the `prod` profile for a single VPS. Follow [VPS Deployment](docs/VPS%20Deployment.md) for private first-time setup, HTTPS, persistent uploads, updates, and backups. Copy `deploy/vps.env.example` to the root `.env` on the VPS; do not use local development secrets or expose seeded accounts before changing their passwords.
+
+The demo deployed on 13/11/2026 is available at [GCMB demo](https://gcmb.103.78.1.178.sslip.io). See [deployment record](docs/VPS%20Deployment%202026-11-13.md) for the copied local data, checks, backup locations, and remaining integration setup. Local and VPS data are independent after the snapshot.
+
 | File | Purpose |
 | --- | --- |
-| `application.yml` | Common backend settings. |
+| `application.yaml` | Common backend settings. |
 | `application-dev.yml` | Local development settings. |
 | `application-prod.yml` | Production settings using environment-supplied secrets. |
 | `frontend/.env.local` | Local frontend configuration; exclude from Git. |
@@ -308,25 +318,33 @@ spring:
     password: ${DB_PASSWORD}
 ```
 
-Set the active profile through `SPRING_PROFILES_ACTIVE`. Backend `.env` files are not loaded automatically by Spring Boot; supply variables through the terminal, IDE run configuration, or deployment environment.
-
-The boolean setting `gcmb.finance.period-close.allow-early-close` reads `GCMB_ALLOW_EARLY_PERIOD_CLOSE`. Its fallback is `false`; `application-dev.yml` explicitly defaults it to `true` for demos. Set the environment variable to `true` to enable early closing or `false` to disable it. Outside the development profile, it defaults to `false`.
-
-Set the variable before starting the backend; restart the backend after changing it. PowerShell: set `$env:GCMB_ALLOW_EARLY_PERIOD_CLOSE = "true"` to enable or `"false"` to disable. On macOS/Linux, use `export GCMB_ALLOW_EARLY_PERIOD_CLOSE=true` or `export GCMB_ALLOW_EARLY_PERIOD_CLOSE=false`.
-
-Do not enable early period closing in production. Keep it false and do not set the production environment variable to `true`.
+Set the active profile through `SPRING_PROFILES_ACTIVE`. The `npm start` launcher reads `backend/.env`. For direct Spring Boot startup, supply variables through the terminal, IDE run configuration, or deployment environment.
 
 Keep database passwords and SePay, email, and cloud-storage credentials outside source control. Frontend `REACT_APP_*` variables are exposed in the browser bundle and must contain only public configuration.
 
+### Report cache
+
+Dashboard and report aggregates (repositories in `backend/.../dashboard/repository/`) are cached in backend memory for `gcmb.report-cache.ttl-seconds` (environment `GCMB_REPORT_CACHE_TTL_SECONDS`, default `300`; `0` disables the cache). Every authenticated `POST`/`PUT`/`PATCH`/`DELETE` under `/api/` (whether it succeeds or fails) clears the whole cache before and after the request, except `/api/v1/auth/**` and business-assistant chat, so in-app changes appear on the next dashboard load. Changes made directly in the database, or by the nightly recurring-expense job, appear after the TTL. The cache is per backend process; running several backend instances would need a shared cache.
+
+The dashboard pages (head office, accountant, branch manager) and the business assistant also keep the last response in browser-tab memory only (not `localStorage`/`sessionStorage`). Reopening a page shows those figures immediately and replaces them when the new response arrives. Login, logout and branch switching clear this memory. Reception room and booking screens are not cached because they show live status.
+
 ### Database migrations
 
-Store schema changes under `backend/src/main/resources/db/migration/`. For Flyway, use names such as `V1__create_initial_schema.sql` and `V2__add_booking_indexes.sql`.
+Store shared schema changes under `backend/src/main/resources/db/migration/`. For Flyway, use names such as `V1__create_initial_schema.sql` and `V2__add_booking_indexes.sql`. V66/V67 and V68–V73 are covered by separate history locations. Shared versions resume at V74. See the [Flyway compatibility guide](docs/Flyway%20V66-V67%20Compatibility.md).
 
-Migration ownership: V21 and V22 are the F&B menu migrations; V30 and V31 are the equipment category and asset migrations. V30/V31 use idempotent DDL because some development databases already contain those schema changes from the earlier V21/V22 numbering. For those existing databases, reconcile Flyway history before startup; do not reset the schema or change domain data. The `npm start` launcher removes only the generated `backend/target/classes/db/migration/` copy before Maven starts, so renamed source migrations cannot remain as stale duplicate files.
+Migration ownership: V21 and V22 are the F&B menu migrations; V30 and V31 are the equipment category and asset migrations. V30/V31 use idempotent DDL because some development databases already contain those schema changes from the earlier V21/V22 numbering. For those existing databases, reconcile Flyway history before startup; do not reset the schema or change domain data. The `npm start` launcher rebuilds generated migration resources under `backend/target/classes/db/` before Maven starts.
+
+In the default `db/migration-equipment-first` history, V66 initializes equipment code counters from history by branch code. The first asset in an uninitialized series requires a starting code or number. Later assets receive their `ASSET-{BRANCH_CODE}-{SERIAL}` automatically when saved. See [equipment asset management](docs/Equipment%20Assets%20UC65-UC69.md#quy-tắc-cấp-mã-thiết-bị).
+
+V67 in that default history creates cash-closing notification storage. Some existing databases applied V66 notifications and V67 equipment instead; they must select `db/migration-notifications-first` through `SPRING_FLYWAY_LOCATIONS`. Preserve the script versions and contents recorded by each database rather than renumbering them. The earlier cash-closing notification migration was moved from V59 because that version is occupied by salary payment evidence.
+
+For V68, the default is `db/migration-checkout-first`. If the database already recorded `V68__salary_payment_batches.sql`, select `db/migration-salary-first`. When setting `SPRING_FLYWAY_LOCATIONS`, include `db/migration` and both history selections, each with the `classpath:` prefix.
 
 The directory alone does not run migrations. If the team selects Flyway, configure its compatible dependencies in `pom.xml`, including PostgreSQL support where required. With Flyway enabled, migrations can run at backend startup. Keep schema generation under migration control; use Hibernate `ddl-auto: validate` when the migrated schema is ready.
 
 Add a new migration for changes to an already-shared schema. Preserve applied migrations and test changes against a development database.
+
+V84 (02/12/2026) stores all business data in 39 physical tables in schema `gcmb_store`; the 112 former `gcmb` table names remain as updatable views, so application SQL is unchanged. Later migrations must alter the `gcmb_store` table (`<kind>__<column>`) and recreate the matching view instead of altering `gcmb.<table>`. See [Database 39 tables (V84)](docs/Database%2039%20Tables%20V84.md).
 
 Khôi phục tính tương thích Flyway (11/11/2026): giữ nội dung đã phát hành tại các phiên bản V32–V40; các migration payroll mới được đặt tiếp theo ở V41–V43. Không đổi SQL của các migration V32–V40 đã áp dụng. V3–V5 được khôi phục theo checksum của database phát triển đang dùng: V3 `1759023455`, V4 `2097460310`, V5 `-262747397`; phần khác biệt trước đó chỉ là chú thích đầu file. Không chạy `repair` để đánh dấu migration mới là đã áp dụng. Nếu một database khác có checksum V3–V5 khác, so sánh lịch sử của database và nội dung SQL trước khi sửa checksum; không xóa schema hoặc dữ liệu.
 
@@ -354,9 +372,11 @@ Dữ liệu hoàn cọc local (15/10/2026), tài khoản test.rec.ha tại TEST_
 
 Đã ghép màn Tiền cọc của Thanh vào AppShell chung, giữ cả menu Tiền cọc và Thanh toán. Màn Tiền cọc chờ xác thực trước khi dựng AppShell; thanh tài khoản dùng chung xử lý trường hợp chưa có user và khóa thao tác tài khoản trong thời gian đó. AuthErrors xử lý cả ResponseStatusException và MethodArgumentTypeMismatchException. Các endpoint danh sách/chi tiết/yêu cầu hoàn cọc được giữ cùng MutationAudit của booking.
 
-Khi lập bill, GCMB khóa booking và ví cọc, kiểm tra yêu cầu hoàn đang REQUESTED/APPROVED/PROCESSING, rồi ghi deposit_entry.kind=APPLY cho số dư cọc đã nhận. Không ghi thêm payment cho cọc, không sửa sổ cọc gốc; gọi lặp không trừ lần hai. Tổng bill vẫn giữ nguyên; depositApplied là cọc đã trừ, paid là khoản thu thêm, remaining = amount - depositApplied - paid. Tiền mặt/QR chỉ thu phần remaining. Ví dụ bill 170.000đ, cọc 50.000đ: cần thu thêm 120.000đ. Đổi phương thức chỉ hủy phân bổ tiền mặt/QR tạm, không hủy cọc đã áp dụng. Hoàn tất khi depositApplied + paid + plannedCash bằng tổng bill. Nếu cọc bằng bill thì hoàn tất không cần thu thêm.
+Khi lập bill, GCMB khóa booking và ví cọc, kiểm tra yêu cầu hoàn đang `REQUESTED`, `APPROVED` hoặc `PROCESSING`, rồi ghi `APPLY` bằng số nhỏ hơn giữa số dư cọc và tổng bill sau giảm giá. Tiền mặt và QR chỉ thu phần còn lại sau áp cọc và làm tròn. Bill 170.000đ với cọc 50.000đ còn phải thu 120.000đ. Nếu cọc bằng hoặc lớn hơn bill, lễ tân hoàn tất mà không cần thu thêm.
 
-API preview checkout trả depositBalance và hasPendingRefund; API bill trả depositApplied. Màn Tiền cọc có trạng thái APPLIED (Đã trừ vào bill) và lịch sử APPLY, không làm mất hồ sơ sau khi dùng hết cọc. Chưa triển khai hoàn cọc dư khi checkout: dữ liệu cọc âm/vượt tổng bill bị từ chối để kiểm tra; luồng yêu cầu hoàn của Thanh vẫn áp dụng cho booking đã hủy. Không có migration mới, dùng sổ cọc hiện hữu V1/V8/V9 và bill V12/V13.
+Nếu cọc dư, hoàn tất checkout tự tạo một yêu cầu `DEPOSIT` ở trạng thái `REQUESTED` trong cùng giao dịch chốt bill, trả phòng và đổi booking sang `COMPLETED`. Bill 100.000đ với cọc 120.000đ áp dụng 100.000đ và hiển thị **Chờ hoàn cọc · 20.000đ**. Gọi lại thao tác hoàn tất trả về bill hiện có. Kế toán mở **Hoàn tiền cọc**, đối chiếu số hóa đơn, nhập thông tin tài khoản nhận hoàn và ghi nhận sau khi thực trả. Khi đó sổ cọc ghi `REFUND` và sổ quỹ ghi khoản chi hoàn. Yêu cầu hoàn cho booking đã hủy tiếp tục đi theo luồng hiện có.
+
+API preview checkout trả `depositBalance` và `hasPendingRefund`. API bill trả `depositApplied`, `depositRefundAmount` và `depositRefundStatus`. Hàng đợi hoàn cọc trả thêm `checkoutBillNumber` cho yêu cầu từ checkout. Với các yêu cầu này, API ghi nhận hoàn nhận thêm `beneficiaryName`, `bankName`, `bankAccount`. Flyway V68 thêm `refund_request.checkout_bill_id` và bảo đảm mỗi bill có tối đa một yêu cầu hoàn cọc dư.
 
 Customers scan the in-room QR code to view the F&B menu and submit an order for their active room session.
 
@@ -371,6 +391,13 @@ Lịch ca lễ tân (08/11/2026): màn Ca làm việc có vùng cuộn dọc cho
 Run commands from the corresponding project directory.
 
 Thông báo lịch ca (08/11/2026): mở chi tiết/phân công, mở chấm công, mở chỉnh lịch hoặc đổi tuần/cơ sở sẽ xóa thông báo thành công của thao tác trước. Đóng hộp thoại không hiển thị thành công và không gọi API phân công. Thông báo mới chỉ được đặt sau khi API lưu thành công. File ảnh hưởng: `ShiftSchedulePage.js`. Không thêm file test theo yêu cầu; bốn kiểm tra hồi quy đã chạy đạt trước khi xóa file test tạm.
+
+- **Ghi nhận chấm công** hiển thị mỗi nhân viên một hàng với bốn cột **Nhân viên**, **Đi làm**, **Vắng mặt** và **Ghi chú**. Mở từ lịch ca hoặc từ một bản ghi trong ngày sẽ hiện toàn bộ phân công cùng ca. Nút ghi nhận trên trang ngày hiện các phân công trong ngày. Hộp thoại bỏ dropdown chọn người và tiền công ca tạm tính.
+- Từ **Chi tiết công và lương**, nút **Xem ngày** mở ngày của ca và giới hạn bảng công cùng hộp thoại ghi nhận vào nhân viên đã chọn. Nút **Xem tất cả nhân viên** bỏ giới hạn trong ngày đang xem.
+- Chọn trạng thái và ghi chú riêng từng người, sau đó bấm **Lưu chấm công** một lần để lưu các hàng đã nhập hoặc sửa. Dòng đã chốt công hoặc chưa đến giờ bắt đầu ca chỉ xem. Phản ánh vẫn được xử lý theo từng phân công. Việc chốt bảng công tháng vẫn yêu cầu xác nhận.
+- Sau khi tháng và các ca trong tháng đã kết thúc, QLCS có thể bấm **Chốt công tháng** để khóa kỳ công chung của cơ sở khi mọi nhân viên đã chốt công, kể cả khi tất cả đã được chốt sớm từ tháng trước. Nếu còn thiếu, màn hình báo mã nhân viên, tên và việc cần xử lý. Thao tác chốt theo người vẫn có thể thực hiện dần.
+- `POST /api/v1/branch-management/attendance/month/{month}/close` nhận `employeeIds: []` để chốt kỳ công chung. Backend kiểm tra tháng đã kết thúc, mọi nhân viên đã chốt và không còn công thiếu, công không hợp lệ hoặc phản ánh đang mở, đồng thời đối chiếu `revision` và xác nhận của QLCS. API bảng công tháng trả thêm `canClosePeriod` và `periodCloseBlockReason` phục vụ nút chốt kỳ chung.
+- Nút lưu gọi API ghi công lần lượt cho từng phân công. Nếu gặp lỗi giữa chừng, hộp thoại báo số bản ghi đã lưu và giữ phần đang nhập để có thể thử lại. Lỗi xung đột phiên bản yêu cầu tải lại bảng công trước khi sửa tiếp.
 
 | Check | Windows PowerShell | macOS/Linux |
 | --- | --- | --- |
@@ -399,7 +426,17 @@ Before opening a pull request:
 
 Review and test changes before merging. Keep `node_modules/`, `build/`, `target/`, and local environment files out of Git; preserve examples such as `.env.example` and Maven Wrapper files.
 
+Draw.io files (`*.drawio`), their companion files (`*.drawio.*`), and all generated artifacts under `output/sequence-diagrams/` (including ZIP archives and local notes) are excluded by `.gitignore`.
+
 ## Documentation
+
+- [GCMB database design through V67](docs/database-design/README.md) — full PostgreSQL ERD, editable Draw.io file, and views by business area.
+
+Local database reset (13/11/2026): database `gcmb` trên máy phát triển đã được nạp lại seed V1–V58 theo xác nhận của người dùng, còn 18 cơ sở, 108 phòng và 6 tài khoản; mật khẩu hiện tại của sáu tài khoản được giữ nguyên. Xem [biên bản và vị trí bản sao lưu](docs/Local%20Database%20Reset%202026-11-13.md). Đây là thao tác local, không phải yêu cầu reset các môi trường khác.
+
+Dashboard preview data (22/11/2026): the local `gcmb` database has a clearly marked `PV-DASH` fixture for `qlcs.hoabang`, including linked room/F&B bills and payments, low stock, attendance, and one pending approval. It changes local financial reports and the local approval queue; never run it against production. See [the local database record](docs/Local%20Database%20Reset%202026-11-13.md#bộ-dữ-liệu-xem-trước-dashboard-quản-lý-cơ-sở-và-cấp-cao-22112026) and `backend/scripts/seed_branch_dashboard_preview.sql`.
+
+Real operating data (23/11/2026): the user-provided February–November 2026 dump is restored in a separate local PostgreSQL 18 cluster under ignored `backend/target/`, and `backend/.env` points the local app at it. The existing `localhost:5432/gcmb` database is untouched. See [restore counts and scope](docs/Local%20Database%20Reset%202026-11-13.md#bản-dump-vận-hành-10-tháng-23112026); the dump itself is not committed.
 
 The detailed project references are:
 
@@ -410,6 +447,10 @@ The detailed project references are:
 
 - [Room Pricing and Room Management Validation](docs/Room%20Pricing%20and%20Room%20Management%20Validation.md) — backend validation behavior for room types, pricing rules, combo packages, and rooms.
 - [Finance Fund and Expense Workflow](docs/Finance%20Fund%20and%20Expense%20Workflow.md) — fund receipt confirmation, category maintenance, branch expense requests, approval thresholds, payment, reimbursement, and evidence access.
+- [UI Pagination](docs/UI%20Pagination.md) — quy tắc 5/10 mục mỗi trang, các màn đã tích hợp và phạm vi kiểm tra.
+- [Business Assistant](docs/Business%20Assistant.md) — trợ lý QLCC tra cứu báo cáo theo ngày, nhân sự toàn chuỗi, ca làm và chấm công.
+- [Database 39 tables (V84)](docs/Database%2039%20Tables%20V84.md) — gộp 112 bảng thành 39 bảng, cách giữ nghiệp vụ và kết quả kiểm thử trên dữ liệu thật.
+- [Merge resolution 23/11/2026](docs/Merge%20Resolution%202026-11-23.md) — cách giữ naming convention, kết hợp các luồng và kết quả kiểm tra sau gộp main/Huy.
 
 
 Keep detailed requirements, design, business rules, and test documentation outside this README. Add repository-relative links when approved documents are placed in `docs/`, or link to their authorized shared location.
@@ -460,10 +501,28 @@ Checkout sớm và đặt lại phòng (24/10/2026): V17__release_finished_room_
 - API phòng quản lý gửi X-GCMB-Branch-Id theo màn hình đang mở. SessionFilter xác minh lại phân công trước khi đặt phạm vi Identity, giúp các tab đang xem cơ sở khác nhau không ghi nhầm dữ liệu khi phiên đổi lựa chọn. Khách API không gửi header dùng cơ sở đang chọn của phiên. Header không tự cấp thêm quyền.
 - File ảnh hưởng: branch/BranchAdministrationService, auth/{AuthRepository,AuthService,AuthController,SessionFilter,AuthSecurity}, accounts/{DTO,AccountRepository,AccountAccessService}; frontend BranchManagerDashboard, DashboardTopbar, RoleHomePage, AccountAccessDialog, BranchManagementPage, BranchRoomsPage và các API/styles liên quan. Không thêm file test.
 
+### Bộ lọc tổng quan quản lý cơ sở (23/11/2026)
+
+- Phần tiêu đề **Tổng quan cơ sở** hiển thị tên cơ sở và kỳ báo cáo.
+- Trang Tổng quan có phạm vi báo cáo theo ngày, tháng (Tháng 1–12 và năm), năm hoặc khoảng ngày. Doanh thu, giao dịch, F&B, hiệu suất hạng phòng và khung giờ cao điểm bám theo phạm vi này.
+- Các thẻ **Doanh thu**, **Tổng giao dịch** và **Doanh thu F&B** hiển thị phần trăm tăng giảm so với ngày, tháng hoặc năm liền trước của cùng cơ sở. Kỳ tháng hoặc năm đang diễn ra đối chiếu theo thời gian tương ứng của kỳ trước. Khoảng ngày tùy chọn đối chiếu với khoảng ngay trước đó có cùng số ngày. Dấu **—** biểu thị kỳ trước thiếu giá trị gốc hoặc có giá trị bằng 0.
+- Biểu đồ xu hướng doanh thu có bộ lọc riêng theo tháng, năm hoặc khoảng ngày. Biểu đồ vùng có tooltip theo ngày/tháng; khoảng ngày dài được gom theo tháng để dễ đọc. Khoảng ngày tùy chọn tối đa 366 ngày.
+- API `/api/v1/branch-management/dashboard` nhận `scopePeriod`, `scopeFrom`, `scopeTo` cho phạm vi tổng quan và `revenuePeriod`, `revenueDate`, `revenueFrom`, `revenueTo` riêng cho biểu đồ; hai bộ lọc không ghi đè nhau. File ảnh hưởng: `frontend/src/features/branch/components/BranchOverviewDashboard.js`, `frontend/src/features/branch/components/branch-dashboard.css`, `backend/src/main/java/com/gcmb/backend/dashboard/DashboardController.java`.
+- API tổng quan hỗ trợ `scopePeriod=DAY` với `scopeFrom` và `scopeTo` cùng ngày. `reportComparison` trả về `from`, `to` và `summary` của kỳ đối chiếu. `summary` gồm `revenue`, `billCount` và `fnbRevenue` theo cùng cách tính với `reportSummary`.
+
+### Nguồn khách và điều hướng Tổng quan (24/11/2026)
+
+- Biểu đồ **Nguồn khách** đếm lượt booking theo kênh Facebook, Zalo, TikTok và Instagram. Khoảng thời gian tính theo ngày nhận phòng dự kiến trong múi giờ của cơ sở. Bỏ qua booking đã hủy và các kênh khác. Biểu đồ hiển thị số 0 cho kênh không có lượt trong kỳ.
+- Tổng quan Quản lý cấp cao thay **Cơ cấu thu nhập** bằng **Nguồn khách** với bộ lọc Ngày, Tháng, Năm và Cơ sở riêng. Tổng quan Quản lý cơ sở thêm cùng biểu đồ với bộ lọc Ngày, Tháng, Năm, giới hạn ở cơ sở đang quản lý. Hai màn hình mặc định tháng hiện tại. Mỗi biểu đồ giữ bộ lọc riêng với bộ lọc báo cáo và doanh thu.
+- API `GET /api/v1/{head-office|branch-management}/dashboard/customer-sources` nhận `period=DAY|MONTH|YEAR` và `date` tương ứng `YYYY-MM-DD`, `YYYY-MM` hoặc `YYYY`. Quản lý cấp cao có thể gửi `branchId` hoặc xem toàn chuỗi. Quản lý cơ sở dùng cơ sở được xác thực từ phiên và `X-GCMB-Branch-Id`. Phản hồi `sources` gồm bốn mục `{channel, count}`. Triển khai frontend và backend cùng nhau để dùng biểu đồ mới.
+- Logo GenZ trên thanh bên dẫn Quản lý cấp cao, Quản lý cơ sở và Kế toán về Tổng quan của vai trò. Với Lễ tân, logo mở danh sách **Booking** tại `/le-tan/bookings`. Mục Tổng quan của Lễ tân đã được bỏ. Đường dẫn cũ `/le-tan/tong-quan` chuyển tiếp về danh sách Booking.
+- **Ẩn menu** trên máy tính thu thanh bên về dạng gọn. Quản lý cấp cao và Kế toán vẫn có thể mở từng chức năng bằng biểu tượng. Trên màn hình nhỏ, **Ẩn menu** đóng thanh điều hướng và **Mở menu** mở lại. Trạng thái được ghi nhớ theo vai trò.
+- Thanh trên cùng của Quản lý cấp cao, Quản lý cơ sở, Lễ tân và Kế toán ẩn tên đăng nhập cạnh hai nút **Thông tin tài khoản** và **Đăng xuất**.
+
 ### Giới hạn hai quản lý và bố trí dropdown (25/10/2026)
 
 - Yêu cầu hiện hành: mỗi cơ sở tối đa 2 quản lý; một quản lý vẫn có thể quản lý nhiều cơ sở. BranchAdministrationService chặn người thứ ba, kể cả khi gán từ màn tài khoản; giao diện phân quyền và bộ đếm cơ sở hiển thị giới hạn 2.
-- Dropdown cơ sở nằm cùng hàng với tên đăng nhập, Thông tin tài khoản và Đăng xuất trên desktop; màn hình nhỏ được xuống hàng để không tràn. Thay đổi CSS tại frontend/src/features/branch/pages/branch-rooms.css.
+- Dropdown cơ sở nằm cùng hàng với **Thông tin tài khoản** và **Đăng xuất** trên desktop. Trên màn hình nhỏ, các điều khiển có thể xuống hàng để vừa khung.
 - V20__limit_two_branch_managers.sql thay hàm trigger giới hạn 3 thành 2, không sửa V18/V19 đã phát hành. Migration kiểm tra phân công hiện hữu và báo cơ sở có quá 2 người để quản lý chủ động chọn người cần thu hồi; không tự xóa phân công. Khởi động lại backend để Flyway áp dụng các migration còn thiếu.
 - Theo lựa chọn trực tiếp của người dùng, đã bỏ phân công qlcs.nguyenluongbang tại HN_HOA_BANG trên database local, ghi UNASSIGN_BRANCH_MANAGER. Giữ nguyên tài khoản và phân công tại cơ sở khác. Các môi trường khác cần tự kiểm tra dữ liệu trước khi chạy V20. Không thêm file test.
 
@@ -476,6 +535,22 @@ Hợp nhất giao diện (25/10/2026): `BookingManagementPage` giữ khung chi t
 - API preview checkout bổ sung `overtime: [{from,to,minutes,hourlyPrice,amount,priceRuleId}]` và `overtimeAmount`; `lines` và `amount` đã bao gồm các khoản này. Preview chỉ đọc, chưa ghi phí. Request lập bill bổ sung `overtimeConfirmed` và `overtimeAmount`. Backend tính lại bằng giờ máy chủ trong giao dịch có khóa booking; thiếu xác nhận hoặc số tiền thay đổi trả 409, không ghi phí/bill. Gửi lại booking đã có bill trả bill hiện hữu, không thu trùng.
 - Màn Checkout hiển thị từng khoảng giờ, đơn giá, tiền phát sinh và ô xác nhận bắt buộc; có nút **Cập nhật tiền phòng**. Khi lập bill gặp 409, tải lại preview và bỏ chọn xác nhận để lễ tân kiểm tra lại. Cần triển khai frontend/backend cùng nhau. Không thêm migration; không tính lại hóa đơn đã lập.
 - File ảnh hưởng: `CheckoutDtos.java`, `BookingService.java`, `CheckoutService.java`, `CheckoutPage.js`. Các file test tạo trong đợt sửa này đã được xóa theo yêu cầu; giữ nguyên các test có sẵn.
+
+### Tìm kiếm và tạo món F&B
+
+- Các ô tìm kiếm tra trên nội dung tiếng Việt và tiếng Anh đã lưu, bỏ qua dấu tiếng Việt và chữ hoa/thường. Ví dụ `tran minh chau` tìm được **Trần Minh Châu**, còn `EPSON` tìm được **Epson**.
+- Mỗi mặt hàng kho chỉ liên kết với một món chưa bị xóa tại cùng cơ sở. Khi thêm hoặc đổi tên món, hệ thống chặn tên đã có trong thực đơn. Món chế biến hoặc dịch vụ trùng tên hay mã với mặt hàng kho cần được tạo dưới loại **Hàng hóa** và liên kết kho. Các món đã tồn tại vẫn giữ lịch sử sử dụng.
+
+### Giảm giá theo phần trăm khi checkout
+
+- Trước khi lập hóa đơn, Lễ tân nhập mức giảm giá đã được duyệt ở cột chi tiết, ngay sau mục **Phụ phí**. Mức giảm từ 0% đến 100%, tối đa hai chữ số thập phân, áp dụng trên tổng tiền phòng, F&B và phụ phí. Hệ thống làm tròn tiền giảm đến đồng theo HALF_UP, trừ cọc khỏi tổng sau giảm giá rồi làm tròn khoản còn phải thu đến nghìn đồng. Nếu cọc vượt tổng sau giảm, Lễ tân cần xử lý cọc trước khi lập hóa đơn.
+- `POST /api/v1/reception/bookings/{id}/checkout` nhận thêm `discountPercent` tùy chọn, mặc định 0%. Backend tính lại giảm giá và đối chiếu số phải thu trước khi lưu. Chi tiết bill và hóa đơn thuế trả thêm `grossAmount` và `discountAmount`. Trường `amount` là tổng sau giảm giá. Lịch sử lập bill ghi tỷ lệ và tiền giảm giá. Triển khai frontend và backend cùng nhau để dùng ô giảm giá.
+
+### Phiếu tính tiền và yêu cầu hóa đơn thuế từ màn Thanh toán
+
+- Lễ tân mở chi tiết bill đã thanh toán và chọn **In hóa đơn**. Trình duyệt in mẫu phiếu đen trắng cho giấy nhiệt 80 mm với logo GenZ, tên và hotline của cơ sở lập bill. Chọn khổ 80 mm trong cài đặt máy in.
+- Khi bill đã tất toán (`SETTLED`), Lễ tân có thể chọn **Yêu cầu hóa đơn thuế** bên cạnh nút in. API trả HTTP 409 nếu gửi yêu cầu mới trước khi tất toán. Các yêu cầu đã gửi vẫn có thể tra cứu và xử lý.
+- API chi tiết bill trả thêm `branchName`, `branchPhone` và `branchTimezone` từ cơ sở trên hóa đơn. Phiếu in dùng giờ vào/ra theo múi giờ cơ sở, các dòng hàng đã chốt, chiết khấu, làm tròn và số tiền theo từng phương thức, gồm cọc đã áp dụng. Tổng cộng bằng tổng sau chiết khấu cộng điều chỉnh làm tròn.
 
 ### Tạo tài khoản và thông báo theo Expected UT (02/11/2026)
 

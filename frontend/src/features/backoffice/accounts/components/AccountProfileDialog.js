@@ -12,8 +12,8 @@ import { apiErrors } from '../../../auth/services/authApi';
 import { accountProfileApi } from '../services/accountProfileApi';
 import { roleNames } from '../services/accountAccessApi';
 import '../styles/accounts.css';
-import '../styles/accountAccess.css';
-import '../styles/accountProfile.css';
+import '../styles/account-access.css';
+import '../styles/account-profile.css';
 import ChangePasswordForm from './ChangePasswordForm';
 
 const statuses = { ACTIVE: 'Hoạt động', LOCKED: 'Đã khóa', REVOKED: 'Đã thu hồi' };
@@ -86,6 +86,7 @@ export default function AccountProfileDialog({ onClose }) {
     setForm((old) => ({ ...old, currentPassword: '' }));
   }
 
+  // Cập nhật thông tin tài khoản gửi dữ liệu hồ sơ đã chỉnh sửa lên API hồ sơ.
   async function save(event) {
     event.preventDefault();
     if (!editing || busy) return;
@@ -113,6 +114,7 @@ export default function AccountProfileDialog({ onClose }) {
     }
   }
 
+  // Đổi mật khẩu gửi mật khẩu hiện tại và mật khẩu mới từ hộp thoại tài khoản.
   function change(event) {
     const { name, value } = event.target;
     setForm((old) => ({ ...old, [name]: value }));
@@ -228,7 +230,7 @@ export default function AccountProfileDialog({ onClose }) {
                     value={form.phone}
                     onChange={change}
                     disabled={!profile.linkedEmployee}
-                    maxLength={15}
+                    maxLength={30}
                     autoComplete="tel"
                   />
                 </div>

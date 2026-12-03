@@ -70,6 +70,7 @@ public class ShiftService {
         return date;
     }
 
+    // Lịch ca tuần lấy các ca của cơ sở theo tuần được chọn.
     public Map<String, Object> weekly(Identity actor, LocalDate date) {
         var branch = scope(actor, false, false);
         LocalDate target = week(date, branch);
@@ -97,6 +98,10 @@ public class ShiftService {
         }
     }
 
+    private static boolean isEditableWeek(LocalDate week, LocalDate current) {
+        return week.equals(current) || week.equals(current.plusWeeks(1));
+    }
+
     private boolean registrationOpen(LocalDate week, Map<String, Object> branch) {
         ZonedDateTime now = ZonedDateTime.now(ZoneId.of((String) branch.get("timezone")));
         LocalDate monday = now.toLocalDate().with(DayOfWeek.MONDAY);
@@ -106,13 +111,14 @@ public class ShiftService {
 
     private Map<String, Object> weekly(Identity actor, LocalDate week, Map<String, Object> branch) {
         boolean manager = "BRANCH_MANAGER".equals(actor.role());
+        LocalDate current = currentWeek(branch);
         UUID employee = manager ? null : shiftRepository.linkedEmployee(actor.id());
         if (!manager && employee == null) throw denied();
         // BR-60: lễ tân chỉ nhận phân công của mình; các ô đăng ký chỉ lộ số chỗ, không lộ tên đồng nghiệp.
         var result = new LinkedHashMap<String, Object>();
         result.put("week", week.toString());
-        result.put("currentWeek", currentWeek(branch).toString());
-        result.put("nextWeek", currentWeek(branch).plusWeeks(1).toString());
+        result.put("currentWeek", current.toString());
+        result.put("nextWeek", current.plusWeeks(1).toString());
         result.put("registrationOpen", registrationOpen(week, branch));
         result.put("branchName", branch.get("name"));
         var templates = shiftRepository.templates();
@@ -124,7 +130,7 @@ public class ShiftService {
         if (
             manager &&
             "ACTIVE".equals(branch.get("status")) &&
-            week.equals(currentWeek(branch))
+            isEditableWeek(week, current)
         ) {
             var closed = shiftRepository.closedMonths(actor.branchId(), week);
             var zone = ZoneId.of((String) branch.get("timezone"));
@@ -160,6 +166,7 @@ public class ShiftService {
         return result;
     }
 
+    // Mở ca hoặc đóng ca trong lịch tuần. Backend giữ nguyên các ca đã ghi công.
     public Map<String, Object> publish(Identity actor, Availability input) {
         var branch = scope(actor, true, true);
         LocalDate current = currentWeek(branch);
@@ -175,14 +182,14 @@ public class ShiftService {
             "Vui lòng bổ sung ngày và ca làm việc hợp lệ."
         );
         LocalDate targetWeek = first.date().with(DayOfWeek.MONDAY);
-        if (!targetWeek.equals(current)) {
-            throw bad("slots", "Chỉ chỉnh ca trong tuần hiện tại.");
+        if (!isEditableWeek(targetWeek, current)) {
+            throw bad("slots", "Chỉ chỉnh ca trong tuần hiện tại hoặc tuần tới.");
         }
         Map<UUID, Map<String, Object>> templates = new HashMap<>();
         for (var t : shiftRepository.templates()) templates.put((UUID) t.get("id"), t);
         var seen = new HashSet<String>();
         for (var slot : input.slots()) {
-            // UC-85 mở rộng tuần hiện tại; BR-53/111/203, MSG02/44: ca cố định, sức chứa nguyên dương.
+            // UC-85 / BR-53: mỗi ca phải thuộc đúng tuần cần lưu và một trong bốn khung giờ cố định.
             if (
                 slot == null ||
                 slot.date() == null ||
@@ -198,10 +205,7 @@ public class ShiftService {
             );
             var old = shiftRepository.slot(actor.branchId(), slot.templateId(), slot.date());
             if (old == null && !slot.open()) continue;
-            if (slot.capacity() == null || slot.capacity() != 3) throw bad(
-                "capacity",
-                "Mỗi ca làm việc có sức chứa 3 nhân viên."
-            );
+            if (slot.capacity() == null || slot.capacity() <= 0) throw bad("capacity", "Số chỗ phải là số nguyên lớn hơn 0.");
             if (
                 old == null
                     ? slot.version() != null
@@ -219,6 +223,7 @@ public class ShiftService {
                     registered +
                     "."
             );
+            if (slot.capacity() != 3) throw bad("capacity", "Mỗi ca làm việc có sức chứa 3 nhân viên.");
             if (shiftRepository.closedPeriod(actor.branchId(), slot.date())) throw locked();
             var t = templates.get(slot.templateId());
             int start = ((Number) t.get("startMinute")).intValue(),
@@ -273,6 +278,7 @@ public class ShiftService {
         return weekly(actor, targetWeek, branch);
     }
 
+    // Đăng ký ca làm kiểm tra số chỗ còn lại và lịch trùng trước khi lưu phân ca.
     public Map<String, Object> register(Identity actor, UUID shift) {
         if (actor == null || !"RECEPTIONIST".equals(actor.role())) throw denied();
         var branch = scope(actor, true, false);
@@ -354,6 +360,7 @@ public class ShiftService {
         return weekly(actor, date.with(DayOfWeek.MONDAY), branch);
     }
 
+    // Đổi người làm ca kiểm tra người thay thế và phân ca hiện tại trước khi cập nhật.
     public Map<String, Object> replace(Identity actor, UUID assignment, Replacement input) {
         var branch = scope(actor, true, true);
         if (input == null || input.employeeId() == null) throw bad(
@@ -375,7 +382,7 @@ public class ShiftService {
             input.version() == null ||
             input.version().longValue() != ((Number) row.get("version")).longValue()
         ) throw stale();
-        // UC-86 / BR-58, BR-111: theo yêu cầu người dùng, A -> B trong cùng ca, không chuyển ngày/giờ.
+        // BR-249 (UC-86): người làm thay phải khác người được thay.
         if (input.employeeId().equals(before.get("employee_id"))) throw bad(
             "employeeId",
             "Nhân viên làm thay phải khác người hiện tại."
@@ -384,9 +391,12 @@ public class ShiftService {
         Instant start = time(row, "starts_at"),
             end = time(row, "ends_at"),
             now = Instant.now();
+        // BR-255 (UC-86): không thay nhân viên sau khi ca đã kết thúc.
         if (!end.isAfter(now)) throw bad("form", "Ca đã kết thúc, không thể thay nhân viên.");
+        // BR-256 (UC-86): chặn thay ca đã có chấm công của người ban đầu.
         if (shiftRepository.closedPeriod(actor.branchId(), date) || shiftRepository.attended(assignment)) throw locked();
         if ("CANCELLED".equals(row.get("status"))) throw bad("form", "Ca đã bị hủy.");
+        // BR-250 (UC-86): người làm thay phải là lễ tân đang làm việc tại cơ sở.
         if (
             !shiftRepository.belongs(
                 input.employeeId(),
