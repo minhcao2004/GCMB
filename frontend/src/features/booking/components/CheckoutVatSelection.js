@@ -22,17 +22,16 @@ export function VatProfileSelect({ category, value, onChange, label, disabled })
 export default function CheckoutVatSelection({ data, selected, onChange, disabled, error, busy }) {
   if (!data.vatRequired) return null;
   const manual = data.lines.filter((line) => line.category !== 'ROOM' && !line.vatProfile);
-  return <section className="co-card co-vat-selection" aria-label="Thuế VAT trước thanh toán">
-    <h2>VAT trước thanh toán</h2>
-    <p>{data.vatPolicy?.roomPriceBasis === 'INCLUSIVE'
-      ? 'Giá phòng nghe nhạc/giải trí không karaoke đã gồm VAT 8%. VAT của F&B và phụ thu chịu thuế được tính thêm.'
-      : 'Giá chưa gồm VAT. Phòng nghe nhạc/giải trí không karaoke: 8%.'} Chính sách được đối chiếu cho năm 2026.</p>
-    <p>F&B cần phân loại từng dòng. Không tự suy đoán thành phần đường hoặc loại hàng từ tên sản phẩm.</p>
+  return <section className="co-card co-vat-selection" aria-label="Thông tin VAT">
+    <h2>Thông tin VAT</h2>
+    <p>{data.vatPolicy?.priceBasis === 'INCLUSIVE'
+      ? 'Giá phòng, đồ ăn, thức uống và phụ thu dịch vụ đã bao gồm VAT. Phân loại thuế để lập hóa đơn GTGT khi khách yêu cầu.'
+      : 'Giá phòng đã bao gồm VAT. Phân loại thuế của F&B và phụ thu để chốt số tiền.'}</p>
     {manual.map((line) => <VatProfileSelect key={line.taxKey} category={line.category}
       label={`Phân loại thuế: ${line.description}`} value={selected[line.taxKey]}
       onChange={(value) => onChange({ ...selected, [line.taxKey]: value })} disabled={disabled} />)}
     <small>Nếu chưa xác định loại hàng, dừng để kế toán đối chiếu. Khoản bồi thường bằng tiền dùng chứng từ thu riêng.</small>
-    {busy && <p role="status">Đang tính VAT và tổng phải thu…</p>}
+    {busy && <p role="status">Đang kiểm tra thông tin VAT…</p>}
     {error && <p className="co-warning" role="alert">{error}</p>}
   </section>;
 }

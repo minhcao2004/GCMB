@@ -51,7 +51,7 @@ class MeInvoiceClientTest {
             byte[] bytes=body.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();
         });server.start();
-        var settings=new MeInvoiceSettings(true,"REAL","sandbox","fake-token","tax","seller","address",true);
+        var settings=new MeInvoiceSettings(true,"REAL","sandbox","fake-token","tax","seller","address",true,"");
         client=new MeInvoiceClient(settings,mapper,HttpClient.newHttpClient(),URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/invoice"));
     }
     @AfterEach void cleanup(){server.stop(0);}
@@ -87,11 +87,18 @@ class MeInvoiceClientTest {
     @Test void templatePreviewPostsBareInvoiceDataWithOriginalLinesAndReturnsTheMisaLink() {
         String officialUrl = "https://test.download.meinvoice.vn/tra-cuu/downloadhandler.ashx?type=pdf&ext=test";
         body = mapper.writeValueAsString(Map.of("success", true, "data", officialUrl));
-        var payload = Map.<String,Object>of("RefID", ref, "InvoiceDetail", List.of(Map.of("ItemName", "Tiền phòng")));
+        var payload = Map.<String,Object>of("RefID", ref, "InvSeries", "1C26TAA", "RoomNo", "402",
+            "CheckIn", "2026-12-03", "CheckOut", "2026-12-04",
+            "InvoiceDetail", List.of(Map.of("ItemName", "Tiền phòng", "UnitName", "Giờ")));
 
         assertEquals(officialUrl, client.templatePreview(payload));
         assertEquals(ref, invoiceWire.path("RefID").asText());
+        assertEquals("1C26TAA", invoiceWire.path("InvSeries").asText());
+        assertEquals("402", invoiceWire.path("RoomNo").asText());
+        assertEquals("2026-12-03", invoiceWire.path("CheckIn").asText());
+        assertEquals("2026-12-04", invoiceWire.path("CheckOut").asText());
         assertEquals("Tiền phòng", invoiceWire.path("OriginalInvoiceDetail").get(0).path("ItemName").asText());
+        assertEquals("Giờ", invoiceWire.path("OriginalInvoiceDetail").get(0).path("UnitName").asText());
         assertFalse(invoiceWire.has("InvoiceDetail"));
         assertFalse(invoiceWire.has("InvoiceData"));
         assertTrue(payload.containsKey("InvoiceDetail"));

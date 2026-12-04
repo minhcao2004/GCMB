@@ -52,7 +52,15 @@ public class MeInvoiceService {
     public List<Map<String,Object>> templates(Identity actor,UUID id) {
         transaction.execute(status->{invoices.invoiceScope(actor,id,false);return null;});
         settings.requireReady();
-        try {return client.templates();} catch(MeInvoiceClient.Failure error){throw new AuthFailure(502,"form",error.getMessage());}
+        try {
+            var templates = client.templates();
+            if (settings.mock() || settings.templateSeries.isBlank()) return templates;
+            var selected = templates.stream().filter(template -> settings.templateSeries.equals(template.get("InvSeries"))).toList();
+            if (selected.isEmpty()) throw new AuthFailure(409, "form", "Ký hiệu mẫu GTGT đã cấu hình chưa có trong tài khoản MISA.");
+            return selected;
+        } catch (MeInvoiceClient.Failure error) {
+            throw new AuthFailure(502, "form", error.getMessage());
+        }
     }
 
     public Map<String,Object> preview(Identity actor,UUID id,MeInvoicePayload.Command input) {

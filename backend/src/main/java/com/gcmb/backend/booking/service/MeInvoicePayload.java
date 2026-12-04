@@ -17,11 +17,13 @@ public class MeInvoicePayload {
             List<Map<String,Object>> lines,Command input,MeInvoiceSettings settings) {
         if(input==null||input.invoiceDate()==null||input.series()==null||!input.series().matches("[A-Za-z0-9-]{1,30}"))
             throw fail("Chọn ký hiệu và ngày hóa đơn hợp lệ.");
+        if (!settings.mock() && !settings.templateSeries.isBlank() && !settings.templateSeries.equals(input.series()))
+            throw fail("Chọn ký hiệu mẫu hóa đơn GTGT đã cấu hình cho MISA.");
         if(!"SETTLED".equals(bill.get("status")))throw fail("Chỉ xuất hóa đơn sau khi thanh toán hoàn tất.");
         if(!(bill.get("vatSnapshot") instanceof Map))throw fail(
             "Bill lịch sử chưa chốt VAT trước thu tiền. Không cộng thuế hồi tố; cần kế toán xử lý riêng.");
         var snapshot=(Map<String,Object>)bill.get("vatSnapshot");
-        if(!"EXCLUSIVE".equals(snapshot.get("priceBasis"))||!"DEDUCTION".equals(snapshot.get("method")))
+        if (!"EXCLUSIVE".equals(snapshot.get("priceBasis")) || !"DEDUCTION".equals(snapshot.get("method")))
             throw fail("Cơ sở tính VAT của bill không phù hợp.");
         if(input.vatRates()!=null&&!input.vatRates().isEmpty())throw fail(
             "Thuế suất đã chốt khi thu tiền, không được đổi ở bước phát hành.");
@@ -54,12 +56,10 @@ public class MeInvoicePayload {
                 BigDecimal payable = price.subtract(discountFromPrice);
                 amount = money(row.get("invoiceAmount"));
                 cut = money(row.get("invoiceDiscount"));
-                if (!"INCLUSIVE".equals(snapshot.get("roomPriceBasis"))
-                        || !Objects.toString(line.get("taxKey"), "").startsWith("ROOM:")
-                        || amount.compareTo(CheckoutVatPolicy.netFromGross(price, rate)) != 0
+                if (amount.compareTo(CheckoutVatPolicy.netFromGross(price, rate)) != 0
                         || rowBase.compareTo(CheckoutVatPolicy.netFromGross(payable, rate)) != 0
                         || rowBase.add(rowTax).compareTo(payable) != 0) {
-                    throw fail("Tiền phòng và thuế đã gồm trong giá không khớp snapshot VAT.");
+                    throw fail("Tiền hàng và thuế đã gồm trong giá không khớp snapshot VAT.");
                 }
             } else if (rowBase.multiply(BigDecimal.valueOf(rate)).movePointLeft(2)
                     .setScale(0, RoundingMode.HALF_UP).compareTo(rowTax) != 0) {
@@ -72,6 +72,7 @@ public class MeInvoicePayload {
             var item=new LinkedHashMap<String,Object>();
             item.put("ItemType",1);item.put("LineNumber",++position);item.put("SortOrder",position);
             item.put("ItemName",line.get("description"));item.put("Quantity",quantity);
+            putIfPresent(item, "UnitName", line, "unitName");
             item.put("UnitPrice",amount.divide(quantity,6,RoundingMode.HALF_UP));
             item.put("AmountOC",amount);item.put("Amount",amount);
             item.put("DiscountAmountOC",cut);item.put("DiscountAmount",cut);
@@ -93,6 +94,9 @@ public class MeInvoicePayload {
         payload.put("RefID",bookingId.toString());payload.put("InvSeries",input.series());
         payload.put("InvoiceName","Hóa đơn giá trị gia tăng");payload.put("InvDate",input.invoiceDate().toString());
         payload.put("CurrencyCode","VND");payload.put("ExchangeRate",1);payload.put("PaymentMethodName","TM/CK");
+        putIfPresent(payload, "RoomNo", bill, "roomCode");
+        putIfPresent(payload, "CheckIn", bill, "checkInDate");
+        putIfPresent(payload, "CheckOut", bill, "checkOutDate");
         payload.put("SellerTaxCode",settings.mock()?"MO_PHONG":settings.sellerTaxCode);
         payload.put("SellerLegalName",settings.mock()?"GCMB - MÔ PHỎNG":settings.sellerName);
         payload.put("SellerAddress",settings.mock()?"MÔ PHỎNG":settings.sellerAddress);
@@ -114,6 +118,11 @@ public class MeInvoicePayload {
             "AmountOCDecimalDigits","0","UnitPriceDecimalDigits","6","UnitPriceOCDecimalDigits","6",
             "QuantityDecimalDigits","6","CoefficientDecimalDigits","4","ExchangRateDecimalDigits","0"));
         return payload;
+    }
+
+    private static void putIfPresent(Map<String,Object> payload, String field, Map<String,Object> source, String key) {
+        String value = Objects.toString(source.get(key), "");
+        if (!value.isBlank()) payload.put(field, value);
     }
 
     static BigDecimal decimal(Object value){return CheckoutVatPolicy.decimal(value);}

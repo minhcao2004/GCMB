@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MeInvoicePayloadTest {
-    final MeInvoiceSettings settings=new MeInvoiceSettings(true,"MOCK","sandbox","","","","",false);
+    final MeInvoiceSettings settings=new MeInvoiceSettings(true,"MOCK","sandbox","","","","",false,"");
     final MeInvoicePayload builder=new MeInvoicePayload();
     final UUID booking=UUID.randomUUID();
     final CheckoutVatPolicy policy=new CheckoutVatPolicy(true);
@@ -50,9 +50,9 @@ class MeInvoicePayloadTest {
     @Test void keepsMixedRatesAndTheDiscountFrozenAtCheckout() {
         var lines=List.of(line("ROOM:a","ROOM",100000),line("FNB:b","FNB",100000));
         var result=build(bill(lines,10001,Map.of("FNB:b","FNB_EXCLUDED")),lines,Map.of());
-        assertEquals(new BigDecimal("182962"),result.get("TotalAmountWithoutVATOC"));
-        assertEquals(new BigDecimal("16537"),result.get("TotalVATAmountOC"));
-        assertEquals(new BigDecimal("199499"),result.get("TotalAmountOC"));
+        assertEquals(new BigDecimal("174326"),result.get("TotalAmountWithoutVATOC"));
+        assertEquals(new BigDecimal("15673"),result.get("TotalVATAmountOC"));
+        assertEquals(new BigDecimal("189999"),result.get("TotalAmountOC"));
         assertEquals(2,((List<?>)result.get("TaxRateInfo")).size());
     }
     @Test void excludesCashCompensationButKeepsCollectionReconciled() {
@@ -97,7 +97,7 @@ class MeInvoicePayloadTest {
             List.of(line("ROOM:a","ROOM",99999)),Map.of()));
     }
     @Test void realModeRequiresConfirmedPricingAndProviderCredentials() {
-        var incomplete=new MeInvoiceSettings(true,"REAL","production","","","","",false);
+        var incomplete=new MeInvoiceSettings(true,"REAL","production","","","","",false,"");
         assertThrows(AuthFailure.class,incomplete::requireReady);
         assertFalse(incomplete.description().containsKey("token"));
     }

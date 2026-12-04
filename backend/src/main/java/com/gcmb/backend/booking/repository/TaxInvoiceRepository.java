@@ -69,12 +69,18 @@ public class TaxInvoiceRepository {
                 b.gross_amount AS "grossAmount",b.discount_amount AS "discountAmount",
                 b.checkout_rounding_adjustment AS "roundingAdjustment",
                 k.contact_name AS customer,k.actual_checkin AS checkin,
-                COALESCE((SELECT r.code||' · '||r.name FROM gcmb.room_allocation a JOIN gcmb.room r ON r.id=a.room_id
-                    WHERE a.booking_id=k.id ORDER BY a.created_at DESC LIMIT 1),'—') AS room,
+                COALESCE(last_room.code||' · '||last_room.name,'—') AS room,last_room.code AS "roomCode",
+                to_char(k.actual_checkin AT TIME ZONE br.timezone,'YYYY-MM-DD') AS "checkInDate",
+                to_char(b.checkout_at AT TIME ZONE br.timezone,'YYYY-MM-DD') AS "checkOutDate",
                 COALESCE((SELECT sum(e.amount) FROM gcmb.deposit_entry e WHERE e.bill_id=b.id AND e.kind='APPLY'),0) AS "depositApplied",
                 COALESCE((SELECT sum(p.amount) FROM gcmb.payment p WHERE p.bill_id=b.id
                     AND NOT EXISTS (SELECT 1 FROM gcmb.checkout_cash_reclassification c WHERE c.payment_id=p.id)),0) AS paid
-            FROM gcmb.bill b JOIN gcmb.booking k ON k.id=b.booking_id WHERE b.booking_id=?
+            FROM gcmb.bill b JOIN gcmb.booking k ON k.id=b.booking_id JOIN gcmb.branch br ON br.id=b.branch_id
+            LEFT JOIN LATERAL (
+                SELECT r.code,r.name FROM gcmb.room_allocation a JOIN gcmb.room r ON r.id=a.room_id
+                WHERE a.booking_id=k.id ORDER BY a.created_at DESC,a.id DESC LIMIT 1
+            ) last_room ON true
+            WHERE b.booking_id=?
             """, bookingId);
     }
 
@@ -84,8 +90,16 @@ public class TaxInvoiceRepository {
                 (CASE WHEN l.order_line_id IS NOT NULL THEN 'FNB' WHEN c.kind='SURCHARGE' THEN 'SURCHARGE' ELSE 'ROOM' END)
                 ||':'||COALESCE(l.order_line_id,l.booking_charge_id)::text AS "taxKey",
                 CASE WHEN l.order_line_id IS NOT NULL THEN 'FNB'
-                    WHEN c.kind='SURCHARGE' THEN 'SURCHARGE' ELSE 'ROOM' END AS category
+                    WHEN c.kind='SURCHARGE' THEN 'SURCHARGE' ELSE 'ROOM' END AS category,
+                CASE WHEN l.order_line_id IS NOT NULL THEN COALESCE(u.name,'Phần')
+                    WHEN c.kind='COMBO' THEN 'Gói'
+                    WHEN c.kind IN ('ROOM','OVERTIME','UPGRADE') THEN 'Giờ'
+                    ELSE 'Lần' END AS "unitName"
             FROM gcmb.bill_line l LEFT JOIN gcmb.booking_charge c ON c.id=l.booking_charge_id
+            LEFT JOIN gcmb.order_line ol ON ol.id=l.order_line_id
+            LEFT JOIN gcmb.menu_item m ON m.id=ol.menu_item_id
+            LEFT JOIN gcmb.inventory_item i ON i.id=m.inventory_item_id
+            LEFT JOIN gcmb.unit u ON u.id=i.unit_id
             WHERE l.bill_id=? ORDER BY l.created_at,l.id
             """, billId);
     }

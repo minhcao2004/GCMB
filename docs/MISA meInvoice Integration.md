@@ -4,9 +4,9 @@ Database hiện hành có 39 bảng trong `gcmb_store`, V86. Môi trường loca
 
 ## Phạm vi đã xác nhận
 
-Đơn vị dùng phương pháp khấu trừ, xuất hóa đơn GTGT. Giá phòng theo combo, theo giờ và phần thuê thêm đã gồm VAT. Giá món F&B và phụ thu dịch vụ trên màn nhập tiền vẫn là giá trước VAT. Phòng Music Box phục vụ nghe nhạc và giải trí. Bản tích hợp sandbox cần thông tin MISA và HSM đã cấp cho đơn vị.
+Đơn vị dùng phương pháp khấu trừ, xuất hóa đơn GTGT. Giá phòng theo combo, theo giờ, phần thuê thêm, giá đồ ăn, thức uống và phụ thu dịch vụ đều đã gồm VAT. Phòng Music Box phục vụ nghe nhạc và giải trí. Bản tích hợp sandbox cần thông tin MISA và HSM đã cấp cho đơn vị.
 
-Khi lập bill, ứng dụng tách tiền hàng và VAT từ giá phòng đã gồm thuế, cộng VAT vào các dòng F&B/phụ thu dịch vụ theo phân loại và lưu snapshot. Phiếu thanh toán hiển thị giá đã gồm VAT theo dòng và **VAT cộng trên phiếu = 0 ₫**. Hóa đơn GTGT sử dụng tiền hàng chưa VAT và VAT thực tế theo snapshot đã chốt. [Giá tính VAT khi giá thanh toán đã gồm thuế](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/67-vbhn-btc.signed.pdf#page=14)
+Khi lập bill, ứng dụng thu theo giá đã niêm yết sau chiết khấu và tách phần VAT nằm trong từng dòng chịu thuế để lưu snapshot. Phiếu thanh toán in **VAT = 0 ₫ (VAT đã bao gồm trong giá dịch vụ)**. Hóa đơn GTGT sử dụng tiền hàng chưa VAT và VAT thực tế theo snapshot đã chốt. [Giá tính VAT khi giá thanh toán đã gồm thuế](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/67-vbhn-btc.signed.pdf#page=14)
 
 ## Chính sách cho năm 2026
 
@@ -31,12 +31,12 @@ Giao diện yêu cầu lễ tân chọn phân loại F&B/phụ thu trước than
 ## Luồng sử dụng
 
 1. Lễ tân mở checkout, kiểm tra phòng và order đã phục vụ.
-2. Phân loại F&B và phụ thu, nhập chiết khấu nếu có. Màn thanh toán hiển thị phần VAT cộng thêm và số tiền phải thu. Giá phòng đã bao gồm phần VAT của dịch vụ phòng.
-3. Nhấn **Tiếp tục thanh toán**. Server tính lại trong transaction, lưu snapshot và áp dụng cọc sau khi xác định tổng phải thu.
+2. Phân loại F&B và phụ thu để lưu thuế suất dùng khi xuất hóa đơn GTGT. Màn thanh toán hiển thị VAT cộng thêm 0 ₫ và tính số phải thu theo giá đã gồm VAT. Nhập chiết khấu nếu có.
+3. Nhấn **Tiếp tục thanh toán**. Server kiểm tra lại trong transaction, lưu snapshot, áp dụng cọc và làm tròn phần còn thu theo quy tắc checkout.
 4. Sau khi tất toán, lễ tân tạo yêu cầu với tên người mua hoặc đơn vị, mã số thuế hoặc số định danh cá nhân, địa chỉ và email nhận hóa đơn. Form gợi ý tên người đặt dịch vụ. Kế toán có thể sửa thông tin người mua trước phát hành. [Nội dung hóa đơn](https://vanban.chinhphu.vn/?docid=213179&lang=vi&pageid=27160) · [Đăng ký thuế](https://vanban.chinhphu.vn/?classid=1&docid=212208&pageid=27160)
-5. Kế toán mở **Hóa đơn thuế**, chọn ký hiệu/ngày rồi dùng **Xem trước hóa đơn** để kiểm tra tên người đặt, người mua, tiền hàng và VAT từng dòng. Nếu đã kết nối MISA Sandbox, dùng **Lấy PDF mẫu từ MISA Sandbox** để mở đúng mẫu MISA trước khi xác nhận phát hành. Liên kết xem mẫu có hiệu lực 30 giây. [API xem mẫu MISA](https://doc.meinvoice.vn/itg/Doc/ViewInvoiceUnPublish.html)
+5. Kế toán mở **Hóa đơn thuế**, chọn mẫu GTGT theo ký hiệu đã đăng ký trên MISA và chọn ngày. Dùng **Xem trước hóa đơn** để đối chiếu người đặt, người mua, mã phòng, ngày đến, ngày đi, tiền hàng và VAT từng dòng. Dùng **Lấy PDF mẫu từ MISA Sandbox** để đối chiếu bố cục với mẫu tham chiếu trước khi xác nhận phát hành. Liên kết xem mẫu có hiệu lực 30 giây. [API xem mẫu MISA](https://doc.meinvoice.vn/itg/Doc/ViewInvoiceUnPublish.html)
 6. Sau **Tạo bản mô phỏng** ở local, dùng **Xem hóa đơn mẫu GCMB** để mở bản HTML từ dữ liệu đã chốt. Có thể in hoặc lưu PDF qua trình duyệt. Bản mẫu có nhãn mô phỏng và mở được lại sau khi tải trang. Với hóa đơn đã phát hành qua MISA, dùng liên kết PDF của MISA.
-7. Với hóa đơn chính thức đã phát hành, kế toán kiểm tra người nhận và bấm **Gửi hóa đơn qua email**. Nếu MISA còn xử lý, dùng **Tra cứu trạng thái gửi email**. Với hóa đơn mẫu local và SMTP đã bật, dùng **Gửi email hóa đơn mẫu**. Kế toán vẫn gửi được mẫu nếu trước đó chỉ bấm mô phỏng gửi.
+7. Khi MISA xác nhận phát hành, kế toán kiểm tra email từ yêu cầu của khách rồi bấm **Gửi email thử qua MISA** trong sandbox hoặc **Gửi hóa đơn qua email** trong production. MISA gửi bản theo đúng ký hiệu đã phát hành. Nếu đang xử lý, dùng **Tra cứu trạng thái gửi email**. Với hóa đơn mẫu local và SMTP đã bật, dùng **Gửi email hóa đơn mẫu**.
 
 Bill lịch sử không có snapshot VAT giữ nguyên số tiền, thanh toán và tiền cọc. Luồng meInvoice mới chặn những bill này để kế toán xử lý riêng, không tự cộng thuế hồi tố.
 
@@ -54,6 +54,7 @@ MEINVOICE_ACCESS_TOKEN=
 MEINVOICE_SELLER_TAX_CODE=
 MEINVOICE_SELLER_NAME=
 MEINVOICE_SELLER_ADDRESS=
+MEINVOICE_TEMPLATE_SERIES=
 MEINVOICE_PRICING_CONFIRMED=true
 ```
 
@@ -65,17 +66,19 @@ Kết quả gửi bản mẫu nằm trong `request.eInvoice.sampleDelivery`. Tr�
 
 `REAL` với `MEINVOICE_ENVIRONMENT=sandbox` dùng HSM `SignType=2` trên `https://testapi.meinvoice.vn/api/integration/invoice`; cấu hình production dùng `https://api.meinvoice.vn/api/integration/invoice`. Cần bearer token, thông tin người bán, ký hiệu/mẫu đã đăng ký, quyền ký số và `MEINVOICE_PRICING_CONFIRMED=true`. Dùng địa chỉ email kiểm thử khi chạy sandbox. Thử nghiệm local trong dự án dùng `MOCK` và hợp đồng HTTP mô phỏng. [Bắt đầu tích hợp MISA](https://doc.meinvoice.vn/itg/intro.html)
 
+Để sử dụng bố cục tham chiếu, chọn mẫu GTGT trên tài khoản MISA có trường **Phòng số**, **Ngày đến**, **Ngày đi** và cột **Đơn vị tính**. Dùng mẫu hỗ trợ nhiều thuế suất nếu bill có nhiều mức thuế. Đặt `MEINVOICE_TEMPLATE_SERIES` bằng ký hiệu được cấp cho mẫu đó trong môi trường tương ứng. Khi có cấu hình, hệ thống chỉ cho chọn và phát hành theo ký hiệu này. Khi để trống và tài khoản có nhiều mẫu, kế toán chọn mẫu trước khi xem trước. MISA dựng PDF, mã tra cứu và chữ ký số từ mẫu đã đăng ký. [Danh sách mẫu MISA](https://doc.meinvoice.vn/itg/Doc/GetTemplate.html) · [Các trường dữ liệu](https://doc.meinvoice.vn/itg/Doc/Info/InvoiceData.html)
+
 `IsSendEmail=false` khi phát hành vì gửi khách là bước xác nhận độc lập. Gửi email qua `/sendemail`, tra cứu qua API trạng thái. MISA báo đang gửi hoặc đã nhận yêu cầu thì ứng dụng ghi `QUEUED`; khi xác nhận gửi thành công mới ghi `SENT`. Chỉ lượt gửi production thành công cập nhật nghiệp vụ thành `DELIVERED`. Kết quả chưa rõ yêu cầu tra cứu trước khi gửi lại. Cấu hình tương ứng một pháp nhân; cơ sở có MST riêng cần cấu hình tenant riêng trước khi sử dụng. [API gửi email của MISA](https://doc.meinvoice.vn/itg/Doc/SendEmail.html)
 
 ## Số tiền và dữ liệu
 
-- `bill.net_amount = gross_amount - discount_amount` là số tiền sau giảm theo bảng giá. Với bill mới, giá này đã có phần VAT nằm trong giá phòng. `bill.vat_amount` là VAT cộng thêm của F&B/phụ thu, và tổng thu trước làm tròn bằng tổng hai cột này. Báo cáo cần số trước thuế phải đọc các dòng snapshot GTGT để tách phần VAT nằm trong giá phòng.
-- `bill.vat_snapshot` lưu `roomPriceBasis=INCLUSIVE`, `embeddedVatAmount` và `totalVatAmount`. Từng dòng lưu giá tính tiền, chiết khấu, tiền hàng chưa thuế, VAT thực tế và tổng dòng. Chiết khấu phân bổ theo giá trị từng dòng bằng phần dư lớn nhất. Tiền hàng của phòng bằng giá sau chiết khấu chia `1 + thuế suất`, làm tròn VND theo HALF_UP. VAT bằng phần hiệu còn lại.
+- `bill.net_amount = gross_amount - discount_amount` là tổng thu sau giảm theo bảng giá đã gồm VAT, trước cọc và làm tròn. `bill.vat_amount = 0` ở bill mới. Trường API `preTaxAmount` vẫn trả `bill.net_amount` để tương thích. Báo cáo cần tiền trước thuế đọc `base` theo dòng trong snapshot GTGT.
+- Từng dòng chịu thuế của `bill.vat_snapshot` lưu `priceBasis=INCLUSIVE`, giá đã gồm VAT, chiết khấu, tiền hàng chưa thuế, VAT và tổng dòng. Trường `priceBasis` cấp snapshot vẫn là `EXCLUSIVE` theo ràng buộc V85/V86. Chiết khấu phân bổ theo giá trị từng dòng bằng phần dư lớn nhất. Tiền hàng chưa VAT bằng giá sau giảm chia `1 + thuế suất`, làm tròn VND theo HALF_UP. Phần chênh là VAT. `embeddedVatAmount` và `totalVatAmount` đều bằng tổng VAT đã nằm trong giá.
 - Tiền cọc trừ sau VAT; khoản làm tròn nghìn chỉ điều chỉnh quyết toán sau cọc. Khoản làm tròn không thêm vào hóa đơn GTGT.
 - Hóa đơn meInvoice lấy tiền hàng sau chiết khấu + VAT từ snapshot. Không trừ cọc lần nữa. Khoản bồi thường bằng tiền được loại khỏi hóa đơn và thể hiện là khoản thu riêng.
-- Ví dụ phòng giá 108.000 ₫ đã gồm VAT 8%, F&B giá 50.000 ₫ trước VAT 8% thì tổng thu 162.000 ₫. Hóa đơn GTGT thể hiện tiền hàng 150.000 ₫ và VAT 12.000 ₫. Phiếu thanh toán thể hiện giá phòng 108.000 ₫, món 54.000 ₫ và VAT cộng trên phiếu 0 ₫. Cọc 50.000 ₫ làm số còn thu còn 112.000 ₫.
+- Ví dụ phòng giá 108.000 ₫ và món giá 54.000 ₫ đều đã gồm VAT 8%. Phiếu thanh toán ghi đúng hai giá niêm yết, VAT 0 ₫ và tổng 162.000 ₫. Hóa đơn GTGT thể hiện tiền hàng 150.000 ₫ và VAT 12.000 ₫. Cọc 50.000 ₫ làm số còn thu còn 112.000 ₫.
 - Tích hợp meInvoice không sửa bill/payment/deposit/bút toán; phần checkout mới là nơi ghi VAT trước thu tiền.
-- Snapshot VAT bất biến sau khi lập bill. Các bill có snapshot cũ tiếp tục phát hành theo số tiền đã chốt; bill lịch sử thiếu snapshot vẫn cần kế toán xử lý riêng.
+- Snapshot VAT bất biến sau khi lập bill. Bill đã chốt theo chính sách cũ tiếp tục in và phát hành theo số tiền đã thu. Bill lịch sử thiếu snapshot vẫn cần kế toán xử lý riêng.
 
 ## API
 
@@ -117,6 +120,8 @@ HSM trả số/mã tra cứu trước khi xác minh cơ quan thuế: lưu `PUBLI
 
 Client MISA đổi tên mảng chi tiết nghiệp vụ `InvoiceDetail` thành `OriginalInvoiceDetail` khi gửi phát hành hoặc lấy PDF mẫu. Dữ liệu đang dùng trong frontend, snapshot đã lưu và hash xem trước vẫn dùng `InvoiceDetail`.
 
+Payload mẫu GTGT có `RoomNo` từ mã phòng cuối, `CheckIn` và `CheckOut` từ ngày giờ nhận phòng/chốt bill theo múi giờ cơ sở, cùng `UnitName` theo dòng hàng hoặc dịch vụ. Bản mô phỏng GCMB cũng hiển thị các trường này.
+
 ## Migration schema39
 
 | Migration | Dữ liệu vật lý mới | View tương thích |
@@ -154,6 +159,8 @@ Ngày 03/12/2026: Java 49/49, React 12/12 và 38/38 kiểm tra API trên `gcmb_s
 Bổ sung xem hóa đơn mẫu ngày 03/12/2026: Java 43/43, React 13/13 và API 42/42 trên bản `gcmb_schema39_validation`. Đã xác minh hai vai trò được mở mẫu đã lưu, tài khoản ngoài phạm vi bị từ chối, mẫu vẫn giữ nguyên sau mô phỏng gửi, và hồ sơ xem trước được gửi đúng định dạng qua HTTP giả lập. Bản local đang dùng MOCK; việc lấy PDF và gửi thử trực tiếp từ MISA cần thông tin sandbox của đơn vị.
 
 Bổ sung gửi email mẫu qua SMTP ngày 03/12/2026: Java 42/42, React 14/14, API 44/44 trên `gcmb_schema39_validation`. Máy thu SMTP nội bộ nhận đúng một email có tệp HTML mẫu khi gọi lại cùng yêu cầu. Cấu hình Gmail SMTP của ứng dụng chính đã qua xác thực TLS và kiểm tra kết nối. Ứng dụng chính bật gửi mẫu qua SMTP; việc gửi cho một địa chỉ thực tế bắt đầu sau thao tác xác nhận của kế toán.
+
+Ngày 04/12/2026: Java 63/63, React 14/14 và API mô phỏng 44/44 trên `gcmb_schema39_validation`. Đã đối chiếu tiền thu gồm VAT từ giá niêm yết, chiết khấu, tiền cọc, phiếu in và các trường bổ sung cho mẫu MISA. Việc xem đúng bố cục PDF và gửi email trên sandbox cần token, HSM và ký hiệu mẫu đã đăng ký trên tài khoản MISA.
 
 Project gốc đã áp dụng V85 và bật VAT, giữ meInvoice ở MOCK. Bản sao lưu trước cập nhật nằm trong `.local/schema39-live/before-checkout-vat-20261202-191043/`; báo cáo `.local/schema39-live/checkout-vat-deployment.json` xác nhận toàn bộ dữ liệu cũ của 112 quan hệ nghiệp vụ và 8 view báo cáo khớp trước/sau, vẫn 39 bảng vật lý và 86 view. Tệp dump và bản chụp cấu hình là dữ liệu riêng, không đưa lên Git.
 

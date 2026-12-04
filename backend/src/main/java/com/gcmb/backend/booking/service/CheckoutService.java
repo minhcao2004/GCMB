@@ -454,7 +454,7 @@ public class CheckoutService {
 
             var receiptLine = new LinkedHashMap<>(line);
             BigDecimal gross = listedAmount;
-            if (!"INCLUSIVE".equals(taxLine.get("priceBasis"))) {
+            if (taxLine.get("priceBasis") == null || "EXCLUSIVE".equals(taxLine.get("priceBasis"))) {
                 gross = gross.add(CheckoutVatPolicy.vatOn(listedAmount, rate.intValue()));
                 if (line.get("unitPrice") != null) {
                     receiptLine.put("unitPrice", decimal(line, "unitPrice")

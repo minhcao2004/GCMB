@@ -98,7 +98,7 @@ def main():
             time.sleep(0.5)
             base=reception.request('GET',checkout)
         check('Hourly booking has a billable room line',any(row['category']=='ROOM' and row['amount']>0 for row in base['lines']))
-        check('Checkout advertises room prices including VAT',base['vatRequired'] and base['vatPolicy']['roomPriceBasis']=='INCLUSIVE')
+        check('Checkout advertises prices including VAT',base['vatRequired'] and base['vatPolicy']['priceBasis']=='INCLUSIVE')
         profiles={row['taxKey']:('FNB_EXCLUDED' if row['amount']==30000 else 'FNB_STANDARD') for row in base['lines'] if row['category']=='FNB'}
         fees=[{'reason':'Dịch vụ bổ sung mô phỏng','amount':10000,'taxProfile':'FEE_SERVICE'},
               {'reason':'Bồi thường bằng tiền mô phỏng','amount':20000,'taxProfile':'FEE_COMPENSATION'}]
@@ -108,13 +108,15 @@ def main():
         check('F&B requires explicit classification before collection',True)
         quoted=reception.request('POST',checkout+'/vat-quote',quote_body)
         tax=quoted['vatSnapshot']
-        expected_added=sum(row['vat'] for row in tax['lines'] if row['priceBasis']=='EXCLUSIVE')
-        room_lines=[row for row in tax['lines'] if row['priceBasis']=='INCLUSIVE']
-        check('Room VAT is extracted from the discounted price',bool(room_lines)
+        taxable_lines=[row for row in tax['lines'] if row['invoiceEligible']]
+        check('VAT is extracted from the discounted price for rooms, food and service fees',
+            {row['category'] for row in taxable_lines}=={'ROOM','FNB','SURCHARGE'}
             and all(row['vatAddedAmount']==0 and row['total']==row['amount']-row['discount']
-                and row['base']==int((Decimal(str(row['total']))*100/(100+row['rate'])).quantize(Decimal('1'),rounding=ROUND_HALF_UP)) for row in room_lines))
-        check('Other taxable lines add VAT before payment',quoted['vatAmount']==expected_added
-            and quoted['amount']==quoted['preTaxAmount']+expected_added and tax['totalVatAmount']==sum(row['vat'] for row in tax['lines'])
+                and row['priceBasis']=='INCLUSIVE'
+                and row['base']==int((Decimal(str(row['total']))*100/(100+row['rate'])).quantize(Decimal('1'),rounding=ROUND_HALF_UP)) for row in taxable_lines))
+        check('No VAT is added to the customer total',quoted['vatAmount']==0
+            and quoted['amount']==quoted['grossAmount']-quoted['discountAmount']
+            and tax['totalVatAmount']==sum(row['vat'] for row in tax['lines'])
             and {row['rate'] for row in tax['lines']}=={0,8,10})
         issued_bill=reception.request('POST',checkout,{
             **quote_body,'inspected':True,'inspectionNote':'Validation only','overtimeConfirmed':True,
@@ -122,7 +124,7 @@ def main():
         bill=issued_bill['id']
         check('Issued bill preserves the exact VAT quote',issued_bill['vatAmount']==quoted['vatAmount'] and issued_bill['amount']==quoted['amount'] and issued_bill['remaining']==quoted['payableAmount'])
         immutable=False
-        try:db.sql("UPDATE gcmb.bill SET vat_amount=0 WHERE id="+literal(bill)+"::uuid;",write=True)
+        try:db.sql("UPDATE gcmb.bill SET vat_amount=vat_amount+1 WHERE id="+literal(bill)+"::uuid;",write=True)
         except RuntimeError:immutable=True
         check('Database rejects changing VAT after bill issuance',immutable)
         bill_path=f'/reception/bills/{bill}'
@@ -203,6 +205,11 @@ def main():
             and preview['payload']['TotalVATAmountOC']==tax['totalVatAmount']
             and preview['payload']['TotalAmountWithoutVATOC']+preview['payload']['TotalVATAmountOC']==preview['payload']['TotalAmountOC'])
         check('Preview includes amount in words',bool(preview['payload'].get('TotalAmountInWords')))
+        check('MISA template fields include room code, stay dates and units',
+            preview['payload']['RoomNo']==detail['bill']['room'].split(' · ')[0]
+            and preview['payload']['CheckIn']==detail['bill']['checkInDate']
+            and preview['payload']['CheckOut']==detail['bill']['checkOutDate']
+            and all(row['UnitName'] for row in preview['payload']['InvoiceDetail']))
         check('Cash compensation excluded from VAT invoice',len(preview['payload']['InvoiceDetail'])==len(detail['bill']['lines'])-1)
         if old_booking:
             old_request=reception.request('GET',f'/reception/tax-invoices/{old_booking}')

@@ -9,7 +9,7 @@ import com.gcmb.backend.auth.exception.AuthFailure;
 @Component
 public class MeInvoiceSettings {
     final boolean enabled;
-    final String mode, environment, token, sellerTaxCode, sellerName, sellerAddress;
+    final String mode, environment, token, sellerTaxCode, sellerName, sellerAddress, templateSeries;
     final boolean pricingConfirmed;
 
     public MeInvoiceSettings(@Value("${MEINVOICE_ENABLED:false}") boolean enabled,
@@ -19,11 +19,13 @@ public class MeInvoiceSettings {
             @Value("${MEINVOICE_SELLER_TAX_CODE:}") String sellerTaxCode,
             @Value("${MEINVOICE_SELLER_NAME:}") String sellerName,
             @Value("${MEINVOICE_SELLER_ADDRESS:}") String sellerAddress,
-            @Value("${MEINVOICE_PRICING_CONFIRMED:false}") boolean pricingConfirmed) {
+            @Value("${MEINVOICE_PRICING_CONFIRMED:false}") boolean pricingConfirmed,
+            @Value("${MEINVOICE_TEMPLATE_SERIES:}") String templateSeries) {
         this.enabled=enabled; this.mode=mode.toUpperCase(java.util.Locale.ROOT);
         this.environment=environment; this.token=token;
         this.sellerTaxCode=sellerTaxCode; this.sellerName=sellerName;
         this.sellerAddress=sellerAddress; this.pricingConfirmed=pricingConfirmed;
+        this.templateSeries=templateSeries.trim();
     }
 
     boolean mock() { return "MOCK".equals(mode); }
@@ -35,6 +37,8 @@ public class MeInvoiceSettings {
         if (!mock() && (token.isBlank() || sellerTaxCode.isBlank() || sellerName.isBlank() || sellerAddress.isBlank()))
             return "Chưa cấu hình token API và thông tin pháp lý người bán trên meInvoice.";
         if (!mock() && !pricingConfirmed) return "Chưa xác nhận cách tính giá và VAT được lưu khi thanh toán.";
+        if (!mock() && !templateSeries.isEmpty() && !templateSeries.matches("[A-Za-z0-9-]{1,30}"))
+            return "Ký hiệu mẫu hóa đơn MISA không hợp lệ.";
         return "";
     }
 
@@ -50,6 +54,6 @@ public class MeInvoiceSettings {
     Map<String,Object> description() {
         return Map.of("enabled",enabled,"mode",mode,"environment",environment,
             "ready",problem().isEmpty(),"reason",problem(),"signType",2,
-            "priceBasis","MIXED","pricingConfirmed",pricingConfirmed);
+            "priceBasis","INCLUSIVE","pricingConfirmed",pricingConfirmed);
     }
 }

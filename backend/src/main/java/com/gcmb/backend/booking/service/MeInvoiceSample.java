@@ -18,10 +18,10 @@ final class MeInvoiceSample {
         var rows = new StringBuilder();
         for (JsonNode item : invoice.path("InvoiceDetail")) {
             rows.append("""
-                <tr><td>%s</td><th scope="row">%s</th><td class="number">%s</td>
+                <tr><td>%s</td><th scope="row">%s</th><td>%s</td><td class="number">%s</td>
                     <td class="number">%s</td><td class="number">%s</td><td class="number">%s</td>
                     <td class="number">%s</td><td class="number">%s</td></tr>
-                """.formatted(text(item, "LineNumber"), text(item, "ItemName"),
+                """.formatted(text(item, "LineNumber"), text(item, "ItemName"), text(item, "UnitName"),
                     number(item, "Quantity", numbers), number(item, "UnitPrice", numbers),
                     number(item, "DiscountAmountOC", numbers), number(item, "AmountWithoutVATOC", numbers),
                     text(item, "VATRateName"), number(item, "VATAmountOC", numbers)));
@@ -67,9 +67,11 @@ final class MeInvoiceSample {
                 <section><h2>Người mua</h2><p>%s</p><p>Người đặt dịch vụ: %s</p><p>Mã số thuế / định danh: %s</p>
                 <p>Địa chỉ: %s</p><p>Email: %s</p></section>
               </div>
+              <p>Phòng số: %s · Ngày đến: %s · Ngày đi: %s</p>
+              <p>Hình thức thanh toán: %s</p>
               <div class="lines"><table>
                 <caption>Hàng hóa và dịch vụ · Đơn vị tiền VND</caption>
-                <thead><tr><th scope="col">STT</th><th scope="col">Diễn giải</th><th scope="col">SL</th>
+                <thead><tr><th scope="col">STT</th><th scope="col">Diễn giải</th><th scope="col">ĐVT</th><th scope="col">SL</th>
                 <th scope="col">Đơn giá chưa VAT</th><th scope="col">Chiết khấu</th><th scope="col">Tiền hàng</th>
                 <th scope="col">Thuế suất</th><th scope="col">VAT</th></tr></thead><tbody>%s</tbody>
               </table></div>
@@ -80,7 +82,9 @@ final class MeInvoiceSample {
             """.formatted(text(document, "invoiceNumber"), text(invoice, "InvSeries"), text(invoice, "InvDate"),
                 text(invoice, "SellerLegalName"), text(invoice, "SellerTaxCode"), text(invoice, "SellerAddress"),
                 text(invoice, "BuyerLegalName"), text(invoice, "BuyerFullName"), text(invoice, "BuyerTaxCode"),
-                text(invoice, "BuyerAddress"), text(invoice, "BuyerEmail"), rows,
+                text(invoice, "BuyerAddress"), text(invoice, "BuyerEmail"),
+                text(invoice, "RoomNo"), text(invoice, "CheckIn"), text(invoice, "CheckOut"),
+                text(invoice, "PaymentMethodName"), rows,
                 number(invoice, "TotalAmountWithoutVATOC", numbers), number(invoice, "TotalVATAmountOC", numbers),
                 number(invoice, "TotalAmountOC", numbers), text(invoice, "TotalAmountInWords"));
     }

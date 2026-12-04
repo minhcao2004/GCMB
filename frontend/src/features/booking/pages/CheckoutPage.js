@@ -291,9 +291,10 @@ export default function CheckoutPage() {
     : discountPoints > 0 && !Number.isSafeInteger(grossAmount) ? 'Tổng tiền không hợp lệ để áp dụng giảm giá.' : '';
   const discountAmount = bookingId && discountPoints > 0 && !discountError
     ? Number((window.BigInt(grossAmount) * window.BigInt(discountPoints) + 5000n) / 10000n) : 0;
-  const preTaxAmount = bookingId ? grossAmount - discountAmount : Number(data?.preTaxAmount ?? data?.amount ?? 0);
+  const discountedAmount = grossAmount - discountAmount;
   const vatAmount = Number(bookingId ? vatQuote?.vatAmount || 0 : data?.vatAmount || 0);
-  const amount = bookingId ? Number(vatQuote?.amount ?? (preTaxAmount + vatAmount)) : Number(data?.amount || 0);
+  const amount = bookingId ? Number(vatQuote?.amount ?? (discountedAmount + vatAmount)) : Number(data?.amount || 0);
+  const vatIncluded = data?.vatPolicy?.priceBasis === 'INCLUSIVE';
   const depositBalance = Number(data?.depositBalance ?? 0);
   const depositAmount = bookingId ? Math.min(Math.max(0, depositBalance), amount) : Number(data?.depositApplied ?? 0);
   const refundAmount = bookingId ? Math.max(0, depositBalance - depositAmount) : Number(data?.depositRefundAmount ?? 0);
@@ -589,11 +590,12 @@ export default function CheckoutPage() {
                 grossAmount={grossAmount}
                 discountAmount={discountAmount}
                 amount={amount}
-                preTaxAmount={preTaxAmount}
+                preTaxAmount={discountedAmount}
                 vatAmount={vatAmount}
                 hasVat={Boolean(data.vatRequired)}
                 roomVatIncluded={data.vatPolicy?.roomPriceBasis === 'INCLUSIVE'}
-                pendingVat={Boolean(data.vatRequired && !vatQuote)}
+                pendingVat={Boolean(data.vatRequired && !vatIncluded && !vatQuote)}
+                ordinaryReceipt={vatIncluded}
                 depositAmount={depositAmount}
                 paymentDue={paymentDue}
                 preview

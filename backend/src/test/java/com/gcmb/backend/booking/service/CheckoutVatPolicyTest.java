@@ -17,10 +17,10 @@ class CheckoutVatPolicyTest {
     @Test void roomAndEligibleFoodAreEightButExcludedFoodIsTen() {
         var tax=policy.calculate(List.of(line("r","ROOM",100000),line("f","FNB",50000),line("s","FNB",20000)),
             BigDecimal.ZERO,Map.of("f","FNB_STANDARD","s","FNB_EXCLUDED"),date);
-        assertEquals(new BigDecimal("6000"),tax.get("vatAmount"));
-        assertEquals(new BigDecimal("7407"),tax.get("embeddedVatAmount"));
-        assertEquals(new BigDecimal("13407"),tax.get("totalVatAmount"));
-        assertEquals(new BigDecimal("176000"),tax.get("totalAmount"));
+        assertEquals(BigDecimal.ZERO,tax.get("vatAmount"));
+        assertEquals(new BigDecimal("12929"),tax.get("embeddedVatAmount"));
+        assertEquals(new BigDecimal("12929"),tax.get("totalVatAmount"));
+        assertEquals(new BigDecimal("170000"),tax.get("totalAmount"));
     }
     @Test void missingClassificationNeverDefaultsFromProductName() {
         assertThrows(AuthFailure.class,()->policy.calculate(List.of(line("f","FNB",100000)),BigDecimal.ZERO,Map.of(),date));
@@ -30,8 +30,8 @@ class CheckoutVatPolicyTest {
         var lines=List.of(line("r","ROOM",100000),line("f","FNB",100000));
         var tax=policy.calculate(lines,new BigDecimal("10001"),Map.of("f","FNB_EXCLUDED"),date);
         var reverse=policy.calculate(List.of(lines.get(1),lines.get(0)),new BigDecimal("10001"),Map.of("f","FNB_EXCLUDED"),date);
-        assertEquals(new BigDecimal("9500"),tax.get("vatAmount"));
-        assertEquals(new BigDecimal("16537"),tax.get("totalVatAmount"));
+        assertEquals(BigDecimal.ZERO,tax.get("vatAmount"));
+        assertEquals(new BigDecimal("15673"),tax.get("totalVatAmount"));
         assertEquals(tax.get("totalAmount"),reverse.get("totalAmount"));
         var details=(List<Map<String,Object>>)tax.get("lines");
         assertEquals(new BigDecimal("10001"),details.stream().map(x->(BigDecimal)x.get("discount")).reduce(BigDecimal.ZERO,BigDecimal::add));
@@ -72,19 +72,19 @@ class CheckoutVatPolicyTest {
         assertEquals(new BigDecimal("7"), tax.get("totalAmount"));
     }
 
-    @Test void paymentReceiptPutsVatInLinePricesAndAppliesTheGrossDiscountOnce() {
+    @Test void paymentReceiptKeepsListedPricesAndAppliesTheGrossDiscountOnce() {
         var lines = List.of(line("r", "ROOM", 108000), line("f", "FNB", 20000));
         var snapshot = policy.calculate(lines, new BigDecimal("12800"), Map.of("f", "FNB_EXCLUDED"), date);
-        var receipt = CheckoutService.paymentReceipt(lines, snapshot, new BigDecimal("117000"));
+        var receipt = CheckoutService.paymentReceipt(lines, snapshot, new BigDecimal("115200"));
         var receiptLines = (List<Map<String,Object>>) receipt.get("lines");
 
         assertEquals(new BigDecimal("108000"), receiptLines.get(0).get("amount"));
-        assertEquals(new BigDecimal("22000"), receiptLines.get(1).get("amount"));
-        assertEquals(new BigDecimal("130000"), receipt.get("grossAmount"));
-        assertEquals(new BigDecimal("13000"), receipt.get("discountAmount"));
+        assertEquals(new BigDecimal("20000"), receiptLines.get(1).get("amount"));
+        assertEquals(new BigDecimal("128000"), receipt.get("grossAmount"));
+        assertEquals(new BigDecimal("12800"), receipt.get("discountAmount"));
         assertEquals(BigDecimal.ZERO, receipt.get("vatAddedAmount"));
-        assertEquals(new BigDecimal("1800"), snapshot.get("vatAmount"));
-        assertEquals(new BigDecimal("9000"), snapshot.get("totalVatAmount"));
+        assertEquals(BigDecimal.ZERO, snapshot.get("vatAmount"));
+        assertEquals(new BigDecimal("8836"), snapshot.get("totalVatAmount"));
     }
 
     @Test void paymentReceiptKeepsTheCollectionTotalFromAnOlderExclusiveSnapshot() {

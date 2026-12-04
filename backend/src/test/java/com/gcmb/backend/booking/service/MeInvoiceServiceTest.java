@@ -29,7 +29,7 @@ class MeInvoiceServiceTest {
 
     @BeforeEach void setup() {
         when(manager.getTransaction(any())).thenAnswer(call->new SimpleTransactionStatus());
-        var settings=new MeInvoiceSettings(true,"MOCK","sandbox","","","","",false);
+        var settings=new MeInvoiceSettings(true,"MOCK","sandbox","","","","",false,"");
         service=new MeInvoiceService(invoices,repository,settings,new MeInvoicePayload(),client,sampleMailer,mapper,manager);
         when(invoices.invoiceScope(eq(actor),eq(id),anyBoolean())).thenReturn(Map.of("branch_id",branch));
         when(repository.lockRequestProgress(id)).thenAnswer(call->{
@@ -257,7 +257,7 @@ class MeInvoiceServiceTest {
     }
 
     private MeInvoiceService realService(String environment) {
-        var settings = new MeInvoiceSettings(true, "REAL", environment, "test-token", "tax", "seller", "address", true);
+        var settings = new MeInvoiceSettings(true, "REAL", environment, "test-token", "tax", "seller", "address", true, "");
         return new MeInvoiceService(invoices, repository, settings, new MeInvoicePayload(), client, sampleMailer, mapper, manager);
     }
 

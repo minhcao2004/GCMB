@@ -85,7 +85,10 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
       setConfig(value);
       if (value.ready) {
         const values = await taxInvoiceApi.meInvoiceTemplates(id);
-        if (active) { setTemplates(values); setSeries(values[0]?.InvSeries || ''); }
+        if (active) {
+          setTemplates(values);
+          setSeries(values.length === 1 ? values[0].InvSeries : '');
+        }
       }
     }).catch((failure) => { if (active) setError(textError(failure)); });
     return () => { active = false; };
@@ -204,7 +207,7 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
             setPreview({ ...result, requestVersion: request.version }); setConfirmed(false); });
         }}>
           <fieldset disabled={busy || readOnly} className="staff-form-grid">
-            <label className="staff-field"><span>Ký hiệu hóa đơn *</span>
+            <label className="staff-field"><span>Mẫu hóa đơn GTGT *</span>
               <select required value={series} onChange={(e) => { setSeries(e.target.value); invalidate(); }}>
                 <option value="">Chọn ký hiệu</option>
                 {templates.map((item) => <option key={item.InvSeries} value={item.InvSeries}>
@@ -238,6 +241,9 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
             <dt>Mã số thuế</dt><dd>{preview.payload.BuyerTaxCode || '—'}</dd>
             <dt>Địa chỉ</dt><dd>{preview.payload.BuyerAddress}</dd>
             <dt>Email nhận hóa đơn</dt><dd>{preview.payload.BuyerEmail}</dd>
+            {preview.payload.RoomNo && <><dt>Phòng số</dt><dd>{preview.payload.RoomNo}</dd></>}
+            {preview.payload.CheckIn && <><dt>Ngày đến</dt><dd>{preview.payload.CheckIn}</dd></>}
+            {preview.payload.CheckOut && <><dt>Ngày đi</dt><dd>{preview.payload.CheckOut}</dd></>}
             <dt>Tiền hàng chưa VAT sau chiết khấu</dt><dd>{money(preview.payload.TotalAmountWithoutVATOC)}</dd>
             <dt>Tiền VAT</dt><dd>{money(preview.payload.TotalVATAmountOC)}</dd>
             <dt>Tổng hóa đơn</dt><dd>{money(preview.payload.TotalAmountOC)}</dd>
