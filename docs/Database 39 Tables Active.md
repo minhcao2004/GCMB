@@ -1,5 +1,7 @@
 # Database39 đang dùng cho project GCMB
 
+[Report 4 – ERD V86, từ điển 39 bảng và 15 luồng nghiệp vụ](report4-database-v86/README.md)
+
 ## Cấu hình hiện hành
 
 Project gốc dùng thiết kế trong `D:/GenZ_TOTNGHIEP/gcmb-39-erd.sql`: **39 bảng nghiệp vụ vật lý trong schema `gcmb_store`**. Schema `gcmb` giữ **120 view** (112 tên nghiệp vụ tương thích và8 view báo cáo), giúp các API hiện có tiếp tục đọc/ghi dữ liệu.
