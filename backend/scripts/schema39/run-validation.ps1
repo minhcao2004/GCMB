@@ -1,12 +1,29 @@
 # Start the real-data validation copy with this checkout's existing API code.
-param([switch]$SampleEmailSmtpTest)
+param([switch]$SampleEmailSmtpTest, [switch]$MeInvoiceSandbox, [switch]$MatBaoSandbox)
 
 $ErrorActionPreference = 'Stop'
+if (@($SampleEmailSmtpTest, $MeInvoiceSandbox, $MatBaoSandbox).Where({ $_ }).Count -gt 1) {
+    throw 'Choose one invoice validation mode.'
+}
 $projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
 $backend = Join-Path $projectRoot 'backend'
 $readEnv = "const f=require('fs'),u=require('util');process.stdout.write(JSON.stringify(u.parseEnv(f.readFileSync(process.argv[1],'utf8'))))"
 $configuration = (& node -e $readEnv (Join-Path $backend '.env')) | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'Cannot read private backend configuration.' }
+if ($MeInvoiceSandbox) {
+    $required = @('MEINVOICE_ACCESS_TOKEN', 'MEINVOICE_SELLER_TAX_CODE', 'MEINVOICE_SELLER_NAME', 'MEINVOICE_SELLER_ADDRESS')
+    $missing = $required | Where-Object { [string]::IsNullOrWhiteSpace($configuration.$_) }
+    if ($missing) { throw "MISA Sandbox configuration missing in backend/.env: $($missing -join ', ')" }
+}
+if ($MatBaoSandbox) {
+    $required = @('MATBAO_SANDBOX_TAX_CODE', 'MATBAO_SANDBOX_USERNAME', 'MATBAO_SANDBOX_PASSWORD',
+        'MATBAO_SANDBOX_RECIPIENT', 'MATBAO_SANDBOX_TEMPLATE_SERIES')
+    $missing = $required | Where-Object { [string]::IsNullOrWhiteSpace($configuration.$_) }
+    if ($missing) { throw "Mat Bao Sandbox configuration missing in backend/.env: $($missing -join ', ')" }
+}
+if (($MeInvoiceSandbox -or $MatBaoSandbox) -and $configuration.MEINVOICE_PRICING_CONFIRMED -ne 'true') {
+    throw 'Provider Sandbox requires MEINVOICE_PRICING_CONFIRMED=true in backend/.env.'
+}
 foreach ($property in $configuration.PSObject.Properties) {
     [Environment]::SetEnvironmentVariable($property.Name, [string]$property.Value, 'Process')
 }
@@ -36,8 +53,18 @@ $env:SPRING_DEVTOOLS_LIVERELOAD_ENABLED = 'false'
 $env:GCMB_AI_ENABLED = 'false'
 $env:MEINVOICE_ENABLED = 'true'
 $env:CHECKOUT_VAT_ENABLED = 'true'
-$env:MEINVOICE_MODE = 'MOCK'
-$env:MEINVOICE_ACCESS_TOKEN = ''
+$env:MEINVOICE_MODE = if ($MeInvoiceSandbox -or $MatBaoSandbox) { 'REAL' } else { 'MOCK' }
+$env:MEINVOICE_PROVIDER = if ($MatBaoSandbox) { 'MATBAO_SANDBOX' } else { 'MISA_MEINVOICE' }
+if ($MatBaoSandbox) { $env:MEINVOICE_TEMPLATE_SERIES = $configuration.MATBAO_SANDBOX_TEMPLATE_SERIES }
+if ($MeInvoiceSandbox -or $MatBaoSandbox) {
+    # Keep higher-priority Spring overrides from redirecting the validation process.
+    $env:SPRING_APPLICATION_JSON = $null
+    $env:SPRING_FLYWAY_URL = $null
+    $env:AUTH_SECURE_COOKIE = 'false'
+}
+if (-not $MeInvoiceSandbox) {
+    $env:MEINVOICE_ACCESS_TOKEN = ''
+}
 $env:MEINVOICE_ENVIRONMENT = 'sandbox'
 $env:MEINVOICE_SAMPLE_EMAIL_ENABLED = 'false'
 $env:FRONTEND_ORIGIN = 'http://127.0.0.1:30059'

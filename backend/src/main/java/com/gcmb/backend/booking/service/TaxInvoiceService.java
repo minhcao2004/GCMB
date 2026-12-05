@@ -167,7 +167,11 @@ public class TaxInvoiceService {
             throw new AuthFailure(409, "form", "Yêu cầu đã thay đổi. Vui lòng tải lại và kiểm tra trước khi lưu.");
         }
         String provider = request.get("einvoice") == null ? "" : objectMapper.readTree(request.get("einvoice").toString()).path("state").asText("");
-        if (!Set.of("REQUESTED", "PREPARING").contains(request.get("status")) || !Set.of("", "REJECTED").contains(provider)) {
+        boolean simulated = request.get("einvoice") != null
+            && "MOCK".equals(objectMapper.readTree(request.get("einvoice").toString()).path("mode").asText())
+            && "SIMULATED".equals(provider);
+        if (!Set.of("REQUESTED", "PREPARING").contains(request.get("status"))
+                || (!Set.of("", "REJECTED").contains(provider) && !simulated)) {
             throw new AuthFailure(409, "form", "Chỉ sửa thông tin người mua trước khi phát hành hóa đơn.");
         }
         BuyerDetails buyer = validateBuyer(input.buyerName(), input.taxCode(), input.buyerAddress(), input.contactEmail());

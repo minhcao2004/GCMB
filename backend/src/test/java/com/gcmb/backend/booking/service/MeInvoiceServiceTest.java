@@ -63,6 +63,33 @@ class MeInvoiceServiceTest {
         verify(repository,times(2)).updateEInvoice(eq(id),anyString(),eq(false),eq(actor.id()));
         assertEquals("SIMULATED",mapper.readTree(state.get()).path("state").asText());
     }
+
+    @Test void matBaoSandboxRetainsProviderNumberWithoutMarkingTheRequestDelivered() {
+        state.set(mapper.writeValueAsString(Map.of("mode", "MOCK", "state", "SIMULATED", "invoiceNumber", "MOCK-old")));
+        var settings = new MeInvoiceSettings(true, "REAL", "sandbox", "", "", "", "", true, "C26TAT",
+            MeInvoiceSettings.MATBAO, "demo-tax", "demo-user", "demo-password", "buyer@example.invalid", id.toString());
+        service = new MeInvoiceService(invoices,repository,settings,new MeInvoicePayload(),client,sampleMailer,mapper,manager);
+        when(client.publish(anyMap())).thenReturn(Map.of("TransactionID", "provider-id", "InvNo", "12612",
+            "InvSeries", "C26TAT", "LookupCode", "provider-reference"));
+        var preview = new MeInvoicePayload.Command(1L, "C26TAT", LocalDate.of(2026, 12, 2), Map.of(), false, null);
+        String hash = service.preview(actor, id, preview).get("previewHash").toString();
+        var issue = new MeInvoicePayload.Command(1L, "C26TAT", preview.invoiceDate(), Map.of(), true, hash);
+
+        service.issue(actor, id, issue);
+        service.issue(actor, id, issue);
+
+        var stored = mapper.readTree(state.get());
+        assertEquals("PUBLISHED", stored.path("state").asText());
+        assertEquals("12612", stored.path("invoiceNumber").asText());
+        assertEquals(MeInvoiceSettings.MATBAO, stored.path("provider").asText());
+        assertEquals("MOCK-old", stored.path("previousSimulation").path("invoiceNumber").asText());
+        assertFalse(stored.has("delivery"));
+        assertEquals("/api/v1/accounting/tax-invoices/" + id + "/matbao/pdf", service.view(actor, id).get("url"));
+        assertThrows(AuthFailure.class, () -> service.sendEmail(actor, id, emailCommand(version.get(), "buyer@example.invalid", true)));
+        verify(client).publish(anyMap());
+        verify(repository, times(2)).updateEInvoice(eq(id), anyString(), eq(false), eq(actor.id()));
+        verify(repository, never()).updateEInvoiceDelivery(any(), anyString(), anyBoolean(), any());
+    }
     @Test void ambiguousOutcomeBlocksAnotherIssueAttempt() {
         when(client.publish(anyMap())).thenThrow(new MeInvoiceClient.Failure(true));
         String hash=previewHash();service.issue(actor,id,command(hash,true));

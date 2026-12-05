@@ -18,7 +18,7 @@ public class MeInvoicePayload {
         if(input==null||input.invoiceDate()==null||input.series()==null||!input.series().matches("[A-Za-z0-9-]{1,30}"))
             throw fail("Chọn ký hiệu và ngày hóa đơn hợp lệ.");
         if (!settings.mock() && !settings.templateSeries.isBlank() && !settings.templateSeries.equals(input.series()))
-            throw fail("Chọn ký hiệu mẫu hóa đơn GTGT đã cấu hình cho MISA.");
+            throw fail("Chọn ký hiệu mẫu hóa đơn GTGT đã cấu hình cho nhà cung cấp.");
         if(!"SETTLED".equals(bill.get("status")))throw fail("Chỉ xuất hóa đơn sau khi thanh toán hoàn tất.");
         if(!(bill.get("vatSnapshot") instanceof Map))throw fail(
             "Bill lịch sử chưa chốt VAT trước thu tiền. Không cộng thuế hồi tố; cần kế toán xử lý riêng.");

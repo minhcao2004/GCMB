@@ -3,6 +3,8 @@ package com.gcmb.backend.booking.service;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -15,6 +17,7 @@ public class MeInvoiceClient {
     private final ObjectMapper mapper;
     private final HttpClient http;
     private final URI base;
+    private final MatBaoSandboxClient matBao;
 
     @org.springframework.beans.factory.annotation.Autowired
     public MeInvoiceClient(MeInvoiceSettings settings, ObjectMapper mapper) {
@@ -23,6 +26,8 @@ public class MeInvoiceClient {
     }
     MeInvoiceClient(MeInvoiceSettings settings,ObjectMapper mapper,HttpClient http,URI base) {
         this.settings=settings;this.mapper=mapper;this.http=http;this.base=base;
+        this.matBao = settings.matBao() ? new MatBaoSandboxClient(settings.matBaoTaxCode, settings.matBaoUsername,
+            settings.matBaoPassword, mapper, http, settings.matBaoRecipient) : null;
     }
 
     public static class Failure extends RuntimeException {
@@ -30,15 +35,18 @@ public class MeInvoiceClient {
         Failure(boolean uncertain) { super(uncertain
             ?"Chưa xác định kết quả từ MISA. Hãy tra cứu trạng thái trước khi thử lại."
             :"MISA từ chối yêu cầu. Kiểm tra tài khoản, ký hiệu và thông tin hóa đơn.");this.uncertain=uncertain; }
+        Failure(boolean uncertain, String message) { super(message); this.uncertain=uncertain; }
     }
 
     List<Map<String,Object>> templates() {
+        if (matBao != null) return matBao.templates(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).getYear());
         if(settings.mock()) return List.of(Map.of("InvSeries","MOCK-2026","TemplateName","Mẫu mô phỏng - không có giá trị hóa đơn thuế"));
         var response=send("GET","/templates?invoiceWithCode=true&ticket=false",null);
         return maps(decode(property(response,"data")));
     }
 
     Map<String,Object> publish(Map<String,Object> payload) {
+        if (matBao != null) return matBao.publish(payload);
         String ref=payload.get("RefID").toString();
         if(settings.mock()) return Map.of("RefID",ref,"TransactionID","MOCK-"+ref,
             "InvNo","MOCK-"+ref.substring(0,8),"InvSeries",payload.get("InvSeries"),"mock",true);
@@ -58,6 +66,14 @@ public class MeInvoiceClient {
         var rows=maps(decode(property(root,"data")));
         if(rows.size()!=1 || Objects.toString(rows.get(0).get("TransactionID"),"").isBlank()) throw new Failure(true);
         return rows.get(0);
+    }
+
+    Map<String,Object> matBaoStatus(String ref, String series, LocalDate date) {
+        return matBao.status(ref, series, date);
+    }
+
+    byte[] matBaoPdf(String transactionId, String lookupCode) {
+        return matBao.pdf(transactionId, lookupCode);
     }
 
     int sendEmail(String transaction, String recipientName, String recipientEmail) {

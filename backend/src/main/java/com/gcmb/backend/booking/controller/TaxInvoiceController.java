@@ -7,6 +7,7 @@
 package com.gcmb.backend.booking.controller;
 
 import com.gcmb.backend.auth.dto.Identity;
+import com.gcmb.backend.auth.exception.AuthFailure;
 import com.gcmb.backend.booking.service.TaxInvoiceService;
 import com.gcmb.backend.booking.service.MeInvoiceService;
 import com.gcmb.backend.booking.service.MeInvoicePayload;
@@ -78,55 +79,48 @@ public class TaxInvoiceController {
     @GetMapping("/api/v1/accounting/tax-invoices/meinvoice/config")
     public Map<String,Object> configuration(@AuthenticationPrincipal Identity actor) {return meInvoiceService.configuration(actor);}
 
+    @RequestMapping(path = {
+        "/api/v1/accounting/tax-invoices/{id}/meinvoice/send-email",
+        "/api/v1/accounting/tax-invoices/{id}/meinvoice/sample-email",
+        "/api/v1/accounting/tax-invoices/{id}/meinvoice/sync-email",
+        "/api/v1/accounting/tax-invoices/{id}/meinvoice/template-preview",
+        "/api/v1/accounting/tax-invoices/{id}/meinvoice/sample",
+        "/api/v1/reception/tax-invoices/{id}/meinvoice/sample"
+    })
+    public void retiredDemo() {
+        throw new AuthFailure(410, "form", "Chức năng mẫu cũ đã gỡ. Hãy phát hành qua Mắt Bão Sandbox.");
+    }
+
     @GetMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/templates")
     public List<Map<String,Object>> templates(@AuthenticationPrincipal Identity actor,@PathVariable UUID id) {
+        meInvoiceService.requireMatBaoConfiguration();
         return meInvoiceService.templates(actor,id);
     }
 
     @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/preview")
     public Map<String,Object> preview(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody MeInvoicePayload.Command input) {
+        meInvoiceService.requireMatBaoConfiguration();
         return meInvoiceService.preview(actor,id,input);
-    }
-
-    @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/template-preview")
-    public Map<String,Object> templatePreview(@AuthenticationPrincipal Identity actor, @PathVariable UUID id,
-            @RequestBody MeInvoicePayload.Command input) {
-        return meInvoiceService.templatePreview(actor, id, input);
     }
 
     @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/issue")
     public Map<String,Object> issue(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody MeInvoicePayload.Command input) {
+        meInvoiceService.requireMatBaoConfiguration();
         return meInvoiceService.issue(actor,id,input);
     }
 
     @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/sync")
     public Map<String,Object> synchronize(@AuthenticationPrincipal Identity actor,@PathVariable UUID id) {return meInvoiceService.synchronize(actor,id);}
 
-    @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/send-email")
-    public Map<String,Object> sendEmail(@AuthenticationPrincipal Identity actor, @PathVariable UUID id,
-            @RequestBody MeInvoiceService.EmailCommand input) {
-        return meInvoiceService.sendEmail(actor, id, input);
-    }
-
-    @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/sync-email")
-    public Map<String,Object> synchronizeEmail(@AuthenticationPrincipal Identity actor, @PathVariable UUID id) {
-        return meInvoiceService.synchronizeEmail(actor, id);
-    }
-
-    @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/sample-email")
-    public Map<String,Object> sendSampleEmail(@AuthenticationPrincipal Identity actor, @PathVariable UUID id,
-            @RequestBody MeInvoiceService.EmailCommand input) {
-        return meInvoiceService.sendSampleEmail(actor, id, input);
-    }
-
     @PostMapping({"/api/v1/accounting/tax-invoices/{id}/meinvoice/view","/api/v1/reception/tax-invoices/{id}/meinvoice/view"})
     public Map<String,Object> view(@AuthenticationPrincipal Identity actor,@PathVariable UUID id) {return meInvoiceService.view(actor,id);}
 
-    @GetMapping({"/api/v1/accounting/tax-invoices/{id}/meinvoice/sample", "/api/v1/reception/tax-invoices/{id}/meinvoice/sample"})
-    public ResponseEntity<String> simulatedDocument(@AuthenticationPrincipal Identity actor, @PathVariable UUID id) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
-            .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-            .body(meInvoiceService.simulatedDocument(actor, id));
+    @GetMapping({"/api/v1/accounting/tax-invoices/{id}/matbao/pdf", "/api/v1/reception/tax-invoices/{id}/matbao/pdf"})
+    public ResponseEntity<byte[]> matBaoPdf(@AuthenticationPrincipal Identity actor, @PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
+            .header("Content-Disposition", "inline; filename=hoa-don-mat-bao-sandbox.pdf")
+            .body(meInvoiceService.matBaoPdf(actor, id));
     }
+
+
 }

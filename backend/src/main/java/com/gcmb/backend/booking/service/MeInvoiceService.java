@@ -7,6 +7,7 @@ import com.gcmb.backend.booking.repository.TaxInvoiceRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -19,6 +20,11 @@ public class MeInvoiceService {
     private static final Set<String> PENDING_EMAIL = Set.of("SENDING", "QUEUED", "UNKNOWN");
 
     public record EmailCommand(Long version, String recipientName, String recipientEmail, Boolean confirmed) {}
+
+    public void requireMatBaoConfiguration() {
+        settings.requireReady();
+        if (!settings.matBao()) throw new AuthFailure(409, "form", "Chức năng hóa đơn thuế yêu cầu kết nối Mắt Bão Sandbox.");
+    }
 
     private record EmailClaim(UUID branchId, String transactionId, Map<String,Object> delivery) {}
     private record SampleEmailClaim(UUID branchId, String document, Map<String,Object> delivery) {}
@@ -52,11 +58,12 @@ public class MeInvoiceService {
     public List<Map<String,Object>> templates(Identity actor,UUID id) {
         transaction.execute(status->{invoices.invoiceScope(actor,id,false);return null;});
         settings.requireReady();
+        settings.requireMatBaoTestBooking(id);
         try {
             var templates = client.templates();
             if (settings.mock() || settings.templateSeries.isBlank()) return templates;
             var selected = templates.stream().filter(template -> settings.templateSeries.equals(template.get("InvSeries"))).toList();
-            if (selected.isEmpty()) throw new AuthFailure(409, "form", "Ký hiệu mẫu GTGT đã cấu hình chưa có trong tài khoản MISA.");
+            if (selected.isEmpty()) throw new AuthFailure(409, "form", "Ký hiệu GTGT đã cấu hình chưa có trong tài khoản nhà cung cấp.");
             return selected;
         } catch (MeInvoiceClient.Failure error) {
             throw new AuthFailure(502, "form", error.getMessage());
@@ -74,13 +81,14 @@ public class MeInvoiceService {
             return Map.of("mode",settings.mode,"mock",settings.mock(),"payload",payload,
                 "previewHash",hash(payload),"notice",settings.mock()
                     ?"MÔ PHỎNG - KHÔNG CÓ GIÁ TRỊ HÓA ĐƠN THUẾ. Dùng VAT đã chốt trước thanh toán."
-                    :"Kiểm tra thông tin và thuế suất trước khi xác nhận phát hành.");
+                    : settings.matBao() ? "Mắt Bão Sandbox nhận số tiền, dữ liệu người mua giả và email thử đã cấu hình."
+                        : "Kiểm tra thông tin và thuế suất trước khi xác nhận phát hành.");
         });
     }
 
     public Map<String,Object> templatePreview(Identity actor, UUID id, MeInvoicePayload.Command input) {
         settings.requireReady();
-        if (settings.mock() || !"sandbox".equals(settings.environment)) {
+        if (settings.mock() || settings.matBao() || !"sandbox".equals(settings.environment)) {
             throw new AuthFailure(409, "form", "Liên kết xem trước mẫu MISA cần kết nối MISA Sandbox.");
         }
         var invoice = transaction.execute(status -> {
@@ -123,7 +131,10 @@ public class MeInvoiceService {
             String hash=hash(payload);
             if(!hash.equals(input.previewHash())) throw new AuthFailure(409,"form","Nội dung đã thay đổi. Xem trước lại trước khi phát hành.");
             var next=new LinkedHashMap<String,Object>();
-            next.put("provider","MISA_MEINVOICE");next.put("mode",settings.mode);next.put("environment",settings.environment);next.put("state","SENDING");
+            if (settings.matBao() && "MOCK".equals(state.get("mode")) && "SIMULATED".equals(existing)) {
+                next.put("previousSimulation", state);
+            }
+            next.put("provider",settings.provider);next.put("mode",settings.mode);next.put("environment",settings.environment);next.put("state","SENDING");
             next.put("operationId",UUID.randomUUID().toString());next.put("refId",id.toString());
             next.put("branchId",scope.get("branch_id").toString());
             next.put("previewHash",hash);next.put("payload",payload);next.put("updatedAt",Instant.now().toString());
@@ -140,6 +151,7 @@ public class MeInvoiceService {
             finalState.put("series",Objects.toString(result.get("InvSeries"),""));
             finalState.put("message",settings.mock()?"Bản mô phỏng, không gửi MISA và không có giá trị hóa đơn thuế."
                 :"MISA đã trả số hóa đơn. Cần tra cứu kết quả cấp mã cơ quan thuế.");
+            if (settings.matBao()) applyMatBaoResult(finalState, result);
         } catch(MeInvoiceClient.Failure failure) {
             finalState.put("state",failure.uncertain?"UNKNOWN":"REJECTED");
             finalState.put("message",failure.getMessage());
@@ -165,6 +177,8 @@ public class MeInvoiceService {
             if(rows.isEmpty()) throw MeInvoicePayload.fail("Không có yêu cầu hóa đơn.");
             var row=rows.get(0);var state=state(row.get("einvoice"));
             if(state.isEmpty()) throw MeInvoicePayload.fail("Yêu cầu chưa gửi meInvoice.");
+            requireSameProvider(state);
+            settings.requireMatBaoTestBooking(id);
             if(!Objects.equals(settings.mode,state.get("mode"))) throw MeInvoicePayload.fail("Chế độ hiện tại khác chế độ đã gửi hóa đơn.");
             if(!settings.mock() && !Objects.equals(settings.environment,state.get("environment")))
                 throw MeInvoicePayload.fail("Môi trường hiện tại khác môi trường đã gửi hóa đơn.");
@@ -174,13 +188,29 @@ public class MeInvoiceService {
         });
         if(settings.mock()) return invoices.detail(actor,id);
         Map<String,Object> remote;
-        try {remote=client.status(id.toString());}
+        try {
+            if (settings.matBao()) {
+                var invoice = (Map<?,?>) snapshot.get("payload");
+                remote = client.matBaoStatus(id.toString(), invoice.get("InvSeries").toString(),
+                    LocalDate.parse(invoice.get("InvDate").toString()));
+            } else {
+                remote=client.status(id.toString());
+            }
+        }
         catch(MeInvoiceClient.Failure failure){throw new AuthFailure(502,"form",failure.getMessage());}
+        if (settings.matBao() && remote.isEmpty()) {
+            throw new AuthFailure(409, "form", "Mắt Bão chưa trả kết quả cho mã tham chiếu này. Hãy tra cứu lại trước khi phát hành.");
+        }
         transaction.execute(status->{
             var scope=invoices.invoiceScope(actor,id,true);
             var row=repository.lockRequestProgress(id).get(0);
             if(!Objects.equals(((Number)row.get("version")).longValue(),((Number)snapshot.get("requestVersion")).longValue())) return null;
             var state=state(row.get("einvoice"));
+            if (settings.matBao()) {
+                applyMatBaoResult(state, remote);
+                save(actor, id, state, scope, "SYNC_MEINVOICE_STATUS");
+                return null;
+            }
             boolean published=integer(remote.get("PublishStatus"))==1;
             boolean taxApproved=integer(remote.get("SendTaxStatus"))==2;
             boolean deleted=Boolean.TRUE.equals(remote.get("IsDelete"));
@@ -198,12 +228,61 @@ public class MeInvoiceService {
     public Map<String,Object> view(Identity actor,UUID id) {
         var detail=invoices.detail(actor,id); // Reception may read an invoice within its branch.
         var state=(Map<String,Object>)request(detail).get("eInvoice");
+        if (MeInvoiceSettings.MATBAO.equals(state.get("provider"))) {
+            requireMatBaoPdf(id, state);
+            String role = "ACCOUNTANT".equals(actor.role()) ? "accounting" : "reception";
+            return Map.of("url", "/api/v1/" + role + "/tax-invoices/" + id + "/matbao/pdf");
+        }
         if(!"ISSUED".equals(state.get("state"))) throw new AuthFailure(409,"form","Chưa có hóa đơn thuế thật được xác nhận phát hành.");
         settings.requireReady();
+        requireSameProvider(state);
         if(settings.mock() || !"REAL".equals(state.get("mode")) || !settings.environment.equals(state.get("environment")))
             throw MeInvoicePayload.fail("Kiểm tra chế độ và môi trường của hóa đơn trước khi tải PDF.");
         try {return Map.of("url",client.view(state.get("transactionId").toString()));}
         catch(MeInvoiceClient.Failure failure){throw new AuthFailure(502,"form",failure.getMessage());}
+    }
+
+    public byte[] matBaoPdf(Identity actor, UUID id) {
+        var invoice = (Map<String,Object>) request(invoices.detail(actor, id)).get("eInvoice");
+        requireMatBaoPdf(id, invoice);
+        try {
+            return client.matBaoPdf(invoice.get("transactionId").toString(), invoice.get("lookupCode").toString());
+        } catch (MeInvoiceClient.Failure failure) {
+            throw new AuthFailure(502, "form", failure.getMessage());
+        }
+    }
+
+    private void requireMatBaoPdf(UUID id, Map<String,Object> invoice) {
+        settings.requireReady();
+        requireSameProvider(invoice);
+        settings.requireMatBaoTestBooking(id);
+        if (!settings.matBao() || !"sandbox".equals(invoice.get("environment"))
+                || !Set.of("PUBLISHED", "ISSUED").contains(Objects.toString(invoice.get("state"), ""))
+                || Objects.toString(invoice.get("transactionId"), "").isBlank()
+                || Objects.toString(invoice.get("lookupCode"), "").isBlank()) {
+            throw new AuthFailure(409, "form", "Chưa có PDF hóa đơn thử từ Mắt Bão Sandbox.");
+        }
+    }
+
+    private void requireSameProvider(Map<String,Object> invoice) {
+        if (!settings.provider.equals(Objects.toString(invoice.get("provider"), MeInvoiceSettings.MISA))) {
+            throw MeInvoicePayload.fail("Cấu hình nhà cung cấp khác với yêu cầu đã phát hành.");
+        }
+    }
+
+    private void applyMatBaoResult(Map<String,Object> state, Map<String,Object> remote) {
+        String number = Objects.toString(remote.get("InvNo"), "");
+        String taxCode = Objects.toString(remote.get("InvoiceCode"), "");
+        state.put("state", number.isBlank() || "0".equals(number) ? "UNKNOWN" : taxCode.isBlank() ? "PUBLISHED" : "ISSUED");
+        state.put("transactionId", Objects.toString(remote.get("TransactionID"), ""));
+        state.put("invoiceNumber", number);
+        state.put("series", Objects.toString(remote.get("InvSeries"), ""));
+        state.put("lookupCode", Objects.toString(remote.get("LookupCode"), ""));
+        state.put("taxCode", taxCode);
+        state.put("providerStatus", Objects.toString(remote.get("ProviderStatus"), ""));
+        state.put("message", number.isBlank() || "0".equals(number)
+            ? "Mắt Bão Sandbox chưa xác nhận số hóa đơn. Tra cứu nhà cung cấp trước khi xử lý tiếp."
+            : "Mắt Bão Sandbox đã cấp số hóa đơn thử. Email được chuyển trong yêu cầu, chưa có xác nhận giao thư.");
     }
 
     public String simulatedDocument(Identity actor, UUID id) {
@@ -370,6 +449,8 @@ public class MeInvoiceService {
     }
 
     private String sendableTransaction(Map<String,Object> invoice) {
+        requireSameProvider(invoice);
+        if (settings.matBao()) throw new AuthFailure(409, "form", "Email thử được chuyển cùng yêu cầu phát hành Mắt Bão.");
         String expectedState = settings.mock() ? "SIMULATED" : "ISSUED";
         String lookup = Objects.toString(invoice.get("transactionId"), "");
         if (!expectedState.equals(invoice.get("state")) || !settings.mode.equals(invoice.get("mode"))
@@ -435,9 +516,14 @@ public class MeInvoiceService {
     }
 
     private Map<String,Object> payload(UUID id,Map<String,Object> detail,MeInvoicePayload.Command input) {
+        settings.requireMatBaoTestBooking(id);
         var bill=(Map<String,Object>)detail.get("bill");
         if(bill==null) throw MeInvoicePayload.fail("Booking chưa có bill.");
-        return builder.build(id,request(detail),bill,(List<Map<String,Object>>)bill.get("lines"),input,settings);
+        var payload = builder.build(id,request(detail),bill,(List<Map<String,Object>>)bill.get("lines"),input,settings);
+        if (settings.matBao() && !settings.matBaoRecipient.equalsIgnoreCase(Objects.toString(payload.get("BuyerEmail"), ""))) {
+            throw MeInvoicePayload.fail("Email trên yêu cầu phải khớp hộp thư thử đã cấu hình cho Mắt Bão.");
+        }
+        return payload;
     }
     private Map<String,Object> request(Map<String,Object> detail) {
         if(!(detail.get("request") instanceof Map)) throw MeInvoicePayload.fail("Cần yêu cầu hóa đơn từ lễ tân trước.");
@@ -460,6 +546,7 @@ public class MeInvoiceService {
         repository.updateEInvoice(id,mapper.writeValueAsString(state),"ISSUED".equals(state.get("state"))
             && "production".equals(state.get("environment")),actor.id());
         var audit=new LinkedHashMap<>(state);audit.remove("payload");
+        audit.remove("previousSimulation");
         audit.remove("delivery");
         audit.remove("sampleDelivery");
         repository.insertAudit(actor.id(),scope.get("branch_id"),action,id,mapper.writeValueAsString(audit));

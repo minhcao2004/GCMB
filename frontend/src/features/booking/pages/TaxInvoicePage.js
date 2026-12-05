@@ -25,9 +25,9 @@ import '../../workforce/styles/staff.css';
 import '../styles/tax-invoice.css';
 const errorText = (error) => Object.values(apiErrors(error)).join(' ');
 const providerActions = {
-  REQUEST_MEINVOICE_ISSUE: 'Gửi yêu cầu meInvoice',
-  RESULT_MEINVOICE_ISSUE: 'Nhận kết quả meInvoice',
-  SYNC_MEINVOICE_STATUS: 'Tra cứu trạng thái meInvoice',
+  REQUEST_MEINVOICE_ISSUE: 'Gửi yêu cầu nhà cung cấp',
+  RESULT_MEINVOICE_ISSUE: 'Nhận kết quả nhà cung cấp',
+  SYNC_MEINVOICE_STATUS: 'Tra cứu trạng thái nhà cung cấp',
   UPDATE_TAX_INVOICE_BUYER: 'Cập nhật thông tin người mua',
   SIMULATE_MEINVOICE_EMAIL: 'Mô phỏng gửi email hóa đơn',
   REQUEST_MEINVOICE_EMAIL: 'Gửi yêu cầu email hóa đơn',
@@ -200,13 +200,13 @@ export default function TaxInvoicePage({ accounting = false }) {
   if (!user) return <p role={error ? 'alert' : 'status'}>{error || 'Đang kiểm tra tài khoản…'}</p>;
   const handlingLabel = (request) => {
     if (request.deliveryResult) return deliveryLabel(request.deliveryResult);
-    if (request.eInvoice?.sampleDelivery?.status === 'SMTP_ACCEPTED') return 'Máy chủ thư đã nhận bản mẫu';
-    if (request.eInvoice?.state === 'SIMULATED') return 'Đã tạo hóa đơn mẫu';
+    if (request.eInvoice?.state === 'SIMULATED') return 'Chờ phát hành qua Mắt Bão';
     return 'Chưa giao thành công';
   };
   const handlingValue = form.deliveryResult ? `RESULT:${form.deliveryResult}` : '';
   const buyerEditable = accounting && !user.readOnly && ['REQUESTED', 'PREPARING'].includes(detail?.request?.status)
-    && ['', 'REJECTED'].includes(detail?.request?.eInvoice?.state || '');
+    && (['', 'REJECTED'].includes(detail?.request?.eInvoice?.state || '')
+      || (detail?.request?.eInvoice?.mode === 'MOCK' && detail?.request?.eInvoice?.state === 'SIMULATED'));
   const showBuyerFields = !detail?.request || editingBuyer;
   const visibleRows = rows.filter((row) =>
     matchesSearch(`${row.bookingCode} ${row.customer} ${row.branchName}`, search)
