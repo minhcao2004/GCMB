@@ -36,6 +36,8 @@ public class TaxInvoiceService {
     ) {}
 
     public record Progress(String status, String deliveryResult, Long version) {}
+    public record BuyerUpdate(String buyerName, String taxCode, String buyerAddress, String contactEmail, Long version) {}
+    record BuyerDetails(String name, String taxCode, String address, String email) {}
 
     private static final Set<String> STATUSES = Set.of(
         "REQUESTED",
@@ -90,22 +92,34 @@ public class TaxInvoiceService {
     // Danh sách yêu cầu hóa đơn thuế giới hạn kết quả theo vai trò và cơ sở.
     public List<Map<String, Object>> list(Identity actor) {
         authorize(actor, false);
-        return taxInvoiceRepository.findRequestsInScope(actor.role(), actor.branchId());
+        var rows=taxInvoiceRepository.findRequestsInScope(actor.role(), actor.branchId());
+        rows.forEach(this::invoiceState);
+        return rows;
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> detail(Identity actor, UUID bookingId) {
         var bookingRow = booking(actor, bookingId, false);
         var requests = taxInvoiceRepository.findRequest(bookingId);
+        requests.forEach(this::invoiceState);
         var result = new LinkedHashMap<String, Object>();
         result.put("bookingId", bookingId);
         result.put("bookingCode", bookingRow.get("code"));
+        result.put("customer", bookingRow.get("contact_name"));
         // UC-127: the booking already uniquely identifies its checkout bill.
         var bills = taxInvoiceRepository.findBillsForBooking(bookingId);
         result.put("bill", null);
         if (!bills.isEmpty()) {
             var bill = bills.get(0);
-            bill.put("lines", taxInvoiceRepository.findBillLines(bill.get("id")));
+            Object taxJson = bill.remove("vatSnapshotJson");
+            Map<?, ?> snapshot = taxJson == null ? null : objectMapper.readValue(taxJson.toString(), Map.class);
+            var lines = taxInvoiceRepository.findBillLines(bill.get("id"));
+            bill.put("vatSnapshot", snapshot);
+            bill.put("lines", lines);
+            if (snapshot != null) {
+                var receipt = CheckoutService.paymentReceipt(lines, snapshot, MeInvoicePayload.money(bill.get("amount")));
+                if (receipt != null) bill.put("paymentReceipt", receipt);
+            }
             result.put("bill", bill);
         }
         result.put("request", requests.isEmpty() ? null : requests.get(0));
@@ -128,15 +142,7 @@ public class TaxInvoiceService {
             "Vui lòng bổ sung thông tin yêu cầu hóa đơn."
         );
         // BR-111/113; MSG02/03/05. Request snapshot is retained for external handling.
-        String buyerName = AuthValidation.required(
-            input.buyerName(),
-            "buyerName",
-            "tên người mua / đơn vị",
-            200,
-            true
-        );
-        String email = optional(input.contactEmail(), "contactEmail", "Email", 254);
-        if (!email.isEmpty()) email = AuthValidation.email(email);
+        BuyerDetails buyer = validateBuyer(input.buyerName(), input.taxCode(), input.buyerAddress(), input.contactEmail());
         if (taxInvoiceRepository.requestExists(bookingId)) throw new AuthFailure(
             409,
             "form",
@@ -144,15 +150,50 @@ public class TaxInvoiceService {
         );
         taxInvoiceRepository.insertRequest(
             bookingId,
-            buyerName,
-            optional(input.taxCode(), "taxCode", "Mã số thuế", 30),
-            optional(input.buyerAddress(), "buyerAddress", "Địa chỉ", 2000),
-            email,
+            buyer.name(), buyer.taxCode(), buyer.address(), buyer.email(),
             optional(input.note(), "note", "Ghi chú", 2000),
             actor.id()
         );
         audit(actor, bookingId, bookingRow, "CREATE_TAX_INVOICE_REQUEST");
         return detail(actor, bookingId); // Yêu cầu mới đồng thời xuất hiện trong hộp thông báo của kế toán.
+    }
+
+    public Map<String, Object> updateBuyer(Identity actor, UUID bookingId, BuyerUpdate input) {
+        var bookingRow = invoiceScope(actor, bookingId, true);
+        var rows = taxInvoiceRepository.lockRequestProgress(bookingId);
+        if (rows.isEmpty()) throw new AuthFailure(404, "form", "Booking chưa có yêu cầu hóa đơn thuế.");
+        var request = rows.get(0);
+        if (input == null || !Objects.equals(input.version(), ((Number) request.get("version")).longValue())) {
+            throw new AuthFailure(409, "form", "Yêu cầu đã thay đổi. Vui lòng tải lại và kiểm tra trước khi lưu.");
+        }
+        String provider = request.get("einvoice") == null ? "" : objectMapper.readTree(request.get("einvoice").toString()).path("state").asText("");
+        boolean simulated = request.get("einvoice") != null
+            && "MOCK".equals(objectMapper.readTree(request.get("einvoice").toString()).path("mode").asText())
+            && "SIMULATED".equals(provider);
+        if (!Set.of("REQUESTED", "PREPARING").contains(request.get("status"))
+                || (!Set.of("", "REJECTED").contains(provider) && !simulated)) {
+            throw new AuthFailure(409, "form", "Chỉ sửa thông tin người mua trước khi phát hành hóa đơn.");
+        }
+        BuyerDetails buyer = validateBuyer(input.buyerName(), input.taxCode(), input.buyerAddress(), input.contactEmail());
+        taxInvoiceRepository.updateBuyer(bookingId, buyer.name(), buyer.taxCode(), buyer.address(), buyer.email(), actor.id());
+        audit(actor, bookingId, bookingRow, "UPDATE_TAX_INVOICE_BUYER");
+        return detail(actor, bookingId);
+    }
+
+    static BuyerDetails validateBuyer(String name, String taxCode, String address, String email) {
+        String buyerName = AuthValidation.required(name, "buyerName", "tên người mua / đơn vị", 200, true);
+        String code = AuthValidation.required(taxCode, "taxCode", "mã số thuế hoặc số định danh cá nhân", 14, true);
+        if (!code.matches("(?:[0-9]{10}(?:-?[0-9]{3})?|[0-9]{12})")) {
+            throw new AuthFailure(400, "taxCode", "Nhập mã số thuế 10 hoặc 13 chữ số, hoặc số định danh cá nhân 12 chữ số.");
+        }
+        if (code.length() == 13) code = code.substring(0, 10) + "-" + code.substring(10);
+        String buyerAddress = AuthValidation.required(address, "buyerAddress", "địa chỉ người mua", 2000, true);
+        String receiverEmail = AuthValidation.required(email, "contactEmail", "email nhận hóa đơn", 254, true);
+        try {
+            return new BuyerDetails(buyerName, code, buyerAddress, AuthValidation.email(receiverEmail));
+        } catch (AuthFailure invalidEmail) {
+            throw new AuthFailure(400, "contactEmail", invalidEmail.getMessage());
+        }
     }
 
     public Map<String, Object> progress(Identity actor, UUID bookingId, Progress input) {
@@ -167,6 +208,12 @@ public class TaxInvoiceService {
             "Booking chưa có yêu cầu hóa đơn thuế."
         );
         var current = rows.get(0);
+        if (current.get("einvoice")!=null) {
+            var provider=objectMapper.readTree(current.get("einvoice").toString());
+            if (!"ISSUED".equals(provider.path("state").asText())
+                || !"production".equals(provider.path("environment").asText())) throw new AuthFailure(409,"form",
+                "Yêu cầu đang dùng meInvoice; chỉ cập nhật giao khách khi hóa đơn thật đã được xác nhận phát hành.");
+        }
         if (
             input == null ||
             input.version() == null ||
@@ -234,6 +281,20 @@ public class TaxInvoiceService {
             bookingId,
             objectMapper.writeValueAsString(after)
         );
+    }
+
+    Map<String,Object> invoiceScope(Identity actor,UUID bookingId,boolean writing) {
+        if(actor==null || !"ACCOUNTANT".equals(actor.role())) throw denied();
+        return booking(actor,bookingId,writing);
+    }
+
+    void requireInvoiceReadAccess(Identity actor, UUID bookingId) {
+        booking(actor, bookingId, false);
+    }
+
+    private void invoiceState(Map<String,Object> row) {
+        Object json=row.remove("eInvoiceJson");
+        row.put("eInvoice",json==null?Map.of():objectMapper.readValue(json.toString(),Map.class));
     }
 
     private static String optional(String value, String field, String label, int max) {

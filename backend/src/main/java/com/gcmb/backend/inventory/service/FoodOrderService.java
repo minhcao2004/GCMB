@@ -258,7 +258,7 @@ public class FoodOrderService {
 
         ActiveRoom booking = foodOrderRepository.lockActiveBooking(request.bookingId(), branchId);
         if (booking == null) throw conflict("Booking không còn lượt sử dụng đang hoạt động tại cơ sở này.");
-        requireOnShift(request.assignedEmployeeId(), branchId);
+        requireReadyEmployee(request.assignedEmployeeId(), branchId);
         Map<UUID, SellableItem> sellable = requireSellableItems(branchId, quantities.keySet());
         requireAvailableItems(sellable);
         for (var entry : requestedPrices.entrySet()) {
@@ -302,7 +302,7 @@ public class FoodOrderService {
             throw conflict("Booking hoặc phòng đã thay đổi; không thể xác nhận yêu cầu cũ.");
         }
         if (request == null || request.assignedEmployeeId() == null) throw bad("Vui lòng chọn lễ tân phụ trách đơn.");
-        requireOnShift(request.assignedEmployeeId(), branchId);
+        requireReadyEmployee(request.assignedEmployeeId(), branchId);
 
         List<PendingLine> pending = foodOrderRepository.pendingLines(orderId);
         if (pending.isEmpty()) throw conflict("Yêu cầu không còn món để xác nhận.");
@@ -478,6 +478,16 @@ public class FoodOrderService {
     private void requireOnShift(UUID employeeId, UUID branchId) {
         if (!foodOrderRepository.eligibleOnShift(employeeId, branchId)) {
             throw bad("Vui lòng chọn Lễ tân đang làm ca hiện tại tại cơ sở của booking để phụ trách đơn.");
+        }
+    }
+
+    private void requireReadyEmployee(UUID employeeId,UUID branchId) {
+        if (!foodOrderRepository.lockServingEmployee(employeeId)) {
+            throw bad("Không tìm thấy nhân viên phục vụ.");
+        }
+        requireOnShift(employeeId,branchId);
+        if (foodOrderRepository.activeServiceOrderCount(employeeId,branchId)>0) {
+            throw conflict("Nhân viên này đang phục vụ order khác. Vui lòng chọn nhân viên sẵn sàng hoặc chờ hoàn tất phục vụ.");
         }
     }
 

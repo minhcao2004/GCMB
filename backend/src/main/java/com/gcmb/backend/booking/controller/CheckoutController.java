@@ -35,6 +35,11 @@ public class CheckoutController {
         return checkoutService.preview(actor, id);
     }
 
+    @PostMapping("/api/v1/reception/bookings/{id}/checkout/vat-quote")
+    public Map<String,Object> vatQuote(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody VatQuote input) {
+        return checkoutService.vatQuote(actor,id,input);
+    }
+
     @PostMapping("/api/v1/reception/bookings/{id}/checkout")
     public Map<String, Object> issue(
         @AuthenticationPrincipal Identity actor,

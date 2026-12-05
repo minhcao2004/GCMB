@@ -13,6 +13,7 @@ import BookingStayDialog from './BookingStayDialog';
 import WalkInDialog from './WalkInDialog';
 import { foodOrderApi } from '../../inventory/services/foodOrderApi';
 import IncomingRoomOrderDialog from '../../inventory/components/IncomingRoomOrderDialog';
+import ServingEmployeeSelect, { canAssignEmployee, isReadyEmployee } from '../../inventory/components/ServingEmployeeSelect';
 import '../styles/booking.css';
 import '../styles/rooms.css';
 
@@ -150,6 +151,8 @@ export default function RoomOverviewPage() {
   const [orderSearch, setOrderSearch] = useState('');
   const [orderCategory, setOrderCategory] = useState('all');
   const [orderEmployees, setOrderEmployees] = useState([]);
+  const [orderEmployeeError, setOrderEmployeeError] = useState('');
+  const employeeRequest = useRef(0);
   const [pendingRoomOrders, setPendingRoomOrders] = useState([]);
   const [incomingOrders, setIncomingOrders] = useState([]);
   const [incomingOrderNotice, setIncomingOrderNotice] = useState('');
@@ -213,25 +216,25 @@ export default function RoomOverviewPage() {
     };
   }, [user]);
 
-  useEffect(() => {
-    if (!user) return undefined;
-    let active = true;
-    foodOrderApi
-      .servingEmployees()
-      .then((employees) => {
-        if (active) setOrderEmployees(employees);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [user]);
+  const refreshOrderEmployees = useCallback(async () => {
+    const request = ++employeeRequest.current;
+    try {
+      const employees = await foodOrderApi.servingEmployees();
+      if (request === employeeRequest.current) { setOrderEmployees(employees); setOrderEmployeeError(''); }
+      return employees;
+    } catch {
+      if (request === employeeRequest.current) { setOrderEmployees([]); setOrderEmployeeError('Chưa tải được trạng thái nhân viên. Hệ thống sẽ tự tải lại trước khi phân công.'); }
+      return [];
+    }
+  }, []);
+
+  useEffect(() => { if (user) refreshOrderEmployees(); }, [refreshOrderEmployees, user]);
 
   const refreshPendingRoomOrders = useCallback(async () => {
     if (pendingOrderPollInProgress.current) return;
     pendingOrderPollInProgress.current = true;
     try {
-      const rows = await foodOrderApi.staffOrders('PENDING');
+      const [rows] = await Promise.all([foodOrderApi.staffOrders('PENDING'), refreshOrderEmployees()]);
       const pending = rows.filter(
         (order) => order.channel === 'ROOM_QR' && order.bookingId && order.roomCode
       );
@@ -260,7 +263,7 @@ export default function RoomOverviewPage() {
     } finally {
       pendingOrderPollInProgress.current = false;
     }
-  }, []);
+  }, [refreshOrderEmployees]);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -653,14 +656,12 @@ export default function RoomOverviewPage() {
     try {
       const [items, employees] = await Promise.all([
         foodOrderApi.staffMenu(),
-        foodOrderApi.servingEmployees(),
+        refreshOrderEmployees(),
       ]);
       setOrderMenu(items.filter((item) => item.available));
-      setOrderEmployees(employees);
       setOrderEmployeeId(
-        employees.find((employee) => employee.id === user.id)?.id || employees[0]?.id || ''
+        employees.find(isReadyEmployee)?.id || ''
       );
-      if (employees.length === 0) setOrderError('Chưa có lễ tân đang trong ca để phụ trách order.');
     } catch (error) {
       setOrderError(errorText(error));
     } finally {
@@ -677,7 +678,7 @@ export default function RoomOverviewPage() {
   // Gọi món tại phòng gửi món đã chọn và nhân viên phụ trách cho booking đang sử dụng.
   const submitServiceOrder = async (event) => {
     event.preventDefault();
-    if (!currentBooking?.id || !orderEmployeeId || orderLines.length === 0 || orderSubmitting)
+    if (!currentBooking?.id || !canAssignEmployee(orderEmployees, orderEmployeeId) || orderLines.length === 0 || orderSubmitting)
       return;
     setOrderSubmitting(true);
     setOrderError('');
@@ -692,10 +693,12 @@ export default function RoomOverviewPage() {
         })),
       });
       setOrderDialogOpen(false);
+      await refreshOrderEmployees();
       setNotice('Đã ghi nhận yêu cầu món. Phí và tồn kho đã được cập nhật.');
       setReload((value) => value + 1);
     } catch (error) {
       setOrderError(errorText(error));
+      await refreshOrderEmployees();
     } finally {
       setOrderSubmitting(false);
     }
@@ -729,6 +732,7 @@ export default function RoomOverviewPage() {
       await refreshPendingRoomOrders();
     } catch (error) {
       setIncomingOrderError(errorText(error));
+      await refreshOrderEmployees();
     } finally {
       setBusy(false);
     }
@@ -1348,22 +1352,8 @@ export default function RoomOverviewPage() {
         ) : (
           <form onSubmit={submitServiceOrder}>
             {/* BR-123: danh sách phân công chỉ gồm lễ tân đang làm ca tại cơ sở của booking. */}
-            <label className="room-order-employee">
-              Nhân viên phụ trách
-              <select
-                value={orderEmployeeId}
-                onChange={(event) => setOrderEmployeeId(event.target.value)}
-                required
-                disabled={orderEmployees.length === 0 || orderSubmitting}
-              >
-                <option value="">Chọn lễ tân đang trong ca</option>
-                {orderEmployees.map((employee) => (
-                  <option key={employee.id} value={employee.id}>
-                    {employee.fullName}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <ServingEmployeeSelect className="room-order-employee" employees={orderEmployees}
+              value={orderEmployeeId} onChange={setOrderEmployeeId} disabled={orderSubmitting} error={orderEmployeeError} />
             <div className="room-order-filters">
               <label className="room-order-search">
                 Tìm món
@@ -1460,7 +1450,7 @@ export default function RoomOverviewPage() {
               <button
                 type="submit"
                 disabled={
-                  orderLoading || orderSubmitting || !orderEmployeeId || orderLines.length === 0
+                  orderLoading || orderSubmitting || !canAssignEmployee(orderEmployees, orderEmployeeId) || orderLines.length === 0
                 }
               >
                 {orderSubmitting ? 'Đang ghi nhận…' : 'Ghi nhận order'}
@@ -1493,6 +1483,7 @@ export default function RoomOverviewPage() {
         <IncomingRoomOrderDialog
           orders={incomingOrders}
           employees={orderEmployees}
+          employeeError={orderEmployeeError}
           busy={busy}
           error={incomingOrderError}
           notice={incomingOrderNotice}

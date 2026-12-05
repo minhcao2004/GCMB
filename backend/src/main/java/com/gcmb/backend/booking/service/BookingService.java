@@ -73,7 +73,7 @@ public class BookingService {
     @Transactional(readOnly = true)
     // BR-01, BR-02, BR-04: kiểm tra phạm vi chi nhánh, khoảng đặt hợp lệ và chỉ trả phòng không trùng lịch.
     public BookingDtos.Availability availability(Identity identity, UUID roomTypeId, Instant start, Instant end,
-            String pricingMode, UUID comboId) {
+            String pricingMode, UUID comboId, Integer requestedGuests) {
         BranchScope branch = branch(identity);
         validatePeriod(start, end);
         if (!start.isAfter(Instant.now()))
@@ -81,11 +81,13 @@ public class BookingService {
         RoomTypeRow roomType = bookingRepository.roomType(roomTypeId);
         if (roomType == null)
             throw new BookingFailure(409, "roomTypeId", "Không có phòng hoặc mức giá phù hợp với lựa chọn hiện tại. Vui lòng thay đổi thời gian, hạng phòng hoặc hình thức thuê.");
+        int guestCount = validateGuestCount(roomType, requestedGuests);
         if (pricingMode == null || pricingMode.isBlank() || "HOURLY".equalsIgnoreCase(pricingMode.trim()))
             validateHourlyRental(start, end);
         BookingDtos.PriceQuote quote = bookingPricingService.quote(roomType.id(), branch.id(), branch.timezone(), start, end, pricingMode, comboId);
         int heldByCategory = bookingRepository.unassignedBookings(branch.id(), roomType.id(), start, end, null);
         List<BookingDtos.AvailableRoom> rooms = bookingRepository.availableRooms(branch.id(), roomType.id(), start, end).stream()
+            .filter(room -> room.capacity() >= guestCount)
             .skip(heldByCategory)
             .map(room -> new BookingDtos.AvailableRoom(room.id(), room.code(), room.name(), room.capacity(), room.operatingStatus())).toList();
         return new BookingDtos.Availability(branch.id(), roomType.id(), start, end, rooms, quote);
@@ -536,11 +538,7 @@ public class BookingService {
             throw new BookingFailure(400, "roomId", "Phòng cụ thể chỉ được chọn khi check-in.");
         RoomTypeRow roomType = bookingRepository.lockRoomType(request.roomTypeId());
         if (roomType == null) throw new BookingFailure(409, "roomTypeId", "Hạng phòng không còn hoạt động. Vui lòng chọn lại hạng phòng.");
-        int guestCount = request.guestCount() == null ? 1 : request.guestCount();
-        if (guestCount < 1)
-            throw new BookingFailure(400, "guestCount", "Số lượng khách phải là số nguyên lớn hơn 0.");
-        if (guestCount > roomType.capacity())
-            throw new BookingFailure(400, "guestCount", "Hạng phòng " + roomType.name() + " chỉ phù hợp tối đa " + roomType.capacity() + " khách. Vui lòng giảm số khách hoặc chọn hạng phòng khác.");
+        int guestCount = validateGuestCount(roomType, request.guestCount());
         // shortcut: sức chứa khác nhau trong cùng hạng có thể làm kiểm tra tồn phòng thận trọng; dùng ghép phòng theo sức chứa khi cần tối ưu nhận booking.
         long suitableRooms = bookingRepository.availableRooms(branch.id(), roomType.id(), request.plannedStart(), request.plannedEnd()).stream()
             .filter(candidate -> candidate.capacity() >= guestCount).count();
@@ -1419,6 +1417,16 @@ public class BookingService {
             throw new BookingFailure(400, field, label + " chỉ được chứa tối đa " + max + " ký tự.");
         }
         return trimmed;
+    }
+
+    private static int validateGuestCount(RoomTypeRow roomType, Integer requestedGuests) {
+        int guestCount = requestedGuests == null ? 1 : requestedGuests;
+        if (guestCount < 1)
+            throw new BookingFailure(400, "guestCount", "Số lượng khách phải là số nguyên lớn hơn 0.");
+        if (guestCount > roomType.capacity())
+            throw new BookingFailure(400, "guestCount", "Hạng phòng " + roomType.name() + " chỉ phù hợp tối đa "
+                + roomType.capacity() + " khách. Vui lòng giảm số khách hoặc chọn hạng phòng khác.");
+        return guestCount;
     }
 
     // BR-02: booking phải kết thúc sau thời điểm bắt đầu.

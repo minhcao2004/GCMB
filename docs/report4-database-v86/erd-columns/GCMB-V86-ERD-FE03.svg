@@ -1,0 +1,1563 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1918" height="2347" viewBox="0 0 1918 2347">
+<title>FE-03  Resource Management</title><desc>gcmb_store   /   7 tables   /   165 columns   /   56 foreign keys</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#3F78AA" stroke-width="1.3"/></marker></defs>
+<style>.wire:hover .strand{stroke-opacity:1;stroke-width:2.5;stroke:#225B91}.hit{pointer-events:stroke}.entity:hover .frame{stroke:#245981;stroke-width:2}.attribute:hover .row-bg{fill:#d6eafa}</style>
+<rect width="1918" height="2347" fill="#FAFCFD"/>
+<g font-family="Arial, sans-serif" fill="#18334C">
+<text x="38" y="49" font-size="33" font-weight="700">FE-03  Resource Management</text>
+<text x="39" y="79" font-size="18" fill="#4A647A">gcmb_store   /   7 tables   /   165 columns   /   56 foreign keys</text>
+<text x="39" y="110" font-size="15" fill="#4A647A">FK → referenced key    /    UK unique key member    /    NN physical NOT NULL    /    Hover over a connector for its full key</text>
+</g>
+<g class="wire" data-count="1" id="fk-0">
+<title>asset_branch_id_fkey
+FOREIGN KEY (asset__branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 1668 L 1460 1668 Q 1465 1668 1465 1663 L 1465 352 Q 1465 347 1470 347 L 1484 347" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 1668 L 1460 1668 Q 1465 1668 1465 1663 L 1465 352 Q 1465 347 1470 347 L 1484 347" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-1">
+<title>asset_category_id_fkey
+FOREIGN KEY (asset__category_id) REFERENCES gcmb_store.catalog_entry(asset_category__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 1648 L 1380 1648 Q 1385 1648 1385 1643 L 1385 489 Q 1385 484 1390 484 L 1484 484" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 1648 L 1380 1648 Q 1385 1648 1385 1643 L 1385 489 Q 1385 484 1390 484 L 1484 484" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-2">
+<title>asset_expense_id_fkey
+FOREIGN KEY (asset__expense_id) REFERENCES gcmb_store.expense_record(expense__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 1808 L 1410 1808 Q 1415 1808 1415 1803 L 1415 1536 Q 1415 1531 1420 1531 L 1484 1531" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 1808 L 1410 1808 Q 1415 1808 1415 1803 L 1415 1536 Q 1415 1531 1420 1531 L 1484 1531" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="2" id="fk-3">
+<title>asset_room_id_branch_id_fkey
+FOREIGN KEY (asset__room_id, asset__branch_id) REFERENCES gcmb_store.room(room__id, room__branch_id)
+
+asset_room_id_fkey
+FOREIGN KEY (asset__room_id) REFERENCES gcmb_store.room(room__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 1688 L 1395 1688 Q 1400 1688 1400 1683 L 1400 706 Q 1400 701 1405 701 L 1484 701" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 1688 L 1395 1688 Q 1400 1688 1400 1683 L 1400 706 Q 1400 701 1405 701 L 1484 701" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-4">
+<title>fk_asset_image_attachment
+FOREIGN KEY (asset__image_attachment_id) REFERENCES gcmb_store.file_record(attachment__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 1908 L 1465 1908 Q 1470 1908 1470 1903 L 1470 593 Q 1470 588 1475 588 L 1484 588" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 1908 L 1465 1908 Q 1470 1908 1470 1903 L 1470 593 Q 1470 588 1475 588 L 1484 588" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-5">
+<title>asset_incident_affected_room_id_fkey
+FOREIGN KEY (asset_incident__affected_room_id) REFERENCES gcmb_store.room(room__id) ON DELETE SET NULL</title>
+<path class="strand" d="M 661 1628 L 670 1628 Q 675 1628 675 1623 L 675 152 Q 675 147 680 147 L 1370 147 Q 1375 147 1375 152 L 1375 699 Q 1375 704 1380 704 L 1484 704" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1628 L 670 1628 Q 675 1628 675 1623 L 675 152 Q 675 147 680 147 L 1370 147 Q 1375 147 1375 152 L 1375 699 Q 1375 704 1380 704 L 1484 704" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-6">
+<title>asset_incident_assessed_by_fkey
+FOREIGN KEY (asset_incident__assessed_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1328 L 675 1328 Q 680 1328 680 1323 L 680 157 Q 680 152 685 152 L 1375 152 Q 1380 152 1380 157 L 1380 932 Q 1380 937 1385 937 L 1484 937" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1328 L 675 1328 Q 680 1328 680 1323 L 680 157 Q 680 152 685 152 L 1375 152 Q 1380 152 1380 157 L 1380 932 Q 1380 937 1385 937 L 1484 937" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-7">
+<title>asset_incident_asset_id_fkey
+FOREIGN KEY (asset_incident__asset_id) REFERENCES gcmb_store.asset(asset__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1188 L 725 1188 Q 730 1188 730 1193 L 730 1600 Q 730 1605 735 1605 L 794 1605" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1188 L 725 1188 Q 730 1188 730 1193 L 730 1600 Q 730 1605 735 1605 L 794 1605" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-8">
+<title>asset_incident_branch_id_fkey
+FOREIGN KEY (asset_incident__branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1208 L 680 1208 Q 685 1208 685 1203 L 685 162 Q 685 157 690 157 L 1380 157 Q 1385 157 1385 162 L 1385 343.75 Q 1385 348.75 1390 348.75 L 1484 348.75" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1208 L 680 1208 Q 685 1208 685 1203 L 685 162 Q 685 157 690 157 L 1380 157 Q 1385 157 1385 162 L 1385 343.75 Q 1385 348.75 1390 348.75 L 1484 348.75" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-9">
+<title>asset_incident_evidence_id_fkey
+FOREIGN KEY (asset_incident__evidence_id) REFERENCES gcmb_store.file_record(attachment__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1268 L 685 1268 Q 690 1268 690 1263 L 690 167 Q 690 162 695 162 L 1385 162 Q 1390 162 1390 167 L 1390 586 Q 1390 591 1395 591 L 1484 591" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1268 L 685 1268 Q 690 1268 690 1263 L 690 167 Q 690 162 695 162 L 1385 162 Q 1390 162 1390 167 L 1390 586 Q 1390 591 1395 591 L 1484 591" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-10">
+<title>asset_incident_replacement_asset_id_fkey
+FOREIGN KEY (asset_incident__replacement_asset_id) REFERENCES gcmb_store.asset(asset__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1388 L 675 1388 Q 680 1388 680 1393 L 680 1603 Q 680 1608 685 1608 L 794 1608" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1388 L 675 1388 Q 680 1388 680 1393 L 680 1603 Q 680 1608 685 1608 L 794 1608" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-11">
+<title>asset_incident_reported_by_fkey
+FOREIGN KEY (asset_incident__reported_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1228 L 690 1228 Q 695 1228 695 1223 L 695 172 Q 695 167 700 167 L 1390 167 Q 1395 167 1395 172 L 1395 933.4 Q 1395 938.4 1400 938.4 L 1484 938.4" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1228 L 690 1228 Q 695 1228 695 1223 L 695 172 Q 695 167 700 167 L 1390 167 Q 1395 167 1395 172 L 1395 933.4 Q 1395 938.4 1400 938.4 L 1484 938.4" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-12">
+<title>asset_repair_evidence_id_fkey
+FOREIGN KEY (asset_repair__evidence_id) REFERENCES gcmb_store.file_record(attachment__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1868 L 695 1868 Q 700 1868 700 1863 L 700 177 Q 700 172 705 172 L 1395 172 Q 1400 172 1400 177 L 1400 589 Q 1400 594 1405 594 L 1484 594" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1868 L 695 1868 Q 700 1868 700 1863 L 700 177 Q 700 172 705 172 L 1395 172 Q 1400 172 1400 177 L 1400 589 Q 1400 594 1405 594 L 1484 594" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-13">
+<title>asset_repair_expense_id_fkey
+FOREIGN KEY (asset_repair__expense_id) REFERENCES gcmb_store.expense_record(expense__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1848 L 680 1848 Q 685 1848 685 1853 L 685 2269 Q 685 2274 690 2274 L 1415 2274 Q 1420 2274 1420 2269 L 1420 1539 Q 1420 1534 1425 1534 L 1484 1534" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1848 L 680 1848 Q 685 1848 685 1853 L 685 2269 Q 685 2274 690 2274 L 1415 2274 Q 1420 2274 1420 2269 L 1420 1539 Q 1420 1534 1425 1534 L 1484 1534" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-14">
+<title>asset_repair_incident_id_fkey
+FOREIGN KEY (asset_repair__incident_id) REFERENCES gcmb_store.asset_case(asset_incident__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 93 1668 L 68.5 1668 Q 63.5 1668 63.5 1663 L 63.5 1173 Q 63.5 1168 68.5 1168 L 93 1168" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 93 1668 L 68.5 1668 Q 63.5 1668 63.5 1663 L 63.5 1173 Q 63.5 1168 68.5 1168 L 93 1168" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-15">
+<title>asset_repair_invoice_attachment_id_fkey
+FOREIGN KEY (asset_repair__invoice_attachment_id) REFERENCES gcmb_store.file_record(attachment__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1908 L 700 1908 Q 705 1908 705 1903 L 705 182 Q 705 177 710 177 L 1400 177 Q 1405 177 1405 182 L 1405 592 Q 1405 597 1410 597 L 1484 597" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1908 L 700 1908 Q 705 1908 705 1903 L 705 182 Q 705 177 710 177 L 1400 177 Q 1405 177 1405 182 L 1405 592 Q 1405 597 1410 597 L 1484 597" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-16">
+<title>asset_repair_transfer_attachment_id_fkey
+FOREIGN KEY (asset_repair__transfer_attachment_id) REFERENCES gcmb_store.file_record(attachment__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1928 L 685 1928 Q 690 1928 690 1933 L 690 2274 Q 690 2279 695 2279 L 1385 2279 Q 1390 2279 1390 2274 L 1390 605 Q 1390 600 1395 600 L 1484 600" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1928 L 685 1928 Q 690 1928 690 1933 L 690 2274 Q 690 2279 695 2279 L 1385 2279 Q 1390 2279 1390 2274 L 1390 605 Q 1390 600 1395 600 L 1484 600" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-17">
+<title>asset_repair_verified_by_fkey
+FOREIGN KEY (asset_repair__verified_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1808 L 670 1808 Q 675 1808 675 1813 L 675 2279 Q 675 2284 680 2284 L 1375 2284 Q 1380 2284 1380 2279 L 1380 944.8 Q 1380 939.8 1385 939.8 L 1484 939.8" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1808 L 670 1808 Q 675 1808 675 1813 L 675 2279 Q 675 2284 680 2284 L 1375 2284 Q 1380 2284 1380 2279 L 1380 944.8 Q 1380 939.8 1385 939.8 L 1484 939.8" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-18">
+<title>asset_transfer_asset_id_fkey
+FOREIGN KEY (asset_transfer__asset_id) REFERENCES gcmb_store.asset(asset__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 1988 L 675 1988 Q 680 1988 680 1983 L 680 1616 Q 680 1611 685 1611 L 794 1611" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 1988 L 675 1988 Q 680 1988 680 1983 L 680 1616 Q 680 1611 685 1611 L 794 1611" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-19">
+<title>asset_transfer_from_branch_id_fkey
+FOREIGN KEY (asset_transfer__from_branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 2008 L 705 2008 Q 710 2008 710 2003 L 710 187 Q 710 182 715 182 L 1405 182 Q 1410 182 1410 187 L 1410 345.5 Q 1410 350.5 1415 350.5 L 1484 350.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 2008 L 705 2008 Q 710 2008 710 2003 L 710 187 Q 710 182 715 182 L 1405 182 Q 1410 182 1410 187 L 1410 345.5 Q 1410 350.5 1415 350.5 L 1484 350.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-20">
+<title>asset_transfer_handed_over_by_fkey
+FOREIGN KEY (asset_transfer__handed_over_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 2108 L 695 2108 Q 700 2108 700 2113 L 700 2284 Q 700 2289 705 2289 L 1390 2289 Q 1395 2289 1395 2284 L 1395 946.2 Q 1395 941.2 1400 941.2 L 1484 941.2" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 2108 L 695 2108 Q 700 2108 700 2113 L 700 2284 Q 700 2289 705 2289 L 1390 2289 Q 1395 2289 1395 2284 L 1395 946.2 Q 1395 941.2 1400 941.2 L 1484 941.2" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-21">
+<title>asset_transfer_initiated_by_fkey
+FOREIGN KEY (asset_transfer__initiated_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 2068 L 690 2068 Q 695 2068 695 2073 L 695 2289 Q 695 2294 700 2294 L 1405 2294 Q 1410 2294 1410 2289 L 1410 947.6 Q 1410 942.6 1415 942.6 L 1484 942.6" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 2068 L 690 2068 Q 695 2068 695 2073 L 695 2289 Q 695 2294 700 2294 L 1405 2294 Q 1410 2294 1410 2289 L 1410 947.6 Q 1410 942.6 1415 942.6 L 1484 942.6" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-22">
+<title>asset_transfer_received_by_fkey
+FOREIGN KEY (asset_transfer__received_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 2148 L 700 2148 Q 705 2148 705 2153 L 705 2294 Q 705 2299 710 2299 L 1440 2299 Q 1445 2299 1445 2294 L 1445 949 Q 1445 944 1450 944 L 1484 944" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 2148 L 700 2148 Q 705 2148 705 2153 L 705 2294 Q 705 2299 710 2299 L 1440 2299 Q 1445 2299 1445 2294 L 1445 949 Q 1445 944 1450 944 L 1484 944" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-23">
+<title>asset_transfer_to_branch_id_fkey
+FOREIGN KEY (asset_transfer__to_branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 2028 L 710 2028 Q 715 2028 715 2023 L 715 192 Q 715 187 720 187 L 1410 187 Q 1415 187 1415 192 L 1415 347.25 Q 1415 352.25 1420 352.25 L 1484 352.25" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 2028 L 710 2028 Q 715 2028 715 2023 L 715 192 Q 715 187 720 187 L 1410 187 Q 1415 187 1415 192 L 1415 347.25 Q 1415 352.25 1420 352.25 L 1484 352.25" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="2" id="fk-24">
+<title>asset_transfer_to_room_id_fkey
+FOREIGN KEY (asset_transfer__to_room_id) REFERENCES gcmb_store.room(room__id) ON DELETE RESTRICT
+
+asset_transfer_to_room_id_to_branch_id_fkey
+FOREIGN KEY (asset_transfer__to_room_id, asset_transfer__to_branch_id) REFERENCES gcmb_store.room(room__id, room__branch_id)</title>
+<path class="strand" d="M 661 2048 L 675 2048 Q 680 2048 680 2053 L 680 2299 Q 680 2304 685 2304 L 1370 2304 Q 1375 2304 1375 2299 L 1375 712 Q 1375 707 1380 707 L 1484 707" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 2048 L 675 2048 Q 680 2048 680 2053 L 680 2299 Q 680 2304 685 2304 L 1370 2304 Q 1375 2304 1375 2299 L 1375 712 Q 1375 707 1380 707 L 1484 707" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-25">
+<title>fb_order_accepted_by_fkey
+FOREIGN KEY (fb_order__accepted_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 512 L 715 512 Q 720 512 720 507 L 720 197 Q 720 192 725 192 L 1415 192 Q 1420 192 1420 197 L 1420 940.4 Q 1420 945.4 1425 945.4 L 1484 945.4" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 512 L 715 512 Q 720 512 720 507 L 720 197 Q 720 192 725 192 L 1415 192 Q 1420 192 1420 197 L 1420 940.4 Q 1420 945.4 1425 945.4 L 1484 945.4" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="2" id="fk-26">
+<title>fb_order_allocation_id_booking_id_fkey
+FOREIGN KEY (fb_order__allocation_id, fb_order__booking_id) REFERENCES gcmb_store.room_allocation(room_allocation__id, room_allocation__booking_id)
+
+fb_order_allocation_id_fkey
+FOREIGN KEY (fb_order__allocation_id) REFERENCES gcmb_store.room_allocation(room_allocation__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 412 L 720 412 Q 725 412 725 407 L 725 202 Q 725 197 730 197 L 1420 197 Q 1425 197 1425 202 L 1425 1179 Q 1425 1184 1430 1184 L 1484 1184" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 412 L 720 412 Q 725 412 725 407 L 725 202 Q 725 197 730 197 L 1420 197 Q 1425 197 1425 202 L 1425 1179 Q 1425 1184 1430 1184 L 1484 1184" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="2" id="fk-27">
+<title>fb_order_booking_id_branch_id_fkey
+FOREIGN KEY (fb_order__booking_id, fb_order__branch_id) REFERENCES gcmb_store.booking(booking__id, booking__branch_id)
+
+fb_order_booking_id_fkey
+FOREIGN KEY (fb_order__booking_id) REFERENCES gcmb_store.booking(booking__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 392 L 725 392 Q 730 392 730 387 L 730 207 Q 730 202 735 202 L 1425 202 Q 1430 202 1430 207 L 1430 1049 Q 1430 1054 1435 1054 L 1484 1054" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 392 L 725 392 Q 730 392 730 387 L 730 207 Q 730 202 735 202 L 1425 202 Q 1430 202 1430 207 L 1430 1049 Q 1430 1054 1435 1054 L 1484 1054" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-28">
+<title>fb_order_branch_id_fkey
+FOREIGN KEY (fb_order__branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 372 L 730 372 Q 735 372 735 367 L 735 212 Q 735 207 740 207 L 1430 207 Q 1435 207 1435 212 L 1435 349 Q 1435 354 1440 354 L 1484 354" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 372 L 730 372 Q 735 372 735 367 L 735 212 Q 735 207 740 207 L 1430 207 Q 1435 207 1435 212 L 1435 349 Q 1435 354 1440 354 L 1484 354" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-29">
+<title>fb_order_created_by_fkey
+FOREIGN KEY (fb_order__created_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 452 L 735 452 Q 740 452 740 447 L 740 217 Q 740 212 745 212 L 1435 212 Q 1440 212 1440 217 L 1440 941.8 Q 1440 946.8 1445 946.8 L 1484 946.8" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 452 L 735 452 Q 740 452 740 447 L 740 217 Q 740 212 745 212 L 1435 212 Q 1440 212 1440 217 L 1440 941.8 Q 1440 946.8 1445 946.8 L 1484 946.8" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-30">
+<title>fb_order_qr_session_id_fkey
+FOREIGN KEY (fb_order__qr_session_id) REFERENCES gcmb_store.security_record(room_qr_session__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 472 L 740 472 Q 745 472 745 467 L 745 222 Q 745 217 750 217 L 1440 217 Q 1445 217 1445 222 L 1445 829 Q 1445 834 1450 834 L 1484 834" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 472 L 740 472 Q 745 472 745 467 L 745 222 Q 745 217 750 217 L 1440 217 Q 1445 217 1445 222 L 1445 829 Q 1445 834 1450 834 L 1484 834" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-31">
+<title>fk_fb_order_assigned_employee
+FOREIGN KEY (fb_order__assigned_employee_id) REFERENCES gcmb_store.employee(employee__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 612 L 745 612 Q 750 612 750 607 L 750 227 Q 750 222 755 222 L 1445 222 Q 1450 222 1450 227 L 1450 1419 Q 1450 1424 1455 1424 L 1484 1424" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 612 L 745 612 Q 750 612 750 607 L 750 227 Q 750 222 755 222 L 1445 222 Q 1450 222 1450 227 L 1450 1419 Q 1450 1424 1455 1424 L 1484 1424" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-32">
+<title>fk_menu_item_deleted_by
+FOREIGN KEY (menu_item__deleted_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 872 L 1400 872 Q 1405 872 1405 877 L 1405 943.2 Q 1405 948.2 1410 948.2 L 1484 948.2" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 872 L 1400 872 Q 1405 872 1405 877 L 1405 943.2 Q 1405 948.2 1410 948.2 L 1484 948.2" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-33">
+<title>inventory_item_branch_id_fkey
+FOREIGN KEY (inventory_item__branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 372 L 1380 372 Q 1385 372 1385 367 L 1385 360.75 Q 1385 355.75 1390 355.75 L 1484 355.75" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 372 L 1380 372 Q 1385 372 1385 367 L 1385 360.75 Q 1385 355.75 1390 355.75 L 1484 355.75" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-34">
+<title>inventory_item_unit_id_fkey
+FOREIGN KEY (inventory_item__unit_id) REFERENCES gcmb_store.catalog_entry(unit__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 432 L 1380 432 Q 1385 432 1385 437 L 1385 459 Q 1385 464 1390 464 L 1484 464" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 432 L 1380 432 Q 1385 432 1385 437 L 1385 459 Q 1385 464 1390 464 L 1484 464" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-35">
+<title>menu_item_branch_id_fkey
+FOREIGN KEY (menu_item__branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 672 L 1405 672 Q 1410 672 1410 667 L 1410 362.5 Q 1410 357.5 1415 357.5 L 1484 357.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 672 L 1405 672 Q 1410 672 1410 667 L 1410 362.5 Q 1410 357.5 1415 357.5 L 1484 357.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="2" id="fk-36">
+<title>menu_item_inventory_item_id_branch_id_fkey
+FOREIGN KEY (menu_item__inventory_item_id, menu_item__branch_id) REFERENCES gcmb_store.product(inventory_item__id, inventory_item__branch_id)
+
+menu_item_inventory_item_id_fkey
+FOREIGN KEY (menu_item__inventory_item_id) REFERENCES gcmb_store.product(inventory_item__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 794 772 L 770 772 Q 765 772 765 767 L 765 352.5 Q 765 347.5 770 347.5 L 794 347.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 794 772 L 770 772 Q 765 772 765 767 L 765 352.5 Q 765 347.5 770 347.5 L 794 347.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-37">
+<title>stock_balance_inventory_item_id_fkey
+FOREIGN KEY (stock_balance__inventory_item_id) REFERENCES gcmb_store.product(inventory_item__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 794 552 L 775 552 Q 770 552 770 547 L 770 355.5 Q 770 350.5 775 350.5 L 794 350.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 794 552 L 775 552 Q 770 552 770 547 L 770 355.5 Q 770 350.5 775 350.5 L 794 350.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-38">
+<title>stock_receipt_branch_id_fkey
+FOREIGN KEY (stock_receipt__branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 1080 L 1410 1080 Q 1415 1080 1415 1075 L 1415 364.25 Q 1415 359.25 1420 359.25 L 1484 359.25" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 1080 L 1410 1080 Q 1415 1080 1415 1075 L 1415 364.25 Q 1415 359.25 1420 359.25 L 1484 359.25" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-39">
+<title>stock_receipt_expense_id_fkey
+FOREIGN KEY (stock_receipt__expense_id) REFERENCES gcmb_store.expense_record(expense__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 1160 L 1400 1160 Q 1405 1160 1405 1165 L 1405 1532 Q 1405 1537 1410 1537 L 1484 1537" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 1160 L 1400 1160 Q 1405 1160 1405 1165 L 1405 1532 Q 1405 1537 1410 1537 L 1484 1537" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-40">
+<title>stock_receipt_line_branch_id_fkey
+FOREIGN KEY (stock_receipt_line__branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 1400 L 1430 1400 Q 1435 1400 1435 1395 L 1435 366 Q 1435 361 1440 361 L 1484 361" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 1400 L 1430 1400 Q 1435 1400 1435 1395 L 1435 366 Q 1435 361 1440 361 L 1484 361" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="2" id="fk-41">
+<title>stock_receipt_line_inventory_item_id_branch_id_fkey
+FOREIGN KEY (stock_receipt_line__inventory_item_id, stock_receipt_line__branch_id) REFERENCES gcmb_store.product(inventory_item__id, inventory_item__branch_id)
+
+stock_receipt_line_inventory_item_id_fkey
+FOREIGN KEY (stock_receipt_line__inventory_item_id) REFERENCES gcmb_store.product(inventory_item__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 794 1420 L 780 1420 Q 775 1420 775 1415 L 775 358.5 Q 775 353.5 780 353.5 L 794 353.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 794 1420 L 780 1420 Q 775 1420 775 1415 L 775 358.5 Q 775 353.5 780 353.5 L 794 353.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="2" id="fk-42">
+<title>stock_receipt_line_receipt_id_branch_id_fkey
+FOREIGN KEY (stock_receipt_line__receipt_id, stock_receipt_line__branch_id) REFERENCES gcmb_store.stock_document(stock_receipt__id, stock_receipt__branch_id)
+
+stock_receipt_line_receipt_id_fkey
+FOREIGN KEY (stock_receipt_line__receipt_id) REFERENCES gcmb_store.stock_document(stock_receipt__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 794 1380 L 730 1380 Q 725 1380 725 1375 L 725 1065 Q 725 1060 730 1060 L 794 1060" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 794 1380 L 730 1380 Q 725 1380 725 1375 L 725 1065 Q 725 1060 730 1060 L 794 1060" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-43">
+<title>stock_receipt_posted_by_fkey
+FOREIGN KEY (stock_receipt__posted_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1361 1220 L 1415 1220 Q 1420 1220 1420 1215 L 1420 954.6 Q 1420 949.6 1425 949.6 L 1484 949.6" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1361 1220 L 1415 1220 Q 1420 1220 1420 1215 L 1420 954.6 Q 1420 949.6 1425 949.6 L 1484 949.6" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-44">
+<title>stock_movement_actor_id_fkey
+FOREIGN KEY (stock_movement__actor_id) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 940 L 750 940 Q 755 940 755 935 L 755 232 Q 755 227 760 227 L 1450 227 Q 1455 227 1455 232 L 1455 946 Q 1455 951 1460 951 L 1484 951" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 940 L 750 940 Q 755 940 755 935 L 755 232 Q 755 227 760 227 L 1450 227 Q 1455 227 1455 232 L 1455 946 Q 1455 951 1460 951 L 1484 951" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-45">
+<title>stock_movement_inventory_item_id_fkey
+FOREIGN KEY (stock_movement__inventory_item_id) REFERENCES gcmb_store.product(inventory_item__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 740 L 775 740 Q 780 740 780 735 L 780 361.5 Q 780 356.5 785 356.5 L 794 356.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 740 L 775 740 Q 780 740 780 735 L 780 361.5 Q 780 356.5 785 356.5 L 794 356.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-46">
+<title>stock_movement_order_line_id_fkey
+FOREIGN KEY (stock_movement__order_line_id) REFERENCES gcmb_store.sale_line(order_line__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 880 L 755 880 Q 760 880 760 875 L 760 237 Q 760 232 765 232 L 1455 232 Q 1460 232 1460 237 L 1460 1309 Q 1460 1314 1465 1314 L 1484 1314" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 880 L 755 880 Q 760 880 760 875 L 760 237 Q 760 232 765 232 L 1455 232 Q 1460 232 1460 237 L 1460 1309 Q 1460 1314 1465 1314 L 1484 1314" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-47">
+<title>stock_movement_receipt_line_id_fkey
+FOREIGN KEY (stock_movement__receipt_line_id) REFERENCES gcmb_store.stock_document(stock_receipt_line__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 661 860 L 715 860 Q 720 860 720 865 L 720 1355 Q 720 1360 725 1360 L 794 1360" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 661 860 L 715 860 Q 720 860 720 865 L 720 1355 Q 720 1360 725 1360 L 794 1360" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-48">
+<title>stock_movement_reverses_id_fkey
+FOREIGN KEY (stock_movement__reverses_id) REFERENCES gcmb_store.stock_movement(stock_movement__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 93 900 L 68.5 900 Q 63.5 900 63.5 895 L 63.5 725 Q 63.5 720 68.5 720 L 93 720" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 93 900 L 68.5 900 Q 63.5 900 63.5 895 L 63.5 725 Q 63.5 720 68.5 720 L 93 720" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<text x="93" y="272" font-family="Arial" fill="#2B5E87" font-size="19" font-weight="700">FE-03  Resource Management / 7 tables</text>
+<text x="1484" y="272" font-family="Arial" fill="#2B5E87" font-size="19" font-weight="700">Referenced keys / 11 tables</text>
+<g class="entity" id="table-asset" data-ref="false">
+<title>gcmb_store.asset
+Record kinds: asset</title>
+<rect x="794" y="1543" width="567" height="375" fill="white"/>
+<rect x="794" y="1543" width="567" height="35" fill="#2B5E87"/>
+<text x="805" y="1566" fill="#fff" font-family="Arial" font-size="17" font-weight="700">asset</text>
+<text x="1350" y="1565" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">17 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="794" y="1578" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="1592" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="1296" y="1592" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1352" y="1592" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="asset__id" data-type="uuid">
+<rect class="row-bg" x="794" y="1598" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="1612" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__id</text>
+<text x="1296" y="1612" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1612" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="asset__code" data-type="character varying(120)">
+<rect class="row-bg" x="794" y="1618" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="1632" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__code</text>
+<text x="1296" y="1632" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(120)</text>
+<text x="1352" y="1632" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="asset__category_id" data-type="uuid">
+<rect class="row-bg" x="794" y="1638" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="1652" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__category_id</text>
+<text x="1296" y="1652" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1652" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset__branch_id" data-type="uuid">
+<rect class="row-bg" x="794" y="1658" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="1672" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__branch_id</text>
+<text x="1296" y="1672" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1672" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset__room_id" data-type="uuid">
+<rect class="row-bg" x="794" y="1678" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="1692" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__room_id</text>
+<text x="1296" y="1692" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1692" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset__location_note" data-type="character varying(200)">
+<rect class="row-bg" x="794" y="1698" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1712" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__location_note</text>
+<text x="1296" y="1712" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1352" y="1712" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset__name" data-type="character varying(200)">
+<rect class="row-bg" x="794" y="1718" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="1732" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__name</text>
+<text x="1296" y="1732" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1352" y="1732" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset__serial_number" data-type="character varying(200)">
+<rect class="row-bg" x="794" y="1738" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1752" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__serial_number</text>
+<text x="1296" y="1752" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1352" y="1752" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset__purchase_date" data-type="date">
+<rect class="row-bg" x="794" y="1758" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="1772" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__purchase_date</text>
+<text x="1296" y="1772" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="1352" y="1772" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset__purchase_value" data-type="numeric(18,0)">
+<rect class="row-bg" x="794" y="1778" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1792" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__purchase_value</text>
+<text x="1296" y="1792" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="1352" y="1792" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset__expense_id" data-type="uuid">
+<rect class="row-bg" x="794" y="1798" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="1812" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__expense_id</text>
+<text x="1296" y="1812" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1812" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset__status" data-type="character varying(20)">
+<rect class="row-bg" x="794" y="1818" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1832" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__status</text>
+<text x="1296" y="1832" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1352" y="1832" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="794" y="1838" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="1852" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__created_at</text>
+<text x="1296" y="1852" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1352" y="1852" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset__active" data-type="boolean">
+<rect class="row-bg" x="794" y="1858" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1872" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__active</text>
+<text x="1296" y="1872" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">boolean</text>
+<text x="1352" y="1872" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset__warranty_expiry" data-type="date">
+<rect class="row-bg" x="794" y="1878" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="1892" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__warranty_expiry</text>
+<text x="1296" y="1892" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="1352" y="1892" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset__image_attachment_id" data-type="uuid">
+<rect class="row-bg" x="794" y="1898" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="1912" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset__image_attachment_id</text>
+<text x="1296" y="1912" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1912" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<rect class="frame" x="794" y="1543" width="567" height="375" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-asset_case" data-ref="false">
+<title>gcmb_store.asset_case
+Record kinds: asset_incident, asset_repair, asset_transfer</title>
+<rect x="93" y="1103" width="568" height="1135" fill="white"/>
+<rect x="93" y="1103" width="568" height="35" fill="#2B5E87"/>
+<text x="104" y="1126" fill="#fff" font-family="Arial" font-size="17" font-weight="700">asset_case</text>
+<text x="650" y="1125" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">55 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="93" y="1138" width="568" height="20" fill="#EAF3F8"/>
+<text x="103" y="1152" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="596" y="1152" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="652" y="1152" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="asset_incident__id" data-type="uuid">
+<rect class="row-bg" x="93" y="1158" width="568" height="20" fill="#EAF3F8"/>
+<text x="103" y="1172" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__id</text>
+<text x="596" y="1172" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1172" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="asset_incident__asset_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1178" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1192" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__asset_id</text>
+<text x="596" y="1192" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1192" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_incident__branch_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1198" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1212" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__branch_id</text>
+<text x="596" y="1212" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1212" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_incident__reported_by" data-type="uuid">
+<rect class="row-bg" x="93" y="1218" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1232" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__reported_by</text>
+<text x="596" y="1232" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1232" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_incident__description" data-type="text">
+<rect class="row-bg" x="93" y="1238" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1252" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__description</text>
+<text x="596" y="1252" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="652" y="1252" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__evidence_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1258" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1272" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__evidence_id</text>
+<text x="596" y="1272" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1272" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_incident__room_unusable" data-type="boolean">
+<rect class="row-bg" x="93" y="1278" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1292" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__room_unusable</text>
+<text x="596" y="1292" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">boolean</text>
+<text x="652" y="1292" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__handling_plan" data-type="character varying(20)">
+<rect class="row-bg" x="93" y="1298" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1312" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__handling_plan</text>
+<text x="596" y="1312" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="652" y="1312" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__assessed_by" data-type="uuid">
+<rect class="row-bg" x="93" y="1318" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1332" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__assessed_by</text>
+<text x="596" y="1332" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1332" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_incident__assessed_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1338" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1352" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__assessed_at</text>
+<text x="596" y="1352" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="1352" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__assessment_note" data-type="text">
+<rect class="row-bg" x="93" y="1358" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1372" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__assessment_note</text>
+<text x="596" y="1372" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="652" y="1372" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__replacement_asset_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1378" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1392" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__replacement_asset_id</text>
+<text x="596" y="1392" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1392" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_incident__status" data-type="character varying(20)">
+<rect class="row-bg" x="93" y="1398" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1412" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__status</text>
+<text x="596" y="1412" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="652" y="1412" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1418" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1432" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__created_at</text>
+<text x="596" y="1432" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="1432" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__severity" data-type="character varying(16)">
+<rect class="row-bg" x="93" y="1438" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1452" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__severity</text>
+<text x="596" y="1452" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(16)</text>
+<text x="652" y="1452" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__priority" data-type="character varying(16)">
+<rect class="row-bg" x="93" y="1458" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1472" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__priority</text>
+<text x="596" y="1472" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(16)</text>
+<text x="652" y="1472" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__expected_completion_on" data-type="date">
+<rect class="row-bg" x="93" y="1478" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1492" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__expected_completion_on</text>
+<text x="596" y="1492" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="652" y="1492" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__proposed_solution" data-type="text">
+<rect class="row-bg" x="93" y="1498" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1512" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__proposed_solution</text>
+<text x="596" y="1512" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="652" y="1512" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__closed_by" data-type="uuid">
+<rect class="row-bg" x="93" y="1518" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1532" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__closed_by</text>
+<text x="596" y="1532" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1532" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__closed_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1538" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1552" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__closed_at</text>
+<text x="596" y="1552" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="1552" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__service_provider" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="1558" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1572" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__service_provider</text>
+<text x="596" y="1572" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="652" y="1572" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__replacement_details" data-type="text">
+<rect class="row-bg" x="93" y="1578" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1592" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__replacement_details</text>
+<text x="596" y="1592" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="652" y="1592" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__estimated_cost" data-type="numeric(18,0)">
+<rect class="row-bg" x="93" y="1598" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1612" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__estimated_cost</text>
+<text x="596" y="1612" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="652" y="1612" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_incident__affected_room_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1618" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1632" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_incident__affected_room_id</text>
+<text x="596" y="1632" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1632" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_repair__id" data-type="uuid">
+<rect class="row-bg" x="93" y="1638" width="568" height="20" fill="#EAF3F8"/>
+<text x="103" y="1652" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__id</text>
+<text x="596" y="1652" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1652" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="asset_repair__incident_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1658" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1672" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__incident_id</text>
+<text x="596" y="1672" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1672" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_repair__vendor_name" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="1678" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1692" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__vendor_name</text>
+<text x="596" y="1692" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="652" y="1692" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_repair__planned_cost" data-type="numeric(18,0)">
+<rect class="row-bg" x="93" y="1698" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1712" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__planned_cost</text>
+<text x="596" y="1712" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="652" y="1712" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_repair__actual_cost" data-type="numeric(18,0)">
+<rect class="row-bg" x="93" y="1718" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1732" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__actual_cost</text>
+<text x="596" y="1732" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="652" y="1732" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_repair__started_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1738" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1752" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__started_at</text>
+<text x="596" y="1752" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="1752" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_repair__finished_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1758" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1772" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__finished_at</text>
+<text x="596" y="1772" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="1772" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_repair__outcome" data-type="text">
+<rect class="row-bg" x="93" y="1778" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1792" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__outcome</text>
+<text x="596" y="1792" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="652" y="1792" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_repair__verified_by" data-type="uuid">
+<rect class="row-bg" x="93" y="1798" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1812" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__verified_by</text>
+<text x="596" y="1812" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1812" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_repair__verified_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1818" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1832" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__verified_at</text>
+<text x="596" y="1832" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="1832" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_repair__expense_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1838" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1852" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__expense_id</text>
+<text x="596" y="1852" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1852" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_repair__evidence_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1858" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1872" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__evidence_id</text>
+<text x="596" y="1872" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1872" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_repair__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1878" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1892" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__created_at</text>
+<text x="596" y="1892" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="1892" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_repair__invoice_attachment_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1898" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1912" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__invoice_attachment_id</text>
+<text x="596" y="1912" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1912" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_repair__transfer_attachment_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1918" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1932" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__transfer_attachment_id</text>
+<text x="596" y="1932" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1932" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_repair__asset_condition" data-type="character varying(20)">
+<rect class="row-bg" x="93" y="1938" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1952" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_repair__asset_condition</text>
+<text x="596" y="1952" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="652" y="1952" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_transfer__id" data-type="uuid">
+<rect class="row-bg" x="93" y="1958" width="568" height="20" fill="#EAF3F8"/>
+<text x="103" y="1972" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__id</text>
+<text x="596" y="1972" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1972" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="asset_transfer__asset_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1978" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="1992" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__asset_id</text>
+<text x="596" y="1992" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="1992" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="asset_transfer__from_branch_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1998" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="2012" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__from_branch_id</text>
+<text x="596" y="2012" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="2012" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_transfer__to_branch_id" data-type="uuid">
+<rect class="row-bg" x="93" y="2018" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="2032" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__to_branch_id</text>
+<text x="596" y="2032" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="2032" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_transfer__to_room_id" data-type="uuid">
+<rect class="row-bg" x="93" y="2038" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="2052" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__to_room_id</text>
+<text x="596" y="2052" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="2052" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_transfer__initiated_by" data-type="uuid">
+<rect class="row-bg" x="93" y="2058" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="2072" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__initiated_by</text>
+<text x="596" y="2072" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="2072" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_transfer__reason" data-type="text">
+<rect class="row-bg" x="93" y="2078" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="2092" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__reason</text>
+<text x="596" y="2092" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="652" y="2092" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_transfer__handed_over_by" data-type="uuid">
+<rect class="row-bg" x="93" y="2098" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="2112" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__handed_over_by</text>
+<text x="596" y="2112" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="2112" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_transfer__handed_over_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="2118" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="2132" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__handed_over_at</text>
+<text x="596" y="2132" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="2132" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_transfer__received_by" data-type="uuid">
+<rect class="row-bg" x="93" y="2138" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="2152" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__received_by</text>
+<text x="596" y="2152" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="2152" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="asset_transfer__received_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="2158" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="2172" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__received_at</text>
+<text x="596" y="2172" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="2172" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_transfer__status" data-type="character varying(20)">
+<rect class="row-bg" x="93" y="2178" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="2192" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__status</text>
+<text x="596" y="2192" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="652" y="2192" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_transfer__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="2198" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="2212" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__created_at</text>
+<text x="596" y="2212" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="2212" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="asset_transfer__transfer_date" data-type="date">
+<rect class="row-bg" x="93" y="2218" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="2232" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_transfer__transfer_date</text>
+<text x="596" y="2232" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="652" y="2232" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<rect class="frame" x="93" y="1103" width="568" height="1135" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-booking" data-ref="true">
+<title>gcmb_store.booking
+Record kinds: bill, booking, booking_hourly_meter, deposit, tax_invoice_request</title>
+<rect x="1484" y="987" width="346" height="97" fill="white"/>
+<rect x="1484" y="987" width="346" height="35" fill="#53748E"/>
+<text x="1495" y="1010" fill="#fff" font-family="Arial" font-size="17" font-weight="700">booking</text>
+<text x="1819" y="1009" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">2 cols</text>
+<text x="1494" y="1037" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-02</text>
+<g class="attribute" data-name="booking__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="1044" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="1058" font-family="Consolas, monospace" font-size="14" fill="#18334C">booking__id</text>
+<text x="1765" y="1058" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="1058" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="booking__branch_id" data-type="uuid">
+<rect class="row-bg" x="1484" y="1064" width="346" height="20" fill="#DDEDF6"/>
+<text x="1494" y="1078" font-family="Consolas, monospace" font-size="14" fill="#18334C">booking__branch_id</text>
+<text x="1765" y="1078" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="1078" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<rect class="frame" x="1484" y="987" width="346" height="97" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-branch" data-ref="true">
+<title>gcmb_store.branch
+Record kinds: branch</title>
+<rect x="1484" y="287" width="346" height="77" fill="white"/>
+<rect x="1484" y="287" width="346" height="35" fill="#53748E"/>
+<text x="1495" y="310" fill="#fff" font-family="Arial" font-size="17" font-weight="700">branch</text>
+<text x="1819" y="309" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">1 cols</text>
+<text x="1494" y="337" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-01</text>
+<g class="attribute" data-name="branch__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="344" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="358" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch__id</text>
+<text x="1765" y="358" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="358" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<rect class="frame" x="1484" y="287" width="346" height="77" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-catalog_entry" data-ref="true">
+<title>gcmb_store.catalog_entry
+Record kinds: asset_category, expense_category, finance_expense_category, room_type, unit</title>
+<rect x="1484" y="397" width="346" height="97" fill="white"/>
+<rect x="1484" y="397" width="346" height="35" fill="#53748E"/>
+<text x="1495" y="420" fill="#fff" font-family="Arial" font-size="17" font-weight="700">catalog_entry</text>
+<text x="1819" y="419" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">2 cols</text>
+<text x="1494" y="447" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-01</text>
+<g class="attribute" data-name="unit__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="454" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="468" font-family="Consolas, monospace" font-size="14" fill="#18334C">unit__id</text>
+<text x="1765" y="468" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="468" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="asset_category__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="474" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="488" font-family="Consolas, monospace" font-size="14" fill="#18334C">asset_category__id</text>
+<text x="1765" y="488" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="488" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<rect class="frame" x="1484" y="397" width="346" height="97" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-employee" data-ref="true">
+<title>gcmb_store.employee
+Record kinds: employee</title>
+<rect x="1484" y="1357" width="346" height="77" fill="white"/>
+<rect x="1484" y="1357" width="346" height="35" fill="#53748E"/>
+<text x="1495" y="1380" fill="#fff" font-family="Arial" font-size="17" font-weight="700">employee</text>
+<text x="1819" y="1379" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">1 cols</text>
+<text x="1494" y="1407" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-04</text>
+<g class="attribute" data-name="employee__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="1414" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="1428" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__id</text>
+<text x="1765" y="1428" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="1428" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<rect class="frame" x="1484" y="1357" width="346" height="77" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-equipment_asset_code_counter" data-ref="false">
+<title>gcmb_store.equipment_asset_code_counter
+Record kinds: equipment_asset_code_counter</title>
+<rect x="794" y="1951" width="567" height="95" fill="white"/>
+<rect x="794" y="1951" width="567" height="35" fill="#2B5E87"/>
+<text x="805" y="1974" fill="#fff" font-family="Arial" font-size="17" font-weight="700">equipment_asset_code_counter</text>
+<text x="1350" y="1973" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">3 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="794" y="1986" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="2000" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="1296" y="2000" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1352" y="2000" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="equipment_asset_code_counter__branch_code" data-type="character varying(60)">
+<rect class="row-bg" x="794" y="2006" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="2020" font-family="Consolas, monospace" font-size="14" fill="#18334C">equipment_asset_code_counter__branch_code</text>
+<text x="1296" y="2020" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(60)</text>
+<text x="1352" y="2020" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="equipment_asset_code_counter__last_number" data-type="numeric(53,0)">
+<rect class="row-bg" x="794" y="2026" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="2040" font-family="Consolas, monospace" font-size="14" fill="#18334C">equipment_asset_code_counter__last_number</text>
+<text x="1296" y="2040" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(53,0)</text>
+<text x="1352" y="2040" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<rect class="frame" x="794" y="1951" width="567" height="95" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-expense_record" data-ref="true">
+<title>gcmb_store.expense_record
+Record kinds: expense, finance_expense_request, finance_recurring_expense, finance_recurring_expense_period</title>
+<rect x="1484" y="1467" width="346" height="77" fill="white"/>
+<rect x="1484" y="1467" width="346" height="35" fill="#53748E"/>
+<text x="1495" y="1490" fill="#fff" font-family="Arial" font-size="17" font-weight="700">expense_record</text>
+<text x="1819" y="1489" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">1 cols</text>
+<text x="1494" y="1517" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-05</text>
+<g class="attribute" data-name="expense__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="1524" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="1538" font-family="Consolas, monospace" font-size="14" fill="#18334C">expense__id</text>
+<text x="1765" y="1538" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="1538" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<rect class="frame" x="1484" y="1467" width="346" height="77" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-fb_order" data-ref="false">
+<title>gcmb_store.fb_order
+Record kinds: fb_order</title>
+<rect x="93" y="287" width="568" height="335" fill="white"/>
+<rect x="93" y="287" width="568" height="35" fill="#2B5E87"/>
+<text x="104" y="310" fill="#fff" font-family="Arial" font-size="17" font-weight="700">fb_order</text>
+<text x="650" y="309" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">15 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="93" y="322" width="568" height="20" fill="#EAF3F8"/>
+<text x="103" y="336" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="596" y="336" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="652" y="336" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="fb_order__id" data-type="uuid">
+<rect class="row-bg" x="93" y="342" width="568" height="20" fill="#EAF3F8"/>
+<text x="103" y="356" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__id</text>
+<text x="596" y="356" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="356" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="fb_order__branch_id" data-type="uuid">
+<rect class="row-bg" x="93" y="362" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="376" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__branch_id</text>
+<text x="596" y="376" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="376" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="fb_order__booking_id" data-type="uuid">
+<rect class="row-bg" x="93" y="382" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="396" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__booking_id</text>
+<text x="596" y="396" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="396" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="fb_order__allocation_id" data-type="uuid">
+<rect class="row-bg" x="93" y="402" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="416" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__allocation_id</text>
+<text x="596" y="416" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="416" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="fb_order__channel" data-type="character varying(20)">
+<rect class="row-bg" x="93" y="422" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="436" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__channel</text>
+<text x="596" y="436" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="652" y="436" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="fb_order__created_by" data-type="uuid">
+<rect class="row-bg" x="93" y="442" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="456" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__created_by</text>
+<text x="596" y="456" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="456" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="fb_order__qr_session_id" data-type="uuid">
+<rect class="row-bg" x="93" y="462" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="476" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__qr_session_id</text>
+<text x="596" y="476" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="476" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="fb_order__status" data-type="character varying(20)">
+<rect class="row-bg" x="93" y="482" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="496" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__status</text>
+<text x="596" y="496" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="652" y="496" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="fb_order__accepted_by" data-type="uuid">
+<rect class="row-bg" x="93" y="502" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="516" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__accepted_by</text>
+<text x="596" y="516" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="516" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="fb_order__accepted_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="522" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="536" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__accepted_at</text>
+<text x="596" y="536" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="536" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="fb_order__served_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="542" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="556" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__served_at</text>
+<text x="596" y="556" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="556" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="fb_order__idempotency_key" data-type="character varying(100)">
+<rect class="row-bg" x="93" y="562" width="568" height="20" fill="#EAF3F8"/>
+<text x="103" y="576" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__idempotency_key</text>
+<text x="596" y="576" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(100)</text>
+<text x="652" y="576" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="fb_order__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="582" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="596" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__created_at</text>
+<text x="596" y="596" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="596" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="fb_order__assigned_employee_id" data-type="uuid">
+<rect class="row-bg" x="93" y="602" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="616" font-family="Consolas, monospace" font-size="14" fill="#18334C">fb_order__assigned_employee_id</text>
+<text x="596" y="616" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="616" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<rect class="frame" x="93" y="287" width="568" height="335" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-file_record" data-ref="true">
+<title>gcmb_store.file_record
+Record kinds: attachment, expense_evidence, finance_attachment</title>
+<rect x="1484" y="527" width="346" height="77" fill="white"/>
+<rect x="1484" y="527" width="346" height="35" fill="#53748E"/>
+<text x="1495" y="550" fill="#fff" font-family="Arial" font-size="17" font-weight="700">file_record</text>
+<text x="1819" y="549" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">1 cols</text>
+<text x="1494" y="577" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-01</text>
+<g class="attribute" data-name="attachment__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="584" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="598" font-family="Consolas, monospace" font-size="14" fill="#18334C">attachment__id</text>
+<text x="1765" y="598" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="598" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<rect class="frame" x="1484" y="527" width="346" height="77" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-product" data-ref="false">
+<title>gcmb_store.product
+Record kinds: inventory_item, menu_item, stock_balance</title>
+<rect x="794" y="287" width="567" height="675" fill="white"/>
+<rect x="794" y="287" width="567" height="35" fill="#2B5E87"/>
+<text x="805" y="310" fill="#fff" font-family="Arial" font-size="17" font-weight="700">product</text>
+<text x="1350" y="309" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">32 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="794" y="322" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="336" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="1296" y="336" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1352" y="336" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="inventory_item__id" data-type="uuid">
+<rect class="row-bg" x="794" y="342" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="356" font-family="Consolas, monospace" font-size="14" fill="#18334C">inventory_item__id</text>
+<text x="1296" y="356" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="356" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="inventory_item__branch_id" data-type="uuid">
+<rect class="row-bg" x="794" y="362" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="376" font-family="Consolas, monospace" font-size="14" fill="#18334C">inventory_item__branch_id</text>
+<text x="1296" y="376" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="376" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="inventory_item__sku" data-type="character varying(60)">
+<rect class="row-bg" x="794" y="382" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="396" font-family="Consolas, monospace" font-size="14" fill="#18334C">inventory_item__sku</text>
+<text x="1296" y="396" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(60)</text>
+<text x="1352" y="396" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="inventory_item__name" data-type="character varying(200)">
+<rect class="row-bg" x="794" y="402" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="416" font-family="Consolas, monospace" font-size="14" fill="#18334C">inventory_item__name</text>
+<text x="1296" y="416" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1352" y="416" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="inventory_item__unit_id" data-type="uuid">
+<rect class="row-bg" x="794" y="422" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="436" font-family="Consolas, monospace" font-size="14" fill="#18334C">inventory_item__unit_id</text>
+<text x="1296" y="436" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="436" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="inventory_item__tracking_mode" data-type="character varying(20)">
+<rect class="row-bg" x="794" y="442" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="456" font-family="Consolas, monospace" font-size="14" fill="#18334C">inventory_item__tracking_mode</text>
+<text x="1296" y="456" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1352" y="456" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="inventory_item__active" data-type="boolean">
+<rect class="row-bg" x="794" y="462" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="476" font-family="Consolas, monospace" font-size="14" fill="#18334C">inventory_item__active</text>
+<text x="1296" y="476" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">boolean</text>
+<text x="1352" y="476" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="inventory_item__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="794" y="482" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="496" font-family="Consolas, monospace" font-size="14" fill="#18334C">inventory_item__created_at</text>
+<text x="1296" y="496" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1352" y="496" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="inventory_item__category" data-type="character varying(100)">
+<rect class="row-bg" x="794" y="502" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="516" font-family="Consolas, monospace" font-size="14" fill="#18334C">inventory_item__category</text>
+<text x="1296" y="516" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(100)</text>
+<text x="1352" y="516" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_balance__id" data-type="uuid">
+<rect class="row-bg" x="794" y="522" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="536" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_balance__id</text>
+<text x="1296" y="536" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="536" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="stock_balance__inventory_item_id" data-type="uuid">
+<rect class="row-bg" x="794" y="542" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="556" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_balance__inventory_item_id</text>
+<text x="1296" y="556" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="556" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="stock_balance__quantity" data-type="numeric(18,3)">
+<rect class="row-bg" x="794" y="562" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="576" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_balance__quantity</text>
+<text x="1296" y="576" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,3)</text>
+<text x="1352" y="576" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_balance__minimum_quantity" data-type="numeric(18,3)">
+<rect class="row-bg" x="794" y="582" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="596" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_balance__minimum_quantity</text>
+<text x="1296" y="596" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,3)</text>
+<text x="1352" y="596" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_balance__version" data-type="bigint">
+<rect class="row-bg" x="794" y="602" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="616" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_balance__version</text>
+<text x="1296" y="616" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">bigint</text>
+<text x="1352" y="616" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_balance__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="794" y="622" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="636" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_balance__created_at</text>
+<text x="1296" y="636" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1352" y="636" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="menu_item__id" data-type="uuid">
+<rect class="row-bg" x="794" y="642" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="656" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__id</text>
+<text x="1296" y="656" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="656" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="menu_item__branch_id" data-type="uuid">
+<rect class="row-bg" x="794" y="662" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="676" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__branch_id</text>
+<text x="1296" y="676" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="676" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="menu_item__code" data-type="character varying(60)">
+<rect class="row-bg" x="794" y="682" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="696" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__code</text>
+<text x="1296" y="696" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(60)</text>
+<text x="1352" y="696" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="menu_item__name" data-type="character varying(200)">
+<rect class="row-bg" x="794" y="702" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="716" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__name</text>
+<text x="1296" y="716" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1352" y="716" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="menu_item__category" data-type="character varying(200)">
+<rect class="row-bg" x="794" y="722" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="736" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__category</text>
+<text x="1296" y="736" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1352" y="736" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="menu_item__kind" data-type="character varying(20)">
+<rect class="row-bg" x="794" y="742" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="756" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__kind</text>
+<text x="1296" y="756" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1352" y="756" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="menu_item__inventory_item_id" data-type="uuid">
+<rect class="row-bg" x="794" y="762" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="776" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__inventory_item_id</text>
+<text x="1296" y="776" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="776" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="menu_item__sale_price" data-type="numeric(18,0)">
+<rect class="row-bg" x="794" y="782" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="796" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__sale_price</text>
+<text x="1296" y="796" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="1352" y="796" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="menu_item__active" data-type="boolean">
+<rect class="row-bg" x="794" y="802" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="816" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__active</text>
+<text x="1296" y="816" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">boolean</text>
+<text x="1352" y="816" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="menu_item__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="794" y="822" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="836" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__created_at</text>
+<text x="1296" y="836" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1352" y="836" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="menu_item__deleted_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="794" y="842" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="856" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__deleted_at</text>
+<text x="1296" y="856" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1352" y="856" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="menu_item__deleted_by" data-type="uuid">
+<rect class="row-bg" x="794" y="862" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="876" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__deleted_by</text>
+<text x="1296" y="876" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="876" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="menu_item__description" data-type="character varying(1000)">
+<rect class="row-bg" x="794" y="882" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="896" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__description</text>
+<text x="1296" y="896" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(1000)</text>
+<text x="1352" y="896" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="menu_item__image_object_key" data-type="character varying(100)">
+<rect class="row-bg" x="794" y="902" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="916" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__image_object_key</text>
+<text x="1296" y="916" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(100)</text>
+<text x="1352" y="916" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="menu_item__image_original_name" data-type="character varying(200)">
+<rect class="row-bg" x="794" y="922" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="936" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__image_original_name</text>
+<text x="1296" y="936" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1352" y="936" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="menu_item__image_mime_type" data-type="character varying(120)">
+<rect class="row-bg" x="794" y="942" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="956" font-family="Consolas, monospace" font-size="14" fill="#18334C">menu_item__image_mime_type</text>
+<text x="1296" y="956" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(120)</text>
+<text x="1352" y="956" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<rect class="frame" x="794" y="287" width="567" height="675" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-room" data-ref="true">
+<title>gcmb_store.room
+Record kinds: room</title>
+<rect x="1484" y="637" width="346" height="97" fill="white"/>
+<rect x="1484" y="637" width="346" height="35" fill="#53748E"/>
+<text x="1495" y="660" fill="#fff" font-family="Arial" font-size="17" font-weight="700">room</text>
+<text x="1819" y="659" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">2 cols</text>
+<text x="1494" y="687" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-01</text>
+<g class="attribute" data-name="room__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="694" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="708" font-family="Consolas, monospace" font-size="14" fill="#18334C">room__id</text>
+<text x="1765" y="708" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="708" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="room__branch_id" data-type="uuid">
+<rect class="row-bg" x="1484" y="714" width="346" height="20" fill="#DDEDF6"/>
+<text x="1494" y="728" font-family="Consolas, monospace" font-size="14" fill="#18334C">room__branch_id</text>
+<text x="1765" y="728" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="728" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<rect class="frame" x="1484" y="637" width="346" height="97" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-room_allocation" data-ref="true">
+<title>gcmb_store.room_allocation
+Record kinds: room_allocation</title>
+<rect x="1484" y="1117" width="346" height="97" fill="white"/>
+<rect x="1484" y="1117" width="346" height="35" fill="#53748E"/>
+<text x="1495" y="1140" fill="#fff" font-family="Arial" font-size="17" font-weight="700">room_allocation</text>
+<text x="1819" y="1139" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">2 cols</text>
+<text x="1494" y="1167" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-02</text>
+<g class="attribute" data-name="room_allocation__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="1174" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="1188" font-family="Consolas, monospace" font-size="14" fill="#18334C">room_allocation__id</text>
+<text x="1765" y="1188" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="1188" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="room_allocation__booking_id" data-type="uuid">
+<rect class="row-bg" x="1484" y="1194" width="346" height="20" fill="#DDEDF6"/>
+<text x="1494" y="1208" font-family="Consolas, monospace" font-size="14" fill="#18334C">room_allocation__booking_id</text>
+<text x="1765" y="1208" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="1208" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<rect class="frame" x="1484" y="1117" width="346" height="97" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-sale_line" data-ref="true">
+<title>gcmb_store.sale_line
+Record kinds: bill_line, booking_charge, order_line</title>
+<rect x="1484" y="1247" width="346" height="77" fill="white"/>
+<rect x="1484" y="1247" width="346" height="35" fill="#53748E"/>
+<text x="1495" y="1270" fill="#fff" font-family="Arial" font-size="17" font-weight="700">sale_line</text>
+<text x="1819" y="1269" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">1 cols</text>
+<text x="1494" y="1297" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-02</text>
+<g class="attribute" data-name="order_line__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="1304" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="1318" font-family="Consolas, monospace" font-size="14" fill="#18334C">order_line__id</text>
+<text x="1765" y="1318" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="1318" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<rect class="frame" x="1484" y="1247" width="346" height="77" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-security_record" data-ref="true">
+<title>gcmb_store.security_record
+Record kinds: auth_rate_limit, auth_token, room_qr_session</title>
+<rect x="1484" y="767" width="346" height="77" fill="white"/>
+<rect x="1484" y="767" width="346" height="35" fill="#53748E"/>
+<text x="1495" y="790" fill="#fff" font-family="Arial" font-size="17" font-weight="700">security_record</text>
+<text x="1819" y="789" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">1 cols</text>
+<text x="1494" y="817" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-01</text>
+<g class="attribute" data-name="room_qr_session__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="824" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="838" font-family="Consolas, monospace" font-size="14" fill="#18334C">room_qr_session__id</text>
+<text x="1765" y="838" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="838" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<rect class="frame" x="1484" y="767" width="346" height="77" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-stock_document" data-ref="false">
+<title>gcmb_store.stock_document
+Record kinds: stock_receipt, stock_receipt_line</title>
+<rect x="794" y="995" width="567" height="515" fill="white"/>
+<rect x="794" y="995" width="567" height="35" fill="#2B5E87"/>
+<text x="805" y="1018" fill="#fff" font-family="Arial" font-size="17" font-weight="700">stock_document</text>
+<text x="1350" y="1017" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">24 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="794" y="1030" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="1044" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="1296" y="1044" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1352" y="1044" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="stock_receipt__id" data-type="uuid">
+<rect class="row-bg" x="794" y="1050" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="1064" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__id</text>
+<text x="1296" y="1064" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1064" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="stock_receipt__branch_id" data-type="uuid">
+<rect class="row-bg" x="794" y="1070" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="1084" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__branch_id</text>
+<text x="1296" y="1084" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1084" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="stock_receipt__code" data-type="character varying(60)">
+<rect class="row-bg" x="794" y="1090" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="1104" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__code</text>
+<text x="1296" y="1104" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(60)</text>
+<text x="1352" y="1104" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="stock_receipt__supplier_name" data-type="character varying(200)">
+<rect class="row-bg" x="794" y="1110" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1124" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__supplier_name</text>
+<text x="1296" y="1124" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1352" y="1124" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt__supplier_invoice" data-type="character varying(200)">
+<rect class="row-bg" x="794" y="1130" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="1144" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__supplier_invoice</text>
+<text x="1296" y="1144" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1352" y="1144" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt__expense_id" data-type="uuid">
+<rect class="row-bg" x="794" y="1150" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="1164" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__expense_id</text>
+<text x="1296" y="1164" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1164" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="stock_receipt__received_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="794" y="1170" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="1184" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__received_at</text>
+<text x="1296" y="1184" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1352" y="1184" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt__status" data-type="character varying(20)">
+<rect class="row-bg" x="794" y="1190" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1204" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__status</text>
+<text x="1296" y="1204" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1352" y="1204" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt__posted_by" data-type="uuid">
+<rect class="row-bg" x="794" y="1210" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="1224" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__posted_by</text>
+<text x="1296" y="1224" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1224" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="stock_receipt__posted_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="794" y="1230" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1244" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__posted_at</text>
+<text x="1296" y="1244" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1352" y="1244" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="794" y="1250" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="1264" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__created_at</text>
+<text x="1296" y="1264" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1352" y="1264" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt__evidence_object_key" data-type="character varying(255)">
+<rect class="row-bg" x="794" y="1270" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1284" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__evidence_object_key</text>
+<text x="1296" y="1284" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(255)</text>
+<text x="1352" y="1284" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt__evidence_original_name" data-type="character varying(200)">
+<rect class="row-bg" x="794" y="1290" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="1304" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__evidence_original_name</text>
+<text x="1296" y="1304" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1352" y="1304" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt__evidence_mime_type" data-type="character varying(100)">
+<rect class="row-bg" x="794" y="1310" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1324" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__evidence_mime_type</text>
+<text x="1296" y="1324" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(100)</text>
+<text x="1352" y="1324" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt__receipt_name" data-type="character varying(200)">
+<rect class="row-bg" x="794" y="1330" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="1344" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt__receipt_name</text>
+<text x="1296" y="1344" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1352" y="1344" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt_line__id" data-type="uuid">
+<rect class="row-bg" x="794" y="1350" width="567" height="20" fill="#EAF3F8"/>
+<text x="804" y="1364" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt_line__id</text>
+<text x="1296" y="1364" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1364" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="stock_receipt_line__receipt_id" data-type="uuid">
+<rect class="row-bg" x="794" y="1370" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="1384" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt_line__receipt_id</text>
+<text x="1296" y="1384" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1384" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="stock_receipt_line__branch_id" data-type="uuid">
+<rect class="row-bg" x="794" y="1390" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="1404" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt_line__branch_id</text>
+<text x="1296" y="1404" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1404" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="stock_receipt_line__inventory_item_id" data-type="uuid">
+<rect class="row-bg" x="794" y="1410" width="567" height="20" fill="#DDEDF6"/>
+<text x="804" y="1424" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt_line__inventory_item_id</text>
+<text x="1296" y="1424" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1352" y="1424" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="stock_receipt_line__quantity" data-type="numeric(18,3)">
+<rect class="row-bg" x="794" y="1430" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1444" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt_line__quantity</text>
+<text x="1296" y="1444" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,3)</text>
+<text x="1352" y="1444" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt_line__unit_cost" data-type="numeric(18,0)">
+<rect class="row-bg" x="794" y="1450" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="1464" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt_line__unit_cost</text>
+<text x="1296" y="1464" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="1352" y="1464" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt_line__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="794" y="1470" width="567" height="20" fill="#F2F6F8"/>
+<text x="804" y="1484" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt_line__created_at</text>
+<text x="1296" y="1484" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1352" y="1484" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_receipt_line__expiry_date" data-type="date">
+<rect class="row-bg" x="794" y="1490" width="567" height="20" fill="#FCFDFE"/>
+<text x="804" y="1504" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_receipt_line__expiry_date</text>
+<text x="1296" y="1504" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="1352" y="1504" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<rect class="frame" x="794" y="995" width="567" height="515" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-stock_movement" data-ref="false">
+<title>gcmb_store.stock_movement
+Record kinds: stock_movement</title>
+<rect x="93" y="655" width="568" height="415" fill="white"/>
+<rect x="93" y="655" width="568" height="35" fill="#2B5E87"/>
+<text x="104" y="678" fill="#fff" font-family="Arial" font-size="17" font-weight="700">stock_movement</text>
+<text x="650" y="677" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">19 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="93" y="690" width="568" height="20" fill="#EAF3F8"/>
+<text x="103" y="704" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="596" y="704" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="652" y="704" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="stock_movement__id" data-type="uuid">
+<rect class="row-bg" x="93" y="710" width="568" height="20" fill="#EAF3F8"/>
+<text x="103" y="724" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__id</text>
+<text x="596" y="724" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="724" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="stock_movement__inventory_item_id" data-type="uuid">
+<rect class="row-bg" x="93" y="730" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="744" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__inventory_item_id</text>
+<text x="596" y="744" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="744" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="stock_movement__kind" data-type="character varying(20)">
+<rect class="row-bg" x="93" y="750" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="764" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__kind</text>
+<text x="596" y="764" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="652" y="764" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_movement__quantity_delta" data-type="numeric(18,3)">
+<rect class="row-bg" x="93" y="770" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="784" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__quantity_delta</text>
+<text x="596" y="784" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,3)</text>
+<text x="652" y="784" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_movement__quantity_before" data-type="numeric(18,3)">
+<rect class="row-bg" x="93" y="790" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="804" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__quantity_before</text>
+<text x="596" y="804" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,3)</text>
+<text x="652" y="804" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_movement__quantity_after" data-type="numeric(18,3)">
+<rect class="row-bg" x="93" y="810" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="824" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__quantity_after</text>
+<text x="596" y="824" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,3)</text>
+<text x="652" y="824" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_movement__unit_cost" data-type="numeric(18,0)">
+<rect class="row-bg" x="93" y="830" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="844" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__unit_cost</text>
+<text x="596" y="844" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="652" y="844" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_movement__receipt_line_id" data-type="uuid">
+<rect class="row-bg" x="93" y="850" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="864" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__receipt_line_id</text>
+<text x="596" y="864" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="864" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="stock_movement__order_line_id" data-type="uuid">
+<rect class="row-bg" x="93" y="870" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="884" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__order_line_id</text>
+<text x="596" y="884" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="884" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="stock_movement__reverses_id" data-type="uuid">
+<rect class="row-bg" x="93" y="890" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="904" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__reverses_id</text>
+<text x="596" y="904" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="904" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="stock_movement__reason" data-type="text">
+<rect class="row-bg" x="93" y="910" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="924" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__reason</text>
+<text x="596" y="924" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="652" y="924" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_movement__actor_id" data-type="uuid">
+<rect class="row-bg" x="93" y="930" width="568" height="20" fill="#DDEDF6"/>
+<text x="103" y="944" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__actor_id</text>
+<text x="596" y="944" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="652" y="944" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="stock_movement__idempotency_key" data-type="character varying(100)">
+<rect class="row-bg" x="93" y="950" width="568" height="20" fill="#EAF3F8"/>
+<text x="103" y="964" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__idempotency_key</text>
+<text x="596" y="964" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(100)</text>
+<text x="652" y="964" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="stock_movement__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="970" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="984" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__created_at</text>
+<text x="596" y="984" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="984" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_movement__evidence_object_key" data-type="character varying(255)">
+<rect class="row-bg" x="93" y="990" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1004" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__evidence_object_key</text>
+<text x="596" y="1004" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(255)</text>
+<text x="652" y="1004" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_movement__evidence_original_name" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="1010" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1024" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__evidence_original_name</text>
+<text x="596" y="1024" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="652" y="1024" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_movement__evidence_mime_type" data-type="character varying(100)">
+<rect class="row-bg" x="93" y="1030" width="568" height="20" fill="#FCFDFE"/>
+<text x="103" y="1044" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__evidence_mime_type</text>
+<text x="596" y="1044" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(100)</text>
+<text x="652" y="1044" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="stock_movement__occurred_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1050" width="568" height="20" fill="#F2F6F8"/>
+<text x="103" y="1064" font-family="Consolas, monospace" font-size="14" fill="#18334C">stock_movement__occurred_at</text>
+<text x="596" y="1064" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="652" y="1064" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<rect class="frame" x="93" y="655" width="568" height="415" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-user_account" data-ref="true">
+<title>gcmb_store.user_account
+Record kinds: user_account</title>
+<rect x="1484" y="877" width="346" height="77" fill="white"/>
+<rect x="1484" y="877" width="346" height="35" fill="#53748E"/>
+<text x="1495" y="900" fill="#fff" font-family="Arial" font-size="17" font-weight="700">user_account</text>
+<text x="1819" y="899" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">1 cols</text>
+<text x="1494" y="927" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-01</text>
+<g class="attribute" data-name="user_account__id" data-type="uuid">
+<rect class="row-bg" x="1484" y="934" width="346" height="20" fill="#EAF3F8"/>
+<text x="1494" y="948" font-family="Consolas, monospace" font-size="14" fill="#18334C">user_account__id</text>
+<text x="1765" y="948" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1821" y="948" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<rect class="frame" x="1484" y="877" width="346" height="77" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+</svg>

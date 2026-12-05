@@ -6,17 +6,24 @@
  */
 import api from '../../../api/client';
 const base = (accounting) => `/${accounting ? 'accounting' : 'reception'}/tax-invoices`;
-async function write(path, body, method = 'post') {
+async function write(path, body, method = 'post', options = {}) {
   const { data: csrf } = await api.get('/auth/csrf');
-  return (await api[method](path, body, { headers: { [csrf.headerName]: csrf.token } })).data;
+  return (await api[method](path, body, { ...options, headers: { [csrf.headerName]: csrf.token } })).data;
 }
 export const taxInvoiceApi = {
   list: async (accounting) => (await api.get(base(accounting))).data,
   detail: async (id, accounting) => (await api.get(`${base(accounting)}/${id}`)).data,
   create: (id, body) => write(`${base(false)}/${id}`, body),
+  updateBuyer: (id, body) => write(`${base(true)}/${id}/buyer`, body, 'put'),
   update: (id, body) => write(`${base(true)}/${id}`, body, 'put'),
   unread: async () => (await api.get(`${base(true)}/unread`)).data,
   read: (id) => write(`${base(true)}/${id}/read`, {}),
+  meInvoiceConfig: async () => (await api.get(`${base(true)}/meinvoice/config`)).data,
+  meInvoiceTemplates: async (id) => (await api.get(`${base(true)}/${id}/meinvoice/templates`)).data,
+  meInvoicePreview: (id, body) => write(`${base(true)}/${id}/meinvoice/preview`, body),
+  meInvoiceIssue: (id, body) => write(`${base(true)}/${id}/meinvoice/issue`, body, 'post', { timeout: 65000 }),
+  meInvoiceSync: (id) => write(`${base(true)}/${id}/meinvoice/sync`, {}, 'post', { timeout: 65000 }),
+  meInvoiceView: (id, accounting) => write(`${base(accounting)}/${id}/meinvoice/view`, {}),
 };
 export const invoiceStatuses = {
   REQUESTED: 'Đã gửi kế toán',

@@ -62,9 +62,13 @@ GCMB_LOCAL_PG_CTL="C:/Program Files/PostgreSQL/18/bin/pg_ctl.exe"
 SPRING_FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/migration-equipment-first,classpath:db/migration-salary-first
 ```
 
+
+Launcher dùng `pg_ctl` và `pg_isready` từ cùng bộ cài PostgreSQL. Trên Windows, launcher dùng `Start-Process` của PowerShell để khởi động cụm trong console ẩn riêng. PostgreSQL tiếp tục chạy sau khi dừng ứng dụng bằng Ctrl+C. Nếu `pg_ctl status` báo cụm đã dừng trong khi cổng vẫn có tiến trình lắng nghe, launcher đối chiếu PID của cổng với `postmaster.pid` và chờ PostgreSQL nhận kết nối trước khi dùng lại. Nếu cụm không sẵn sàng, kiểm tra `backend/target/gcmb-2026-realdata-pgdata.log`.
+
 Database này đã ghi nhận V68 `salary_payment_batches`. Bỏ `SPRING_FLYWAY_VALIDATE_ON_MIGRATE=false` nếu còn từ lần khôi phục ban đầu để dùng validation mặc định. Đối với database khác, xem cách chọn location theo lịch sử. [Hướng dẫn tương thích Flyway](Flyway%20V66-V67%20Compatibility.md)
 
 Launcher dùng `pg_ctl` của PostgreSQL 18 để bật cụm hiện có và chờ cụm sẵn sàng trước khi chạy Spring Boot. Nếu cụm đã chạy đúng địa chỉ, launcher dùng lại tiến trình đó. Sau khi dừng ứng dụng bằng Ctrl+C, PostgreSQL tiếp tục chạy. Nếu PostgreSQL không khởi động, xem `backend/target/gcmb-2026-realdata-pgdata.log`.
+
 
 Khi kiểm tra bản sửa khởi động trên máy này, Flyway áp dụng migration V65 có sẵn trong source. Lần khởi động kế tiếp xác nhận schema đã cập nhật, API health trả `UP` và trang `/dang-nhap` trả HTTP 200.
 
