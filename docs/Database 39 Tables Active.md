@@ -31,6 +31,8 @@ npm.cmd start
 
 Để nạp lại mã backend, dừng đúng terminal cũ bằng Ctrl+C rồi khởi động lại. Không dừng tất cả Java/Node trên máy và không tự đổi sang cổng khác.
 
+Nếu Node báo `SyntaxError: Unexpected end of input` trong `scripts/start-project.cjs`, kiểm tra cú pháp bằng `node --check scripts/start-project.cjs` từ thư mục `frontend`. Bản sửa ngày 05/12/2026 bổ sung dấu `}` đóng hàm `projectAlreadyRunning` bị thiếu trước hàm `reuseRunningProject`.
+
 Launcher đọc `backend/.env`, bật đúng cụm PostgreSQL local, kiểm tra đúng thư mục dữ liệu và39 bảng ở schema cấu hình, rồi chạy backend/frontend. Thông báo xác minh có dạng `Đã xác minh gcmb:39 bảng vật lý trong gcmb_store`.
 
 ```dotenv

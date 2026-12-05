@@ -263,6 +263,7 @@ async function projectAlreadyRunning() {
 
   const [backendUp, proxyUp] = await Promise.all([backendReady(), backendReady(3000)]);
   return backendUp && proxyUp;
+}
 
 async function reuseRunningProject(config) {
   if (process.platform !== 'win32') return false;
