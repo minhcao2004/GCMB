@@ -325,6 +325,8 @@ spring:
 
 Set the active profile through `SPRING_PROFILES_ACTIVE`. The `npm start` launcher reads `backend/.env`. For direct Spring Boot startup, supply variables through the terminal, IDE run configuration, or deployment environment.
 
+The `npm start` launcher passes `-Dmaven.test.skip=true` to Maven, skipping both backend test compilation and execution during startup. Test files remain available for `.\mvnw.cmd test` (Windows) or `./mvnw test` (macOS/Linux). For direct backend startup with the same behavior, run `.\mvnw.cmd "-Dmaven.test.skip=true" spring-boot:run` or `./mvnw -Dmaven.test.skip=true spring-boot:run`. Using only `-DskipTests` still compiles tests.
+
 Keep database passwords and SePay, email, and cloud-storage credentials outside source control. Frontend `REACT_APP_*` variables are exposed in the browser bundle and must contain only public configuration.
 
 ### Report cache

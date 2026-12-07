@@ -331,9 +331,9 @@ async function main() {
   };
   console.log('[GenZ] Đang khởi động backend và kết nối PostgreSQL…');
   if (process.platform === 'win32') {
-    launch(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'mvnw.cmd spring-boot:run'], { cwd: backend, env: backendEnv }, 'Backend');
+    launch(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'mvnw.cmd -Dmaven.test.skip=true spring-boot:run'], { cwd: backend, env: backendEnv }, 'Backend');
   } else {
-    launch('sh', ['./mvnw', 'spring-boot:run'], { cwd: backend, env: backendEnv }, 'Backend');
+    launch('sh', ['./mvnw', '-Dmaven.test.skip=true', 'spring-boot:run'], { cwd: backend, env: backendEnv }, 'Backend');
   }
   const deadline = Date.now() + 180000;
   while (!stopping && Date.now() < deadline) {
