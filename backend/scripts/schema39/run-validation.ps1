@@ -1,8 +1,8 @@
 # Start the real-data validation copy with this checkout's existing API code.
-param([switch]$SampleEmailSmtpTest, [switch]$MeInvoiceSandbox, [switch]$MatBaoSandbox)
+param([switch]$SampleEmailSmtpTest, [switch]$MeInvoiceSandbox, [switch]$SePaySandbox)
 
 $ErrorActionPreference = 'Stop'
-if (@($SampleEmailSmtpTest, $MeInvoiceSandbox, $MatBaoSandbox).Where({ $_ }).Count -gt 1) {
+if (@($SampleEmailSmtpTest, $MeInvoiceSandbox, $SePaySandbox).Where({ $_ }).Count -gt 1) {
     throw 'Choose one invoice validation mode.'
 }
 $projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
@@ -15,13 +15,13 @@ if ($MeInvoiceSandbox) {
     $missing = $required | Where-Object { [string]::IsNullOrWhiteSpace($configuration.$_) }
     if ($missing) { throw "MISA Sandbox configuration missing in backend/.env: $($missing -join ', ')" }
 }
-if ($MatBaoSandbox) {
-    $required = @('MATBAO_SANDBOX_TAX_CODE', 'MATBAO_SANDBOX_USERNAME', 'MATBAO_SANDBOX_PASSWORD',
-        'MATBAO_SANDBOX_RECIPIENT', 'MATBAO_SANDBOX_TEMPLATE_SERIES')
+if ($SePaySandbox) {
+    if ($configuration.MEINVOICE_ENVIRONMENT -ne 'sandbox') { throw 'Expected SePay Sandbox credentials in backend/.env.' }
+    $required = @('SEPAY_EINVOICE_CLIENT_ID', 'SEPAY_EINVOICE_CLIENT_SECRET', 'SEPAY_EINVOICE_PROVIDER_ACCOUNT_ID')
     $missing = $required | Where-Object { [string]::IsNullOrWhiteSpace($configuration.$_) }
-    if ($missing) { throw "Mat Bao Sandbox configuration missing in backend/.env: $($missing -join ', ')" }
+    if ($missing) { throw "SePay Sandbox configuration missing in backend/.env: $($missing -join ', ')" }
 }
-if (($MeInvoiceSandbox -or $MatBaoSandbox) -and $configuration.MEINVOICE_PRICING_CONFIRMED -ne 'true') {
+if (($MeInvoiceSandbox -or $SePaySandbox) -and $configuration.MEINVOICE_PRICING_CONFIRMED -ne 'true') {
     throw 'Provider Sandbox requires MEINVOICE_PRICING_CONFIRMED=true in backend/.env.'
 }
 foreach ($property in $configuration.PSObject.Properties) {
@@ -53,10 +53,9 @@ $env:SPRING_DEVTOOLS_LIVERELOAD_ENABLED = 'false'
 $env:GCMB_AI_ENABLED = 'false'
 $env:MEINVOICE_ENABLED = 'true'
 $env:CHECKOUT_VAT_ENABLED = 'true'
-$env:MEINVOICE_MODE = if ($MeInvoiceSandbox -or $MatBaoSandbox) { 'REAL' } else { 'MOCK' }
-$env:MEINVOICE_PROVIDER = if ($MatBaoSandbox) { 'MATBAO_SANDBOX' } else { 'MISA_MEINVOICE' }
-if ($MatBaoSandbox) { $env:MEINVOICE_TEMPLATE_SERIES = $configuration.MATBAO_SANDBOX_TEMPLATE_SERIES }
-if ($MeInvoiceSandbox -or $MatBaoSandbox) {
+$env:MEINVOICE_MODE = if ($MeInvoiceSandbox -or $SePaySandbox) { 'REAL' } else { 'MOCK' }
+$env:MEINVOICE_PROVIDER = if ($SePaySandbox) { 'SEPAY_EINVOICE' } else { 'MISA_MEINVOICE' }
+if ($MeInvoiceSandbox -or $SePaySandbox) {
     # Keep higher-priority Spring overrides from redirecting the validation process.
     $env:SPRING_APPLICATION_JSON = $null
     $env:SPRING_FLYWAY_URL = $null

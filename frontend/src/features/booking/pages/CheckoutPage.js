@@ -429,6 +429,8 @@ export default function CheckoutPage() {
               <section className="co-card">
                 <h2>2 Order F&B</h2>
                 <Lines lines={data.lines.filter((line) => line.category === 'FNB')} />
+                <CheckoutVatSelection data={data} category="FNB" selected={vatProfiles}
+                  onChange={setVatProfiles} disabled={busy || user.readOnly} />
                 {data.pendingOrders?.length > 0 && (
                   <div className={`co-unserved${unservedConfirmed ? ' is-confirmed' : ''}`}>
                     <div className="co-unserved-heading">
@@ -531,10 +533,10 @@ export default function CheckoutPage() {
                       onChange={(taxProfile) => setFees(fees.map((item, i) => i === index ? { ...item, taxProfile } : item))} />}
                   </div>
                 ))}
+                <CheckoutVatSelection data={data} category="SURCHARGE" selected={vatProfiles}
+                  onChange={setVatProfiles} disabled={busy || user.readOnly} />
                 <small>Chỉ thêm phụ phí khi có lý do.</small>
               </section>
-              <CheckoutVatSelection data={data} selected={vatProfiles} onChange={setVatProfiles}
-                disabled={busy || user.readOnly} error={vatError} busy={vatBusy} />
               <section className="co-card co-discount-field">
                 <label htmlFor="co-discount-percent">Giảm giá (%)</label>
                 <input
@@ -612,6 +614,8 @@ export default function CheckoutPage() {
                 </dl>
               )}
 
+              {vatBusy && <p role="status">Đang kiểm tra VAT…</p>}
+              {vatError && <p className="co-warning" role="alert">{vatError}</p>}
               <button
                 className="co-primary"
                 disabled={

@@ -90,7 +90,7 @@ public class MeInvoiceSampleMailer {
         return name;
     }
 
-    private static boolean definitelyBeforeHandoff(Throwable failure) {
+    static boolean definitelyBeforeHandoff(Throwable failure) {
         var seen = Collections.newSetFromMap(new IdentityHashMap<Throwable,Boolean>());
         for (Throwable cause = failure; cause != null && seen.add(cause); cause = cause.getCause()) {
             if (cause instanceof MailAuthenticationException || cause instanceof MailPreparationException

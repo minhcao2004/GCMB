@@ -56,9 +56,11 @@ test('requires F&B classification and server VAT quote before collecting payment
   expect(screen.getByRole('button', { name: 'Tiếp tục thanh toán' })).toBeDisabled();
   expect(checkoutApi.vatQuote).not.toHaveBeenCalled();
   expect(screen.getByText('CÒN PHẢI THANH TOÁN').parentElement).toHaveTextContent('100.000đ');
-  fireEvent.change(screen.getByLabelText('Phân loại thuế: Đồ uống'), { target: { value: 'FNB_EXCLUDED' } });
+  expect(screen.queryByRole('region', { name: 'Thông tin VAT' })).not.toBeInTheDocument();
+  const foodOrders = within(screen.getByRole('heading', { name: '2 Order F&B' }).parentElement);
+  fireEvent.change(foodOrders.getByLabelText('Phân loại thuế: Đồ uống'), { target: { value: 'FNB_EXCLUDED' } });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Tiếp tục thanh toán' })).toBeEnabled());
-  expect(screen.getByText('VAT cộng thêm').parentElement).toHaveTextContent(/^VAT cộng thêm0đ$/);
+  expect(screen.getByText('VAT (đã bao gồm trong giá dịch vụ)').parentElement).toHaveTextContent('0đ');
   fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
   await waitFor(() => expect(checkoutApi.issue).toHaveBeenCalledWith('booking-vat', expect.objectContaining({
     payableAmount: 100000, vatProfiles: { 'FNB:food': 'FNB_EXCLUDED' },

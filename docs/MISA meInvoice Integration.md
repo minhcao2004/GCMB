@@ -1,18 +1,18 @@
-# Phiếu thanh toán và hóa đơn GTGT qua Mắt Bão Sandbox
+# Phiếu thanh toán và hóa đơn GTGT qua SePay eInvoice
 
-Database hiện hành có 39 bảng trong `gcmb_store`, V86. Cấu hình local dùng `REAL` + `sandbox`, nhà cung cấp `MATBAO_SANDBOX`. [Cấu hình đang dùng](Database%2039%20Tables%20Active.md)
+Database hiện hành có 39 bảng trong `gcmb_store`, V86. Cấu hình local chọn `SEPAY_EINVOICE` với `REAL` + `sandbox`. [Cấu hình cơ sở dữ liệu](Database%2039%20Tables%20Active.md)
 
-## Luồng hiện hành từ ngày 05/12/2026
+## Luồng hiện hành từ ngày 07/12/2026
 
-Lễ tân nhập yêu cầu hóa đơn trên booking đã tất toán. Kế toán vào **Hóa đơn thuế**, đối chiếu người mua, email và số tiền, chọn ký hiệu GTGT rồi xác nhận **Phát hành qua Mắt Bão Sandbox**. Backend lấy token và gọi API nhà cung cấp để tạo kèm phát hành, chuyển email người nhận trong `NMua_DCTDTu`. PDF lấy trực tiếp từ Mắt Bão. Việc gửi thư và kết quả cấp mã phụ thuộc tài khoản Sandbox Mắt Bão. Chỉ ghi nhận giao thư khi có bằng chứng từ nhà cung cấp hoặc hộp thư nhận.
+Lễ tân nhập yêu cầu hóa đơn trên booking đã tất toán. Kế toán vào **Hóa đơn thuế**, có thể mở hoặc tải **Mẫu PDF demo SePay**, sau đó chọn mẫu GTGT để xem trước dữ liệu booking. PDF demo là bản nháp tham khảo từ [SePay Developer](https://developer.sepay.vn/vi/einvoice-demo). Khi kế toán xác nhận, backend lấy token từ SePay eInvoice, gửi yêu cầu tạo kèm phát hành và chuyển email trong `buyer.email`. Tra cứu theo mã theo dõi để lấy số hóa đơn và đối chiếu số tiền đã phát hành, sau đó xem PDF/XML gốc và lịch sử email. GCMB dành tối đa 45 giây cho API tải từng tệp PDF hoặc XML từ SePay.
 
-Màn hình và API công khai đã gỡ thao tác tạo/gửi mẫu MISA, gửi mẫu SMTP và xem HTML mô phỏng. Các bản `MOCK` cũ được hiển thị là yêu cầu chờ phát hành qua Mắt Bão. Khi phát hành, kết quả mẫu trước đó nằm trong `einvoice.previousSimulation` và lịch sử audit. Kế toán có thể sửa thông tin người mua của yêu cầu mô phỏng cũ trước khi gửi nhà cung cấp. Không cần migration hoặc xóa dữ liệu yêu cầu.
+Trong Sandbox và Production, GCMB lấy email từ từng yêu cầu hóa đơn, đóng băng trong payload khi phát hành và gửi đúng giá trị đó trong trường SePay `buyer.email`. Mặc định, thông tin người mua được thay bằng dữ liệu mẫu. Kế toán có thể chọn dùng thông tin người mua giả đã lưu trên yêu cầu để đối chiếu PDF/XML. Tên các dòng hàng và dịch vụ luôn lấy từ bill đã tất toán. SePay mô phỏng lịch sử gửi, kể cả trạng thái `sent`. Trên Production, `sent` là kết quả gửi do SePay báo, còn việc thư đến hộp nhận cần đối chiếu riêng. [Sandbox SePay eInvoice](https://developer.sepay.vn/vi/einvoice-api/v1/sandbox) · [Lịch sử email](https://developer.sepay.vn/vi/einvoice-api/v1/lich-su-gui-email)
 
-`npm start` sử dụng Mắt Bão Sandbox ở cổng 3000/8080. Bản validation tiếp tục dùng 30059/18059. `MATBAO_SANDBOX_BOOKING_ID` là bộ lọc tùy chọn, để trống cho phép thử nhiều booking. `MATBAO_SANDBOX_RECIPIENT` vẫn giới hạn đúng hộp thư nhóm đã xác nhận. Tài khoản demo dùng tên, địa chỉ và mô tả hàng giả khi truyền sang nhà cung cấp. Tên tệp tài liệu và một số tên lớp/đường dẫn `meinvoice` được giữ để tương thích liên kết cũ.
+Phiên `npm start` đọc cấu hình từ `backend/.env`. GCMB chỉ gọi API SePay eInvoice để phát hành, đồng bộ trạng thái và tải PDF/XML. Hồ sơ thuộc tích hợp đã ngừng chỉ hiển thị số hóa đơn, ký hiệu và trạng thái đã lưu để kế toán đối chiếu tại nơi phát hành. Dùng một booking đã tất toán chưa phát hành để kiểm thử SePay. Kế toán vẫn có thể sửa thông tin người mua của yêu cầu mô phỏng `MOCK` cũ. Khi chuyển yêu cầu đó sang SePay, bản mô phỏng được lưu trong `einvoice.previousSimulation`. Thay đổi này dùng cột JSONB hiện có.
 
 ## Phạm vi đã xác nhận
 
-Đơn vị dùng phương pháp khấu trừ, xuất hóa đơn GTGT. Giá phòng theo combo, theo giờ, phần thuê thêm, giá đồ ăn, thức uống và phụ thu dịch vụ đều đã gồm VAT. Phòng Music Box phục vụ nghe nhạc và giải trí. Bản tích hợp hiện dùng tài khoản Proxy demo Mắt Bão; tài khoản thử không yêu cầu thông tin người bán của doanh nghiệp GCMB.
+Đơn vị dùng phương pháp khấu trừ, xuất hóa đơn GTGT. Giá phòng theo combo, theo giờ, phần thuê thêm, giá đồ ăn, thức uống và phụ thu dịch vụ đều đã gồm VAT. Phòng Music Box phục vụ nghe nhạc và giải trí.
 
 Khi lập bill, ứng dụng thu theo giá đã niêm yết sau chiết khấu và tách phần VAT nằm trong từng dòng chịu thuế để lưu snapshot. Phiếu thanh toán in **VAT = 0 ₫ (VAT đã bao gồm trong giá dịch vụ)**. Hóa đơn GTGT sử dụng tiền hàng chưa VAT và VAT thực tế theo snapshot đã chốt. [Giá tính VAT khi giá thanh toán đã gồm thuế](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/67-vbhn-btc.signed.pdf#page=14)
 
@@ -39,12 +39,19 @@ Giao diện yêu cầu lễ tân chọn phân loại F&B/phụ thu trước than
 ## Luồng sử dụng
 
 1. Lễ tân mở checkout, kiểm tra phòng và order đã phục vụ.
-2. Phân loại F&B và phụ thu để lưu thuế suất dùng khi xuất hóa đơn GTGT. Màn thanh toán hiển thị VAT cộng thêm 0 ₫ và tính số phải thu theo giá đã gồm VAT. Nhập chiết khấu nếu có.
+2. Chọn phân loại thuế cho các dòng cần bổ sung ngay trong **Order F&B** và **Phụ phí**. Nhập chiết khấu nếu có. **Tóm tắt thanh toán** trên màn Checkout hiển thị **VAT (đã bao gồm trong giá dịch vụ)** với mức cộng thêm 0 ₫ và tính số phải thu theo giá đã gồm VAT.
 3. Nhấn **Tiếp tục thanh toán**. Server kiểm tra lại trong transaction, lưu snapshot, áp dụng cọc và làm tròn phần còn thu theo quy tắc checkout.
 4. Sau khi tất toán, lễ tân tạo yêu cầu với tên người mua hoặc đơn vị, mã số thuế hoặc số định danh cá nhân, địa chỉ và email nhận hóa đơn. Form gợi ý tên người đặt dịch vụ. Kế toán có thể sửa thông tin người mua trước phát hành. [Nội dung hóa đơn](https://vanban.chinhphu.vn/?docid=213179&lang=vi&pageid=27160) · [Đăng ký thuế](https://vanban.chinhphu.vn/?classid=1&docid=212208&pageid=27160)
-5. Kế toán mở **Hóa đơn thuế**, kiểm tra người mua và hộp thư nhóm đã được xác nhận, chọn ký hiệu GTGT do Mắt Bão trả về và ngày hóa đơn. Dùng **Xem trước hóa đơn** để đối chiếu số tiền và VAT.
-6. Đánh dấu xác nhận rồi bấm **Phát hành qua Mắt Bão Sandbox**. GCMB gọi API tạo kèm phát hành của Mắt Bão, truyền email nhận cùng dữ liệu kiểm thử. Không gửi hóa đơn bằng SMTP của GCMB.
-7. Dùng **Tra cứu trạng thái Mắt Bão** và **Lấy PDF từ Mắt Bão**. Có số hóa đơn chưa đồng nghĩa đã cấp mã hoặc gửi email. Xác minh thư trong hộp nhận; hiện tài liệu Proxy demo không có API riêng để gửi lại hoặc tra kết quả gửi thư.
+5. Kế toán mở **Hóa đơn thuế**, kiểm tra email và chọn mẫu GTGT do tài khoản phát hành trên SePay cung cấp. GCMB kiểm tra nhà phát hành khi lấy mẫu và ngay trước khi gửi. SePay dùng ngày lập hiện tại theo giờ Việt Nam. Dùng **Xem trước hóa đơn** để đối chiếu người mua, email, tiền chưa thuế, VAT và tổng tiền.
+6. Xác nhận và bấm **Phát hành qua SePay eInvoice Sandbox**. GCMB gửi hóa đơn với mã tham chiếu cố định theo booking. Khi phản hồi chưa xác định, tra cứu theo mã này trước khi xử lý tiếp.
+7. Dùng **Tra cứu trạng thái SePay eInvoice**. Sau khi phát hành, bấm **Lấy PDF và XML từ SePay**. GCMB tải hai tệp qua phiên đăng nhập và hiện liên kết mở PDF hoặc lưu XML khi từng tệp sẵn sàng. Nếu một tệp lỗi, **Thử tải lại tệp** tiếp tục tải phần còn thiếu. Dùng **Tra cứu trạng thái email** để kiểm tra lịch sử gửi. Yêu cầu nghiệp vụ trong GCMB vẫn ở **Đang chuẩn bị** khi chạy Sandbox.
+8. Ở Production, SePay gửi vào email khách đã lưu tại lúc phát hành. Kế toán chỉ dùng **Gửi lại email từ GCMB** khi SePay đã hết lượt gửi (`permanent_failed`) hoặc khách yêu cầu nhận lại. GCMB kiểm tra hóa đơn đã phát hành từ tài khoản hiện tại và địa chỉ đã lưu trên SePay, rồi dùng SMTP của GCMB để gửi hai tệp PDF/XML gốc cùng đường dẫn HTTPS từ `pdf_url`. Trạng thái `SMTP_ACCEPTED` ghi nhận máy chủ SMTP đã nhận thư. Kết quả gửi trực tiếp của SePay được theo dõi độc lập.
+
+Trong chi tiết yêu cầu đã phát hành, **Email nhận hóa đơn** của phần SePay đọc `recipientEmail` hoặc `payload.BuyerEmail` của hóa đơn đã gửi. Phần thông tin người mua hiển thị email hiện lưu trên yêu cầu. **Lịch sử email SePay** hoặc **Lịch sử email Sandbox** hiển thị trạng thái và thời điểm gửi. Hóa đơn cũ giữ địa chỉ đã gửi cho nhà cung cấp để kế toán đối chiếu.
+
+Mục **Gửi lại email từ GCMB** nằm ngay dưới phần tải PDF/XML và hiển thị cho kế toán ở cả hai môi trường. Khi xem hóa đơn Sandbox, mục này giải thích chế độ mô phỏng và khóa thao tác gửi thật. Với hóa đơn Production và SMTP sẵn sàng, kế toán chọn lý do rồi bấm **Xác nhận gửi lại hóa đơn** để gửi đến địa chỉ người nhận đã lưu khi phát hành. Email đính kèm PDF/XML gốc và liên kết HTTPS do SePay cấp.
+
+Trang chi tiết dùng bố cục hai cột trên màn hình rộng. Thông tin người mua, bill và lịch sử ở cột thông tin, còn phát hành, tổng tiền, PDF/XML và gửi lại email ở cột SePay. Màn hình nhỏ xếp các phần thành một cột. Mã booking và trạng thái được đặt tại đầu trang. Cấu hình email Sandbox cố định đã được gỡ, mỗi yêu cầu dùng email của người mua trên chính yêu cầu đó.
 
 Bill lịch sử không có snapshot VAT giữ nguyên số tiền, thanh toán và tiền cọc. Luồng meInvoice mới chặn những bill này để kế toán xử lý riêng, không tự cộng thuế hồi tố.
 
@@ -57,41 +64,24 @@ CHECKOUT_VAT_ENABLED=true
 MEINVOICE_ENABLED=true
 MEINVOICE_MODE=REAL
 MEINVOICE_ENVIRONMENT=sandbox
-MEINVOICE_PROVIDER=MATBAO_SANDBOX
+MEINVOICE_PROVIDER=SEPAY_EINVOICE
 MEINVOICE_SAMPLE_EMAIL_ENABLED=false
 MEINVOICE_PRICING_CONFIRMED=true
-MEINVOICE_TEMPLATE_SERIES=C26TAT
-MATBAO_SANDBOX_TAX_CODE=
-MATBAO_SANDBOX_USERNAME=
-MATBAO_SANDBOX_PASSWORD=
-MATBAO_SANDBOX_RECIPIENT=
-MATBAO_SANDBOX_TEMPLATE_SERIES=C26TAT
-MATBAO_SANDBOX_BOOKING_ID=
+MEINVOICE_TEMPLATE_SERIES=
+SEPAY_EINVOICE_CLIENT_ID=
+SEPAY_EINVOICE_CLIENT_SECRET=
+SEPAY_EINVOICE_PROVIDER_ACCOUNT_ID=
 ```
 
-Dùng thông tin tài khoản thử do nhà cung cấp công bố/cấp quyền. `REAL` nghĩa là gọi mạng tới nhà cung cấp thật; `sandbox` vẫn là môi trường thử nghiệm. `MATBAO_SANDBOX_RECIPIENT` giới hạn hộp nhận thử được đồng ý; backend từ chối email khác. `MATBAO_SANDBOX_BOOKING_ID` tùy chọn, để trống không giới hạn một booking. Khởi động lại ứng dụng khi đổi biến môi trường.
+Dùng `client_id` và `client_secret` của SePay eInvoice, lấy UUID tài khoản qua `GET /v1/provider-accounts`. Để trống `MEINVOICE_TEMPLATE_SERIES` để chọn ký hiệu GTGT do SePay trả về. Khởi động lại backend qua `npm start` sau khi đổi cấu hình. [Lấy token](https://developer.sepay.vn/vi/einvoice-api/v1/tao-token) · [Danh sách tài khoản](https://developer.sepay.vn/vi/einvoice-api/v1/danh-sach-tai-khoan)
 
-API công khai không còn cho phát hành MOCK, lấy mẫu MISA hoặc gửi mẫu SMTP. Các lớp và trường meInvoice cũ còn trong mã để đọc dữ liệu đã lưu, nhưng màn hình hiện hành chỉ cho phát hành Mắt Bão Sandbox.
+`SEPAY_EINVOICE_PROVIDER_ACCOUNT_ID` trỏ tới tài khoản phát hành đang hoạt động và có mẫu GTGT do API SePay trả về. Ngày 08/12/2026, chủ dự án đồng ý dùng nhà phát hành liên kết bên trong SePay. Trang đăng ký của SePay công bố dùng HSM tại MAT BAO INVOICE. GCMB chỉ gọi API SePay và nhận PDF/XML gốc do SePay trả về, bao gồm nhận diện của nhà phát hành liên kết trên tệp. Gói Free của tài khoản là gói nền tảng. Production vẫn ở bước đăng ký gói hóa đơn và kích hoạt chữ ký số. Sandbox mô phỏng lịch sử gửi email.
 
-## API thử trực tiếp của Mắt Bão
+Cấu hình tự tạo `SEPAY_EINVOICE_DIRECT_PROVIDER_CODE` trước đây đã được gỡ vì chưa có đặc tả tương ứng từ SePay. API cấu hình kế toán hiện kiểm tra tài khoản liên kết thực tế trước khi trả `ready=true`. Màn hình hiển thị nguyên nhân chưa sẵn sàng ngay khi mở yêu cầu. Lỗi JSON trong phản hồi tải PDF/XML được giải mã và hiển thị để kế toán phân biệt lỗi nhà phát hành với lỗi mạng. Phát hành, đồng bộ và tải tệp tiếp tục đối chiếu tài khoản đã lưu trên yêu cầu với tài khoản hiện tại.
 
-GCMB hỗ trợ thêm `MEINVOICE_PROVIDER=MATBAO_SANDBOX` với `REAL` + `sandbox`. Spring đăng nhập vào API Proxy demo Mắt Bão tại `https://demo-api-hddt.matbao.in:11443`, lấy token, xem mẫu GTGT và gọi tạo kèm phát hành. Mắt Bão dựng PDF. Ứng dụng tải PDF qua API nhà cung cấp rồi trả cho lễ tân hoặc kế toán có quyền xem booking. [Tài liệu và Postman collection chính thức của Mắt Bão](https://matbao.in/thong-tin-api)
+Kiểm tra lại ngày 08/12/2026 qua phiên kế toán trong database validation xác nhận `ready=true`, mẫu `C26TSE`, hóa đơn Sandbox đã phát hành số `359408` và lịch sử email mô phỏng `sent`. Hai API tải tệp của GCMB nhận PDF gốc 358.798 byte và XML 5.408 byte. Form kế toán bản chính cũng đã lấy được mẫu từ SePay. Các kiểm tra này dùng hóa đơn Sandbox đã có, chưa xác nhận gửi email Production.
 
-Thêm `MATBAO_SANDBOX_TAX_CODE`, `MATBAO_SANDBOX_USERNAME` và `MATBAO_SANDBOX_PASSWORD` của tài khoản demo vào `backend/.env`. Đặt `MATBAO_SANDBOX_RECIPIENT` bằng hộp thư thử mà bạn kiểm soát, `MATBAO_SANDBOX_BOOKING_ID` tùy chọn bằng UUID của booking giả đã tất toán và `MATBAO_SANDBOX_TEMPLATE_SERIES` bằng ký hiệu mẫu GTGT demo đang dùng, chẳng hạn `C26TAT` cho thử nghiệm năm 2026. Không đưa khóa vào Git hoặc frontend.
-
-```powershell
-powershell.exe -NoProfile -File .\backend\scripts\schema39\run-validation.ps1 -MatBaoSandbox
-```
-
-Launcher dùng bản `gcmb_schema39_validation` trên cổng PostgreSQL 55459 và chạy backend validation ở cổng 18059. Bản chính cũng dùng Mắt Bão qua cấu hình `.env`. Để mở giao diện demo, dùng frontend cổng 30059 theo hướng dẫn kiểm thử bên dưới. Lễ tân nhập email thử đã cấu hình cho yêu cầu. Kế toán xem trước, xác nhận **Phát hành thử qua Mắt Bão** và lấy **PDF từ Mắt Bão Sandbox**. API chuyển email trong `NMua_DCTDTu` cùng số tiền/VAT đã chốt và thông tin người mua giả. Nhà cung cấp quản lý việc gửi thư. Bộ tài liệu Sandbox hiện dùng chưa có thao tác API gửi lại hoặc tra trạng thái gửi riêng. `PUBLISHED` ghi nhận số hóa đơn, còn nhận email cần xác minh tại hộp thư thử.
-
-GCMB lưu phản hồi Mắt Bão vào `gcmb.tax_invoice_request.einvoice`, tương ứng cột `gcmb_store.booking.tax_invoice_request__einvoice`. Các trường `provider`, `transactionId`, `invoiceNumber`, `series`, `lookupCode` và trạng thái tra cứu giữ liên kết với chứng từ thử. Yêu cầu nghiệp vụ vẫn `PREPARING` trong môi trường `sandbox`. PDF thử đi qua `GET /api/v1/{accounting|reception}/tax-invoices/{id}/matbao/pdf` sau khi kiểm tra quyền xem và liên kết nhà cung cấp.
-
-Ngày 05/12/2026, xác thực trực tiếp và lấy mẫu 2026 thành công. API Mắt Bão tạo hóa đơn thử số `12612`, ký hiệu `C26TAT`, tổng `162.000 ₫`, với dữ liệu giả độc lập. Client Java của GCMB xác thực, đọc mẫu và tải được PDF. API tra cứu xác nhận đã ghi email thử và trả trạng thái `Không đủ đk cấp mã/tiếp nhận` với lỗi `20118` về phiên bản thông điệp. Gmail chưa nhận email hóa đơn. Nhóm đã gửi yêu cầu hỗ trợ Mắt Bão để xác minh cấu hình Sandbox và khả năng gửi thư.
-
-`npm start` mở bản chính ở `localhost:3000` với backend 8080. Cả bản chính và bản validation đều chạy Mắt Bão Sandbox. Dữ liệu booking của hai database có thể khác nhau.
-
-Cập nhật chuyển nhà cung cấp sau đó đã xác minh phát hành xuyên qua API GCMB cho booking thử trên. Mắt Bão trả số `12618`, ký hiệu `C26TAT`. Kết quả tra cứu lưu `Chưa gửi CQT`. Lượt tải PDF qua GCMB chưa thành công do nhà cung cấp chưa trả dữ liệu PDF hợp lệ. Chưa có bằng chứng email đến hộp nhận. API mẫu cũ trả `410 Gone`. Bản chính xác nhận `MATBAO_SANDBOX`, `REAL`, `sandbox`, sẵn sàng và tắt gửi mẫu SMTP.
+Khi triển khai thật, đặt `MEINVOICE_ENVIRONMENT=production` cùng thông tin xác thực và tài khoản phát hành Production đã được kích hoạt. Kiểm tra `provider` và mẫu GTGT của tài khoản trên SePay trước khi cấu hình. Ở môi trường này, SePay nhận email đã lưu trong yêu cầu hóa đơn. Cá nhân lấy tên, địa chỉ và CCCD từ yêu cầu. Đơn vị lấy tên pháp lý, địa chỉ và mã số thuế từ yêu cầu. Booking lưu tên người đặt, còn địa chỉ, CCCD hoặc mã số thuế và email được lưu trên yêu cầu hóa đơn. Hệ thống giữ quyền xác nhận phát hành cho kế toán và tra lịch sử gửi theo địa chỉ đã gửi sang SePay. Luồng gửi lại dùng cấu hình SMTP hiện có (`SMTP_HOST`, `SMTP_FROM` và thông tin xác thực nếu máy chủ thư yêu cầu), qua `POST /api/v1/accounting/tax-invoices/{id}/sepay/resend` với `version`, `reason` và `confirmed`. Kết quả lượt gửi gần nhất được lưu ở `einvoice.sePayResend` và nhật ký có yêu cầu, lý do, cùng kết quả gửi.
 
 ## Số tiền và dữ liệu
 
@@ -114,9 +104,10 @@ Cập nhật chuyển nhà cung cấp sau đó đã xác minh phát hành xuyên
 | `GET /api/v1/accounting/tax-invoices/{bookingId}/meinvoice/templates` | Ký hiệu/mẫu |
 | `POST .../{bookingId}/meinvoice/preview` | Payload từ bill tất toán và hash nội dung |
 | `POST .../{bookingId}/meinvoice/template-preview` | Đã gỡ, trả `410 Gone` |
-| `POST .../{bookingId}/meinvoice/issue` | Xác nhận tạo kèm phát hành qua Mắt Bão Sandbox |
-| `POST .../{bookingId}/meinvoice/sync` | Tra trạng thái theo RefID |
-| `POST .../{bookingId}/meinvoice/view` | Trả đường dẫn API lấy PDF từ Mắt Bão; kế toán và lễ tân được xem |
+| `POST .../{bookingId}/meinvoice/issue` | Xác nhận tạo kèm phát hành, lưu mã theo dõi SePay |
+| `POST .../{bookingId}/meinvoice/sync` | Tra phát hành và trạng thái email SePay theo mã tham chiếu |
+| `POST .../{bookingId}/meinvoice/view` | Trả đường dẫn PDF/XML SePay cho người có quyền xem yêu cầu |
+| `GET /api/v1/{accounting\|reception}/tax-invoices/{bookingId}/sepay/{pdf\|xml}` | Tải nội dung hóa đơn từ SePay qua backend |
 | `GET .../{bookingId}/meinvoice/sample` | Đã gỡ, trả `410 Gone` |
 | `PUT /api/v1/accounting/tax-invoices/{bookingId}/buyer` | Sửa thông tin người mua trước phát hành, kiểm tra `version` |
 | `POST .../{bookingId}/meinvoice/send-email` | Đã gỡ, trả `410 Gone` |
@@ -130,8 +121,8 @@ Body xem trước meInvoice:
 ```json
 {
   "version": 0,
-  "series": "C26TAT",
-  "invoiceDate": "2026-12-05"
+  "series": "C26TSE",
+  "invoiceDate": "2026-12-07"
 }
 ```
 
@@ -139,9 +130,11 @@ Không gửi `vatRates`; nếu gửi lựa chọn thuế sau thu tiền backend 
 
 Backend kiểm tra quyền/cơ sở, bill tất toán, optimistic version, hash và ghi claim trong transaction. Gọi mạng ngoài transaction. `RefID` cố định theo booking; gửi trùng không phát hành lại. `SENDING`/`UNKNOWN` chặn gửi mới, yêu cầu tra trạng thái. Không tự retry POST khi timeout/lỗi máy chủ. Kết quả vẫn được lưu theo claim đã cấp quyền nếu tài khoản/cơ sở bị tạm ngừng trong lúc nhà cung cấp xử lý.
 
-Mắt Bão trả số/mã tra cứu trước khi xác minh cấp mã: lưu `PUBLISHED`. Phản hồi tra cứu được lưu trong `providerStatus`. Yêu cầu nghiệp vụ vẫn `PREPARING` ở Sandbox. Việc tra cứu và tải PDF không đánh dấu đã gửi thư khi chưa có bằng chứng.
+SePay trả về `tracking_code` trước khi hoàn tất phát hành. GCMB tra `GET /v1/invoices/create/check/{tracking_code}` và đối chiếu tiền hàng, VAT và tổng tiền trước khi ghi `ISSUED` trong dữ liệu nhà cung cấp. `GET /v1/email-logs` đối chiếu mã tham chiếu và email để lưu `emailStatus` và `emailSentAt`. Trạng thái gửi do SePay trả về không tự cập nhật yêu cầu sang **Đã giao khách**.
 
-Tên `MeInvoicePanel`, `MeInvoiceService`, payload `InvoiceDetail` và đường dẫn `/meinvoice/*` còn giữ để tương thích. Adapter `MatBaoSandboxClient` chuyển dữ liệu sang `DSHHDVu`, chuyển email vào `NMua_DCTDTu`, dùng tên/địa chỉ/mô tả hàng giả và mã tham chiếu thử cố định theo booking. Snapshot và số tiền đã chốt trong GCMB giữ nguyên. Kết quả MOCK cũ được lưu trong `previousSimulation` khi phát hành thành công qua nhà cung cấp mới.
+`SePayEInvoiceClient` chuyển các dòng VAT đã chốt thành `items`, phân bổ chiết khấu theo số đã lưu, gửi thuế suất, tiền VAT và tổng sau thuế. Tên `MeInvoicePanel`, `MeInvoiceService`, payload `InvoiceDetail` và đường dẫn `/meinvoice/*` tiếp tục được các màn hình hiện có sử dụng. Hồ sơ cũ vẫn gắn với nhà cung cấp đã phát hành.
+
+SePay yêu cầu mã hàng trên mỗi dòng dịch vụ. GCMB tạo mã `GCMB-<số thứ tự dòng>` theo số dòng hóa đơn. SePay nhận số lượng có tối đa hai chữ số thập phân. Với dòng có độ chính xác cao hơn, GCMB gửi một **Lượt** với đúng tiền trước chiết khấu, tiền chiết khấu và VAT đã chốt. Nếu SePay trả mã lỗi API, GCMB hiển thị mã để kế toán đối chiếu. [Đặc tả tạo hóa đơn SePay](https://developer.sepay.vn/vi/einvoice-api/v1/xuat-hoa-don-dien-tu)
 
 ## Migration schema39
 
@@ -158,14 +151,12 @@ Nhánh cũ34+5 giữ nguyên V84/V85 trong `migration-wide39`, với các cột 
 
 ```powershell
 cd backend
-./mvnw.cmd "-Dtest=MatBaoSandboxClientTest,MeInvoicePayloadTest,MeInvoiceClientTest,MeInvoiceServiceTest" test
+./mvnw.cmd "-Dtest=SePayEInvoiceClientTest,MeInvoicePayloadTest,MeInvoiceClientTest,MeInvoiceServiceTest" test
 cd ../frontend
 npm.cmd test -- --watchAll=false --runInBand --runTestsByPath src/features/booking/components/MeInvoicePanel.test.js
 ```
 
-Ngày 05/12/2026: 38 kiểm thử Java và 4 kiểm thử React của luồng Mắt Bão đạt. Backend biên dịch và frontend khởi động thành công. Kiểm tra API thực tế xác nhận cấu hình REAL/Sandbox, lưu hóa đơn `12618` và các endpoint demo cũ trả 410. Không xác nhận gửi thư thành công.
-
-Chạy backend bản sao bằng `run-validation.ps1 -MatBaoSandbox`; frontend validation cấu hình `REACT_APP_API_BASE_URL=http://127.0.0.1:18059/api/v1`, cổng 30059. Bản chính chạy `npm start` trong thư mục frontend. Không chạy các smoke script MOCK/SMTP cũ để xác minh luồng hiện tại.
+Để kiểm thử SePay từ GCMB, chạy `npm start` tại thư mục gốc với cấu hình Sandbox nêu trên và một booking thử đã tất toán. Có thể mở backend kiểm thử riêng với `powershell.exe -NoProfile -File .\backend\scripts\schema39\run-validation.ps1 -SePaySandbox` khi đã có bản cơ sở dữ liệu validation trên cổng 55459. Launcher dùng backend cổng 18059 và vô hiệu SMTP bên ngoài.
 
 ## Lịch sử kiểm thử trước khi chuyển nhà cung cấp
 

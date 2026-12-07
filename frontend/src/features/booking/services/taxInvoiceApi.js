@@ -6,6 +6,7 @@
  */
 import api from '../../../api/client';
 const base = (accounting) => `/${accounting ? 'accounting' : 'reception'}/tax-invoices`;
+const documentTypes = { pdf: 'application/pdf', xml: 'application/xml' };
 async function write(path, body, method = 'post', options = {}) {
   const { data: csrf } = await api.get('/auth/csrf');
   return (await api[method](path, body, { ...options, headers: { [csrf.headerName]: csrf.token } })).data;
@@ -18,12 +19,30 @@ export const taxInvoiceApi = {
   update: (id, body) => write(`${base(true)}/${id}`, body, 'put'),
   unread: async () => (await api.get(`${base(true)}/unread`)).data,
   read: (id) => write(`${base(true)}/${id}/read`, {}),
-  meInvoiceConfig: async () => (await api.get(`${base(true)}/meinvoice/config`)).data,
-  meInvoiceTemplates: async (id) => (await api.get(`${base(true)}/${id}/meinvoice/templates`)).data,
+  meInvoiceConfig: async () => (await api.get(`${base(true)}/meinvoice/config`, { timeout: 40000 })).data,
+  meInvoiceTemplates: async (id) => (await api.get(`${base(true)}/${id}/meinvoice/templates`, { timeout: 40000 })).data,
   meInvoicePreview: (id, body) => write(`${base(true)}/${id}/meinvoice/preview`, body),
   meInvoiceIssue: (id, body) => write(`${base(true)}/${id}/meinvoice/issue`, body, 'post', { timeout: 65000 }),
   meInvoiceSync: (id) => write(`${base(true)}/${id}/meinvoice/sync`, {}, 'post', { timeout: 65000 }),
-  meInvoiceView: (id, accounting) => write(`${base(accounting)}/${id}/meinvoice/view`, {}),
+  sePayResend: (id, body) => write(`${base(true)}/${id}/sepay/resend`, body, 'post', { timeout: 150000 }),
+  sePayDocument: async (id, accounting, type, signal) => {
+    const mime = documentTypes[type];
+    let data;
+    try {
+      ({ data } = await api.get(`${base(accounting)}/${id}/sepay/${type}`, {
+        responseType: 'blob', timeout: 90000, signal,
+        headers: { Accept: `${mime}, application/json` },
+      }));
+    } catch (error) {
+      const body = error.response?.data;
+      if (body instanceof Blob && body.type.split(';')[0] === 'application/json') {
+        try { error.response.data = JSON.parse(await body.text()); } catch { /* Keep the original response if parsing fails. */ }
+      }
+      throw error;
+    }
+    if (!data.size || data.type.split(';')[0] !== mime) throw new Error('Unexpected SePay document response');
+    return data;
+  },
 };
 export const invoiceStatuses = {
   REQUESTED: 'Đã gửi kế toán',
