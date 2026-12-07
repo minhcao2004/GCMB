@@ -18,9 +18,11 @@ import com.gcmb.backend.auth.exception.AuthFailure;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,9 +34,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -106,17 +108,18 @@ class AuditServiceTest {
     }
 
     @Test
+    @DisplayName("ALM-011 | rejects a start date after the end date")
     void listRejectsDateRangeWhenStartIsAfterEnd() {
         AuthFailure failure = assertThrows(
                 AuthFailure.class,
                 () -> service.list(
-                        "", "", null,
-                        LocalDate.of(2026, 10, 14),
-                        LocalDate.of(2026, 10, 13),
+                        "", "UPDATE_ROOM", UUID.fromString("1385e7ae-97e4-47a8-a84c-fc4f22f1bb4e"),
+                        LocalDate.of(2026, 10, 28),
+                        LocalDate.of(2026, 10, 27),
                         0, 10));
 
         assertEquals(400, failure.status());
-        assertEquals("Ngày bắt đầu không được sau ngày kết thúc", failure.getMessage());
+        assertEquals("Ngày bắt đầu lọc phải bằng hoặc trước ngày kết thúc lọc.", failure.getMessage());
         verifyNoInteractions(repository);
     }
 
@@ -135,6 +138,7 @@ class AuditServiceTest {
     }
 
     @Test
+    @DisplayName("ALM-025 | lists searchable actions without writing audit records")
     void actionsReturnsRepositoryValuesWithoutModification() {
         List<String> expected = List.of("DEACTIVATE_USER_ACCOUNT", "SET_ACCOUNT_ROLE");
         when(repository.actions()).thenReturn(expected);
@@ -143,6 +147,15 @@ class AuditServiceTest {
 
         assertSame(expected, actual);
         verify(repository).actions();
+        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("ALM-013 | retains only the public snapshot fields")
+    void snapshotsExcludeCredentialsAndUnrecognizedFields() {
+        var snapshot = AuditSnapshots.read("{\"name\":\"Phòng Queen Hoa Bằng\",\"password\":\"MatKhauGiaLap@123\",\"password_hash\":\"hash-gia-lap-ALM013\",\"token\":\"SESSION_TEST_ALM013\",\"secret\":\"WEBHOOK_TEST_ALM013\",\"unknown\":\"Ghi chú nội bộ không được hiển thị\"}");
+
+        assertEquals(Map.of("name", "Phòng Queen Hoa Bằng"), snapshot);
     }
 
     @Test
@@ -158,8 +171,9 @@ class AuditServiceTest {
     }
 
     @Test
+    @DisplayName("ALM-014 | returns not found for a missing audit entry")
     void detailReturnsNotFoundWhenAuditEntryDoesNotExist() {
-        UUID id = UUID.randomUUID();
+        UUID id = UUID.fromString("e0a96442-dd07-3eb6-a73b-e916cc847808");
         when(repository.detail(id)).thenReturn(null);
 
         AuthFailure failure = assertThrows(AuthFailure.class, () -> service.detail(id));
@@ -167,7 +181,7 @@ class AuditServiceTest {
         assertEquals(404, failure.status());
         assertEquals("Không tìm thấy nhật ký", failure.getMessage());
         verify(repository).detail(id);
-        verify(repository, never()).actions();
+        verifyNoMoreInteractions(repository);
     }
 
     private static AuditEntry entry() {

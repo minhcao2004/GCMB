@@ -101,23 +101,39 @@ class AccountAccessServiceTest {
     }
 
     @Test
-    @DisplayName("Accountant account rejects role and status changes by head office")
-    void accountantAccountRejectsManagementMutations() {
-        arrangeEditable(account("ACCOUNTANT", null, "ACTIVE"));
-        Identity actor = new Identity(actorId, "hom", "HEAD_OFFICE_MANAGER", "/quan-ly-he-thong", null, null);
+    @DisplayName("UC-06 head office may change an accountant's role and end old access")
+    void headOfficeChangesAccountantRoleWithActiveBranch() {
+        AccountView before = account("ACCOUNTANT", null, "ACTIVE");
+        AccountView after = account("RECEPTIONIST", branchId, "ACTIVE");
+        arrangeEditable(before, after);
+        when(accounts.roleId("RECEPTIONIST")).thenReturn(roleId);
+        when(accounts.activeBranch(branchId)).thenReturn(true);
 
-        AuthFailure roleFailure = assertThrows(AuthFailure.class,
-                () -> service.setRole(targetId, new SetRole("RECEPTIONIST", branchId), actorId));
-        AuthFailure statusFailure = assertThrows(AuthFailure.class,
-                () -> service.changeStatus(targetId, new Deactivate("Lý do"), actor, false));
+        assertSame(after, service.setRole(targetId, new SetRole("RECEPTIONIST", branchId), actorId));
 
-        assertEquals(403, roleFailure.status());
-        assertEquals("Bạn không có quyền phân quyền đối với tài khoản kế toán.", roleFailure.getMessage());
-        assertEquals(403, statusFailure.status());
-        assertEquals("Bạn không có quyền đổi trạng thái đối với tài khoản kế toán.", statusFailure.getMessage());
+        verify(access).lockManagement(actorId);
+        verify(access).setRole(targetId, roleId, branchId);
+        verify(branches).syncAccountManager(targetId, actorId);
+        verify(access).revokeTokens(targetId);
+        verify(access).audit(actorId, "SET_ACCOUNT_ROLE", before, after, null);
+    }
+
+    @Test
+    @DisplayName("UC-07 head office may deactivate an accountant and retain audit history")
+    void headOfficeDeactivatesAccountantAccountWithReason() {
+        AccountView before = account("ACCOUNTANT", null, "ACTIVE");
+        AccountView after = account("ACCOUNTANT", null, "REVOKED");
+        arrangeEditable(before, after);
+        Identity actor = new Identity(actorId, "qlcc", "HEAD_OFFICE_MANAGER", "/quan-ly-he-thong", null, null);
+        String reason = "Nhân viên kế toán nghỉ việc";
+
+        assertSame(after, service.changeStatus(targetId, new Deactivate(reason), actor, false));
+
+        verify(access).lockManagement(actorId);
+        verify(access).deactivate(targetId);
+        verify(access).revokeTokens(targetId);
+        verify(access).audit(actorId, "DEACTIVATE_USER_ACCOUNT", before, after, reason);
         verify(access, never()).setRole(any(), any(), any());
-        verify(access, never()).deactivate(any());
-        verify(access, never()).revokeTokens(any());
     }
 
     @Test
