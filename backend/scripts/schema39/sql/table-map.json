@@ -1,0 +1,1709 @@
+{
+  "bill": {
+    "storage": "booking_records",
+    "columns": {
+      "id": "t4_id",
+      "booking_id": "t4_booking_id",
+      "branch_id": "t4_branch_id",
+      "number": "t4_number",
+      "status": "t4_status",
+      "gross_amount": "t4_gross_amount",
+      "discount_amount": "t4_discount_amount",
+      "discount_reference": "t4_discount_reference",
+      "discount_reason": "t4_discount_reason",
+      "discount_by": "t4_discount_by",
+      "net_amount": "t4_net_amount",
+      "issued_at": "t4_issued_at",
+      "completed_at": "t4_completed_at",
+      "created_at": "t4_created_at",
+      "checkout_at": "t4_checkout_at",
+      "inspection_note": "t4_inspection_note",
+      "issued_by": "t4_issued_by",
+      "planned_cash": "t4_planned_cash",
+      "planned_cash_tendered": "t4_planned_cash_tendered",
+      "checkout_rounding_adjustment": "t4_checkout_rounding_adjustment"
+    }
+  },
+  "role": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t2_id",
+      "code": "t2_code",
+      "name": "t2_name",
+      "created_at": "t2_created_at"
+    }
+  },
+  "room": {
+    "storage": "room",
+    "columns": {
+      "id": "id",
+      "branch_id": "branch_id",
+      "room_type_id": "room_type_id",
+      "code": "code",
+      "name": "name",
+      "capacity": "capacity",
+      "operating_status": "operating_status",
+      "created_at": "created_at",
+      "floor_number": "floor_number",
+      "description": "description",
+      "status_reason": "status_reason",
+      "expected_ready_at": "expected_ready_at",
+      "mr_code": "mr_code"
+    }
+  },
+  "unit": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t1_id",
+      "code": "t1_code",
+      "name": "t1_name",
+      "created_at": "t1_created_at"
+    }
+  },
+  "asset": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t9_id",
+      "code": "t9_code",
+      "category_id": "t9_category_id",
+      "branch_id": "t9_branch_id",
+      "room_id": "t9_room_id",
+      "location_note": "t9_location_note",
+      "name": "t9_name",
+      "serial_number": "t9_serial_number",
+      "purchase_date": "t9_purchase_date",
+      "purchase_value": "t9_purchase_value",
+      "expense_id": "t9_expense_id",
+      "status": "t9_status",
+      "created_at": "t9_created_at",
+      "active": "t9_active",
+      "warranty_expiry": "t9_warranty_expiry",
+      "image_attachment_id": "t9_image_attachment_id"
+    }
+  },
+  "combo": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t9_id",
+      "code": "t9_code",
+      "version": "t9_version",
+      "room_type_id": "t9_room_type_id",
+      "name": "t9_name",
+      "duration_minutes": "t9_duration_minutes",
+      "price": "t9_price",
+      "deposit_required": "t9_deposit_required",
+      "overtime_hourly_price": "t9_overtime_hourly_price",
+      "valid_from": "t9_valid_from",
+      "valid_to": "t9_valid_to",
+      "active": "t9_active",
+      "created_at": "t9_created_at",
+      "mode": "t9_mode",
+      "branch_id": "t9_branch_id",
+      "day_group": "t9_day_group",
+      "minute_from": "t9_minute_from",
+      "minute_to": "t9_minute_to",
+      "min_guests": "t9_min_guests",
+      "max_guests": "t9_max_guests",
+      "included_description": "t9_included_description",
+      "priority": "t9_priority",
+      "included_fnb_quantity": "t9_included_fnb_quantity",
+      "included_food_quantity": "t9_included_food_quantity"
+    }
+  },
+  "branch": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t1_id",
+      "code": "t1_code",
+      "name": "t1_name",
+      "address": "t1_address",
+      "phone": "t1_phone",
+      "timezone": "t1_timezone",
+      "status": "t1_status",
+      "opened_on": "t1_opened_on",
+      "closed_on": "t1_closed_on",
+      "created_at": "t1_created_at",
+      "notes": "t1_notes",
+      "status_reason": "t1_status_reason",
+      "updated_at": "t1_updated_at"
+    }
+  },
+  "booking": {
+    "storage": "booking",
+    "columns": {
+      "id": "id",
+      "branch_id": "branch_id",
+      "code": "code",
+      "contact_name": "contact_name",
+      "contact_phone": "contact_phone",
+      "channel": "channel",
+      "planned_start": "planned_start",
+      "planned_end": "planned_end",
+      "actual_checkin": "actual_checkin",
+      "actual_checkout": "actual_checkout",
+      "status": "status",
+      "cancelled_at": "cancelled_at",
+      "cancellation_reason": "cancellation_reason",
+      "refund_cutoff_minutes": "refund_cutoff_minutes",
+      "created_by": "created_by",
+      "note": "note",
+      "created_at": "created_at",
+      "guest_count": "guest_count",
+      "combo_included_drink_quantity": "combo_included_drink_quantity",
+      "combo_included_food_quantity": "combo_included_food_quantity",
+      "room_type_id": "room_type_id"
+    }
+  },
+  "deposit": {
+    "storage": "deposit",
+    "columns": {
+      "id": "id",
+      "booking_id": "booking_id",
+      "created_at": "created_at"
+    }
+  },
+  "expense": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t18_id",
+      "branch_id": "t18_branch_id",
+      "code": "t18_code",
+      "category_id": "t18_category_id",
+      "class_snapshot": "t18_class_snapshot",
+      "kind": "t18_kind",
+      "payment_source": "t18_payment_source",
+      "personal_payer_id": "t18_personal_payer_id",
+      "requested_by": "t18_requested_by",
+      "recipient_name": "t18_recipient_name",
+      "recipient_bank": "t18_recipient_bank",
+      "recipient_account": "t18_recipient_account",
+      "reason": "t18_reason",
+      "amount": "t18_amount",
+      "approved_amount": "t18_approved_amount",
+      "recognized_on": "t18_recognized_on",
+      "approval_threshold_snapshot": "t18_approval_threshold_snapshot",
+      "status": "t18_status",
+      "created_at": "t18_created_at"
+    }
+  },
+  "payment": {
+    "storage": "payment",
+    "columns": {
+      "id": "id",
+      "branch_id": "branch_id",
+      "booking_id": "booking_id",
+      "bill_id": "bill_id",
+      "purpose": "purpose",
+      "method": "method",
+      "amount": "amount",
+      "cash_tendered": "cash_tendered",
+      "cash_change": "cash_change",
+      "request_id": "request_id",
+      "bank_transaction_id": "bank_transaction_id",
+      "received_at": "received_at",
+      "received_by": "received_by",
+      "idempotency_key": "idempotency_key",
+      "created_at": "created_at",
+      "receipt_reference": "receipt_reference"
+    }
+  },
+  "employee": {
+    "storage": "employee",
+    "columns": {
+      "id": "id",
+      "code": "code",
+      "user_id": "user_id",
+      "full_name": "full_name",
+      "identity_number": "identity_number",
+      "phone": "phone",
+      "address": "address",
+      "bank_name": "bank_name",
+      "bank_account": "bank_account",
+      "bank_holder": "bank_holder",
+      "hired_on": "hired_on",
+      "resigned_on": "resigned_on",
+      "status": "status",
+      "created_at": "created_at",
+      "position": "position",
+      "contact_email": "contact_email",
+      "notes": "notes",
+      "version": "version"
+    }
+  },
+  "fb_order": {
+    "storage": "fb_order",
+    "columns": {
+      "id": "id",
+      "branch_id": "branch_id",
+      "booking_id": "booking_id",
+      "allocation_id": "allocation_id",
+      "channel": "channel",
+      "created_by": "created_by",
+      "qr_session_id": "qr_session_id",
+      "status": "status",
+      "accepted_by": "accepted_by",
+      "accepted_at": "accepted_at",
+      "served_at": "served_at",
+      "idempotency_key": "idempotency_key",
+      "created_at": "created_at",
+      "assigned_employee_id": "assigned_employee_id"
+    }
+  },
+  "bill_line": {
+    "storage": "booking_records",
+    "columns": {
+      "id": "t5_id",
+      "bill_id": "t5_bill_id",
+      "booking_charge_id": "t5_booking_charge_id",
+      "order_line_id": "t5_order_line_id",
+      "description": "t5_description",
+      "quantity": "t5_quantity",
+      "unit_price": "t5_unit_price",
+      "amount": "t5_amount",
+      "created_at": "t5_created_at"
+    }
+  },
+  "menu_item": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t3_id",
+      "branch_id": "t3_branch_id",
+      "code": "t3_code",
+      "name": "t3_name",
+      "category": "t3_category",
+      "kind": "t3_kind",
+      "inventory_item_id": "t3_inventory_item_id",
+      "sale_price": "t3_sale_price",
+      "active": "t3_active",
+      "created_at": "t3_created_at",
+      "deleted_at": "t3_deleted_at",
+      "deleted_by": "t3_deleted_by",
+      "description": "t3_description",
+      "image_object_key": "t3_image_object_key",
+      "image_original_name": "t3_image_original_name",
+      "image_mime_type": "t3_image_mime_type"
+    }
+  },
+  "room_type": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t7_id",
+      "code": "t7_code",
+      "name": "t7_name",
+      "mode": "t7_mode",
+      "capacity": "t7_capacity",
+      "description": "t7_description",
+      "active": "t7_active",
+      "created_at": "t7_created_at"
+    }
+  },
+  "attachment": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t6_id",
+      "object_key": "t6_object_key",
+      "original_name": "t6_original_name",
+      "mime_type": "t6_mime_type",
+      "byte_size": "t6_byte_size",
+      "sha256": "t6_sha256",
+      "uploaded_by": "t6_uploaded_by",
+      "created_at": "t6_created_at"
+    }
+  },
+  "attendance": {
+    "storage": "attendance",
+    "columns": {
+      "id": "id",
+      "assignment_id": "assignment_id",
+      "period_id": "period_id",
+      "actual_in": "actual_in",
+      "actual_out": "actual_out",
+      "break_minutes": "break_minutes",
+      "worked_minutes": "worked_minutes",
+      "exception_note": "exception_note",
+      "recorded_by": "recorded_by",
+      "created_at": "created_at",
+      "status": "status",
+      "version": "version"
+    }
+  },
+  "auth_token": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t14_id",
+      "user_id": "t14_user_id",
+      "token_hash": "t14_token_hash",
+      "kind": "t14_kind",
+      "expires_at": "t14_expires_at",
+      "used_at": "t14_used_at",
+      "revoked_at": "t14_revoked_at",
+      "created_at": "t14_created_at",
+      "code_hash": "t14_code_hash",
+      "failed_attempts": "t14_failed_attempts",
+      "selected_branch_id": "t14_selected_branch_id"
+    }
+  },
+  "combo_item": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t10_id",
+      "combo_id": "t10_combo_id",
+      "menu_item_id": "t10_menu_item_id",
+      "quantity": "t10_quantity",
+      "created_at": "t10_created_at",
+      "menu_item_code": "t10_menu_item_code",
+      "menu_item_name": "t10_menu_item_name",
+      "menu_item_category": "t10_menu_item_category"
+    }
+  },
+  "export_job": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t24_id",
+      "kind": "t24_kind",
+      "payroll_period_id": "t24_payroll_period_id",
+      "requested_by": "t24_requested_by",
+      "filters": "t24_filters",
+      "status": "t24_status",
+      "attachment_id": "t24_attachment_id",
+      "completed_at": "t24_completed_at",
+      "created_at": "t24_created_at"
+    }
+  },
+  "order_line": {
+    "storage": "order_line",
+    "columns": {
+      "id": "id",
+      "order_id": "order_id",
+      "branch_id": "branch_id",
+      "booking_id": "booking_id",
+      "menu_item_id": "menu_item_id",
+      "booking_combo_item_id": "booking_combo_item_id",
+      "name_snapshot": "name_snapshot",
+      "quantity": "quantity",
+      "unit_price": "unit_price",
+      "created_at": "created_at"
+    }
+  },
+  "permission": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t3_id",
+      "code": "t3_code",
+      "name": "t3_name",
+      "created_at": "t3_created_at"
+    }
+  },
+  "price_rule": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t8_id",
+      "room_type_id": "t8_room_type_id",
+      "branch_id": "t8_branch_id",
+      "name": "t8_name",
+      "valid_from": "t8_valid_from",
+      "valid_to": "t8_valid_to",
+      "day_kind": "t8_day_kind",
+      "specific_date": "t8_specific_date",
+      "minute_from": "t8_minute_from",
+      "minute_to": "t8_minute_to",
+      "hourly_price": "t8_hourly_price",
+      "overtime_hourly_price": "t8_overtime_hourly_price",
+      "billing_step_minutes": "t8_billing_step_minutes",
+      "priority": "t8_priority",
+      "active": "t8_active",
+      "created_at": "t8_created_at",
+      "code": "t8_code",
+      "version": "t8_version",
+      "weekdays": "t8_weekdays"
+    }
+  },
+  "audit_event": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t13_id",
+      "actor_id": "t13_actor_id",
+      "branch_id": "t13_branch_id",
+      "action": "t13_action",
+      "entity_type": "t13_entity_type",
+      "entity_id": "t13_entity_id",
+      "before_data": "t13_before_data",
+      "after_data": "t13_after_data",
+      "reason": "t13_reason",
+      "request_id": "t13_request_id",
+      "created_at": "t13_created_at"
+    }
+  },
+  "asset_repair": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t12_id",
+      "incident_id": "t12_incident_id",
+      "vendor_name": "t12_vendor_name",
+      "planned_cost": "t12_planned_cost",
+      "actual_cost": "t12_actual_cost",
+      "started_at": "t12_started_at",
+      "finished_at": "t12_finished_at",
+      "outcome": "t12_outcome",
+      "verified_by": "t12_verified_by",
+      "verified_at": "t12_verified_at",
+      "expense_id": "t12_expense_id",
+      "evidence_id": "t12_evidence_id",
+      "created_at": "t12_created_at",
+      "invoice_attachment_id": "t12_invoice_attachment_id",
+      "transfer_attachment_id": "t12_transfer_attachment_id",
+      "asset_condition": "t12_asset_condition"
+    }
+  },
+  "expense_line": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t19_id",
+      "expense_id": "t19_expense_id",
+      "description": "t19_description",
+      "quantity": "t19_quantity",
+      "unit_price": "t19_unit_price",
+      "amount": "t19_amount",
+      "created_at": "t19_created_at"
+    }
+  },
+  "user_account": {
+    "storage": "user_account",
+    "columns": {
+      "id": "id",
+      "username": "username",
+      "email": "email",
+      "password_hash": "password_hash",
+      "role_id": "role_id",
+      "status": "status",
+      "failed_login_count": "failed_login_count",
+      "locked_until": "locked_until",
+      "last_login_at": "last_login_at",
+      "password_changed_at": "password_changed_at",
+      "created_at": "created_at",
+      "branch_id": "branch_id"
+    }
+  },
+  "booking_event": {
+    "storage": "booking_records",
+    "columns": {
+      "id": "t1_id",
+      "booking_id": "t1_booking_id",
+      "actor_id": "t1_actor_id",
+      "event_type": "t1_event_type",
+      "reason": "t1_reason",
+      "details": "t1_details",
+      "created_at": "t1_created_at"
+    }
+  },
+  "deposit_entry": {
+    "storage": "deposit_entry",
+    "columns": {
+      "id": "id",
+      "deposit_id": "deposit_id",
+      "kind": "kind",
+      "amount": "amount",
+      "payment_id": "payment_id",
+      "bill_id": "bill_id",
+      "refund_id": "refund_id",
+      "actor_id": "actor_id",
+      "reason": "reason",
+      "idempotency_key": "idempotency_key",
+      "created_at": "created_at"
+    }
+  },
+  "fund_transfer": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t17_id",
+      "from_account_id": "t17_from_account_id",
+      "to_account_id": "t17_to_account_id",
+      "kind": "t17_kind",
+      "amount": "t17_amount",
+      "status": "t17_status",
+      "occurred_at": "t17_occurred_at",
+      "external_reference": "t17_external_reference",
+      "processed_by": "t17_processed_by",
+      "idempotency_key": "t17_idempotency_key",
+      "created_at": "t17_created_at"
+    }
+  },
+  "payroll_entry": {
+    "storage": "workforce_records",
+    "columns": {
+      "id": "t8_id",
+      "period_id": "t8_period_id",
+      "employee_id": "t8_employee_id",
+      "gross_amount": "t8_gross_amount",
+      "deduction_amount": "t8_deduction_amount",
+      "net_amount": "t8_net_amount",
+      "bank_name_snapshot": "t8_bank_name_snapshot",
+      "bank_account_snapshot": "t8_bank_account_snapshot",
+      "bank_holder_snapshot": "t8_bank_holder_snapshot",
+      "created_at": "t8_created_at",
+      "submitted_branch_id": "t8_submitted_branch_id"
+    }
+  },
+  "stock_balance": {
+    "storage": "stock_balance",
+    "columns": {
+      "id": "id",
+      "inventory_item_id": "inventory_item_id",
+      "quantity": "quantity",
+      "minimum_quantity": "minimum_quantity",
+      "version": "version",
+      "created_at": "created_at"
+    }
+  },
+  "stock_receipt": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t5_id",
+      "branch_id": "t5_branch_id",
+      "code": "t5_code",
+      "supplier_name": "t5_supplier_name",
+      "supplier_invoice": "t5_supplier_invoice",
+      "expense_id": "t5_expense_id",
+      "received_at": "t5_received_at",
+      "status": "t5_status",
+      "posted_by": "t5_posted_by",
+      "posted_at": "t5_posted_at",
+      "created_at": "t5_created_at",
+      "evidence_object_key": "t5_evidence_object_key",
+      "evidence_original_name": "t5_evidence_original_name",
+      "evidence_mime_type": "t5_evidence_mime_type",
+      "receipt_name": "t5_receipt_name"
+    }
+  },
+  "asset_category": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t7_id",
+      "branch_id": "t7_branch_id",
+      "code": "t7_code",
+      "name": "t7_name",
+      "active": "t7_active",
+      "created_at": "t7_created_at",
+      "description": "t7_description"
+    }
+  },
+  "asset_incident": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t10_id",
+      "asset_id": "t10_asset_id",
+      "branch_id": "t10_branch_id",
+      "reported_by": "t10_reported_by",
+      "description": "t10_description",
+      "evidence_id": "t10_evidence_id",
+      "room_unusable": "t10_room_unusable",
+      "handling_plan": "t10_handling_plan",
+      "assessed_by": "t10_assessed_by",
+      "assessed_at": "t10_assessed_at",
+      "assessment_note": "t10_assessment_note",
+      "replacement_asset_id": "t10_replacement_asset_id",
+      "status": "t10_status",
+      "created_at": "t10_created_at",
+      "severity": "t10_severity",
+      "priority": "t10_priority",
+      "expected_completion_on": "t10_expected_completion_on",
+      "proposed_solution": "t10_proposed_solution",
+      "closed_by": "t10_closed_by",
+      "closed_at": "t10_closed_at",
+      "service_provider": "t10_service_provider",
+      "replacement_details": "t10_replacement_details",
+      "estimated_cost": "t10_estimated_cost",
+      "affected_room_id": "t10_affected_room_id"
+    }
+  },
+  "asset_transfer": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t13_id",
+      "asset_id": "t13_asset_id",
+      "from_branch_id": "t13_from_branch_id",
+      "to_branch_id": "t13_to_branch_id",
+      "to_room_id": "t13_to_room_id",
+      "initiated_by": "t13_initiated_by",
+      "reason": "t13_reason",
+      "handed_over_by": "t13_handed_over_by",
+      "handed_over_at": "t13_handed_over_at",
+      "received_by": "t13_received_by",
+      "received_at": "t13_received_at",
+      "status": "t13_status",
+      "created_at": "t13_created_at",
+      "transfer_date": "t13_transfer_date"
+    }
+  },
+  "booking_charge": {
+    "storage": "booking_charge",
+    "columns": {
+      "id": "id",
+      "booking_id": "booking_id",
+      "allocation_id": "allocation_id",
+      "price_rule_id": "price_rule_id",
+      "combo_id": "combo_id",
+      "kind": "kind",
+      "description": "description",
+      "quantity": "quantity",
+      "unit_price": "unit_price",
+      "amount": "amount",
+      "pricing_snapshot": "pricing_snapshot",
+      "status": "status",
+      "created_at": "created_at"
+    }
+  },
+  "inventory_item": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t2_id",
+      "branch_id": "t2_branch_id",
+      "sku": "t2_sku",
+      "name": "t2_name",
+      "unit_id": "t2_unit_id",
+      "tracking_mode": "t2_tracking_mode",
+      "active": "t2_active",
+      "created_at": "t2_created_at",
+      "category": "t2_category"
+    }
+  },
+  "payroll_period": {
+    "storage": "payroll_period",
+    "columns": {
+      "id": "id",
+      "month": "month",
+      "status": "status",
+      "confirmed_by": "confirmed_by",
+      "confirmed_at": "confirmed_at",
+      "created_at": "created_at",
+      "version": "version"
+    }
+  },
+  "refund_request": {
+    "storage": "booking_records",
+    "columns": {
+      "id": "t7_id",
+      "branch_id": "t7_branch_id",
+      "booking_id": "t7_booking_id",
+      "deposit_id": "t7_deposit_id",
+      "overpayment_transaction_id": "t7_overpayment_transaction_id",
+      "kind": "t7_kind",
+      "amount": "t7_amount",
+      "reason": "t7_reason",
+      "beneficiary_name": "t7_beneficiary_name",
+      "bank_name": "t7_bank_name",
+      "bank_account": "t7_bank_account",
+      "requested_by": "t7_requested_by",
+      "status": "t7_status",
+      "processed_by": "t7_processed_by",
+      "paid_at": "t7_paid_at",
+      "external_reference": "t7_external_reference",
+      "evidence_id": "t7_evidence_id",
+      "created_at": "t7_created_at",
+      "checkout_bill_id": "t7_checkout_bill_id"
+    }
+  },
+  "salary_advance": {
+    "storage": "workforce_records",
+    "columns": {
+      "id": "t10_id",
+      "employee_id": "t10_employee_id",
+      "period_id": "t10_period_id",
+      "branch_id": "t10_branch_id",
+      "amount": "t10_amount",
+      "status": "t10_status",
+      "paid_at": "t10_paid_at",
+      "processed_by": "t10_processed_by",
+      "external_reference": "t10_external_reference",
+      "idempotency_key": "t10_idempotency_key",
+      "created_at": "t10_created_at"
+    }
+  },
+  "salary_payment": {
+    "storage": "workforce_records",
+    "columns": {
+      "id": "t12_id",
+      "payroll_entry_id": "t12_payroll_entry_id",
+      "amount": "t12_amount",
+      "status": "t12_status",
+      "paid_at": "t12_paid_at",
+      "external_reference": "t12_external_reference",
+      "failure_reason": "t12_failure_reason",
+      "processed_by": "t12_processed_by",
+      "idempotency_key": "t12_idempotency_key",
+      "created_at": "t12_created_at",
+      "batch_id": "t12_batch_id"
+    }
+  },
+  "shift_template": {
+    "storage": "workforce_records",
+    "columns": {
+      "id": "t1_id",
+      "code": "t1_code",
+      "start_minute": "t1_start_minute",
+      "end_minute": "t1_end_minute",
+      "created_at": "t1_created_at"
+    }
+  },
+  "stock_movement": {
+    "storage": "stock_movement",
+    "columns": {
+      "id": "id",
+      "inventory_item_id": "inventory_item_id",
+      "kind": "kind",
+      "quantity_delta": "quantity_delta",
+      "quantity_before": "quantity_before",
+      "quantity_after": "quantity_after",
+      "unit_cost": "unit_cost",
+      "receipt_line_id": "receipt_line_id",
+      "order_line_id": "order_line_id",
+      "reverses_id": "reverses_id",
+      "reason": "reason",
+      "actor_id": "actor_id",
+      "idempotency_key": "idempotency_key",
+      "created_at": "created_at",
+      "evidence_object_key": "evidence_object_key",
+      "evidence_original_name": "evidence_original_name",
+      "evidence_mime_type": "evidence_mime_type",
+      "occurred_at": "occurred_at"
+    }
+  },
+  "auth_rate_limit": {
+    "storage": "administration_records",
+    "columns": {
+      "bucket_key": "t5_bucket_key",
+      "window_start": "t5_window_start",
+      "attempts": "t5_attempts"
+    }
+  },
+  "expense_payment": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t23_id",
+      "expense_id": "t23_expense_id",
+      "account_id": "t23_account_id",
+      "amount": "t23_amount",
+      "status": "t23_status",
+      "external_reference": "t23_external_reference",
+      "paid_at": "t23_paid_at",
+      "processed_by": "t23_processed_by",
+      "idempotency_key": "t23_idempotency_key",
+      "created_at": "t23_created_at"
+    }
+  },
+  "financial_entry": {
+    "storage": "financial_entry",
+    "columns": {
+      "id": "id",
+      "transaction_id": "transaction_id",
+      "account_id": "account_id",
+      "branch_id": "branch_id",
+      "amount_signed": "amount_signed",
+      "created_at": "created_at"
+    }
+  },
+  "payment_request": {
+    "storage": "booking_records",
+    "columns": {
+      "id": "t6_id",
+      "branch_id": "t6_branch_id",
+      "booking_id": "t6_booking_id",
+      "bill_id": "t6_bill_id",
+      "account_id": "t6_account_id",
+      "purpose": "t6_purpose",
+      "reference_code": "t6_reference_code",
+      "expected_amount": "t6_expected_amount",
+      "expires_at": "t6_expires_at",
+      "status": "t6_status",
+      "created_at": "t6_created_at"
+    }
+  },
+  "payroll_setting": {
+    "storage": "workforce_records",
+    "columns": {
+      "effective_from": "t4_effective_from",
+      "normal_multiplier": "t4_normal_multiplier",
+      "rest_multiplier": "t4_rest_multiplier",
+      "holiday_multiplier": "t4_holiday_multiplier",
+      "night_rate": "t4_night_rate",
+      "changed_by": "t4_changed_by",
+      "created_at": "t4_created_at"
+    }
+  },
+  "role_permission": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t4_id",
+      "role_id": "t4_role_id",
+      "permission_id": "t4_permission_id",
+      "scope": "t4_scope",
+      "created_at": "t4_created_at"
+    }
+  },
+  "room_allocation": {
+    "storage": "room_allocation",
+    "columns": {
+      "id": "id",
+      "branch_id": "branch_id",
+      "booking_id": "booking_id",
+      "room_id": "room_id",
+      "starts_at": "starts_at",
+      "ends_at": "ends_at",
+      "actual_start": "actual_start",
+      "actual_end": "actual_end",
+      "state": "state",
+      "change_reason": "change_reason",
+      "change_cause": "change_cause",
+      "created_by": "created_by",
+      "created_at": "created_at"
+    }
+  },
+  "room_qr_session": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t4_id",
+      "booking_id": "t4_booking_id",
+      "allocation_id": "t4_allocation_id",
+      "token_hash": "t4_token_hash",
+      "expires_at": "t4_expires_at",
+      "revoked_at": "t4_revoked_at",
+      "created_at": "t4_created_at"
+    }
+  },
+  "scheduled_shift": {
+    "storage": "scheduled_shift",
+    "columns": {
+      "id": "id",
+      "branch_id": "branch_id",
+      "template_id": "template_id",
+      "work_date": "work_date",
+      "starts_at": "starts_at",
+      "ends_at": "ends_at",
+      "capacity": "capacity",
+      "status": "status",
+      "created_by": "created_by",
+      "created_at": "created_at",
+      "version": "version"
+    }
+  },
+  "attendance_issue": {
+    "storage": "attendance_issue",
+    "columns": {
+      "id": "id",
+      "attendance_id": "attendance_id",
+      "reported_by": "reported_by",
+      "description": "description",
+      "status": "status",
+      "resolved_by": "resolved_by",
+      "resolved_at": "resolved_at",
+      "resolution": "resolution",
+      "created_at": "created_at"
+    }
+  },
+  "bank_transaction": {
+    "storage": "bank_transaction",
+    "columns": {
+      "id": "id",
+      "account_id": "account_id",
+      "provider": "provider",
+      "external_id": "external_id",
+      "direction": "direction",
+      "amount": "amount",
+      "transfer_content": "transfer_content",
+      "occurred_at": "occurred_at",
+      "match_status": "match_status",
+      "raw_payload": "raw_payload",
+      "created_at": "created_at",
+      "exception_reason": "exception_reason",
+      "resolution_status": "resolution_status",
+      "resolved_at": "resolved_at",
+      "resolved_by": "resolved_by",
+      "resolution_note": "resolution_note"
+    }
+  },
+  "expense_approval": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t21_id",
+      "expense_id": "t21_expense_id",
+      "actor_id": "t21_actor_id",
+      "role_snapshot": "t21_role_snapshot",
+      "decision": "t21_decision",
+      "approved_amount": "t21_approved_amount",
+      "note": "t21_note",
+      "created_at": "t21_created_at"
+    }
+  },
+  "expense_category": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t20_id",
+      "code": "t20_code",
+      "name": "t20_name",
+      "class": "t20_class",
+      "active": "t20_active",
+      "created_at": "t20_created_at"
+    }
+  },
+  "expense_evidence": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t22_id",
+      "expense_id": "t22_expense_id",
+      "attachment_id": "t22_attachment_id",
+      "kind": "t22_kind",
+      "created_at": "t22_created_at"
+    }
+  },
+  "financial_period": {
+    "storage": "financial_period",
+    "columns": {
+      "id": "id",
+      "month": "month",
+      "status": "status",
+      "closed_by": "closed_by",
+      "closed_at": "closed_at",
+      "created_at": "created_at",
+      "close_note": "close_note"
+    }
+  },
+  "operating_policy": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t12_id",
+      "policy_key": "t12_policy_key",
+      "amount": "t12_amount",
+      "effective_from": "t12_effective_from",
+      "changed_by": "t12_changed_by",
+      "changed_at": "t12_changed_at",
+      "reason": "t12_reason",
+      "threshold_hours": "t12_threshold_hours"
+    }
+  },
+  "payroll_calendar": {
+    "storage": "workforce_records",
+    "columns": {
+      "work_date": "t6_work_date",
+      "day_kind": "t6_day_kind",
+      "description": "t6_description",
+      "changed_by": "t6_changed_by"
+    }
+  },
+  "shift_assignment": {
+    "storage": "shift_assignment",
+    "columns": {
+      "id": "id",
+      "shift_id": "shift_id",
+      "employee_id": "employee_id",
+      "source": "source",
+      "status": "status",
+      "assigned_by": "assigned_by",
+      "cancelled_at": "cancelled_at",
+      "reason": "reason",
+      "created_at": "created_at"
+    }
+  },
+  "tax_invoice_read": {
+    "storage": "booking_records",
+    "columns": {
+      "booking_id": "t10_booking_id",
+      "user_id": "t10_user_id",
+      "read_at": "t10_read_at"
+    }
+  },
+  "attendance_period": {
+    "storage": "attendance_period",
+    "columns": {
+      "id": "id",
+      "branch_id": "branch_id",
+      "month": "month",
+      "status": "status",
+      "closed_by": "closed_by",
+      "closed_at": "closed_at",
+      "created_at": "created_at",
+      "version": "version"
+    }
+  },
+  "employee_pay_rate": {
+    "storage": "employee_pay_rate",
+    "columns": {
+      "id": "id",
+      "employee_id": "employee_id",
+      "valid_from": "valid_from",
+      "valid_to": "valid_to",
+      "hourly_rate": "hourly_rate",
+      "changed_by": "changed_by",
+      "reason": "reason",
+      "created_at": "created_at"
+    }
+  },
+  "financial_account": {
+    "storage": "financial_account",
+    "columns": {
+      "id": "id",
+      "code": "code",
+      "name": "name",
+      "kind": "kind",
+      "branch_id": "branch_id",
+      "bank_name": "bank_name",
+      "bank_account_number": "bank_account_number",
+      "account_holder": "account_holder",
+      "active": "active",
+      "created_at": "created_at"
+    }
+  },
+  "payroll_component": {
+    "storage": "workforce_records",
+    "columns": {
+      "id": "t9_id",
+      "payroll_entry_id": "t9_payroll_entry_id",
+      "branch_id": "t9_branch_id",
+      "attendance_id": "t9_attendance_id",
+      "pay_rate_id": "t9_pay_rate_id",
+      "kind": "t9_kind",
+      "minutes": "t9_minutes",
+      "hourly_rate_snapshot": "t9_hourly_rate_snapshot",
+      "multiplier": "t9_multiplier",
+      "amount": "t9_amount",
+      "calculation_snapshot": "t9_calculation_snapshot",
+      "reason": "t9_reason",
+      "created_at": "t9_created_at"
+    }
+  },
+  "booking_combo_item": {
+    "storage": "booking_records",
+    "columns": {
+      "id": "t3_id",
+      "booking_id": "t3_booking_id",
+      "combo_item_id": "t3_combo_item_id",
+      "menu_item_id": "t3_menu_item_id",
+      "item_name_snapshot": "t3_item_name_snapshot",
+      "included_quantity": "t3_included_quantity",
+      "created_at": "t3_created_at"
+    }
+  },
+  "daily_cash_closing": {
+    "storage": "daily_cash_closing",
+    "columns": {
+      "id": "id",
+      "branch_id": "branch_id",
+      "account_id": "account_id",
+      "business_date": "business_date",
+      "opening_amount": "opening_amount",
+      "cash_in": "cash_in",
+      "cash_out": "cash_out",
+      "expected_closing": "expected_closing",
+      "actual_closing": "actual_closing",
+      "variance": "variance",
+      "explanation": "explanation",
+      "status": "status",
+      "submitted_by": "submitted_by",
+      "submitted_at": "submitted_at",
+      "created_at": "created_at",
+      "source_snapshot": "source_snapshot"
+    }
+  },
+  "finance_attachment": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t10_id",
+      "owner_type": "t10_owner_type",
+      "owner_id": "t10_owner_id",
+      "kind": "t10_kind",
+      "object_key": "t10_object_key",
+      "original_name": "t10_original_name",
+      "mime_type": "t10_mime_type",
+      "byte_size": "t10_byte_size",
+      "sha256": "t10_sha256",
+      "created_by": "t10_created_by",
+      "created_at": "t10_created_at"
+    }
+  },
+  "stock_receipt_line": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t6_id",
+      "receipt_id": "t6_receipt_id",
+      "branch_id": "t6_branch_id",
+      "inventory_item_id": "t6_inventory_item_id",
+      "quantity": "t6_quantity",
+      "unit_cost": "t6_unit_cost",
+      "created_at": "t6_created_at",
+      "expiry_date": "t6_expiry_date"
+    }
+  },
+  "advance_application": {
+    "storage": "workforce_records",
+    "columns": {
+      "id": "t11_id",
+      "advance_id": "t11_advance_id",
+      "payroll_entry_id": "t11_payroll_entry_id",
+      "amount": "t11_amount",
+      "created_at": "t11_created_at"
+    }
+  },
+  "business_adjustment": {
+    "storage": "business_adjustment",
+    "columns": {
+      "id": "id",
+      "period_id": "period_id",
+      "branch_id": "branch_id",
+      "bill_id": "bill_id",
+      "expense_id": "expense_id",
+      "amount_signed": "amount_signed",
+      "reason": "reason",
+      "created_by": "created_by",
+      "created_at": "created_at"
+    }
+  },
+  "cash_closing_report": {
+    "storage": "cash_closing_report",
+    "columns": {
+      "closing_id": "closing_id",
+      "revision": "revision",
+      "state": "state"
+    }
+  },
+  "cash_drawer_funding": {
+    "storage": "cash_drawer_funding",
+    "columns": {
+      "id": "id",
+      "code": "code",
+      "branch_id": "branch_id",
+      "account_id": "account_id",
+      "amount": "amount",
+      "reason": "reason",
+      "status": "status",
+      "requested_by": "requested_by",
+      "requested_at": "requested_at",
+      "idempotency_key": "idempotency_key",
+      "processed_by": "processed_by",
+      "processed_at": "processed_at",
+      "payment_reference": "payment_reference",
+      "resolution_note": "resolution_note",
+      "recipient_name": "recipient_name",
+      "recipient_bank_name": "recipient_bank_name",
+      "recipient_bank_account": "recipient_bank_account",
+      "recipient_bank_holder": "recipient_bank_holder",
+      "evidence_original_name": "evidence_original_name",
+      "evidence_mime_type": "evidence_mime_type",
+      "evidence_object_key": "evidence_object_key"
+    }
+  },
+  "cash_reconciliation": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t1_id",
+      "closing_id": "t1_closing_id",
+      "reviewed_by": "t1_reviewed_by",
+      "decision": "t1_decision",
+      "note": "t1_note",
+      "created_at": "t1_created_at"
+    }
+  },
+  "employee_assignment": {
+    "storage": "employee_assignment",
+    "columns": {
+      "id": "id",
+      "employee_id": "employee_id",
+      "branch_id": "branch_id",
+      "valid_from": "valid_from",
+      "valid_to": "valid_to",
+      "is_branch_manager": "is_branch_manager",
+      "assigned_by": "assigned_by",
+      "reason": "reason",
+      "created_at": "created_at"
+    }
+  },
+  "shift_cash_dispatch": {
+    "storage": "shift_cash_dispatch",
+    "columns": {
+      "id": "id",
+      "branch_id": "branch_id",
+      "business_date": "business_date",
+      "shift_number": "shift_number",
+      "expected_amount": "expected_amount",
+      "actual_amount": "actual_amount",
+      "variance": "variance",
+      "source_revision": "source_revision",
+      "source_snapshot": "source_snapshot",
+      "note": "note",
+      "status": "status",
+      "handed_by": "handed_by",
+      "handed_at": "handed_at",
+      "resolved_by": "resolved_by",
+      "resolved_at": "resolved_at",
+      "resolution": "resolution"
+    }
+  },
+  "shift_cash_handover": {
+    "storage": "shift_cash_handover",
+    "columns": {
+      "id": "id",
+      "branch_id": "branch_id",
+      "business_date": "business_date",
+      "shift_number": "shift_number",
+      "expected_amount": "expected_amount",
+      "actual_amount": "actual_amount",
+      "variance": "variance",
+      "source_revision": "source_revision",
+      "source_snapshot": "source_snapshot",
+      "note": "note",
+      "status": "status",
+      "received_by": "received_by",
+      "received_at": "received_at",
+      "resolved_by": "resolved_by",
+      "resolved_at": "resolved_at",
+      "resolution": "resolution"
+    }
+  },
+  "source_import_batch": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t25_id",
+      "branch_id": "t25_branch_id",
+      "source_system": "t25_source_system",
+      "source_file": "t25_source_file",
+      "source_sha256": "t25_source_sha256",
+      "period_start": "t25_period_start",
+      "period_end": "t25_period_end",
+      "row_count": "t25_row_count",
+      "imported_at": "t25_imported_at"
+    }
+  },
+  "tax_invoice_request": {
+    "storage": "booking_records",
+    "columns": {
+      "booking_id": "t9_booking_id",
+      "buyer_name": "t9_buyer_name",
+      "tax_code": "t9_tax_code",
+      "buyer_address": "t9_buyer_address",
+      "contact_email": "t9_contact_email",
+      "status": "t9_status",
+      "note": "t9_note",
+      "delivery_result": "t9_delivery_result",
+      "version": "t9_version",
+      "created_by": "t9_created_by",
+      "updated_by": "t9_updated_by",
+      "created_at": "t9_created_at",
+      "updated_at": "t9_updated_at"
+    }
+  },
+  "booking_hourly_meter": {
+    "storage": "booking_records",
+    "columns": {
+      "id": "t2_id",
+      "booking_id": "t2_booking_id",
+      "allocation_id": "t2_allocation_id",
+      "price_rule_id": "t2_price_rule_id",
+      "started_at": "t2_started_at",
+      "billed_from": "t2_billed_from",
+      "original_allocation_end": "t2_original_allocation_end",
+      "reserved_until": "t2_reserved_until",
+      "hourly_price": "t2_hourly_price",
+      "status": "t2_status",
+      "stopped_at": "t2_stopped_at",
+      "billed_minutes": "t2_billed_minutes",
+      "amount": "t2_amount",
+      "started_by": "t2_started_by",
+      "stopped_by": "t2_stopped_by"
+    }
+  },
+  "salary_payment_batch": {
+    "storage": "workforce_records",
+    "columns": {
+      "id": "t14_id",
+      "payroll_period_id": "t14_payroll_period_id",
+      "branch_id": "t14_branch_id",
+      "payment_date": "t14_payment_date",
+      "bank_name": "t14_bank_name",
+      "external_reference": "t14_external_reference",
+      "created_by": "t14_created_by",
+      "created_at": "t14_created_at"
+    }
+  },
+  "source_import_record": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t26_id",
+      "batch_id": "t26_batch_id",
+      "branch_id": "t26_branch_id",
+      "record_type": "t26_record_type",
+      "source_sheet": "t26_source_sheet",
+      "source_row": "t26_source_row",
+      "business_date": "t26_business_date",
+      "source_key": "t26_source_key",
+      "payload": "t26_payload",
+      "imported_at": "t26_imported_at"
+    }
+  },
+  "cash_closing_evidence": {
+    "storage": "finance_records",
+    "columns": {
+      "closing_id": "t2_closing_id",
+      "original_name": "t2_original_name",
+      "mime_type": "t2_mime_type",
+      "object_key": "t2_object_key"
+    }
+  },
+  "cash_closing_handover": {
+    "storage": "cash_closing_handover",
+    "columns": {
+      "closing_id": "closing_id",
+      "account_id": "account_id",
+      "requested_by": "requested_by",
+      "requested_at": "requested_at",
+      "received_by": "received_by",
+      "received_at": "received_at"
+    }
+  },
+  "finance_fund_transfer": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t7_id",
+      "code": "t7_code",
+      "amount": "t7_amount",
+      "sent_on": "t7_sent_on",
+      "transfer_reference": "t7_transfer_reference",
+      "sent_by": "t7_sent_by",
+      "sent_at": "t7_sent_at",
+      "received_by": "t7_received_by",
+      "received_at": "t7_received_at",
+      "status": "t7_status"
+    }
+  },
+  "financial_transaction": {
+    "storage": "financial_transaction",
+    "columns": {
+      "id": "id",
+      "period_id": "period_id",
+      "booking_date": "booking_date",
+      "occurred_at": "occurred_at",
+      "kind": "kind",
+      "payment_id": "payment_id",
+      "refund_id": "refund_id",
+      "expense_payment_id": "expense_payment_id",
+      "salary_payment_id": "salary_payment_id",
+      "salary_advance_id": "salary_advance_id",
+      "fund_transfer_id": "fund_transfer_id",
+      "adjusts_transaction_id": "adjusts_transaction_id",
+      "reason": "reason",
+      "created_by": "created_by",
+      "idempotency_key": "idempotency_key",
+      "created_at": "created_at"
+    }
+  },
+  "payroll_calendar_year": {
+    "storage": "workforce_records",
+    "columns": {
+      "year": "t5_year",
+      "confirmed_by": "t5_confirmed_by",
+      "confirmed_at": "t5_confirmed_at"
+    }
+  },
+  "cash_drawer_remittance": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t6_id",
+      "account_id": "t6_account_id",
+      "branch_id": "t6_branch_id",
+      "occurred_at": "t6_occurred_at",
+      "amount": "t6_amount",
+      "reason": "t6_reason",
+      "reference": "t6_reference",
+      "recorded_by": "t6_recorded_by",
+      "idempotency_key": "t6_idempotency_key",
+      "created_at": "t6_created_at",
+      "balance_before": "t6_balance_before",
+      "full_sweep": "t6_full_sweep",
+      "source_business_date": "t6_source_business_date"
+    }
+  },
+  "asset_incident_progress": {
+    "storage": "inventory_records",
+    "columns": {
+      "id": "t11_id",
+      "incident_id": "t11_incident_id",
+      "logged_by": "t11_logged_by",
+      "status": "t11_status",
+      "note": "t11_note",
+      "expected_completion_on": "t11_expected_completion_on",
+      "created_at": "t11_created_at"
+    }
+  },
+  "finance_expense_request": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t9_id",
+      "code": "t9_code",
+      "kind": "t9_kind",
+      "branch_id": "t9_branch_id",
+      "category_id": "t9_category_id",
+      "amount": "t9_amount",
+      "expense_on": "t9_expense_on",
+      "description": "t9_description",
+      "beneficiary_name": "t9_beneficiary_name",
+      "bank_account": "t9_bank_account",
+      "bank_name": "t9_bank_name",
+      "requested_by": "t9_requested_by",
+      "requested_at": "t9_requested_at",
+      "status": "t9_status",
+      "accountant_reviewed_by": "t9_accountant_reviewed_by",
+      "accountant_reviewed_at": "t9_accountant_reviewed_at",
+      "head_office_reviewed_by": "t9_head_office_reviewed_by",
+      "head_office_reviewed_at": "t9_head_office_reviewed_at",
+      "paid_by": "t9_paid_by",
+      "paid_at": "t9_paid_at",
+      "paid_reference": "t9_paid_reference",
+      "category_type": "t9_category_type",
+      "recognition_mode": "t9_recognition_mode",
+      "allocation_months": "t9_allocation_months",
+      "allocation_start": "t9_allocation_start",
+      "origin": "t9_origin",
+      "idempotency_key": "t9_idempotency_key",
+      "payment_method": "t9_payment_method",
+      "paid_payment_method": "t9_paid_payment_method",
+      "approval_threshold_amount": "t9_approval_threshold_amount"
+    }
+  },
+  "finance_request_history": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t11_id",
+      "request_id": "t11_request_id",
+      "actor_id": "t11_actor_id",
+      "action": "t11_action",
+      "note": "t11_note",
+      "created_at": "t11_created_at"
+    }
+  },
+  "salary_payment_evidence": {
+    "storage": "workforce_records",
+    "columns": {
+      "payment_id": "t13_payment_id",
+      "object_key": "t13_object_key",
+      "original_name": "t13_original_name",
+      "mime_type": "t13_mime_type",
+      "byte_size": "t13_byte_size",
+      "sha256": "t13_sha256",
+      "created_at": "t13_created_at"
+    }
+  },
+  "branch_employee_pay_rate": {
+    "storage": "workforce_records",
+    "columns": {
+      "branch_id": "t3_branch_id",
+      "employee_id": "t3_employee_id",
+      "effective_from": "t3_effective_from",
+      "hourly_rate": "t3_hourly_rate"
+    }
+  },
+  "finance_expense_category": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t8_id",
+      "code": "t8_code",
+      "name": "t8_name",
+      "description": "t8_description",
+      "active": "t8_active",
+      "created_by": "t8_created_by",
+      "created_at": "t8_created_at",
+      "updated_at": "t8_updated_at",
+      "cost_type": "t8_cost_type",
+      "category_group": "t8_category_group",
+      "cost_nature": "t8_cost_nature",
+      "recognition_mode": "t8_recognition_mode",
+      "default_allocation_months": "t8_default_allocation_months",
+      "invoice_required": "t8_invoice_required",
+      "reimbursement_allowed": "t8_reimbursement_allowed"
+    }
+  },
+  "branch_manager_assignment": {
+    "storage": "branch_manager_assignment",
+    "columns": {
+      "branch_id": "branch_id",
+      "user_id": "user_id",
+      "assigned_by": "assigned_by",
+      "assigned_at": "assigned_at"
+    }
+  },
+  "branch_payroll_submission": {
+    "storage": "workforce_records",
+    "columns": {
+      "period_id": "t7_period_id",
+      "employee_id": "t7_employee_id",
+      "branch_id": "t7_branch_id",
+      "minutes": "t7_minutes",
+      "wage": "t7_wage",
+      "bonus": "t7_bonus",
+      "penalty": "t7_penalty",
+      "reason": "t7_reason",
+      "source_snapshot": "t7_source_snapshot",
+      "submitted_by": "t7_submitted_by",
+      "submitted_at": "t7_submitted_at"
+    }
+  },
+  "cash_closing_notification": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t5_id",
+      "closing_id": "t5_closing_id",
+      "report_version": "t5_report_version",
+      "recipient_id": "t5_recipient_id",
+      "created_at": "t5_created_at"
+    }
+  },
+  "finance_recurring_expense": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t13_id",
+      "branch_id": "t13_branch_id",
+      "category_id": "t13_category_id",
+      "beneficiary_name": "t13_beneficiary_name",
+      "bank_account": "t13_bank_account",
+      "bank_name": "t13_bank_name",
+      "due_day": "t13_due_day",
+      "monthly_amount": "t13_monthly_amount",
+      "expected_amount": "t13_expected_amount",
+      "expense_belongs_to": "t13_expense_belongs_to",
+      "start_month": "t13_start_month",
+      "end_month": "t13_end_month",
+      "reminder_days": "t13_reminder_days",
+      "status": "t13_status",
+      "created_by": "t13_created_by",
+      "updated_by": "t13_updated_by",
+      "created_at": "t13_created_at",
+      "updated_at": "t13_updated_at",
+      "terminated_at": "t13_terminated_at"
+    }
+  },
+  "finance_expense_allocation": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t12_id",
+      "request_id": "t12_request_id",
+      "branch_id": "t12_branch_id",
+      "category_id": "t12_category_id",
+      "period_month": "t12_period_month",
+      "seq": "t12_seq",
+      "amount": "t12_amount",
+      "status": "t12_status",
+      "created_at": "t12_created_at"
+    }
+  },
+  "employee_attendance_closing": {
+    "storage": "workforce_records",
+    "columns": {
+      "period_id": "t2_period_id",
+      "employee_id": "t2_employee_id",
+      "closed_by": "t2_closed_by",
+      "closed_at": "t2_closed_at",
+      "source_snapshot": "t2_source_snapshot"
+    }
+  },
+  "cash_closing_report_revision": {
+    "storage": "finance_records",
+    "columns": {
+      "closing_id": "t3_closing_id",
+      "revision": "t3_revision",
+      "payload": "t3_payload",
+      "submitted_by": "t3_submitted_by",
+      "submitted_at": "t3_submitted_at"
+    }
+  },
+  "equipment_asset_code_counter": {
+    "storage": "inventory_records",
+    "columns": {
+      "branch_code": "t8_branch_code",
+      "last_number": "t8_last_number"
+    }
+  },
+  "finance_request_stock_receipt": {
+    "storage": "finance_records",
+    "columns": {
+      "request_id": "t16_request_id",
+      "receipt_id": "t16_receipt_id",
+      "amount": "t16_amount",
+      "active": "t16_active"
+    }
+  },
+  "room_operating_status_history": {
+    "storage": "administration_records",
+    "columns": {
+      "id": "t11_id",
+      "room_id": "t11_room_id",
+      "branch_id": "t11_branch_id",
+      "previous_status": "t11_previous_status",
+      "new_status": "t11_new_status",
+      "reason": "t11_reason",
+      "expected_ready_at": "t11_expected_ready_at",
+      "changed_by": "t11_changed_by",
+      "changed_at": "t11_changed_at"
+    }
+  },
+  "salary_payment_batch_evidence": {
+    "storage": "workforce_records",
+    "columns": {
+      "batch_id": "t15_batch_id",
+      "object_key": "t15_object_key",
+      "original_name": "t15_original_name",
+      "mime_type": "t15_mime_type",
+      "byte_size": "t15_byte_size",
+      "sha256": "t15_sha256",
+      "created_at": "t15_created_at"
+    }
+  },
+  "cash_closing_revision_evidence": {
+    "storage": "finance_records",
+    "columns": {
+      "closing_id": "t4_closing_id",
+      "revision": "t4_revision",
+      "original_name": "t4_original_name",
+      "mime_type": "t4_mime_type",
+      "object_key": "t4_object_key"
+    }
+  },
+  "checkout_cash_reclassification": {
+    "storage": "booking_records",
+    "columns": {
+      "payment_id": "t8_payment_id",
+      "reason": "t8_reason",
+      "created_at": "t8_created_at"
+    }
+  },
+  "finance_recurring_expense_notice": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t15_id",
+      "period_id": "t15_period_id",
+      "recipient_id": "t15_recipient_id",
+      "reminder_type": "t15_reminder_type",
+      "reminder_date": "t15_reminder_date",
+      "message": "t15_message",
+      "created_at": "t15_created_at"
+    }
+  },
+  "finance_recurring_expense_period": {
+    "storage": "finance_records",
+    "columns": {
+      "id": "t14_id",
+      "recurring_id": "t14_recurring_id",
+      "period_month": "t14_period_month",
+      "due_date": "t14_due_date",
+      "branch_id": "t14_branch_id",
+      "category_id": "t14_category_id",
+      "beneficiary_name": "t14_beneficiary_name",
+      "bank_account": "t14_bank_account",
+      "bank_name": "t14_bank_name",
+      "amount": "t14_amount",
+      "default_amount": "t14_default_amount",
+      "expected_amount": "t14_expected_amount",
+      "reminder_days": "t14_reminder_days",
+      "status": "t14_status",
+      "request_id": "t14_request_id",
+      "skip_reason": "t14_skip_reason",
+      "created_at": "t14_created_at",
+      "updated_at": "t14_updated_at"
+    }
+  }
+}

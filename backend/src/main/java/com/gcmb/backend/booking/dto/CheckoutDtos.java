@@ -9,13 +9,19 @@ package com.gcmb.backend.booking.dto;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public final class CheckoutDtos {
 
     private CheckoutDtos() {}
 
-    public record Surcharge(String reason, BigDecimal amount) {}
+    public record Surcharge(String reason, BigDecimal amount,String taxProfile) {
+        public Surcharge(String reason,BigDecimal amount){this(reason,amount,null);}
+    }
+
+    public record VatQuote(Instant quotedAt,String quoteToken,BigDecimal discountPercent,
+        List<Surcharge> surcharges,Map<String,String> vatProfiles) {}
 
     public record Issue(
         boolean inspected,
@@ -27,8 +33,15 @@ public final class CheckoutDtos {
         Instant quotedAt,
         String quoteToken,
         BigDecimal payableAmount,
-        BigDecimal discountPercent
+        BigDecimal discountPercent,
+        Map<String,String> vatProfiles
     ) {
+        public Issue(boolean inspected,String inspectionNote,List<Surcharge> surcharges,boolean overtimeConfirmed,
+            BigDecimal overtimeAmount,boolean unservedConfirmed,Instant quotedAt,String quoteToken,
+            BigDecimal payableAmount,BigDecimal discountPercent) {
+            this(inspected,inspectionNote,surcharges,overtimeConfirmed,overtimeAmount,unservedConfirmed,
+                quotedAt,quoteToken,payableAmount,discountPercent,null);
+        }
         public Issue(boolean inspected, String inspectionNote, List<Surcharge> surcharges, boolean overtimeConfirmed,
                      BigDecimal overtimeAmount, boolean unservedConfirmed, Instant quotedAt, String quoteToken,
                      BigDecimal payableAmount) {

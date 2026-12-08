@@ -12,6 +12,8 @@ export default function CheckoutReceipt({ data, className = 'co-card' }) {
   const amount = Number(data.amount);
   const depositAmount = Number(data.depositApplied || 0);
   const settled = data.status === 'SETTLED';
+  const receipt = data.paymentReceipt;
+  const lines = receipt?.lines ?? data.lines;
   const paymentDue = Number(data.remaining ??
     amount + Number(data.roundingAdjustment || 0) - depositAmount - Number(data.paid || 0));
   return (
@@ -30,12 +32,17 @@ export default function CheckoutReceipt({ data, className = 'co-card' }) {
         Chốt sử dụng:
         {dateTime(data.checkoutAt)}
       </p>
-      <Lines lines={data.lines} />
+      <Lines lines={lines} />
       <Summary
-        lines={data.lines}
-        grossAmount={Number(data.grossAmount ?? amount)}
-        discountAmount={Number(data.discountAmount || 0)}
+        lines={lines}
+        grossAmount={Number(receipt?.grossAmount ?? data.grossAmount ?? amount)}
+        discountAmount={Number(receipt?.discountAmount ?? data.discountAmount ?? 0)}
         amount={amount}
+        preTaxAmount={receipt ? amount : Number(data.preTaxAmount ?? amount)}
+        vatAmount={Number(receipt?.vatAddedAmount ?? data.vatAmount ?? 0)}
+        hasVat={Boolean(data.vatSnapshot)}
+        roomVatIncluded={data.vatSnapshot?.roomPriceBasis === 'INCLUSIVE'}
+        ordinaryReceipt={Boolean(receipt) || !data.vatSnapshot}
         depositAmount={depositAmount}
         paid={Number(data.paid || 0)}
         paymentDue={paymentDue}
@@ -89,7 +96,14 @@ export function Summary({
   paid = 0,
   paymentDue,
   preview = false,
+  preTaxAmount = amount,
+  vatAmount = 0,
+  hasVat = false,
+  pendingVat = false,
+  roomVatIncluded = false,
+  ordinaryReceipt = false,
 }) {
+  const separateVat = hasVat && !ordinaryReceipt;
   return (
     <>
       <dl className="co-totals">
@@ -111,11 +125,14 @@ export function Summary({
             )}
           />
         ))}
-        <Info label="Tổng hóa đơn (gồm phụ phí)" value={formatVnd(grossAmount)} />
+        <Info label={separateVat && !roomVatIncluded ? 'Tiền hàng trước VAT (gồm phụ thu)' : 'Tổng tiền hàng (gồm phụ phí)'} value={formatVnd(grossAmount)} />
         {discountAmount > 0 && <>
           <Info label="Giảm giá" value={`−${formatVnd(discountAmount)}`} />
-          <Info label="Tổng sau giảm giá" value={formatVnd(amount)} />
+          <Info label="Tổng sau giảm giá" value={formatVnd(preTaxAmount)} />
         </>}
+        {separateVat && <Info label={roomVatIncluded ? 'VAT cộng thêm' : 'VAT'} value={pendingVat ? 'Chưa chốt' : formatVnd(vatAmount)} />}
+        {separateVat && <Info label={roomVatIncluded ? 'Tổng phải thu' : 'Tổng sau VAT'} value={pendingVat ? 'Chờ tính VAT' : formatVnd(amount)} />}
+        {ordinaryReceipt && <Info label="VAT cộng thêm" value={formatVnd(vatAmount)} />}
         <Info
           label={preview ? 'Tiền cọc sẽ áp dụng' : 'Tiền cọc đã áp dụng'}
           value={depositAmount > 0 ? `−${formatVnd(depositAmount)}` : formatVnd(0)}
@@ -124,7 +141,7 @@ export function Summary({
       </dl>
       <div className="co-total">
         <small>CÒN PHẢI THANH TOÁN</small>
-        <strong>{formatVnd(paymentDue)}</strong>
+        <strong>{pendingVat ? 'Chờ tính VAT' : formatVnd(paymentDue)}</strong>
       </div>
     </>
   );

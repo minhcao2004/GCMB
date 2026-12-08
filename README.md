@@ -8,9 +8,15 @@ The project aims to reduce duplicate data entry and manual reconciliation caused
 **Architecture:** Modular Monolith + Feature-based Structure  
 **Stack:** React (JavaScript/JSX + plain CSS), Java 17, Spring Boot, PostgreSQL
 
+**Database hiện hành:** Project dùng **39 bảng vật lý trong `gcmb_store`**, theo file `gcmb-39-erd.sql`, ở `127.0.0.1:55459/gcmb`. Xem [cấu hình, nguồn dữ liệu và hướng dẫn pgAdmin](docs/Database%2039%20Tables%20Active.md). Cụm PostgreSQL nằm tại `backend/data/postgres-schema39`; schema `gcmb` giữ120 view tương thích/báo cáo. Dữ liệu lấy từ bản112 bảng còn nguyên, không dùng seed thử; giới hạn thời điểm dữ liệu được ghi rõ trong tài liệu. [Biên bản phương án cũ](docs/Schema39%20Migration.md) được giữ để đối chiếu.
+
 > This README describes the agreed project structure and development setup. Feature descriptions represent the planned scope, not a completion checklist. The source repository was not supplied for verification; configuration examples below must match the actual `pom.xml`, `package.json`, and API implementation.
 
 ## Table of Contents
+
+Tích hợp hóa đơn điện tử: [Hóa đơn GTGT qua Mắt Bão Sandbox](docs/MISA%20meInvoice%20Integration.md).
+
+Phân công phục vụ F&B: [Trạng thái sẵn sàng/bận của nhân viên trong ca](docs/Food%20Order%20Staff%20Availability.md).
 
 - [About the Project](#about-the-project)
 - [Features](#features)
@@ -62,7 +68,7 @@ The current scope excludes a customer booking portal, hardware barcode-scanner i
 | Backend | Java 17, Spring Boot, Maven Wrapper |
 | Database | PostgreSQL with version-controlled SQL migration scripts |
 | Communication | REST API with JSON |
-| External integrations | SePay, email service |
+| External integrations | SePay, email service, Mắt Bão Sandbox (REAL; API Proxy thử nghiệm) |
 | Version control | Git and GitHub |
 | Testing | JUnit and API testing tools such as Postman |
 | Deployment target | Docker on VPS/Cloud |
@@ -266,9 +272,11 @@ npm ci
 npm start
 ```
 
-Open **http://localhost:3000/dang-nhap**. The consolidated Windows development database uses the PostgreSQL service at `127.0.0.1:5432/gcmb`. See the [local V83 cutover record](docs/Flyway%20V66-V67%20Compatibility.md#database-local-hợp-nhất-tại-cổng-5432-01122026) for its Flyway locations. If you run a separate restored cluster, the launcher can start it when `GCMB_LOCAL_PGDATA` and `GCMB_LOCAL_PG_CTL` are set in `backend/.env`.
+Open **http://localhost:3000/dang-nhap**. The launcher connects using `backend/.env`; the schema39 operating-data target is `127.0.0.1:55459/gcmb`, as described in the [schema39 migration record](docs/Schema39%20Migration.md). The launcher starts a configured local cluster when `GCMB_LOCAL_PGDATA` and `GCMB_LOCAL_PG_CTL` are set. The [earlier V83 cutover record](docs/Flyway%20V66-V67%20Compatibility.md#database-local-hợp-nhất-tại-cổng-5432-01122026) describes the separate database at `5432`; select Flyway locations from the history of the database actually being used.
 
 If you already started Spring Boot in step 3, run `npm.cmd run start:frontend` on Windows or `npm run start:frontend` on macOS/Linux. Use `frontend/.env.local` with `REACT_APP_API_BASE_URL=http://localhost:8080/api/v1` if you need to set the API URL for that standalone frontend.
+
+On Windows, running `npm.cmd start` again reuses this checkout's healthy backend on `8080` and frontend proxy on `3000`. The launcher prints the existing login URL and exits successfully. A port held by another application or an incomplete GCMB session still produces a port conflict.
 
 ### Troubleshooting
 
@@ -317,6 +325,8 @@ spring:
 
 Set the active profile through `SPRING_PROFILES_ACTIVE`. The `npm start` launcher reads `backend/.env`. For direct Spring Boot startup, supply variables through the terminal, IDE run configuration, or deployment environment.
 
+The `npm start` launcher passes `-Dmaven.test.skip=true` to Maven, skipping both backend test compilation and execution during startup. Test files remain available for `.\mvnw.cmd test` (Windows) or `./mvnw test` (macOS/Linux). For direct backend startup with the same behavior, run `.\mvnw.cmd "-Dmaven.test.skip=true" spring-boot:run` or `./mvnw -Dmaven.test.skip=true spring-boot:run`. Using only `-DskipTests` still compiles tests.
+
 Keep database passwords and SePay, email, and cloud-storage credentials outside source control. Frontend `REACT_APP_*` variables are exposed in the browser bundle and must contain only public configuration.
 
 ### Report cache
@@ -341,6 +351,8 @@ The directory alone does not run migrations. If the team selects Flyway, configu
 
 Add a new migration for changes to an already-shared schema. Preserve applied migrations and test changes against a development database.
 
+V84 (02/12/2026) stores all business data in 39 physical tables in schema `gcmb_store`; the 112 former `gcmb` table names remain as updatable views, so application SQL is unchanged. Later migrations must alter the `gcmb_store` table (`<kind>__<column>`) and recreate the matching view instead of altering `gcmb.<table>`. See [Database 39 tables (V84)](docs/Database%2039%20Tables%20V84.md).
+
 Khôi phục tính tương thích Flyway (11/11/2026): giữ nội dung đã phát hành tại các phiên bản V32–V40; các migration payroll mới được đặt tiếp theo ở V41–V43. Không đổi SQL của các migration V32–V40 đã áp dụng. V3–V5 được khôi phục theo checksum của database phát triển đang dùng: V3 `1759023455`, V4 `2097460310`, V5 `-262747397`; phần khác biệt trước đó chỉ là chú thích đầu file. Không chạy `repair` để đánh dấu migration mới là đã áp dụng. Nếu một database khác có checksum V3–V5 khác, so sánh lịch sử của database và nội dung SQL trước khi sửa checksum; không xóa schema hoặc dữ liệu.
 
 Đối chiếu database local sau merge (11/11/2026): lịch sử thực tế còn lưu payroll ở V32–V33, combo/thiết bị ở V34–V41 và payroll parts ở V42. Đã so sánh đủ 42 migration: SQL của các file chuyển phiên bản không đổi, V3–V5 chỉ khác chú thích copyright so với commit `d143a7b`. Đã sao lưu lịch sử vào `backend/target/flyway-history-before-20261111.json`, rồi chuyển metadata sang đúng phiên bản/file hiện tại bằng [script đối chiếu có điều kiện](backend/scripts/reconcile_legacy_flyway_20261111.sql). Bản sao lưu chỉ nằm trên máy local; cần lưu ra nơi riêng trước khi xóa `target`.
@@ -357,6 +369,8 @@ Cơ sở tạm ngừng có thể mở lại bằng **Mở lại cơ sở** và x
 ### Checkout, bill và SePay (14/10/2026)
 
 Lễ tân chọn phòng đang sử dụng → **Checkout & lập bill**. Kiểm tra tiền phòng theo giá đã xác nhận, F&B đã SERVED (không tính lại món combo giá 0), phụ phí có lý do và xác nhận đã kiểm tra phòng. **Tiếp tục thanh toán** chốt bill và thời điểm ngừng tính sử dụng; sau đó phí/order/đổi phòng/gia hạn bị khóa. Khách trả sớm vẫn giữ các khoản booking đã xác nhận; không tự tính lại bằng bảng giá mới. Nếu đã quá giờ mà chưa có phiên giờ lẻ, cần xác nhận gia hạn trước; đồng hồ giờ lẻ đang chạy được dừng bằng service hiện hành khi chốt bill.
+
+Giá phòng, đồ ăn, thức uống và phụ thu dịch vụ đã bao gồm VAT. Phiếu thanh toán ghi **VAT = 0 ₫ (VAT đã bao gồm trong giá dịch vụ)**. Khi khách cần hóa đơn GTGT, lễ tân tiếp nhận yêu cầu và email, kế toán xem trước và xác nhận phát hành qua API Mắt Bão Sandbox. Email được chuyển trong yêu cầu tới Mắt Bão; kết quả giao thư cần xác minh từ nhà cung cấp hoặc hộp nhận. Luồng hóa đơn thuế đã gỡ mẫu MISA và gửi mẫu SMTP. [Luồng checkout và hóa đơn Mắt Bão Sandbox](docs/MISA%20meInvoice%20Integration.md)
 
 Trong thanh toán chọn **Tiền mặt**, **SePay** hoặc **Kết hợp**. Phần tiền mặt nhập khi tạo QR được lưu thành phân bổ tạm trên bill, chưa tạo payment và không hiển thị là đã thu. **Đổi phương thức** hủy QR cũ, xóa toàn bộ phân bổ tạm và đưa form về tổng bill ban đầu. Bill 170.000đ nhập tạm 50.000đ tiền mặt + QR 120.000đ: sau đặt lại vẫn cần thanh toán 170.000đ, không giữ 50.000đ. Khi SePay đã xác nhận chuyển khoản hoặc có khoản thu thực tế, không cho đặt lại. Webhook của mã đã hủy được lưu EXCEPTION, không cộng vào bill; hủy QR không hủy giao dịch tại ngân hàng. Lễ tân bấm **Hoàn tất thanh toán** mới ghi tiền mặt, tiền khách đưa và tiền thừa trong cùng giao dịch kết thúc bill. Trường readyToComplete cho biết tổng khoản thu thực tế + tiền mặt dự kiến bằng đúng net_amount; tổng paid vẫn chỉ gồm payment thật. QR có hạn 30 phút, có thể gia hạn cùng mã sau hết hạn. Hoàn tất chuyển bill SETTLED, booking COMPLETED, allocation FINISHED và phòng AVAILABLE (Trống); gửi lặp không thu hai lần. Menu **Thanh toán** tra cứu 100 bill gần nhất của cơ sở; có in bill qua trình duyệt.
 
@@ -426,12 +440,14 @@ Draw.io files (`*.drawio`), their companion files (`*.drawio.*`), and all genera
 ## Documentation
 
 - [GCMB database design through V67](docs/database-design/README.md) — full PostgreSQL ERD, editable Draw.io file, and views by business area.
+- [Isolated 39-table prototype](docs/Schema%2039%20Prototype.md) — V83 storage layout, local startup, and API comparison with the 112-table reference.
+- [Chuyển dữ liệu vận hành sang schema39](docs/Schema39%20Migration.md) — cấu hình project gốc, đối chiếu dữ liệu, phạm vi kiểm thử và cách quay lại database 112 bảng.
 
 Local database reset (13/11/2026): database `gcmb` trên máy phát triển đã được nạp lại seed V1–V58 theo xác nhận của người dùng, còn 18 cơ sở, 108 phòng và 6 tài khoản; mật khẩu hiện tại của sáu tài khoản được giữ nguyên. Xem [biên bản và vị trí bản sao lưu](docs/Local%20Database%20Reset%202026-11-13.md). Đây là thao tác local, không phải yêu cầu reset các môi trường khác.
 
 Dashboard preview data (22/11/2026): the local `gcmb` database has a clearly marked `PV-DASH` fixture for `qlcs.hoabang`, including linked room/F&B bills and payments, low stock, attendance, and one pending approval. It changes local financial reports and the local approval queue; never run it against production. See [the local database record](docs/Local%20Database%20Reset%202026-11-13.md#bộ-dữ-liệu-xem-trước-dashboard-quản-lý-cơ-sở-và-cấp-cao-22112026) and `backend/scripts/seed_branch_dashboard_preview.sql`.
 
-Real operating data (23/11/2026): the user-provided February–November 2026 dump is restored in a separate local PostgreSQL 18 cluster under ignored `backend/target/`, and `backend/.env` points the local app at it. The existing `localhost:5432/gcmb` database is untouched. See [restore counts and scope](docs/Local%20Database%20Reset%202026-11-13.md#bản-dump-vận-hành-10-tháng-23112026); the dump itself is not committed.
+Real operating data restore record (23/11/2026): the user-provided February–November 2026 dump was restored in a separate local PostgreSQL 18 cluster under ignored `backend/target/` at `55433/gcmb`. This is the source retained for the [schema39 transfer](docs/Schema39%20Migration.md). The existing `localhost:5432/gcmb` database is untouched. See [restore counts and scope](docs/Local%20Database%20Reset%202026-11-13.md#bản-dump-vận-hành-10-tháng-23112026); the dump itself is not committed.
 
 The detailed project references are:
 
@@ -444,6 +460,7 @@ The detailed project references are:
 - [Finance Fund and Expense Workflow](docs/Finance%20Fund%20and%20Expense%20Workflow.md) — fund receipt confirmation, category maintenance, branch expense requests, approval thresholds, payment, reimbursement, and evidence access.
 - [UI Pagination](docs/UI%20Pagination.md) — quy tắc 5/10 mục mỗi trang, các màn đã tích hợp và phạm vi kiểm tra.
 - [Business Assistant](docs/Business%20Assistant.md) — trợ lý QLCC tra cứu báo cáo theo ngày, nhân sự toàn chuỗi, ca làm và chấm công.
+- [Database 39 tables (V84)](docs/Database%2039%20Tables%20V84.md) — gộp 112 bảng thành 39 bảng, cách giữ nghiệp vụ và kết quả kiểm thử trên dữ liệu thật.
 - [Merge resolution 23/11/2026](docs/Merge%20Resolution%202026-11-23.md) — cách giữ naming convention, kết hợp các luồng và kết quả kiểm tra sau gộp main/Huy.
 
 

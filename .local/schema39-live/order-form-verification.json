@@ -1,0 +1,363 @@
+{
+  "validationDatabase": "gcmb_schema39_validation",
+  "databasePort": 55459,
+  "backendPort": 18059,
+  "month": "2026-12",
+  "cases": [
+    {
+      "method": "GET",
+      "path": "/auth/health",
+      "role": "ANONYMOUS",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "role": "ANONYMOUS",
+      "status": 401,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "role": "RECEPTIONIST",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/branches",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/accounts/options",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/staff/options",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/room-types",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/price-rules",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/room-prices",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/audit-logs",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/equipment-incidents",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/equipment-transfers",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/finance/requests/pending",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/dashboard?month=2026-12",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/operating-policies",
+      "role": "HEAD_OFFICE_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/auth/branches",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/branch-management/rooms",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/branch-management/dashboard?month=2026-12",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/branch-management/staff",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/branch-management/shifts",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/branch-management/attendance",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/branch-management/attendance/month",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/branch-management/inventory/items",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/branch-management/equipment-assets/options",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/branch-management/finance",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/branch-management/cash-closing/funding",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/branch-management/cash-handovers",
+      "role": "BRANCH_MANAGER",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/accounting/payroll/options",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/accounting/payroll/2026-12",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/accounting/payroll/payment-history?month=2026-12",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/accounting/finance/categories",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/accounting/finance/requests",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/accounting/finance/recurring-expenses",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/accounting/cash-closing/statuses",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/accounting/cash-closing/notifications",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/accounting/financial-periods",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/accounting/deposits/refund-requests",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/accounting/tax-invoices/unread",
+      "role": "ACCOUNTANT",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/reception/booking-options",
+      "role": "RECEPTIONIST",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/reception/bookings",
+      "role": "RECEPTIONIST",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/reception/rooms",
+      "role": "RECEPTIONIST",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/reception/deposits",
+      "role": "RECEPTIONIST",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/reception/orders",
+      "role": "RECEPTIONIST",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/reception/bills",
+      "role": "RECEPTIONIST",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/reception/tax-invoices",
+      "role": "RECEPTIONIST",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/reception/work-records",
+      "role": "RECEPTIONIST",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "path": "/head-office/branches",
+      "role": "RECEPTIONIST",
+      "status": 403,
+      "passed": true
+    }
+  ],
+  "passed": 50,
+  "total": 50,
+  "passwordHashesUnchanged": true,
+  "temporarySessionsRemoved": 4,
+  "success": true
+}

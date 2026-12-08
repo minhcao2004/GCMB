@@ -4,8 +4,8 @@ spring:
   autoconfigure:
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   flyway:
-    # Existing databases select one V66/V67 location and one V68+ location via SPRING_FLYWAY_LOCATIONS.
-    locations: classpath:db/migration,classpath:db/migration-equipment-first,classpath:db/migration-checkout-first
+    # Select one V66/V67 track, one V68+ track and exactly one storage track (store39 or wide39).
+    locations: classpath:db/migration,classpath:db/migration-equipment-first,classpath:db/migration-checkout-first,classpath:db/migration-store39
     fail-on-missing-locations: true
   mail:
     host: ${SMTP_HOST:}

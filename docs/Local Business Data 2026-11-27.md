@@ -110,7 +110,7 @@ $pg = "C:/Program Files/PostgreSQL/18/bin"
 
 Tài khoản ứng dụng cần quyền với các schema và đối tượng sau restore. Nếu dùng `postgres` để restore với `--no-owner`, chủ sở hữu là tài khoản restore. Có thể dùng tài khoản ứng dụng local đã cấp đủ quyền tạo schema làm người restore. Sau khi đối soát bản phục hồi, cập nhật `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` trong `backend/.env` theo tài khoản local đó.
 
-Khởi động ứng dụng bằng `npm start` trong `frontend/`. Trang đăng nhập là `http://localhost:3000/dang-nhap`. Cổng 8080 và 3000 cần rảnh trước khi chạy launcher. Database hiện tại trên máy phát triển đã có bộ chuẩn này.
+Khởi động ứng dụng bằng `npm start` trong `frontend/`. Trang đăng nhập là `http://localhost:3000/dang-nhap`. Trên Windows, nếu cả backend 8080 và frontend 3000 của cùng thư mục dự án đang phản hồi, launcher in địa chỉ của phiên hiện có. Cần hai cổng rảnh để mở phiên mới. Database hiện tại trên máy phát triển đã có bộ chuẩn này.
 
 ## Lịch sử chuẩn bị dữ liệu
 

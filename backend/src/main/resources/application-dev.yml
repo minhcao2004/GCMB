@@ -10,7 +10,7 @@ gcmb:
 
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/gcmb}
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:55459/gcmb}
     username: ${DB_USERNAME:gcmb_dev}
     password: ${DB_PASSWORD}
 

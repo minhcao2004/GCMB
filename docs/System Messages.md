@@ -47,13 +47,15 @@ Các test case còn dựa trên quy tắc cũ cần được rà soát riêng; c
 
 - BR-153 và MSG62 áp dụng khung giờ bắt đầu được cấu hình cho combo theo múi giờ của cơ sở. Giờ bắt đầu nằm trong khung, kể cả khung qua nửa đêm. Giờ kết thúc có thể nằm ngoài khung. Màn gia hạn dùng danh sách combo phù hợp do backend trả về.
 - Theo BR-151, màn tạo booking tính giờ nhận từ 0,5 đến 24 giờ, theo bước 30 phút. Màn sửa và nhận khách vãng lai nhận thời lượng tương ứng với số phút nguyên từ 1 phút đến 24 giờ, bao gồm các booking cũ có thời lượng lẻ theo phút.
+- Màn **Tạo booking** của lễ tân yêu cầu nhập **Số lượng khách** thực tế dưới dạng số nguyên dương trong giới hạn của hạng phòng. Form hiển thị **Sức chứa hạng phòng** ở ô chỉ đọc và hiển thị số khách trong phần tóm tắt. API `GET /api/v1/reception/availability` nhận tham số tùy chọn `guestCount`. Khi có giá trị hợp lệ, API chỉ tính các phòng cụ thể đủ chỗ trước khi trừ các lượt giữ phòng chưa gán phòng. Form cũng gửi `guestCount` khi tạo booking.
 - Báo giá tính giờ lấy thời lượng của từng khung nhân với đơn giá theo giờ, rồi làm tròn tiền lên đồng cho từng khung. Ví dụ, cùng đơn giá 106.000 ₫/giờ, 30 phút là 53.000 ₫, 90 phút là 159.000 ₫ và 150 phút là 265.000 ₫. Tiền cọc dựa trên báo giá mới. Combo dùng giá và thời lượng của gói. Giá đã lưu tiếp tục dùng khi sửa booking cùng hạng phòng.
 - Khi đổi phòng, lễ tân phải chọn nguyên nhân. Trường **Lý do cụ thể** có thể bỏ trống và chấp nhận tối đa 1.000 ký tự. Backend lưu lý do dạng rỗng hoặc chỉ có khoảng trắng thành `null`.
 
 ## Ghi nhận nhập hàng
 
-- Quản lý cơ sở nhập thông tin phiếu và chọn từng mặt hàng. Các trường số lượng, quy cách, đơn giá và hạn sử dụng hiện sau khi chọn mặt hàng. Khung tóm tắt hiển thị tổng giá trị, thành tiền từng dòng và số tồn dự kiến sau nhập. Khung nằm bên phải trên màn hình rộng và bên dưới form trên màn hình hẹp.
-- **Hạn sử dụng** bắt buộc theo từng dòng thuộc nhóm **Đồ ăn** hoặc **Đồ uống**. Các nhóm còn lại có thể để trống. Nếu có nhập, hạn sử dụng phải từ ngày nhận hàng trở đi. API nhận `expiryDate: null` hoặc trường vắng mặt cho các dòng có hạn sử dụng tùy chọn.
+- Quản lý cơ sở nhập thông tin phiếu rồi chọn mặt hàng để ghi số lượng, quy cách và đơn giá. Khung tóm tắt hiển thị tổng giá trị, thành tiền từng dòng và số tồn dự kiến sau nhập.
+- **Hạn sử dụng lô đầu** là bắt buộc khi tạo mặt hàng nhóm **Đồ ăn** hoặc **Đồ uống**, kể cả khi tạo nhanh trong phiếu nhập. Các nhóm khác ẩn ô này. Hai API `POST /api/v1/branch-management/inventory/items` và `POST /api/v1/branch-management/inventory/items/with-menu` trả HTTP 400 nếu thiếu `initialExpiryDate` cho hai nhóm trên. Với API tạo kèm món, trường này nằm trong `item`.
+- **Tạo và mở phiếu nhập** điền sẵn ngày cho dòng lô đầu. Người dùng cần xác nhận phiếu để lưu hạn sử dụng và ghi nhận số lượng nhập. Hạn sử dụng trên dòng phải từ ngày nhận hàng trở đi. Khi chọn một mặt hàng có sẵn trên phiếu nhập mới, hạn sử dụng của lô tiếp tục là tùy chọn.
 - Màn **Ghi nhận nhập hàng** yêu cầu đính kèm **Chứng từ \*** trước khi tạo phiếu. API trả HTTP 400 nếu thiếu tệp hoặc tệp rỗng. Hỗ trợ JPG, PNG hoặc PDF tối đa 20 MB.
 - Màn nhập hàng đã bỏ ô **Tham chiếu mua hàng**. API tiếp tục chấp nhận trường tùy chọn `supplierInvoice` cho các ứng dụng gọi trực tiếp. Trên màn điều chỉnh tồn kho, chứng từ là tùy chọn.
 

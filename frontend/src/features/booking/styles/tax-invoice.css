@@ -4,6 +4,60 @@
  * Description: Form hóa đơn thuế; nút gọn và bố cục xác nhận riêng một hàng.
  */
 
+.meinvoice-panel fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.meinvoice-confirm {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin: 1rem 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.tax-invoice-page section.meinvoice-panel button,
+.tax-invoice-page .meinvoice-panel select,
+.tax-invoice-page .meinvoice-panel input:not([type='checkbox']) {
+  min-height: 44px;
+}
+
+.tax-invoice-page .meinvoice-panel .staff-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 12px 20px;
+}
+
+.tax-invoice-page .meinvoice-panel .staff-summary dt {
+  color: var(--gcmb-color-text, #1a1a2e);
+  font-size: 12px;
+  margin: 0;
+}
+
+.tax-invoice-page .meinvoice-panel .staff-summary dd {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .tax-invoice-page .meinvoice-panel .staff-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .tax-invoice-page .meinvoice-panel .staff-summary dt:not(:first-child) {
+    margin-top: 10px;
+  }
+}
+
+.meinvoice-panel .meinvoice-confirm input[type='checkbox'] {
+  width: 1.1rem;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.2rem;
+}
+
 .tax-invoice-page .staff-form-grid {
   margin: 0;
   min-width: 0;
