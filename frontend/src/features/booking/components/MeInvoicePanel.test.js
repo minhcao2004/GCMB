@@ -107,9 +107,9 @@ test('SePay sandbox issues a reviewed request and shows simulated email and both
   expect(screen.getByText(/Email nhận hóa đơn · sandbox@example.invalid/)).toBeInTheDocument();
   expect(screen.getByText(/Lịch sử email Sandbox · SePay ghi nhận đã gửi/)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Xem mẫu PDF demo SePay' })).toBeInTheDocument();
-  expect(screen.getByText('Gửi lại email từ GCMB')).toBeInTheDocument();
-  expect(screen.getByText(/Gửi lại email từ GCMB hiện áp dụng cho hóa đơn Production/)).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Xác nhận gửi lại hóa đơn', hidden: true })).toBeDisabled();
+  expect(screen.getByText('Gửi email hóa đơn demo')).toBeInTheDocument();
+  expect(screen.getByText(/GCMB gửi thư thật tới địa chỉ trên/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Xác nhận gửi email demo', hidden: true })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Tra cứu trạng thái email' }));
   await waitFor(() => expect(taxInvoiceApi.meInvoiceSync).toHaveBeenCalledWith('booking'));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Lấy PDF và XML từ SePay' })).toBeEnabled());
@@ -151,6 +151,25 @@ test('reception reads provider state without fetching accounting configuration',
   render(<MeInvoicePanel detail={detail} accounting={false} onUpdated={jest.fn()} />);
   expect(taxInvoiceApi.meInvoiceConfig).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: 'Xem trước hóa đơn' })).toBeNull();
+});
+
+test('accounting can send a Sandbox invoice to the email on the request', async () => {
+  taxInvoiceApi.meInvoiceConfig.mockResolvedValue({
+    mode: 'REAL', environment: 'sandbox', provider: 'SEPAY_EINVOICE', ready: true, sePayResendReady: true,
+  });
+  const issued = { ...detail, request: { ...detail.request, eInvoice: {
+    provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'sandbox', state: 'ISSUED',
+    transactionId: 'sepay-tracking', invoiceNumber: '123', emailStatus: 'sent', recipientEmail: 'old-test-address@example.invalid',
+  } } };
+  taxInvoiceApi.sePayResend.mockResolvedValue(issued);
+  const updated = jest.fn();
+  render(<MeInvoicePanel detail={issued} accounting onUpdated={updated} />);
+  const section = await screen.findByText('Gửi email hóa đơn demo');
+  fireEvent.click(section);
+  expect(screen.getByText(detail.request.contactEmail)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận gửi email demo' }));
+  await waitFor(() => expect(updated).toHaveBeenCalledWith(issued));
+  expect(taxInvoiceApi.sePayResend).toHaveBeenCalledWith('booking', { version: 1, reason: 'SANDBOX_DEMO', confirmed: true });
 });
 
 test('accounting can request a Production resend to the issued address', async () => {

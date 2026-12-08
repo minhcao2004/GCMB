@@ -36,6 +36,9 @@ final class SePayEInvoiceClient {
     List<Map<String,Object>> templates() {
         var account = supportedAccount();
         String issuingProvider = account.path("provider").asText().trim();
+        if (!settings.sandbox() && "matbao".equalsIgnoreCase(issuingProvider)) {
+            throw new UnsupportedIssuer("Mắt Bão Invoice qua SePay hiện chỉ được dùng cho demo Sandbox trong GCMB.");
+        }
         List<Map<String,Object>> result = new ArrayList<>();
         for (var template : account.path("templates")) {
             String series = template.path("invoice_series").asText();

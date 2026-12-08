@@ -24,7 +24,7 @@ public class MeInvoiceService {
     private static final String SEPAY_RESEND = "sePayResend";
 
     public record EmailCommand(Long version, String recipientName, String recipientEmail, Boolean confirmed) {}
-    public enum SePayResendReason { SEPAY_FAILED, CUSTOMER_REQUEST }
+    public enum SePayResendReason { SEPAY_FAILED, CUSTOMER_REQUEST, SANDBOX_DEMO }
     public record SePayResendCommand(Long version, SePayResendReason reason, Boolean confirmed) {}
 
     private static final String SEPAY_REQUIRED = "Chức năng hóa đơn thuế yêu cầu kết nối SePay eInvoice.";
@@ -37,6 +37,7 @@ public class MeInvoiceService {
     }
 
     private record EmailClaim(UUID branchId, String transactionId, Map<String,Object> delivery) {}
+    private record SePayEmailClaim(UUID branchId, String transactionId, String issuedEmail, Map<String,Object> delivery) {}
     private record SampleEmailClaim(UUID branchId, String document, Map<String,Object> delivery) {}
 
     private final TaxInvoiceService invoices;
@@ -77,7 +78,7 @@ public class MeInvoiceService {
         }
         result.put("sampleEmailEnabled", settings.mock() && sampleMailer.enabled());
         result.put("sampleEmailReady", Boolean.TRUE.equals(result.get("ready")) && settings.mock() && sampleMailer.ready());
-        result.put("sePayResendReady", settings.sePay() && "production".equals(settings.environment)
+        result.put("sePayResendReady", settings.sePay()
             && Boolean.TRUE.equals(result.get("ready")) && sePayMailer.ready());
         return result;
     }
@@ -341,11 +342,12 @@ public class MeInvoiceService {
 
     public Map<String,Object> resendSePay(Identity actor, UUID id, SePayResendCommand input) {
         requireInvoiceConfiguration();
-        if (!"production".equals(settings.environment)) {
-            throw new AuthFailure(409, "form", "Chỉ gửi lại email hóa đơn SePay đã phát hành trong Production.");
-        }
         if (input == null || input.reason() == null || !Boolean.TRUE.equals(input.confirmed())) {
-            throw MeInvoicePayload.fail("Chọn lý do và xác nhận gửi lại hóa đơn.");
+            throw MeInvoicePayload.fail("Xác nhận trước khi gửi hóa đơn qua email.");
+        }
+        boolean demo = settings.sandbox();
+        if (demo != (input.reason() == SePayResendReason.SANDBOX_DEMO)) {
+            throw new AuthFailure(409, "form", "Lý do gửi email không phù hợp với môi trường của hóa đơn.");
         }
         if (!sePayMailer.ready()) throw new AuthFailure(503, "form", "Chưa cấu hình máy chủ thư của GCMB.");
 
@@ -359,7 +361,7 @@ public class MeInvoiceService {
             String previousStatus = Objects.toString(previous.get("status"), "");
             if ("SENDING".equals(previousStatus) && Instant.parse(previous.get("requestedAt").toString())
                     .plusSeconds(300).isAfter(Instant.now())) {
-                throw new AuthFailure(409, "form", "GCMB đang xử lý lượt gửi lại. Vui lòng tải lại để kiểm tra.");
+                throw new AuthFailure(409, "form", "GCMB đang xử lý lượt gửi email. Vui lòng tải lại để kiểm tra.");
             }
             if (input.reason() == SePayResendReason.SEPAY_FAILED && !Set.of("", "FAILED").contains(previousStatus)) {
                 throw new AuthFailure(409, "form", "GCMB đã có lượt gửi lại. Kiểm tra kết quả trước khi xử lý tiếp.");
@@ -367,6 +369,8 @@ public class MeInvoiceService {
             if (!(invoice.get("payload") instanceof Map<?,?> payload)) {
                 throw new AuthFailure(409, "form", "Chưa có thông tin người nhận đã gửi cho SePay.");
             }
+            String issuedEmail = recipientEmail(Objects.toString(payload.get("BuyerEmail"), ""));
+            String recipient = demo ? recipientEmail(Objects.toString(row.get("contact_email"), "")) : issuedEmail;
             String number = Objects.toString(invoice.get("invoiceNumber"), "");
             if (!number.matches("[0-9]{1,30}") || number.matches("0+")) {
                 throw new AuthFailure(409, "form", "Chưa có số hóa đơn hợp lệ từ SePay.");
@@ -374,14 +378,14 @@ public class MeInvoiceService {
             var next = new LinkedHashMap<String,Object>();
             next.put("operationId", UUID.randomUUID().toString());
             next.put("invoiceNumber", number);
-            next.put("recipientEmail", recipientEmail(Objects.toString(payload.get("BuyerEmail"), "")));
+            next.put("recipientEmail", recipient);
             next.put("reason", input.reason().name());
             next.put("requestedAt", Instant.now().toString());
             next.put("status", "SENDING");
-            next.put("message", "GCMB đang chuẩn bị tệp hóa đơn để gửi lại.");
+            next.put("message", "GCMB đang chuẩn bị tệp hóa đơn để gửi qua email.");
             UUID branchId = (UUID) scope.get("branch_id");
             persistDelivery(actor, id, branchId, invoice, SEPAY_RESEND, next, "REQUEST_SEPAY_RESEND", false);
-            return new EmailClaim(branchId, invoice.get("transactionId").toString(), next);
+            return new SePayEmailClaim(branchId, invoice.get("transactionId").toString(), issuedEmail, next);
         });
 
         var result = new LinkedHashMap<>(claim.delivery());
@@ -397,23 +401,24 @@ public class MeInvoiceService {
             if (!id.toString().equals(remote.path("reference_code").asText())
                     || !"issued".equalsIgnoreCase(remote.path("status").asText())
                     || !number.equals(remote.path("invoice_number").asText())
-                    || !recipient.equalsIgnoreCase(remote.path("buyer").path("email").asText())) {
+                    || !claim.issuedEmail().equalsIgnoreCase(remote.path("buyer").path("email").asText())) {
                 throw new MeInvoiceClient.Failure(false, "Hóa đơn hoặc email hiện tại trên SePay chưa khớp với hồ sơ GCMB.");
             }
             var link = sePayDocumentLink(remote.path("pdf_url").asText());
             byte[] pdf = client.sePayFile(claim.transactionId(), "pdf");
             byte[] xml = client.sePayFile(claim.transactionId(), "xml");
-            sePayMailer.send(recipient, number, link, pdf, xml);
+            sePayMailer.send(recipient, number, link, pdf, xml, demo);
             result.put("status", "SMTP_ACCEPTED");
             result.put("acceptedAt", Instant.now().toString());
-            result.put("message", "Máy chủ thư GCMB đã nhận email gửi lại.");
+            result.put("message", demo ? "Máy chủ thư GCMB đã nhận email hóa đơn demo. Kiểm tra hộp thư người nhận."
+                : "Máy chủ thư GCMB đã nhận email gửi lại.");
         } catch (MeInvoiceClient.Failure failure) {
             result.put("status", "FAILED");
             result.put("message", failure.getMessage());
         } catch (SePayInvoiceMailer.MailFailure failure) {
             result.put("status", failure.uncertain ? "UNKNOWN" : "FAILED");
-            result.put("message", failure.uncertain ? "Chưa xác định kết quả gửi lại. Kiểm tra hộp thư khách trước khi gửi tiếp."
-                : "Máy chủ thư chưa nhận email gửi lại. Kiểm tra cấu hình rồi thử lại.");
+            result.put("message", failure.uncertain ? "Chưa xác định kết quả gửi email. Kiểm tra hộp thư khách trước khi gửi tiếp."
+                : "Máy chủ thư chưa nhận email. Kiểm tra cấu hình rồi thử lại.");
         }
         transaction.executeWithoutResult(status -> {
             var invoice = state(lockInvoiceRequest(id).get("einvoice"));

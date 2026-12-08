@@ -25,7 +25,7 @@ class SePayEInvoiceClientTest {
         var submitted = new AtomicReference<JsonNode>();
         var tokenHeader = new AtomicReference<String>();
         var invoiceHeader = new AtomicReference<String>();
-        var issuer = new AtomicReference<>("test-issuer");
+        var issuer = new AtomicReference<>("matbao");
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/token", exchange -> {
             tokenHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
@@ -58,7 +58,7 @@ class SePayEInvoiceClientTest {
         try {
             var base = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
             var client = new SePayEInvoiceClient(settings("sandbox"), mapper, HttpClient.newHttpClient(), base);
-            assertEquals(List.of(Map.of("InvSeries", "C26TSE", "TemplateName", "GTGT", "IssuingProvider", "test-issuer")), client.templates());
+            assertEquals(List.of(Map.of("InvSeries", "C26TSE", "TemplateName", "GTGT", "IssuingProvider", "matbao")), client.templates());
             assertEquals("tracking-01", client.publish(invoice("012345678901")));
             assertEquals("Basic Y2xpZW50OnNlY3JldA==", tokenHeader.get());
             assertEquals("Bearer fake-token", invoiceHeader.get());
@@ -87,9 +87,11 @@ class SePayEInvoiceClientTest {
             assertEquals(Map.of("status", "sent", "sentAt", "2026-12-07 14:00:01"), client.emailStatus("ref-01", EMAIL));
             assertArrayEquals("%PDF-".getBytes(StandardCharsets.US_ASCII), client.download("tracking-01", "pdf"));
             submitted.set(null);
+            var production = new SePayEInvoiceClient(settings("production"), mapper, HttpClient.newHttpClient(), base);
+            assertThrows(SePayEInvoiceClient.UnsupportedIssuer.class, production::templates);
+            assertThrows(SePayEInvoiceClient.UnsupportedIssuer.class, () -> production.publish(invoice("012345678901")));
+            assertNull(submitted.get(), "Sandbox authorization must not allow a production create request");
             issuer.set("partner-issuer");
-            assertFalse(client.templates().isEmpty());
-            issuer.set("matbao");
             assertFalse(client.templates().isEmpty());
             issuer.set("");
             assertThrows(SePayEInvoiceClient.UnsupportedIssuer.class, client::templates);

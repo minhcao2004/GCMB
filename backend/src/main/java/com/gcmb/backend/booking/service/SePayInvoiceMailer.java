@@ -10,6 +10,7 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 @Service
 public class SePayInvoiceMailer {
@@ -25,7 +26,7 @@ public class SePayInvoiceMailer {
         return availableSender() != null;
     }
 
-    void send(String recipient, String invoiceNumber, URI documentLink, byte[] pdf, byte[] xml) {
+    void send(String recipient, String invoiceNumber, URI documentLink, byte[] pdf, byte[] xml, boolean demo) {
         var sender = availableSender();
         if (sender == null) throw new MailFailure(false);
         MimeMessage message;
@@ -35,12 +36,21 @@ public class SePayInvoiceMailer {
             helper.setValidateAddresses(true);
             helper.setFrom(authSettings.mailFrom());
             helper.setTo(recipient);
-            helper.setSubject("[GCMB] Hóa đơn điện tử " + invoiceNumber);
-            helper.setText("Chào quý khách,\n\nGCMB gửi lại hóa đơn điện tử số " + invoiceNumber
-                + ". Quý khách có thể mở tệp PDF và XML gốc đính kèm.\n\n"
-                + "Đường dẫn hóa đơn do SePay cung cấp\n" + documentLink.toASCIIString() + "\n\nTrân trọng,\nGCMB");
-            helper.addAttachment("hoa-don-" + invoiceNumber + ".pdf", new ByteArrayResource(pdf), "application/pdf");
-            helper.addAttachment("hoa-don-" + invoiceNumber + ".xml", new ByteArrayResource(xml), "application/xml");
+            String title = demo ? "[DEMO] Hóa đơn điện tử " : "Hóa đơn điện tử ";
+            String introduction = demo
+                ? "GCMB gửi hóa đơn thử số " + invoiceNumber + " từ môi trường SePay Sandbox để minh họa."
+                : "GCMB gửi lại hóa đơn điện tử số " + invoiceNumber + ".";
+            String files = "Quý khách có thể mở tệp PDF và XML gốc đính kèm.";
+            String linkText = demo ? "Xem hóa đơn demo trên cổng nhà phát hành" : "Mở hóa đơn điện tử";
+            String url = documentLink.toASCIIString();
+            helper.setSubject("[GCMB] " + title + invoiceNumber);
+            helper.setText(
+                "Chào quý khách,\n\n" + introduction + " " + files + "\n\n" + linkText + "\n" + url + "\n\nTrân trọng,\nGCMB",
+                "<p>Chào quý khách,</p><p>" + HtmlUtils.htmlEscape(introduction) + " " + files
+                    + "</p><p><a href=\"" + HtmlUtils.htmlEscape(url) + "\">" + linkText + "</a></p><p>Trân trọng,<br>GCMB</p>");
+            String filename = (demo ? "hoa-don-demo-" : "hoa-don-") + invoiceNumber;
+            helper.addAttachment(filename + ".pdf", new ByteArrayResource(pdf), "application/pdf");
+            helper.addAttachment(filename + ".xml", new ByteArrayResource(xml), "application/xml");
         } catch (MessagingException | RuntimeException failure) {
             throw new MailFailure(false);
         }

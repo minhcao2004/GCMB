@@ -13,7 +13,7 @@ import BookingStayDialog from './BookingStayDialog';
 import WalkInDialog from './WalkInDialog';
 import { foodOrderApi } from '../../inventory/services/foodOrderApi';
 import IncomingRoomOrderDialog from '../../inventory/components/IncomingRoomOrderDialog';
-import ServingEmployeeSelect, { canAssignEmployee, isReadyEmployee } from '../../inventory/components/ServingEmployeeSelect';
+import ServingEmployeeSelect, { canAssignEmployee, preferredServingEmployee } from '../../inventory/components/ServingEmployeeSelect';
 import '../styles/booking.css';
 import '../styles/rooms.css';
 
@@ -660,7 +660,7 @@ export default function RoomOverviewPage() {
       ]);
       setOrderMenu(items.filter((item) => item.available));
       setOrderEmployeeId(
-        employees.find(isReadyEmployee)?.id || ''
+        preferredServingEmployee(employees)?.id || ''
       );
     } catch (error) {
       setOrderError(errorText(error));

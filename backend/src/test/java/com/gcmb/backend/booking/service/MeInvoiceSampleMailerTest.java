@@ -102,18 +102,21 @@ class MeInvoiceSampleMailerTest {
     void sendsSePayLookupLinkAndBothOriginalFiles() throws Exception {
         byte[] pdf = "%PDF-original".getBytes(StandardCharsets.UTF_8);
         byte[] xml = "<HDon>goc</HDon>".getBytes(StandardCharsets.UTF_8);
-        var link = URI.create("https://invoice.example.invalid/lookup?code=fixture");
-        new SePayInvoiceMailer(senders, settings).send("buyer@example.invalid", "359410", link, pdf, xml);
+        var link = URI.create("https://invoice.example.invalid/lookup?code=fixture&format=pdf");
+        new SePayInvoiceMailer(senders, settings).send("buyer@example.invalid", "359410", link, pdf, xml, true);
         var captured = ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender).send(captured.capture());
         var message = captured.getValue();
         message.saveChanges();
         assertEquals("buyer@example.invalid", message.getRecipients(Message.RecipientType.TO)[0].toString());
+        assertTrue(message.getSubject().contains("[DEMO]"));
         var parts = (Multipart) message.getContent();
         assertEquals(3, parts.getCount());
-        assertTrue(parts.getBodyPart(0).getContent().toString().contains(link.toString()));
-        assertEquals("hoa-don-359410.pdf", parts.getBodyPart(1).getFileName());
-        assertEquals("hoa-don-359410.xml", parts.getBodyPart(2).getFileName());
+        var body = (Multipart) parts.getBodyPart(0).getContent();
+        assertTrue(body.getBodyPart(0).getContent().toString().contains(link.toString()));
+        assertTrue(body.getBodyPart(1).getContent().toString().contains("href=\"https://invoice.example.invalid/lookup?code=fixture&amp;format=pdf\""));
+        assertEquals("hoa-don-demo-359410.pdf", parts.getBodyPart(1).getFileName());
+        assertEquals("hoa-don-demo-359410.xml", parts.getBodyPart(2).getFileName());
         try (var first = parts.getBodyPart(1).getInputStream(); var second = parts.getBodyPart(2).getInputStream()) {
             assertArrayEquals(pdf, first.readAllBytes());
             assertArrayEquals(xml, second.readAllBytes());
