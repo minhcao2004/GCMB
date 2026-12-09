@@ -351,11 +351,15 @@ public class FoodOrderService {
     }
 
     @Transactional
-    // BR-123: lễ tân đang làm ca tại cùng cơ sở được cập nhật tiến độ; tài khoản thử nghiệm chỉ được miễn kiểm tra ca ở dev.
+    // BR-123/MSG76: chỉ lễ tân được phân công mới được cập nhật tiến độ.
     public OrderView updateServiceStatus(Identity actor, UUID orderId, ServiceStatusCommand command) {
         UUID branchId = branch(actor);
         OrderLock order = lockOrder(orderId, branchId);
         if (order == null) throw notFound("Không tìm thấy order tại cơ sở này.");
+        if (order.assignedUserId() == null || !order.assignedUserId().equals(actor.id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Chỉ Lễ tân được phân công phụ trách đơn này mới có thể cập nhật tiến độ phục vụ.");
+        }
         boolean localTester = environment.acceptsProfiles(Profiles.of("dev & !prod"))
             && "letan.nguyenluongbang".equalsIgnoreCase(actor.username());
         UUID actingEmployeeId = localTester ? null : foodOrderRepository.employeeForUser(actor.id());

@@ -74,4 +74,30 @@ class FoodOrderServiceAvailabilityTest {
         verify(repository,never()).eligibleOnShift(any(),any());
         verify(repository,never()).accept(any(),any(),any(),any());
     }
+
+    @Test
+    void nonAssignedReceptionistCannotMarkAnOrderServed() {
+        Identity otherReceptionist = new Identity(UUID.randomUUID(), "le-tan-khac", "RECEPTIONIST", "/le-tan", branch, "Cơ sở");
+        UUID otherEmployee = UUID.randomUUID();
+        when(repository.lockOrder(order, branch)).thenReturn(locked("ACCEPTED"));
+        when(repository.employeeForUser(otherReceptionist.id())).thenReturn(otherEmployee);
+        when(repository.eligibleOnShift(otherEmployee, branch)).thenReturn(true);
+
+        var error = assertThrows(ResponseStatusException.class,
+            () -> service.updateServiceStatus(otherReceptionist, order, new ServiceStatusCommand("SERVED")));
+
+        assertEquals(403, error.getStatusCode().value());
+        assertEquals("Chỉ Lễ tân được phân công phụ trách đơn này mới có thể cập nhật tiến độ phục vụ.", error.getReason());
+        verify(repository, never()).serve(any(), any());
+    }
+
+    @Test
+    void assignedReceptionistCanMarkAnOrderServed() {
+        when(repository.lockOrder(order, branch)).thenReturn(locked("ACCEPTED"));
+        when(repository.employeeForUser(actor.id())).thenReturn(employee);
+        when(repository.serve(order, branch)).thenReturn(1);
+
+        assertEquals(order, service.updateServiceStatus(actor, order, new ServiceStatusCommand("SERVED")).id());
+        verify(repository).serve(order, branch);
+    }
 }

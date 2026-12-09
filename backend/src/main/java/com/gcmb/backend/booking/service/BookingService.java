@@ -1138,6 +1138,11 @@ public class BookingService {
                 int packageMinutes = snapshotInteger(sourceSnapshot, "packageDurationMinutes",
                     sourceDuration);
                 BigDecimal amount = proportional(equivalent.price(), nextSeconds, Math.max(1, packageMinutes * 60L));
+                BigDecimal reduction = sourceRemaining.subtract(amount);
+                if (reduction.signum() > 0) {
+                    // BR-217: làm tròn khoản giảm lên nghìn đồng, không để phí chặng mới âm.
+                    amount = sourceRemaining.subtract(reduction.setScale(-3, RoundingMode.CEILING)).max(BigDecimal.ZERO);
+                }
                 Map<String, Object> snapshot = splitSnapshot(sourceSnapshot, nextStart, lineEnd, cause, "NEXT", charge.id());
                 snapshot.put("pricingMode", "COMBO");
                 snapshot.put("name", equivalent.name());
