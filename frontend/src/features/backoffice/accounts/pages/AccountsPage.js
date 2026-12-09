@@ -49,6 +49,7 @@ export default function AccountsPage({
     setError('');
     const timer = setTimeout(() => {
       Promise.all([
+        // Xem tài khoản gửi bộ lọc và trang hiện tại. Backend xác định phạm vi cơ sở theo tài khoản quản lý.
         accountApi.list(
           { ...filters, branchId: filters.branchId || undefined, size: 10 },
           branchScope
@@ -302,6 +303,7 @@ function CreateAccountDrawer({ branchScope, options, onClose, onCreated, onView 
     setBusy(true);
     setErrors({});
     try {
+      // Tạo tài khoản từ hồ sơ nhân viên đã chọn, cùng vai trò và cơ sở được xác nhận trên form.
       const account = await accountApi.create(
         { ...form, branchId: chain ? null : form.branchId || null },
         branchScope

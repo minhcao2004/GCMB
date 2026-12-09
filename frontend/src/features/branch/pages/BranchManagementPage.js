@@ -48,6 +48,7 @@ export default function BranchManagementPage({ onAccounts, initialBranchId = '',
   async function refresh() {
     setLoading(true);
     try {
+      // Xem danh sách cơ sở từ backend. Màn dùng dữ liệu này để lọc và chọn cơ sở cần xem.
       setBranches(await api.list());
       setError('');
     } catch (e) {
@@ -151,6 +152,7 @@ export default function BranchManagementPage({ onAccounts, initialBranchId = '',
     setModalError('');
     try {
       let result;
+      // Loại form đang mở quyết định API được gọi khi bấm Lưu.
       if (modal === 'create') result = await api.create(form);
       else if (modal === 'edit') result = await api.update(selectedId, form);
       else if (modal === 'manager') result = await api.assign(selectedId, managerId);

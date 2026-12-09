@@ -236,6 +236,7 @@ public class StaffService {
         return result;
     }
 
+    // Tạo hồ sơ nhân viên trước khi cấp tài khoản. Phạm vi người quản lý quyết định hồ sơ họ được tạo.
     public Map<String, Object> create(Identity actor, StaffCommand input) {
         UUID scope = scope(actor, true);
         StaffCommand command = validate(input, null);
@@ -255,6 +256,7 @@ public class StaffService {
         return detailRow(after);
     }
 
+    // Sửa hồ sơ theo ID và version đang xem để tránh ghi đè dữ liệu vừa đổi ở phiên khác.
     public Map<String, Object> update(Identity actor, UUID id, StaffCommand input) {
         var before = record(id, scope(actor, true), true);
         protectAccountantAccount(before, "sửa thông tin");
@@ -270,6 +272,7 @@ public class StaffService {
     }
 
     // UC-80, BR-171, BR-199: status, automatic account lock (DB trigger), tokens and audit share the transaction.
+    // Ngừng hồ sơ ảnh hưởng cả tài khoản liên kết. Công và lương đã ghi vẫn thuộc nhân viên đó.
     public Map<String, Object> status(Identity actor, UUID id, StatusCommand input) {
         var before = record(id, scope(actor, true), true);
         protectAccountantAccount(before, "đổi trạng thái");
@@ -328,6 +331,7 @@ public class StaffService {
             "form",
             "Chỉ phân công cơ sở cho nhân viên đang làm việc."
         );
+        // Gán lần đầu và điều chuyển cùng lưu cơ sở đích. Cơ sở hiện tại quyết định thao tác nào hợp lệ.
         UUID previous = (UUID) before.get("branchId");
         if (
             (transfer && previous == null) || (!transfer && previous != null)

@@ -144,6 +144,7 @@ public class FinanceService {
         return financeRepository.findCategories(activeOnly);
     }
 
+    // Màn quản lý hạng mục xem cả hạng mục đã ngừng để kế toán có thể bật lại.
     public List<Map<String,Object>> accountantCategories(Identity actor) {
         requireRole(actor,"ACCOUNTANT");
         return categories(false);
@@ -295,6 +296,7 @@ public class FinanceService {
         return request(requestId);
     }
 
+    // Danh sách đề nghị của kế toán và trụ sở là toàn chuỗi. Quản lý cơ sở lấy dữ liệu của cơ sở được giao.
     public List<Map<String,Object>> listRequests(Identity actor) {
         if("HEAD_OFFICE_MANAGER".equals(actor.role())) return requests(null);
         if("ACCOUNTANT".equals(actor.role())) return requests(null);
@@ -588,6 +590,7 @@ public class FinanceService {
         expenseRequest.put("stockReceipts",financeRepository.findLinkedStockReceipts(requestId));
     }
 
+    // Xem số dư quỹ lấy từ các giao dịch đã ghi nhận. Khoản chuyển đang chờ xác nhận chưa được cộng.
     private BigDecimal balance() {
         return financeRepository.accountantFundBalance();
     }

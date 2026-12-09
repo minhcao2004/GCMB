@@ -38,6 +38,7 @@ public class ShiftController {
         return shiftService.publish(actor, input);
     }
 
+    // API Đăng ký ca nhận danh tính lễ tân từ phiên. Kết quả Service trả về là lịch tuần để FE vẽ lại.
     @PostMapping("/api/v1/reception/shifts/{id}/register")
     public Map<String, Object> register(
         @AuthenticationPrincipal Identity actor,

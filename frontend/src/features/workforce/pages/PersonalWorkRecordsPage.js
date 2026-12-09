@@ -35,6 +35,7 @@ export default function PersonalWorkRecordsPage({ user }) {
   }, [selected]);
   useEffect(() => {
     let active = true;
+    // Đổi tháng xóa chi tiết ca đang mở rồi tải lại công của tài khoản hiện tại.
     setLoading(true);
     setData(null);
     setSelected(null);

@@ -106,6 +106,7 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
     setBusy(true);
     setErrors({});
     try {
+      // Loại hộp thoại chọn API tương ứng. Tự đăng ký gửi ID ca, còn Làm thay gửi ID của phân công cũ.
       const result =
         type === 'publish'
           ? await shiftApi.publish(
@@ -122,6 +123,7 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
               ? await shiftApi.assign(shift.id, employeeId, scope)
               : await shiftApi.register(shift.id);
       setEmployeeId('');
+      // Chuyển lịch từ response về trang cha để cập nhật ô ca vừa thao tác.
       onSaved(
         result,
         type === 'register'

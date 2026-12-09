@@ -80,6 +80,7 @@ public class AttendanceService {
             "Bạn không có quyền xem đối với công cá nhân."
         );
         YearMonth month = month(value, branch);
+        // Công cá nhân lọc theo hồ sơ gắn với phiên. FE chỉ chọn tháng, nên việc điều chuyển vẫn giữ được lịch sử cũ.
         var rows = decorate(attendanceRepository.personalRows(employee, month.atDay(1), month.plusMonths(1).atDay(1)));
         var result = base(branch);
         result.put("month", month.toString());
@@ -175,6 +176,7 @@ public class AttendanceService {
                   2000,
                   true
               );
+        // Ghi công tạo hoặc cập nhật cùng bản ghi theo ID phân công, rồi trả lại danh sách công mới trong ngày.
         UUID id = attendanceRepository.save(
             assignment,
             (UUID) period.get("id"),
@@ -257,6 +259,7 @@ public class AttendanceService {
                             "assignmentId", row.get("assignmentId"), "employeeId", employee));
                 }
             }
+            // Chốt nhân viên giữ bản chụp công của người đó. Điều kiện đóng cả kỳ được kiểm tra riêng bên dưới.
             attendanceRepository.closeEmployee((UUID) period.get("id"), employee, actor.id(),
                 rows.stream().filter(r -> employee.equals(r.get("employeeId")) &&
                     (!LocalDate.parse(r.get("workDate").toString()).isAfter(today) || r.get("attendanceId") != null)).toList());

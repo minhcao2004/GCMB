@@ -72,10 +72,12 @@ export default function AccountAccessDialog({
     setErrors({});
     try {
       if (mode === 'deactivate') {
+        // Ngừng tài khoản lưu lý do để quản lý tra lại quyết định trong nhật ký.
         await accountAccessApi.deactivate(account.id, reason, branchScope);
       } else if (mode === 'reactivate') {
         await accountAccessApi.reactivate(account.id, branchScope);
       } else {
+        // Đổi vai trò gửi phạm vi cơ sở mới. Với quản lý cơ sở, danh sách chọn là toàn bộ phân công cần giữ.
         await accountAccessApi.setRole(account.id, {
           role,
           branchId: chain ? null : role === 'BRANCH_MANAGER' ? branchIds[0] : branchId,
