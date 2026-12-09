@@ -4,7 +4,7 @@ import { apiErrors } from '../../auth/services/authApi';
 
 const documentTypes = ['pdf', 'xml'];
 
-export default function SePayDocuments({ bookingId, accounting, sandbox, invoiceNumber, disabled }) {
+export default function SePayDocuments({ bookingId, accounting, invoiceNumber, disabled }) {
   const [files, setFiles] = useState({});
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState([]);
@@ -52,7 +52,7 @@ export default function SePayDocuments({ bookingId, accounting, sandbox, invoice
           {loading ? 'Đang tải tệp hóa đơn…' : complete ? 'Đã lấy PDF và XML'
             : failed.length ? 'Thử tải lại tệp' : 'Lấy PDF và XML từ SePay'}
         </button>
-        {files.pdf && <a href={files.pdf} target="_blank" rel="noopener noreferrer">Mở PDF hóa đơn{sandbox ? ' thử' : ''}</a>}
+        {files.pdf && <a href={files.pdf} target="_blank" rel="noopener noreferrer">Mở PDF hóa đơn</a>}
         {files.xml && <a href={files.xml} download={`hoa-don-sepay${invoiceNumber ? `-${invoiceNumber}` : ''}.xml`}>Tải XML hóa đơn</a>}
       </div>
       {loading && <p role="status" className="staff-help">Đang nhận tệp từ SePay. Quá trình này có thể mất vài chục giây.</p>}

@@ -23,6 +23,7 @@ import java.net.URI;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.stream.Stream;
@@ -99,24 +100,32 @@ class MeInvoiceSampleMailerTest {
     }
 
     @Test
-    void sendsSePayLookupLinkAndBothOriginalFiles() throws Exception {
+    void sendsSePayLookupLinkAndBothOriginalFilesWithNeutralCustomerCopy() throws Exception {
         byte[] pdf = "%PDF-original".getBytes(StandardCharsets.UTF_8);
         byte[] xml = "<HDon>goc</HDon>".getBytes(StandardCharsets.UTF_8);
         var link = URI.create("https://invoice.example.invalid/lookup?code=fixture&format=pdf");
-        new SePayInvoiceMailer(senders, settings).send("buyer@example.invalid", "359410", link, pdf, xml, true);
+        new SePayInvoiceMailer(senders, settings).send("buyer@example.invalid", "359410", link, pdf, xml);
         var captured = ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender).send(captured.capture());
         var message = captured.getValue();
         message.saveChanges();
         assertEquals("buyer@example.invalid", message.getRecipients(Message.RecipientType.TO)[0].toString());
-        assertTrue(message.getSubject().contains("[DEMO]"));
+        assertEquals("[GCMB] Hóa đơn điện tử 359410", message.getSubject());
         var parts = (Multipart) message.getContent();
         assertEquals(3, parts.getCount());
         var body = (Multipart) parts.getBodyPart(0).getContent();
-        assertTrue(body.getBodyPart(0).getContent().toString().contains(link.toString()));
-        assertTrue(body.getBodyPart(1).getContent().toString().contains("href=\"https://invoice.example.invalid/lookup?code=fixture&amp;format=pdf\""));
-        assertEquals("hoa-don-demo-359410.pdf", parts.getBodyPart(1).getFileName());
-        assertEquals("hoa-don-demo-359410.xml", parts.getBodyPart(2).getFileName());
+        String plain = body.getBodyPart(0).getContent().toString();
+        String html = body.getBodyPart(1).getContent().toString();
+        assertTrue(plain.contains("Tra cứu hóa đơn\n" + link));
+        assertTrue(html.contains("<a href=\"https://invoice.example.invalid/lookup?code=fixture&amp;format=pdf\">Tra cứu hóa đơn</a>"));
+        for (String copy : List.of(plain, html)) {
+            assertTrue(copy.contains("PDF và XML gốc đính kèm"));
+            for (String label : List.of("demo", "sandbox", "minh họa")) {
+                assertFalse(copy.toLowerCase(Locale.ROOT).contains(label));
+            }
+        }
+        assertEquals("hoa-don-359410.pdf", parts.getBodyPart(1).getFileName());
+        assertEquals("hoa-don-359410.xml", parts.getBodyPart(2).getFileName());
         try (var first = parts.getBodyPart(1).getInputStream(); var second = parts.getBodyPart(2).getInputStream()) {
             assertArrayEquals(pdf, first.readAllBytes());
             assertArrayEquals(xml, second.readAllBytes());

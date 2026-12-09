@@ -108,12 +108,9 @@
 .tax-history-item:last-child { padding-bottom: 4px; }
 .tax-history-item time { font-size: 12px; color: var(--gcmb-color-text, #526078); }
 .tax-history-item p { margin: 6px 0 0; line-height: 1.65; overflow-wrap: anywhere; }
-.tax-detail .tax-environment.is-sandbox { background: var(--gcmb-color-warning-soft, #fff5e6); color: #825600; }
 .tax-detail .meinvoice-panel { display: flex; flex-direction: column; gap: 18px; }
 .tax-detail .meinvoice-panel > * { margin-block: 0; }
 .tax-detail .meinvoice-panel .tax-card-heading { margin: 0; }
-.tax-detail .tax-demo-links { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; }
-.tax-demo-links a { color: var(--gcmb-color-info, #176780); text-underline-offset: 3px; }
 .tax-detail .staff-banner { padding: 13px 16px; border-radius: 10px; font-size: 13px; line-height: 1.7; }
 .tax-provider-result p { margin: 0 0 12px; overflow-wrap: anywhere; line-height: 1.65; }
 .tax-provider-result .tax-recipient-text { padding: 12px 14px; border: 1px solid var(--gcmb-color-line, #dfe4ed); border-radius: 8px; font-weight: 600; }

@@ -4,7 +4,7 @@ Database hiện hành có 39 bảng trong `gcmb_store`, V86. Cấu hình local c
 
 ## Luồng hiện hành từ ngày 07/12/2026
 
-Lễ tân nhập yêu cầu hóa đơn trên booking đã tất toán. Kế toán vào **Hóa đơn thuế**, có thể mở hoặc tải **Mẫu PDF demo SePay**, sau đó chọn mẫu GTGT để xem trước dữ liệu booking. PDF demo là bản nháp tham khảo từ [SePay Developer](https://developer.sepay.vn/vi/einvoice-demo). Khi kế toán xác nhận, backend lấy token từ SePay eInvoice, gửi yêu cầu tạo kèm phát hành và chuyển email trong `buyer.email`. Tra cứu theo mã theo dõi để lấy số hóa đơn và đối chiếu số tiền đã phát hành, sau đó xem PDF/XML gốc và lịch sử email. GCMB dành tối đa 45 giây cho API tải từng tệp PDF hoặc XML từ SePay.
+Lễ tân nhập yêu cầu hóa đơn trên booking đã tất toán. Kế toán vào **Hóa đơn thuế**, chọn mẫu GTGT và xem trước dữ liệu booking. Khi kế toán xác nhận, backend lấy token từ SePay eInvoice, gửi yêu cầu tạo kèm phát hành và chuyển email trong `buyer.email`. Tra cứu theo mã theo dõi để lấy số hóa đơn và đối chiếu số tiền đã phát hành. Khi SePay xác nhận, màn hình hiển thị **Đã Phát Hành** và cho mở PDF/XML gốc. GCMB dành tối đa 45 giây cho API tải từng tệp PDF hoặc XML từ SePay.
 
 Trong Sandbox và Production, GCMB lấy email từ từng yêu cầu hóa đơn, đóng băng trong payload khi phát hành và gửi đúng giá trị đó trong trường SePay `buyer.email`. Mặc định, thông tin người mua được thay bằng dữ liệu mẫu. Kế toán có thể chọn dùng thông tin người mua giả đã lưu trên yêu cầu để đối chiếu PDF/XML. Tên các dòng hàng và dịch vụ luôn lấy từ bill đã tất toán. SePay mô phỏng lịch sử gửi, kể cả trạng thái `sent`. Trên Production, `sent` là kết quả gửi do SePay báo, còn việc thư đến hộp nhận cần đối chiếu riêng. [Sandbox SePay eInvoice](https://developer.sepay.vn/vi/einvoice-api/v1/sandbox) · [Lịch sử email](https://developer.sepay.vn/vi/einvoice-api/v1/lich-su-gui-email)
 
@@ -49,7 +49,7 @@ Giao diện yêu cầu lễ tân chọn phân loại F&B/phụ thu trước than
 
 Trong chi tiết yêu cầu đã phát hành, **Email nhận hóa đơn** của phần SePay đọc `recipientEmail` hoặc `payload.BuyerEmail` của hóa đơn đã gửi. Phần thông tin người mua hiển thị email hiện lưu trên yêu cầu. **Lịch sử email SePay** hoặc **Lịch sử email Sandbox** hiển thị trạng thái và thời điểm gửi. Hóa đơn cũ giữ địa chỉ đã gửi cho nhà cung cấp để kế toán đối chiếu.
 
-Với hóa đơn đã phát hành trên Sandbox, mục **Gửi email hóa đơn demo** nằm ngay dưới phần tải PDF/XML. Kế toán kiểm tra địa chỉ trong yêu cầu rồi bấm **Xác nhận gửi email demo**. GCMB đối chiếu hóa đơn và email đã gửi lúc phát hành với SePay, rồi gửi thư thật qua SMTP đến email trên yêu cầu trong GCMB. Cách này hỗ trợ hồ sơ cũ từng phát hành bằng hộp thư thử cố định. Email có nhãn `[DEMO]`, hai tệp PDF/XML gốc và liên kết xem đúng hóa đơn trên cổng nhà phát hành. Lịch sử gửi trên SePay Sandbox là dữ liệu mô phỏng, còn kết quả gửi của GCMB được ghi riêng. Với hóa đơn Production và SMTP sẵn sàng, kế toán mở **Gửi lại email từ GCMB**, chọn lý do rồi bấm **Xác nhận gửi lại hóa đơn** để gửi đến địa chỉ đã lưu khi phát hành.
+Với hóa đơn đã phát hành trên Sandbox, mục **Gửi email hóa đơn** nằm ngay dưới phần tải PDF/XML. Kế toán kiểm tra địa chỉ trong yêu cầu rồi bấm **Xác nhận gửi email hóa đơn**. GCMB đối chiếu hóa đơn và email đã gửi lúc phát hành với SePay, rồi gửi qua SMTP đến email trên yêu cầu trong GCMB. Cách này hỗ trợ hồ sơ cũ từng phát hành bằng hộp thư thử cố định. Tiêu đề thư là `[GCMB] Hóa đơn điện tử {số hóa đơn}`. Thư đính kèm PDF/XML gốc, có tên dạng `hoa-don-{số hóa đơn}`, và nút **Tra cứu hóa đơn** trên cổng nhà phát hành. Lịch sử email mô phỏng của SePay Sandbox hiển thị riêng với kết quả gửi qua SMTP của GCMB. Với hóa đơn Production và SMTP sẵn sàng, kế toán mở **Gửi lại email từ GCMB**, chọn lý do rồi bấm **Xác nhận gửi lại hóa đơn** để gửi đến địa chỉ đã lưu khi phát hành.
 
 Trang chi tiết dùng bố cục hai cột trên màn hình rộng. Thông tin người mua, bill và lịch sử ở cột thông tin, còn phát hành, tổng tiền, PDF/XML và gửi lại email ở cột SePay. Màn hình nhỏ xếp các phần thành một cột. Mã booking và trạng thái được đặt tại đầu trang. Cấu hình email Sandbox cố định đã được gỡ, mỗi yêu cầu dùng email của người mua trên chính yêu cầu đó.
 
@@ -153,7 +153,7 @@ Nhánh cũ34+5 giữ nguyên V84/V85 trong `migration-wide39`, với các cột 
 
 ```powershell
 cd backend
-./mvnw.cmd "-Dtest=SePayEInvoiceClientTest,MeInvoicePayloadTest,MeInvoiceClientTest,MeInvoiceServiceTest" test
+./mvnw.cmd "-Dtest=SePayEInvoiceClientTest,MeInvoicePayloadTest,MeInvoiceClientTest,MeInvoiceServiceTest,MeInvoiceSampleMailerTest" test
 cd ../frontend
 npm.cmd test -- --watchAll=false --runInBand --runTestsByPath src/features/booking/components/MeInvoicePanel.test.js
 ```

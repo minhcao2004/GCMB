@@ -176,7 +176,7 @@ class MeInvoiceServiceTest {
         assertThrows(AuthFailure.class, () -> service.resendSePay(actor, id, command));
         assertThrows(AuthFailure.class, () -> service.resendSePay(actor, id, new MeInvoiceService.SePayResendCommand(
             version.get(), MeInvoiceService.SePayResendReason.SEPAY_FAILED, true)));
-        verify(sePayMailer, times(1)).send(recipient, "359410", link, pdf, xml, false);
+        verify(sePayMailer, times(1)).send(recipient, "359410", link, pdf, xml);
         assertEquals("SMTP_ACCEPTED", mapper.readTree(state.get()).path("sePayResend").path("status").asText());
         verify(repository, never()).updateEInvoiceDelivery(eq(id), anyString(), eq(true), eq(actor.id()));
     }
@@ -188,7 +188,7 @@ class MeInvoiceServiceTest {
         service.resendSePay(actor, id, new MeInvoiceService.SePayResendCommand(1L,
             MeInvoiceService.SePayResendReason.SEPAY_FAILED, true));
         verify(client, never()).sePayInvoice(anyString());
-        verify(sePayMailer, never()).send(anyString(), anyString(), any(), any(), any(), anyBoolean());
+        verify(sePayMailer, never()).send(anyString(), anyString(), any(), any(), any());
 
         var link = java.net.URI.create("https://invoice.example.invalid/lookup?code=customer");
         when(client.sePayInvoice(id.toString())).thenReturn(mapper.valueToTree(Map.of("reference_code", id.toString(),
@@ -199,7 +199,7 @@ class MeInvoiceServiceTest {
         service.resendSePay(actor, id, new MeInvoiceService.SePayResendCommand(version.get(),
             MeInvoiceService.SePayResendReason.CUSTOMER_REQUEST, true));
         verify(client, times(1)).sePayEmailStatus(id.toString(), recipient);
-        verify(sePayMailer).send(recipient, "359410", link, pdf, xml, false);
+        verify(sePayMailer).send(recipient, "359410", link, pdf, xml);
     }
 
     @Test void sandboxSendsOriginalFilesToRequestEmailAfterCheckingTheIssuedInvoice() {
@@ -216,7 +216,7 @@ class MeInvoiceServiceTest {
         assertThrows(AuthFailure.class, () -> service.resendSePay(actor, id, new MeInvoiceService.SePayResendCommand(1L, reason, false)));
         service.resendSePay(actor, id, new MeInvoiceService.SePayResendCommand(1L, reason, true));
         verify(client, never()).sePayFile(anyString(), anyString());
-        verify(sePayMailer, never()).send(anyString(), anyString(), any(), any(), any(), anyBoolean());
+        verify(sePayMailer, never()).send(anyString(), anyString(), any(), any(), any());
 
         remote.put("buyer", Map.of("email", "issued-buyer@example.invalid"));
         byte[] pdf = {1, 2}, xml = {3, 4};
@@ -224,8 +224,10 @@ class MeInvoiceServiceTest {
         when(client.sePayFile("tracking-01", "xml")).thenReturn(xml);
         service.resendSePay(actor, id, new MeInvoiceService.SePayResendCommand(version.get(), reason, true));
         verify(client, never()).sePayEmailStatus(anyString(), anyString());
-        verify(sePayMailer).send("buyer@example.invalid", "359410", link, pdf, xml, true);
-        assertEquals("SMTP_ACCEPTED", mapper.readTree(state.get()).path("sePayResend").path("status").asText());
+        verify(sePayMailer).send("buyer@example.invalid", "359410", link, pdf, xml);
+        var delivery = mapper.readTree(state.get()).path("sePayResend");
+        assertEquals("SMTP_ACCEPTED", delivery.path("status").asText());
+        assertEquals("Máy chủ thư GCMB đã tiếp nhận email hóa đơn. Vui lòng kiểm tra hộp thư người nhận.", delivery.path("message").asText());
         verify(repository, never()).updateEInvoiceDelivery(eq(id), anyString(), eq(true), eq(actor.id()));
     }
 

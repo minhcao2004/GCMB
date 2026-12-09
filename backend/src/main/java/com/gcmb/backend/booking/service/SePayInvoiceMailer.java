@@ -26,7 +26,7 @@ public class SePayInvoiceMailer {
         return availableSender() != null;
     }
 
-    void send(String recipient, String invoiceNumber, URI documentLink, byte[] pdf, byte[] xml, boolean demo) {
+    void send(String recipient, String invoiceNumber, URI documentLink, byte[] pdf, byte[] xml) {
         var sender = availableSender();
         if (sender == null) throw new MailFailure(false);
         MimeMessage message;
@@ -36,19 +36,17 @@ public class SePayInvoiceMailer {
             helper.setValidateAddresses(true);
             helper.setFrom(authSettings.mailFrom());
             helper.setTo(recipient);
-            String title = demo ? "[DEMO] Hóa đơn điện tử " : "Hóa đơn điện tử ";
-            String introduction = demo
-                ? "GCMB gửi hóa đơn thử số " + invoiceNumber + " từ môi trường SePay Sandbox để minh họa."
-                : "GCMB gửi lại hóa đơn điện tử số " + invoiceNumber + ".";
-            String files = "Quý khách có thể mở tệp PDF và XML gốc đính kèm.";
-            String linkText = demo ? "Xem hóa đơn demo trên cổng nhà phát hành" : "Mở hóa đơn điện tử";
+            String greeting = "Kính gửi Quý khách,";
+            String introduction = "GCMB gửi đến Quý khách hóa đơn điện tử số " + invoiceNumber + ".";
+            String files = "Quý khách có thể xem tệp PDF và XML gốc đính kèm hoặc mở liên kết tra cứu bên dưới.";
+            String linkText = "Tra cứu hóa đơn";
             String url = documentLink.toASCIIString();
-            helper.setSubject("[GCMB] " + title + invoiceNumber);
+            helper.setSubject("[GCMB] Hóa đơn điện tử " + invoiceNumber);
             helper.setText(
-                "Chào quý khách,\n\n" + introduction + " " + files + "\n\n" + linkText + "\n" + url + "\n\nTrân trọng,\nGCMB",
-                "<p>Chào quý khách,</p><p>" + HtmlUtils.htmlEscape(introduction) + " " + files
+                greeting + "\n\n" + introduction + " " + files + "\n\n" + linkText + "\n" + url + "\n\nTrân trọng,\nGCMB",
+                "<p>" + greeting + "</p><p>" + HtmlUtils.htmlEscape(introduction) + " " + files
                     + "</p><p><a href=\"" + HtmlUtils.htmlEscape(url) + "\">" + linkText + "</a></p><p>Trân trọng,<br>GCMB</p>");
-            String filename = (demo ? "hoa-don-demo-" : "hoa-don-") + invoiceNumber;
+            String filename = "hoa-don-" + invoiceNumber;
             helper.addAttachment(filename + ".pdf", new ByteArrayResource(pdf), "application/pdf");
             helper.addAttachment(filename + ".xml", new ByteArrayResource(xml), "application/xml");
         } catch (MessagingException | RuntimeException failure) {

@@ -35,8 +35,18 @@ const providerActions = {
   SYNC_MEINVOICE_EMAIL: 'Tra cứu trạng thái email',
   REQUEST_SAMPLE_EMAIL: 'Gửi email hóa đơn mẫu',
   RESULT_SAMPLE_EMAIL: 'Kết quả gửi email hóa đơn mẫu',
-  REQUEST_SEPAY_RESEND: 'Yêu cầu gửi lại hóa đơn',
-  RESULT_SEPAY_RESEND: 'Kết quả gửi lại hóa đơn',
+  REQUEST_SEPAY_RESEND: 'Yêu cầu gửi email hóa đơn',
+  RESULT_SEPAY_RESEND: 'Kết quả gửi email hóa đơn',
+};
+const providerHistoryLabel = ({ action, data }) => {
+  const entry = JSON.parse(data);
+  let message = entry.message;
+  if (entry.provider === 'SEPAY_EINVOICE' && entry.state === 'ISSUED') {
+    message = 'Đã Phát Hành';
+  } else if (action === 'RESULT_SEPAY_RESEND' && entry.status === 'SMTP_ACCEPTED') {
+    message = 'Máy chủ thư GCMB đã tiếp nhận email hóa đơn.';
+  }
+  return message ? `${providerActions[action]} · ${message}` : providerActions[action];
 };
 const empty = {
   buyerName: '',
@@ -204,7 +214,7 @@ export default function TaxInvoicePage({ accounting = false }) {
     if (request.deliveryResult) return deliveryLabel(request.deliveryResult);
     if (request.eInvoice?.state === 'SIMULATED') return 'Chờ phát hành hóa đơn';
     if (request.eInvoice?.provider === 'SEPAY_EINVOICE' && request.eInvoice?.state === 'ISSUED'
-      && request.eInvoice.environment === 'sandbox') return 'Đã phát hành thử qua SePay';
+      && request.eInvoice.environment === 'sandbox') return 'Đã Phát Hành';
     return 'Chưa giao thành công';
   };
   const handlingValue = form.deliveryResult ? `RESULT:${form.deliveryResult}` : '';
@@ -545,10 +555,8 @@ export default function TaxInvoicePage({ accounting = false }) {
                         <div className="tax-history-item" key={i}>
                           <time dateTime={historyItem.createdAt}>{new Date(historyItem.createdAt).toLocaleString('vi-VN')}</time>
                           <p>
-                          {providerActions[historyItem.action] ? (
-                            <>{providerActions[historyItem.action]}{JSON.parse(historyItem.data).message
-                              ? ` · ${JSON.parse(historyItem.data).message}` : ''}</>
-                          ) : <>{historyItem.action === 'CREATE_TAX_INVOICE_REQUEST'
+                          {providerActions[historyItem.action] ? providerHistoryLabel(historyItem)
+                            : <>{historyItem.action === 'CREATE_TAX_INVOICE_REQUEST'
                             ? 'Ghi nhận yêu cầu'
                             : 'Cập nhật tiến độ'}{' '}
                           · {statuses[JSON.parse(historyItem.data).status]} ·{' '}

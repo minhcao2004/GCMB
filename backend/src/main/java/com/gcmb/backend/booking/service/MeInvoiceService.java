@@ -297,7 +297,7 @@ public class MeInvoiceService {
             }
             next.put("state", "ISSUED");
             next.put("invoiceNumber", number);
-            next.put("message", settings.sandbox() ? "SePay Sandbox đã phát hành hóa đơn thử." : "SePay eInvoice xác nhận đã phát hành hóa đơn.");
+            next.put("message", "SePay eInvoice đã phát hành hóa đơn.");
         }
     }
 
@@ -345,8 +345,8 @@ public class MeInvoiceService {
         if (input == null || input.reason() == null || !Boolean.TRUE.equals(input.confirmed())) {
             throw MeInvoicePayload.fail("Xác nhận trước khi gửi hóa đơn qua email.");
         }
-        boolean demo = settings.sandbox();
-        if (demo != (input.reason() == SePayResendReason.SANDBOX_DEMO)) {
+        boolean sandbox = settings.sandbox();
+        if (sandbox != (input.reason() == SePayResendReason.SANDBOX_DEMO)) {
             throw new AuthFailure(409, "form", "Lý do gửi email không phù hợp với môi trường của hóa đơn.");
         }
         if (!sePayMailer.ready()) throw new AuthFailure(503, "form", "Chưa cấu hình máy chủ thư của GCMB.");
@@ -370,7 +370,7 @@ public class MeInvoiceService {
                 throw new AuthFailure(409, "form", "Chưa có thông tin người nhận đã gửi cho SePay.");
             }
             String issuedEmail = recipientEmail(Objects.toString(payload.get("BuyerEmail"), ""));
-            String recipient = demo ? recipientEmail(Objects.toString(row.get("contact_email"), "")) : issuedEmail;
+            String recipient = sandbox ? recipientEmail(Objects.toString(row.get("contact_email"), "")) : issuedEmail;
             String number = Objects.toString(invoice.get("invoiceNumber"), "");
             if (!number.matches("[0-9]{1,30}") || number.matches("0+")) {
                 throw new AuthFailure(409, "form", "Chưa có số hóa đơn hợp lệ từ SePay.");
@@ -407,11 +407,10 @@ public class MeInvoiceService {
             var link = sePayDocumentLink(remote.path("pdf_url").asText());
             byte[] pdf = client.sePayFile(claim.transactionId(), "pdf");
             byte[] xml = client.sePayFile(claim.transactionId(), "xml");
-            sePayMailer.send(recipient, number, link, pdf, xml, demo);
+            sePayMailer.send(recipient, number, link, pdf, xml);
             result.put("status", "SMTP_ACCEPTED");
             result.put("acceptedAt", Instant.now().toString());
-            result.put("message", demo ? "Máy chủ thư GCMB đã nhận email hóa đơn demo. Kiểm tra hộp thư người nhận."
-                : "Máy chủ thư GCMB đã nhận email gửi lại.");
+            result.put("message", "Máy chủ thư GCMB đã tiếp nhận email hóa đơn. Vui lòng kiểm tra hộp thư người nhận.");
         } catch (MeInvoiceClient.Failure failure) {
             result.put("status", "FAILED");
             result.put("message", failure.getMessage());

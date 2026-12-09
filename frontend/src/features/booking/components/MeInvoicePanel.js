@@ -3,7 +3,6 @@ import { taxInvoiceApi } from '../services/taxInvoiceApi';
 import { apiErrors } from '../../auth/services/authApi';
 import SePayDocuments from './SePayDocuments';
 import SePayResendForm from './SePayResendForm';
-import sePayDemoPdf from '../assets/mau-hoa-don-gtgt-sepay-demo.pdf';
 
 const money = (value) => `${new Intl.NumberFormat('vi-VN').format(Number(value || 0))} đ`;
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
@@ -73,7 +72,7 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
   const canDownload = sePayInvoice && matchesConfig && state.transactionId && activeState === 'ISSUED';
   const canShowResend = accounting && canDownload;
   const issuedRecipient = state.recipientEmail || state.payload?.BuyerEmail || request?.contactEmail;
-  const statusLabel = activeState === 'ISSUED' ? (sandbox ? 'Đã phát hành thử' : 'Đã phát hành')
+  const statusLabel = activeState === 'ISSUED' ? 'Đã Phát Hành'
     : state.providerStatus === 'Pending' ? 'SePay đang xử lý' : labels[activeState] || activeState;
   const invoiceTotals = (vatSnapshot?.lines || []).reduce((totals, line) => line.invoiceEligible ? {
     base: totals.base + Number(line.base), vat: totals.vat + Number(line.vat),
@@ -94,17 +93,8 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
     <section className="staff-card meinvoice-panel" aria-label="SePay eInvoice">
       <div className="tax-card-heading">
         <h3>SePay eInvoice</h3>
-        {(sandbox || config?.environment === 'production') && <span className={`tax-environment${sandbox ? ' is-sandbox' : ''}`}>
-          {sandbox ? 'Phát hành thử' : 'Production'}
-        </span>}
+        {!sandbox && config?.environment === 'production' && <span className="tax-environment">Production</span>}
       </div>
-      <p className="staff-help tax-demo-links">
-        <a href={sePayDemoPdf} target="_blank" rel="noopener noreferrer">Xem mẫu PDF demo SePay</a>{' '}
-        <a href={sePayDemoPdf} download="mau-hoa-don-gtgt-sepay-demo.pdf">Tải mẫu PDF</a>
-      </p>
-      {sandbox && <p className="staff-banner warning">
-        Sandbox dùng hóa đơn thử. Lịch sử gửi email trên SePay Sandbox là dữ liệu mô phỏng.
-      </p>}
       {accounting && !config && !error && <p role="status">Đang kiểm tra kết nối hóa đơn điện tử…</p>}
       {config && !providerReady && <p role="alert" className="staff-banner">
         {config.reason || 'Cần bật kết nối SePay eInvoice trên backend.'}
@@ -129,7 +119,7 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
         <p className={`tax-provider-status${activeState === 'ISSUED' ? ' is-issued' : ''}`}><strong>{statusLabel}</strong></p>
         {state.invoiceNumber && <p>Số hóa đơn {state.invoiceNumber} · Ký hiệu {state.series}</p>}
         {state.taxCode && <p>Mã cơ quan thuế {state.taxCode}</p>}
-        {state.message && <p>{state.message}</p>}
+        {activeState !== 'ISSUED' && state.message && <p>{state.message}</p>}
         {activeState === 'ISSUED' && <p className="tax-recipient-text">
           Email nhận hóa đơn · {issuedRecipient}
         </p>}
@@ -152,7 +142,7 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
         {busy ? 'Đang tra cứu…' : activeState === 'ISSUED' ? 'Tra cứu trạng thái email' : 'Tra cứu trạng thái SePay eInvoice'}
       </button>}
       {canDownload && <SePayDocuments key={`${id}:${state.transactionId}:${accounting}`}
-        bookingId={id} accounting={accounting} sandbox={sandbox} invoiceNumber={state.invoiceNumber} disabled={busy} />}
+        bookingId={id} accounting={accounting} invoiceNumber={state.invoiceNumber} disabled={busy} />}
       {canShowResend && <SePayResendForm key={`${id}:${state.transactionId}`} bookingId={id}
         request={request} invoice={state} ready={config?.sePayResendReady} readOnly={readOnly || busy} onUpdated={onUpdated} />}
       {mayPrepare && (
