@@ -60,7 +60,7 @@ class BookingServiceReadOnlyTest {
         when(repository.availableRooms(BRANCH, ROOM_TYPE, start, end))
                 .thenReturn(roomAvailable ? List.of(room) : List.of());
 
-        var result = service().availability(RECEPTIONIST, ROOM_TYPE, start, end, "HOURLY", null);
+        var result = service().availability(RECEPTIONIST, ROOM_TYPE, start, end, "HOURLY", null, null);
 
         assertThat(result.rooms()).as("%s available rooms", caseId).extracting(AvailableRoom::code)
                 .containsExactlyElementsOf(roomAvailable ? List.of("Q01") : List.of());

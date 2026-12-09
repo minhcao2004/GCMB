@@ -56,7 +56,7 @@ class InventoryServiceTest {
     void createRejectsMissingOrBlankItemName(String name) {
         when(repository.nextInventorySku(branchId)).thenReturn("HH-000118");
         var command = new InventoryItemCommand(null, name, "OTHER", unitId,
-                "AUTO_ON_SALE", BigDecimal.valueOf(3), true);
+                "AUTO_ON_SALE", BigDecimal.valueOf(3), true, null);
 
         var error = assertThrows(ResponseStatusException.class, () -> service.create(actor, command));
 
@@ -73,7 +73,7 @@ class InventoryServiceTest {
         when(repository.categories(branchId)).thenReturn(List.of("OTHER"));
         when(repository.units()).thenReturn(List.of(new UnitOption(unitId, "CAI", "Cái")));
         var command = new InventoryItemCommand(null, "Nước suối 500 ml", "OTHER", unknownUnit,
-                "AUTO_ON_SALE", BigDecimal.valueOf(3), true);
+                "AUTO_ON_SALE", BigDecimal.valueOf(3), true, null);
 
         var error = assertThrows(ResponseStatusException.class, () -> service.create(actor, command));
 

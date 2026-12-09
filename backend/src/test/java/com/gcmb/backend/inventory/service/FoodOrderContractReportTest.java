@@ -109,7 +109,7 @@ class FoodOrderContractReportTest {
             verify(repository).validSession(MR,AuthCrypto.hash(TOKEN));
             verifyNoMoreInteractions(repository,menu,crypto);
         } else {
-            var rows=List.of(new ServingEmployee(EMPLOYEE,"Bùi Lan Hân"));
+            var rows=List.of(new ServingEmployee(EMPLOYEE,"Bùi Lan Hân","READY",0));
             when(repository.onShiftEmployees(BRANCH)).thenReturn(rows);
             assertThat(service.servingEmployees(ACTOR)).isSameAs(rows);
             verify(repository).onShiftEmployees(BRANCH);
@@ -138,6 +138,7 @@ class FoodOrderContractReportTest {
         } else {
             if (scenario!=36) {
                 when(repository.lockActiveBooking(BOOKING,BRANCH)).thenReturn(active());
+                when(repository.lockServingEmployee(EMPLOYEE)).thenReturn(true);
                 when(repository.eligibleOnShift(EMPLOYEE,BRANCH)).thenReturn(scenario!=35);
             }
             if (scenario==36) error(409,"Booking không còn lượt sử dụng đang hoạt động tại cơ sở này.",()->service.addItems(ACTOR,request));
@@ -201,6 +202,7 @@ class FoodOrderContractReportTest {
             verifyNoMoreInteractions(repository,menu,crypto);
         } else {
             when(repository.lockActiveBooking(BOOKING,BRANCH)).thenReturn(active());
+            when(repository.lockServingEmployee(EMPLOYEE)).thenReturn(true);
             when(repository.eligibleOnShift(EMPLOYEE,BRANCH)).thenReturn(scenario!=53);
             if(scenario==53) error(400,"Vui lòng chọn Lễ tân đang làm ca hiện tại tại cơ sở của booking để phụ trách đơn.",()->service.confirmRequest(ACTOR,ORDER,request));
             else {

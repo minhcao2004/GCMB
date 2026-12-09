@@ -347,6 +347,10 @@ V67 in that default history creates cash-closing notification storage. Some exis
 
 For V68, the default is `db/migration-checkout-first`. If the database already recorded `V68__salary_payment_batches.sql`, select `db/migration-salary-first`. When setting `SPRING_FLYWAY_LOCATIONS`, include `db/migration` and both history selections, each with the `classpath:` prefix.
 
+Để dùng database local 39 bảng tương thích với `main`, đặt `DB_URL=jdbc:postgresql://127.0.0.1:55459/gcmb` trong `backend/.env`. Với cụm đã áp dụng V66 thiết bị và V68 trả lương như bản local hiện hành, dùng `SPRING_FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/migration-equipment-first,classpath:db/migration-salary-first,classpath:db/migration-store39`. Đặt `GCMB_LOCAL_PGDATA` và `GCMB_LOCAL_PG_CTL` theo cụm trên máy, cùng `GCMB_SCHEMA39_REQUIRED=true` và `GCMB_SCHEMA39_STORAGE_SCHEMA=gcmb_store`. Launcher xác nhận đúng thư mục dữ liệu và 39 bảng trước khi chạy backend. V84–V86 trong `migration-store39` giữ nội dung của `main`. Schema `gcmb` cung cấp các view tương thích để backend đọc và ghi.
+
+Nếu Maven Wrapper không chạy trên máy local, có thể đặt `GCMB_USE_SYSTEM_MAVEN=true` trong `backend/.env` để launcher dùng Maven có sẵn trên PATH.
+
 The directory alone does not run migrations. If the team selects Flyway, configure its compatible dependencies in `pom.xml`, including PostgreSQL support where required. With Flyway enabled, migrations can run at backend startup. Keep schema generation under migration control; use Hibernate `ddl-auto: validate` when the migrated schema is ready.
 
 Add a new migration for changes to an already-shared schema. Preserve applied migrations and test changes against a development database.

@@ -56,7 +56,9 @@ class FoodOrderPositiveReportTest {
         var item=new SellableItem(ITEM,name,"Đồ uống",prepared?"PREPARED":"PACKAGED",prepared?null:INVENTORY,
                 price,prepared?null:"AUTO_ON_SALE","Chai",bd(shortage?"2":"10"));
         when(repository.lockActiveBooking(BOOKING,BRANCH)).thenReturn(active());
+        when(repository.lockServingEmployee(EMPLOYEE)).thenReturn(true);
         when(repository.eligibleOnShift(EMPLOYEE,BRANCH)).thenReturn(true);
+        when(repository.activeServiceOrderCount(EMPLOYEE,BRANCH)).thenReturn(0);
         when(repository.sellableItems(BRANCH,List.of(ITEM))).thenReturn(List.of(item));
         var accepted=new PendingLine(LINE,ITEM,name,BigDecimal.valueOf(quantity),price);
         List<PendingLine> finalLines=combo?quantity==2?List.of(new PendingLine(LINE,ITEM,name,bd("2"),BigDecimal.ZERO))
@@ -100,7 +102,9 @@ class FoodOrderPositiveReportTest {
             }
         }
         verify(repository).lockActiveBooking(BOOKING,BRANCH);
+        verify(repository).lockServingEmployee(EMPLOYEE);
         verify(repository).eligibleOnShift(EMPLOYEE,BRANCH);
+        verify(repository).activeServiceOrderCount(EMPLOYEE,BRANCH);
         verify(repository,times(2)).sellableItems(BRANCH,List.of(ITEM));
         verify(repository,times(confirm?4:3)).pendingLines(ORDER);
         verify(repository).comboAllowance(BOOKING,ITEM,ORDER);

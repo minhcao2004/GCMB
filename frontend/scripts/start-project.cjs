@@ -330,8 +330,12 @@ async function main() {
     JAVA_TOOL_OPTIONS: `${config.JAVA_TOOL_OPTIONS || ''} -Djava.io.tmpdir="${temporary}" -Dspring.devtools.restart.enabled=false`.trim(),
   };
   console.log('[GenZ] Đang khởi động backend và kết nối PostgreSQL…');
+  const useSystemMaven = config.GCMB_USE_SYSTEM_MAVEN === 'true';
   if (process.platform === 'win32') {
-    launch(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'mvnw.cmd -Dmaven.test.skip=true spring-boot:run'], { cwd: backend, env: backendEnv }, 'Backend');
+    const maven = useSystemMaven ? 'mvn.cmd' : 'mvnw.cmd';
+    launch(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `${maven} -Dmaven.test.skip=true spring-boot:run`], { cwd: backend, env: backendEnv }, 'Backend');
+  } else if (useSystemMaven) {
+    launch('mvn', ['-Dmaven.test.skip=true', 'spring-boot:run'], { cwd: backend, env: backendEnv }, 'Backend');
   } else {
     launch('sh', ['./mvnw', '-Dmaven.test.skip=true', 'spring-boot:run'], { cwd: backend, env: backendEnv }, 'Backend');
   }

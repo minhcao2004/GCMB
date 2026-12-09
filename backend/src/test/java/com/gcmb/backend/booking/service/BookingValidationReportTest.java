@@ -98,7 +98,7 @@ class BookingValidationReportTest {
 
         var error = assertThrows(BookingFailure.class, () -> {
             switch (operation) {
-                case "availability" -> service.availability(actor, requestedType, start, finish, "HOURLY", null);
+                case "availability" -> service.availability(actor, requestedType, start, finish, "HOURLY", null, null);
                 case "create" -> service.create(actor, request);
                 case "detail" -> service.detail(actor, BOOKING);
                 case "list" -> service.list(actor, "ALL", null, null, null, null, 0, 10);

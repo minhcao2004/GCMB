@@ -86,7 +86,9 @@ class InventoryPositiveReportTest {
                 String minimum = scenario == 1 ? "2" : "3";
                 when(repository.units()).thenReturn(List.of(new UnitOption(unit, scenario == 14 ? "THUNG" : "CHAI", scenario == 14 ? "Thùng" : "Chai")));
                 when(repository.categories(BRANCH)).thenReturn(List.of("Đồ uống"));
-                var command = new InventoryItemCommand(scenario == 1 ? null : sku, "Nước suối 500 ml", "Đồ uống", unit, tracking, bd(minimum), true);
+                LocalDate initialExpiryDate = scenario == 1 ? LocalDate.of(2027, 12, 10) : null;
+                var command = new InventoryItemCommand(scenario == 1 ? null : sku, "Nước suối 500 ml", "Đồ uống",
+                        unit, tracking, bd(minimum), true, initialExpiryDate);
                 var updated = new InventoryItemView(ITEM, sku, command.name(), command.category(), unit,
                         scenario == 14 ? "Thùng" : "Chai", tracking, bd(scenario == 11 ? "100" : "0"), bd(minimum),
                         scenario == 11 ? 1 : 0, true, scenario == 11, scenario == 11 ? "IN_STOCK" : "OUT_OF_STOCK");
