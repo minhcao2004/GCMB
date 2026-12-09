@@ -295,6 +295,7 @@ export default function AuditLogPage({ onAccounts }) {
     const timer = setTimeout(async () => {
       try {
         const [result, options, availableActions] = await Promise.all([
+          // Nhật ký hoạt động tải theo bộ lọc và phân trang. Nội dung trước và sau được xem ở chi tiết.
           accountAccessApi.audit({
             ...filters,
             branchId: filters.branchId || undefined,

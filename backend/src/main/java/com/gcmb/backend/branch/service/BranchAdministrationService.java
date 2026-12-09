@@ -29,6 +29,7 @@ public class BranchAdministrationService {
         this.branchRepository = branchRepository;
     }
 
+    // Xem cơ sở trả cả thông tin quản lý phụ trách để màn danh sách hiển thị trong một lần tải.
     public List<Map<String, Object>> list() {
         return branchRepository.findAll();
     }
@@ -43,6 +44,7 @@ public class BranchAdministrationService {
 
     @Transactional
     // BR-136: mã cơ sở phải duy nhất trong toàn hệ thống.
+    // Tạo cơ sở sinh ID mới, rồi dùng ID đó để đọc lại dữ liệu vừa ghi cho FE.
     public Map<String, Object> create(BranchCommand input) {
         validate(input);
         String code = input.code().trim().toUpperCase(Locale.ROOT);
@@ -61,6 +63,7 @@ public class BranchAdministrationService {
 
     @Transactional
     // BR-136: cập nhật mã nhưng vẫn phải giữ duy nhất giữa các cơ sở.
+    // Sửa thông tin áp vào ID cơ sở đang chọn. Các thao tác gán quản lý và đổi trạng thái có luồng riêng.
     public Map<String, Object> update(UUID id, BranchCommand input) {
         validate(input);
         lock(id);
@@ -85,6 +88,7 @@ public class BranchAdministrationService {
 
     @Transactional
     // BR-149: không chuyển trạng thái cơ sở khi còn booking, phiên sử dụng hoặc bill chưa xử lý.
+    // Tạm ngừng cơ sở lưu lý do cùng trạng thái để quản lý tra cứu quyết định sau này.
     public Map<String, Object> deactivate(UUID id, StatusCommand input) {
         if (input == null || input.status() == null
                 || !List.of("SUSPENDED", "CLOSED").contains(input.status())) {
@@ -133,6 +137,7 @@ public class BranchAdministrationService {
     }
 
     @Transactional
+    // Gán quản lý kiểm tra sức chứa của cơ sở. Một người quản lý có thể phụ trách nhiều cơ sở.
     public Map<String, Object> assign(UUID branchId, UUID userId, Identity actor) {
         return assign(branchId, userId, actor.id(), actor.role());
     }

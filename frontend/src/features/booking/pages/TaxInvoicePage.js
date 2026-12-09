@@ -156,6 +156,7 @@ export default function TaxInvoicePage({ accounting = false }) {
     setError('');
     try {
       let result;
+      // Yêu cầu hóa đơn dùng ID booking. Kế toán gửi kèm version khi sửa người mua hoặc cập nhật tiến độ.
       if (editingBuyer) {
         const { buyerName, taxCode, buyerAddress, contactEmail } = form;
         result = await taxInvoiceApi.updateBuyer(bookingId, { buyerName, taxCode, buyerAddress, contactEmail, version: detail.request.version });

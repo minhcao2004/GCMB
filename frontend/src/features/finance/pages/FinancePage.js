@@ -205,6 +205,7 @@ function FinanceWorkspace({ user, onPolicies }) {
   const [selectedReceiptIds,setSelectedReceiptIds]=useState([]);
   const [requestFiles,setRequestFiles]=useState({}); const [fund,setFund]=useState({amount:'50000000',sentOn:today(),reference:'',proof:null});
   const [fundFiles,setFundFiles]=useState({}); const [paymentForms,setPaymentForms]=useState({});
+  // Tải quỹ, hạng mục và đề nghị chi theo vai trò. Mỗi lần lưu thành công sẽ tải lại số liệu từ BE.
   const reload=useCallback(async()=>{setLoading(true);setError('');try{const next=await financeApi.load(role);setData(next);setSelectedReceiptIds((current)=>current.filter((id)=>next.stockReceipts?.some((receipt)=>receipt.id===id)));}catch(e){setError(message(e));}finally{setLoading(false);}},[role]);
   useEffect(()=>{reload();},[reload]);
   useEffect(()=>{
@@ -257,15 +258,20 @@ function FinanceWorkspace({ user, onPolicies }) {
     navigate(`${location.pathname}?${params.toString()}`,{replace:true});
   }
   async function act(fn,success){setBusy(true);setError('');setNotice('');try{await fn();setNotice(success);await reload();return true;}catch(e){setError(message(e));return false;}finally{setBusy(false);}}
+  // Form hạng mục dùng ID để chọn thao tác. Có ID thì cập nhật, còn tạo mới để BE cấp ID.
   async function saveCategory(value){const {id,...payload}=value;return act(()=>id?financeApi.updateCategory(id,payload):financeApi.createCategory(payload),id?'Đã cập nhật hạng mục.':'Đã tạo hạng mục.');}
+  // Ngừng sử dụng hạng mục sẽ ẩn lựa chọn khỏi đề nghị mới và giữ lịch sử đã dùng.
   async function setCategoryActive(id,active){return act(()=>financeApi.setCategoryActive(id,active),active?'Đã kích hoạt lại hạng mục.':'Đã ngừng sử dụng hạng mục.');}
+  // Xóa gửi riêng ID hạng mục. Backend xác nhận hạng mục chưa có bản ghi nghiệp vụ tham chiếu.
   async function deleteCategory(id){return act(()=>financeApi.deleteCategory(id),'Đã xóa hạng mục.');}
   async function saveRecurringExpense(id,command){const saved=await act(()=>id?financeApi.updateRecurringExpense(id,command):financeApi.createRecurringExpense(command),id?'Đã cập nhật khoản chi định kỳ.':'Đã tạo khoản chi định kỳ.');if(saved)setRecurringRevision((value)=>value+1);return saved;}
   async function terminateRecurringExpense(id){const saved=await act(()=>financeApi.terminateRecurringExpense(id),'Đã chấm dứt khoản chi định kỳ; lịch sử các kỳ được giữ lại.');if(saved)setRecurringRevision((value)=>value+1);return saved;}
   async function skipRecurringPeriod(id,reason){const saved=await act(()=>financeApi.skipRecurringPeriod(id,reason),'Đã bỏ qua kỳ chi và lưu lý do.');if(saved)setRecurringRevision((value)=>value+1);return saved;}
+// Trụ sở chính gửi khoản chuyển để kế toán đối chiếu. Chứng từ có thể tải sau khi tạo thành công.
 async function createFund(event){event.preventDefault();const formElement=event.currentTarget;setBusy(true);setError('');setNotice('');try{const created=await financeApi.sendFund({amount:fund.amount,sentOn:fund.sentOn,reference:fund.reference});let proofError='';if(fund.proof){try{await financeApi.uploadFundProof(created.id,fund.proof);}catch(e){proofError=message(e);}}formElement.reset();setFund({amount:'50000000',sentOn:today(),reference:'',proof:null});setFundDialogOpen(false);await reload();if(proofError){setError(`Yêu cầu đã gửi, nhưng chứng từ chưa tải lên được. Có thể thử tải lại trong danh sách cấp quỹ. ${proofError}`);}else{setNotice('Đã gửi yêu cầu cấp quỹ cho kế toán xác nhận. Số dư tăng sau khi kế toán xác nhận đã nhận tiền.');}}catch(e){setError(message(e));}finally{setBusy(false);}}
 async function uploadFundProof(event,id){event.preventDefault();const proof=fundFiles[id]?.proof;if(!proof){setError('Chọn chứng từ chuyển khoản trước khi tải lên.');return;}await act(()=>financeApi.uploadFundProof(id,proof),'Đã lưu chứng từ trên hệ thống.');setFundFiles({...fundFiles,[id]:{proof:null}});}
   function requestFundReceiptConfirmation(item){setError('');setNotice('');setFundReceiptConfirmation(item);}
+  // Số dư quỹ chung được tải lại sau khi kế toán xác nhận đã nhận khoản chuyển.
   async function closeFundReceiptConfirmation(event){const item=fundReceiptConfirmation;setFundReceiptConfirmation(null);if(event.currentTarget.returnValue!=='confirm'||!item)return;/* BR-82/83: chỉ ghi nhận quỹ nội bộ và cập nhật số dư sau khi Kế toán xác nhận đã nhận tiền. */await act(()=>financeApi.confirmFund(item.id),'Đã xác nhận nhận tiền; số dư quỹ đã cập nhật.');}
   // Tạo đề nghị thanh toán hoặc hoàn ứng trước, rồi tải chứng từ lên theo mã đề nghị vừa nhận.
   async function createRequest(event) {
@@ -286,6 +292,7 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
     setError('');
     setNotice('');
     try {
+      // Gửi đề nghị chi trước để lấy ID. Nếu tải chứng từ gặp lỗi, có thể bổ sung vào đề nghị đã lưu.
       const created = await financeApi.createRequest(metadata);
       const uploadErrors = [];
       if (request.invoice) {
@@ -342,6 +349,7 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
   // Phê duyệt hoặc từ chối đề nghị chi mở xác nhận cho hồ sơ được chọn.
   function review(row,approve){setReviewDialog({id:row.id,approve,note:'',row,payment:{paymentMethod:'',reference:'',proof:null,bankAccount:row.bank_account||'',bankName:row.bank_name||'',allocationMonths:row.allocation_months??'',allocationStart:monthValue(row.expense_on)}});}
   // Nút duyệt của Kế toán dùng API duyệt kèm thanh toán. Quyết định của Quản lý cấp cao gọi API xét duyệt.
+  // Sau khi xét duyệt xong, tải lại hàng đợi để các đề nghị chuyển sang đúng nhóm trạng thái.
   async function confirmReview(event){event.preventDefault();if(!reviewDialog)return;if(!reviewDialog.approve&&!reviewDialog.note.trim()){setError('Vui lòng nhập lý do từ chối.');return;}setBusy(true);setError('');setNotice('');try{if(reviewDialog.approve&&role==='ACCOUNTANT'){const form=reviewDialog.payment;const row=reviewDialog.row;const allocated=row.recognition_mode==='ALLOCATED';const months=allocated?form.allocationMonths:null;const startMonth=allocated?form.allocationStart:null;if(allocated){const preview=calculateExpenseAllocation(row.amount,months,startMonth);if(preview.error){setError(preview.error);return;}}await financeApi.approveAndPay(reviewDialog.id,reviewDialog.note,form.reference||'',form.proof,form.paymentMethod,form.bankAccount,form.bankName,months,startMonth?`${startMonth}-01`:null);setNotice('Đã duyệt và ghi nhận thanh toán, quỹ đã được cập nhật.');}else{await financeApi.review(role,reviewDialog.id,reviewDialog.approve,reviewDialog.note);setNotice(reviewDialog.approve?'Đã duyệt đề nghị.':'Đã từ chối đề nghị.');}setReviewDialog(null);await reload();}catch(e){setError(message(e));}finally{setBusy(false);}}
   // Thanh toán đề nghị chi đã duyệt gửi phương thức thanh toán, chứng từ và kỳ phân bổ nếu áp dụng.
   async function pay(event,id){event.preventDefault();const form=paymentForms[id]||{};const row=requests.find((item)=>item.id===id);const paymentMethod=form.paymentMethod;if(!paymentMethod){setError('Vui lòng chọn tiền mặt hoặc tiền tài khoản.');return false;}const proof=form.proof;if(row?.origin!=='BRANCH_MANAGER'&&!proof){setError('Vui lòng tải lên chứng từ thanh toán thực tế.');return false;}const allocated=row?.recognition_mode==='ALLOCATED';const months=allocated?(form.allocationMonths??row.allocation_months):null;const startMonth=allocated?(form.allocationStart??monthValue(row.expense_on)):null;if(allocated){const preview=calculateExpenseAllocation(row.amount,months,startMonth);if(preview.error){setError(preview.error);return false;}}return act(()=>financeApi.pay(id,form.reference||'',proof,paymentMethod,form.bankAccount??row?.bank_account??'',form.bankName??row?.bank_name??'',months,startMonth?`${startMonth}-01`:null),'Đã ghi nhận thanh toán và trừ quỹ.');}

@@ -203,6 +203,7 @@ public class ShiftService {
                 "slots",
                 "Một ngày/ca không được xuất hiện hai lần."
             );
+            // Mở hoặc đóng đăng ký tìm ca theo cơ sở, ngày và khung giờ. Kết quả này quyết định tạo mới hay cập nhật.
             var old = shiftRepository.slot(actor.branchId(), slot.templateId(), slot.date());
             if (old == null && !slot.open()) continue;
             if (slot.capacity() == null || slot.capacity() <= 0) throw bad("capacity", "Số chỗ phải là số nguyên lớn hơn 0.");
@@ -289,6 +290,7 @@ public class ShiftService {
         if (!registrationOpen(date.with(DayOfWeek.MONDAY), branch)) {
             throw bad("form", "Chỉ đăng ký ca tuần tới trước 22:00 Chủ nhật.");
         }
+        // Đăng ký ca lấy hồ sơ nhân viên từ tài khoản trong phiên để xác định đúng người được phân công.
         UUID employee = shiftRepository.linkedEmployee(actor.id());
         Instant start = time(row, "starts_at"),
             end = time(row, "ends_at");
@@ -320,6 +322,7 @@ public class ShiftService {
             "Nhân viên đã có ca trùng thời gian."
         );
         requireDailyLimit(employee, shift);
+        // Tự đăng ký thành công tạo phân công đã xác nhận. ID trả về là mã phân công để ghi nhật ký.
         UUID assignment = shiftRepository.assign(shift, employee, actor.id(), "SELF", null);
         shiftRepository.audit(
             actor.id(),
@@ -328,6 +331,7 @@ public class ShiftService {
             "REGISTER_FOR_SHIFT",
             Map.of("assignmentId", assignment, "employeeId", employee)
         );
+        // Đọc lại lịch tuần để FE nhận số chỗ và phân công mới trong response đăng ký.
         return weekly(actor, date.with(DayOfWeek.MONDAY), branch);
     }
 
@@ -418,6 +422,7 @@ public class ShiftService {
             "Số người trong ca đang vượt sức chứa. Vui lòng kiểm tra lại."
         );
         requireDailyLimit(input.employeeId(), shift);
+        // Làm thay hủy phân công cũ để giữ lịch sử, rồi tạo phân công cho người mới trong cùng ca.
         shiftRepository.cancel(assignment, reason);
         UUID replacement = shiftRepository.assign(shift, input.employeeId(), actor.id(), "MANAGER", reason);
         shiftRepository.audit(

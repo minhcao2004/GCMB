@@ -196,6 +196,7 @@ public class TaxInvoiceService {
         }
     }
 
+    // Tiến độ giao hóa đơn là dữ liệu của yêu cầu. Lịch sử xử lý gắn với booking và kế toán thực hiện.
     public Map<String, Object> progress(Identity actor, UUID bookingId, Progress input) {
         // UC-127 / BR-125: theo phân công mới của người dùng, chỉ kế toán được cập nhật tiến độ.
         authorize(actor, false);

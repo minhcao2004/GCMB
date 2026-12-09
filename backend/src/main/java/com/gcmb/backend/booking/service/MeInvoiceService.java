@@ -110,6 +110,7 @@ public class MeInvoiceService {
         catch (MeInvoiceClient.Failure failure) { throw new AuthFailure(502, "form", "Chưa lấy được mẫu xem trước từ MISA Sandbox."); }
     }
 
+    // Phát hành hóa đơn thuế dùng dữ liệu đã chốt của bill và lưu phản hồi nhà cung cấp vào yêu cầu.
     public Map<String,Object> issue(Identity actor,UUID id,MeInvoicePayload.Command input) {
         settings.requireReady();
         if(input==null || !Boolean.TRUE.equals(input.confirmed())) throw MeInvoicePayload.fail("Vui lòng xác nhận đã kiểm tra hóa đơn.");

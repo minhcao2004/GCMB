@@ -129,6 +129,7 @@ export default function AttendanceDialog({
     try {
       let result;
       if (closing) {
+        // Chốt công gửi revision của bản tổng hợp đã kiểm tra và danh sách nhân viên cần khóa công.
         result = await attendanceApi.close(
           data.month,
           { revision: data.revision, confirmedCorrect: confirmed,
@@ -139,6 +140,7 @@ export default function AttendanceDialog({
         // shortcut: mỗi phân ca lưu riêng, thêm API giao dịch chung nếu cần lưu cả ca cùng thành công hoặc cùng thất bại.
         for (const { row, status, actualIn, actualOut, note, resolved, resolution } of pendingEntries) {
           savingRow = row;
+          // Ghi hoặc sửa công gửi ID phân công để backend lưu đúng nhân viên trong ca đó.
           result = await attendanceApi.record(
             row.assignmentId,
             {

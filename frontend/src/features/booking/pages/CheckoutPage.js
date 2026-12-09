@@ -91,6 +91,7 @@ export default function CheckoutPage() {
           return;
         }
         setUser(identity);
+        // Mở từ booking lấy báo giá hoặc bill sẵn có. Mở từ URL của bill thì tải chi tiết theo billId.
         const result = bookingId
           ? await api.preview(bookingId)
           : billId
@@ -194,6 +195,7 @@ export default function CheckoutPage() {
     run(async () => {
       let result;
       try {
+        // Tiếp tục thanh toán gửi báo giá đã ký và các xác nhận để backend kiểm tra trước khi lập bill.
         result = await api.issue(bookingId, {
           inspected,
           inspectionNote,
