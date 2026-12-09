@@ -1,6 +1,6 @@
 import { PaginatedList } from '../../../shared/components/Pagination';
 import { useEffect, useRef, useState } from 'react';
-import ServingEmployeeSelect, { canAssignEmployee, isReadyEmployee } from './ServingEmployeeSelect';
+import ServingEmployeeSelect, { canAssignEmployee, preferredServingEmployee } from './ServingEmployeeSelect';
 import './incoming-room-order-dialog.css';
 
 const formatVnd = (value) => new Intl.NumberFormat('vi-VN').format(Number(value || 0)) + 'đ';
@@ -31,7 +31,7 @@ export default function IncomingRoomOrderDialog({
 
   useEffect(() => {
     if (order && !assignedEmployeeId) {
-      setAssignedEmployeeId(employees.find(isReadyEmployee)?.id || '');
+      setAssignedEmployeeId(preferredServingEmployee(employees)?.id || '');
     }
   }, [assignedEmployeeId, employees, order]);
 
@@ -124,7 +124,7 @@ export default function IncomingRoomOrderDialog({
         <div className="incoming-order-actions">
           <button type="button" className="incoming-order-decline" disabled={busy} onClick={() => onReject(order)}>Từ chối</button>
           <button type="button" className="incoming-order-defer" disabled={busy} onClick={() => onDefer(order.id)}>Để sau</button>
-          <button type="button" className="incoming-order-confirm" disabled={busy || !canAssignEmployee(employees, assignedEmployeeId) || acceptedCount <= 0} onClick={submitConfirmation}>{busy ? 'Đang lưu…' : 'Xác nhận order'}</button>
+          <button type="button" className="incoming-order-confirm" disabled={busy || Boolean(employeeError) || !canAssignEmployee(employees, assignedEmployeeId) || acceptedCount <= 0} onClick={submitConfirmation}>{busy ? 'Đang lưu…' : 'Xác nhận order'}</button>
         </div>
       </footer>
     </section>

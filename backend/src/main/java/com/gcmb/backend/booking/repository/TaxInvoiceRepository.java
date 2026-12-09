@@ -137,7 +137,7 @@ public class TaxInvoiceRepository {
 
     public List<Map<String, Object>> lockRequestProgress(UUID bookingId) {
         return jdbcTemplate.queryForList(
-            "SELECT version,status,delivery_result,einvoice::text FROM gcmb.tax_invoice_request WHERE booking_id=? FOR UPDATE",
+            "SELECT version,status,delivery_result,contact_email,einvoice::text FROM gcmb.tax_invoice_request WHERE booking_id=? FOR UPDATE",
             bookingId);
     }
 

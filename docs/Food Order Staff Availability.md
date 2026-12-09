@@ -10,11 +10,11 @@ Trong **Lễ tân → Order & yêu cầu món**, khối **Nhân viên phục v�
 
 Trạng thái được tính từ ca làm và order, không nhập tay và không phải trạng thái hồ sơ nhân sự `ACTIVE/INACTIVE`. Giữ quy tắc BR-123: người được phân công là lễ tân có tài khoản/hồ sơ hoạt động, phân công cơ sở còn hiệu lực và có lượt phân ca `CONFIRMED` trong ca `OPEN` đang diễn ra tại cơ sở của booking.
 
-Trạng thái cũng xuất hiện ở lựa chọn nhân viên trong cửa sổ nhận order QR tại **Tổng quan phòng**, cửa sổ gọi món tại phòng và cửa sổ **Ghi nhận order**. Nhân viên bận vẫn được hiển thị để lễ tân biết, nhưng không thể chọn để giao order mới. Nếu mọi người đều bận, để yêu cầu chờ, tiếp tục phân công khi có người sẵn sàng; không tự từ chối hoặc tự giao order.
+Trạng thái cũng xuất hiện ở lựa chọn nhân viên trong cửa sổ nhận order QR tại **Tổng quan phòng**, cửa sổ gọi món tại phòng và cửa sổ **Ghi nhận order**. Có thể chọn bất kỳ nhân viên nào đủ điều kiện trong ca, kể cả người đang phục vụ một hoặc nhiều đơn. Nơi có chọn sẵn sẽ ưu tiên người sẵn sàng, rồi đến người có ít đơn đang xử lý theo thứ tự API trả về.
 
-Khi xác nhận order khách hoặc ghi nhận order mới, nhân viên chuyển sang bận. Khi **Đánh dấu đã phục vụ**, hủy order qua luồng hiện có hoặc booking kết thúc, khối lượng phục vụ giảm tương ứng. Nhân viên chỉ trở lại sẵn sàng khi không còn order đang xử lý. Các order cũ đã giao nhiều đơn cho một người vẫn được giữ nguyên; không sửa hay xóa lịch sử để áp quy tắc mới.
+Khi xác nhận order khách hoặc ghi nhận order mới, số đơn đang phục vụ tăng thêm. Khi **Đánh dấu đã phục vụ**, hủy order qua luồng hiện có hoặc booking kết thúc, khối lượng phục vụ giảm tương ứng. Hoàn tất một đơn chỉ đổi trạng thái của đơn đó. Nhân viên trở lại sẵn sàng khi số đơn đang phục vụ về 0.
 
-Giao diện tải lại trạng thái mỗi 5 giây và ngay sau thao tác. Nếu trạng thái chưa tải được, chức năng phân công bị khóa kèm thông báo. Phản hồi tải cũ không ghi đè phản hồi mới hơn. Backend luôn kiểm tra lại lúc xác nhận, nên trạng thái trên máy khác có thể cập nhật sau tối đa một lượt polling nhưng không cho giao trùng.
+Giao diện tải lại trạng thái mỗi 5 giây và ngay sau thao tác. Nếu trạng thái chưa tải được, chức năng phân công bị khóa kèm thông báo. Phản hồi tải cũ không ghi đè phản hồi mới hơn. Backend kiểm tra lại điều kiện trong ca tại thời điểm xác nhận.
 
 ## API và xử lý đồng thời
 
@@ -31,9 +31,9 @@ Giao diện tải lại trạng thái mỗi 5 giây và ngay sau thao tác. Nế
 
 Kết quả chỉ trong cơ sở của lễ tân, ưu tiên người sẵn sàng. `activeOrderCount` không phụ thuộc bộ lọc ngày/phòng/trạng thái của danh sách order trên giao diện.
 
-Hai API `POST /api/v1/reception/orders` và `POST /api/v1/reception/orders/{orderId}/confirm` kiểm tra ca và khóa dòng `employee` trong transaction trước khi đọc lại số order. Hai yêu cầu ở hai phòng khác nhau cùng chọn một người chỉ có tối đa một yêu cầu nhận phân công; yêu cầu còn lại trả **409** và yêu cầu chọn nhân viên sẵn sàng. Khóa và đọc số order là hai statement riêng để thấy kết quả transaction vừa commit ở PostgreSQL READ COMMITTED.
+Hai API `POST /api/v1/reception/orders` và `POST /api/v1/reception/orders/{orderId}/confirm` kiểm tra nhân viên đang trong ca hợp lệ tại cơ sở của booking. Có thể phân công đồng thời hai đơn khác nhau cho cùng một người. Các bước khóa booking, xử lý xác nhận theo từng order và trừ tồn kho vẫn thực hiện trong transaction.
 
-Lặp lại order STAFF với cùng `idempotencyKey`, hoặc xác nhận lại order QR đã `ACCEPTED`, vẫn trả order cũ. Không áp kiểm tra bận lần nữa vào những lần gửi lặp này; không trừ tồn kho hoặc phân công thêm.
+Lặp lại order STAFF với cùng `idempotencyKey`, hoặc xác nhận lại order QR đã `ACCEPTED`, vẫn trả order cũ mà không trừ tồn kho hoặc tăng thêm số đơn.
 
 Không thêm bảng, cột hoặc migration cho tính năng này. Truy vấn làm việc qua các tên logic `gcmb.employee`, `gcmb.fb_order`, `gcmb.booking`, `gcmb.scheduled_shift`, `gcmb.shift_assignment`; dữ liệu lưu trữ 39 bảng giữ nguyên.
 
@@ -64,11 +64,22 @@ Runner chỉ tạo database có tên cố định trên cụm lab đã xác minh
 
 Với bản sao của database `gcmb_store` hiện hành, chạy backend bằng `run-validation.ps1`, sau đó `python -B backend/scripts/schema39/staff_availability_smoke.py --store39`. Chế độ này yêu cầu `55459/gcmb_schema39_validation`, thư mục `GCMB_LOCAL_PGDATA` đã cấu hình, 39 bảng và 120 view. Script tạo thêm phòng thử khi bản sao thiếu phòng trống để kiểm tra phân công đồng thời giữa hai booking.
 
-Script API tạo ca làm hiện tại và dữ liệu order thử, giữ nguyên mật khẩu, dọn phiên tạm. Không gọi ngân hàng, MISA hoặc gửi thư. Chạy lại trên bản sao mới hoặc giải quyết các order thử còn bận trước khi chạy lại; script không tự xóa giao dịch để làm sạch dữ liệu.
+Script API tạo ca làm và dữ liệu thử trên bản sao, giữ nguyên mật khẩu và dọn phiên tạm. Script kiểm tra hai yêu cầu QR tại hai phòng được phân công đồng thời cho cùng một người, giao thêm order lễ tân khi người đó đang phục vụ, và kiểm tra số đơn giảm sau khi phục vụ từng đơn.
 
 Ngày 02/12/2026: 6 kiểm thử Java, 6 kiểm thử giao diện và 13 kiểm tra API đã qua. API kiểm tra phân công đồng thời hai phòng, bận/sẵn sàng, quyền/cơ sở, gửi lặp và giữ đúng 39 bảng. Build frontend thành công, có cảnh báo hook sẵn có ở BookingEditDialog.js:130. Edge headless kiểm tra luồng phục vụ xong → sẵn sàng → nhận order mới → bận, desktop/mobile375/ngang812, reduced motion, cỡ chữ lớn và dark preference; ứng dụng giữ giao diện sáng theo theme hiện có.
 
-## Tình trạng chạy trên database thật
+## Dữ liệu thử tại Hoa Bằng ngày 08/12/2026
+
+Bộ dữ liệu thử sau đây đã được xóa khỏi database local `55459/gcmb` theo yêu cầu ngày 08/12/2026:
+
+| Phòng | Booking thử | Mã order | Món |
+| --- | --- | --- | --- |
+| Q03 | `BK-20261208-8E79E2B9` | `OD-91A35B92` | 1 Khoai tây chiên |
+| Q02 | `BK-20261208-EC2686D7` | `OD-0EA62457` | 2 Khoai tây chiên |
+
+Đã xóa hai order, hai booking mang tên `TEST F&B nhiều đơn` và lượt phân ca thử của **Lâm Đức Duy** trong ca 12:00–18:00. Để thử lại, tạo hai đơn mới tại **Lễ tân → Order F&B** và giao cho cùng một nhân viên trong ca. Sau khi xác nhận đơn thứ hai, trạng thái hiển thị **Đang phục vụ (2 order)**. Đánh dấu từng đơn **Đã phục vụ** để kiểm tra số đơn giảm còn 1 rồi về 0.
+
+## Lịch sử triển khai
 
 Project chạy trên `55459/gcmb`, dùng 39 bảng trong `gcmb_store`. Nguồn 112 bảng, mốc dữ liệu và thư mục khôi phục được ghi trong [Database39 đang dùng](Database%2039%20Tables%20Active.md). Chức năng sẵn sàng/bận đã qua 13 kiểm tra API trên bản validation theo thiết kế này ngày 02/12/2026.
 

@@ -20,8 +20,9 @@ beforeEach(() => {
   authApi.me.mockResolvedValue({ role: 'RECEPTIONIST', branchName: 'Cơ sở thử' });
   foodOrderApi.orderRooms.mockResolvedValue([]);foodOrderApi.activeBookings.mockResolvedValue([]);foodOrderApi.staffMenu.mockResolvedValue([]);
   foodOrderApi.servingEmployees.mockImplementation(async () => [
-    { id: 'a', fullName: 'An', serviceStatus: phase === 'assigned' ? 'BUSY' : 'READY', activeOrderCount: phase === 'assigned' ? 1 : 0 },
-    { id: 'b', fullName: 'Bình', serviceStatus: phase === 'served' ? 'READY' : 'BUSY', activeOrderCount: phase === 'served' ? 0 : 1 },
+    { id: 'a', fullName: 'An', serviceStatus: 'READY', activeOrderCount: 0 },
+    { id: 'b', fullName: 'Bình', serviceStatus: phase === 'served' ? 'READY' : 'BUSY',
+      activeOrderCount: { initial: 1, assigned: 2, served: 0 }[phase] },
   ]);
   foodOrderApi.staffOrders.mockImplementation(async (filter) => {
     const rows = [{ ...pending, status: phase === 'assigned' ? 'ACCEPTED' : 'PENDING' },
@@ -32,15 +33,15 @@ beforeEach(() => {
   foodOrderApi.markServed.mockImplementation(async () => { phase = 'served'; });
 });
 
-test('assigns only a ready employee and refreshes the roster immediately after confirming', async () => {
+test('assigns another order to a busy employee and refreshes their workload after confirming', async () => {
   render(<ReceptionOrdersPage />);
   await screen.findByText('1 sẵn sàng · 1 đang phục vụ');
   expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeDisabled();
-  expect(screen.getByRole('option', { name: 'Bình — Đang phục vụ (1 order)' })).toBeDisabled();
-  fireEvent.change(screen.getByRole('combobox', { name: /Phân công/ }), { target: { value: 'a' } });
+  expect(screen.getByRole('option', { name: 'Bình — Đang phục vụ (1 order)' })).toBeEnabled();
+  fireEvent.change(screen.getByRole('combobox', { name: /Phân công/ }), { target: { value: 'b' } });
   fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
-  await screen.findByText('0 sẵn sàng · 2 đang phục vụ');
-  expect(foodOrderApi.confirmRoomOrder).toHaveBeenCalledWith('pending', expect.objectContaining({ assignedEmployeeId: 'a' }));
+  await screen.findByText('Đang phục vụ (2 order)');
+  expect(foodOrderApi.confirmRoomOrder).toHaveBeenCalledWith('pending', expect.objectContaining({ assignedEmployeeId: 'b' }));
 });
 
 test('marking an order served refreshes employee readiness without reloading the page', async () => {

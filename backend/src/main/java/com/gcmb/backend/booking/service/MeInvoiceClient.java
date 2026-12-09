@@ -3,8 +3,6 @@ package com.gcmb.backend.booking.service;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.*;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -17,7 +15,7 @@ public class MeInvoiceClient {
     private final ObjectMapper mapper;
     private final HttpClient http;
     private final URI base;
-    private final MatBaoSandboxClient matBao;
+    private final SePayEInvoiceClient sePay;
 
     @org.springframework.beans.factory.annotation.Autowired
     public MeInvoiceClient(MeInvoiceSettings settings, ObjectMapper mapper) {
@@ -26,8 +24,8 @@ public class MeInvoiceClient {
     }
     MeInvoiceClient(MeInvoiceSettings settings,ObjectMapper mapper,HttpClient http,URI base) {
         this.settings=settings;this.mapper=mapper;this.http=http;this.base=base;
-        this.matBao = settings.matBao() ? new MatBaoSandboxClient(settings.matBaoTaxCode, settings.matBaoUsername,
-            settings.matBaoPassword, mapper, http, settings.matBaoRecipient) : null;
+        this.sePay = settings.sePay() ? new SePayEInvoiceClient(settings, mapper, http, URI.create(settings.sandbox()
+            ? "https://einvoice-api-sandbox.sepay.vn" : "https://einvoice-api.sepay.vn")) : null;
     }
 
     public static class Failure extends RuntimeException {
@@ -39,14 +37,13 @@ public class MeInvoiceClient {
     }
 
     List<Map<String,Object>> templates() {
-        if (matBao != null) return matBao.templates(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).getYear());
+        if (sePay != null) return sePay.templates();
         if(settings.mock()) return List.of(Map.of("InvSeries","MOCK-2026","TemplateName","Mẫu mô phỏng - không có giá trị hóa đơn thuế"));
         var response=send("GET","/templates?invoiceWithCode=true&ticket=false",null);
         return maps(decode(property(response,"data")));
     }
 
     Map<String,Object> publish(Map<String,Object> payload) {
-        if (matBao != null) return matBao.publish(payload);
         String ref=payload.get("RefID").toString();
         if(settings.mock()) return Map.of("RefID",ref,"TransactionID","MOCK-"+ref,
             "InvNo","MOCK-"+ref.substring(0,8),"InvSeries",payload.get("InvSeries"),"mock",true);
@@ -61,20 +58,17 @@ public class MeInvoiceClient {
         return result;
     }
 
-    Map<String,Object> status(String ref) {
-        var root=send("POST","/status?invoiceWithCode=true&invoiceCalcu=false&inputType=2",List.of(ref));
-        var rows=maps(decode(property(root,"data")));
-        if(rows.size()!=1 || Objects.toString(rows.get(0).get("TransactionID"),"").isBlank()) throw new Failure(true);
-        return rows.get(0);
-    }
+    String publishSePay(Map<String,Object> payload) { return sePay.publish(payload); }
 
-    Map<String,Object> matBaoStatus(String ref, String series, LocalDate date) {
-        return matBao.status(ref, series, date);
-    }
+    void requireSePayAccount() { sePay.supportedAccount(); }
 
-    byte[] matBaoPdf(String transactionId, String lookupCode) {
-        return matBao.pdf(transactionId, lookupCode);
-    }
+    JsonNode sePayStatus(String tracking) { return sePay.status(tracking); }
+
+    JsonNode sePayInvoice(String reference) { return sePay.invoice(reference); }
+
+    Map<String,String> sePayEmailStatus(String reference, String recipient) { return sePay.emailStatus(reference, recipient); }
+
+    byte[] sePayFile(String tracking, String type) { return sePay.download(tracking, type); }
 
     int sendEmail(String transaction, String recipientName, String recipientEmail) {
         var recipient = Map.of("TransactionID", transaction, "ReceiverName", recipientName, "ReceiverEmail", recipientEmail);

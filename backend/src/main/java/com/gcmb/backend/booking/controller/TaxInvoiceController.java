@@ -88,39 +88,48 @@ public class TaxInvoiceController {
         "/api/v1/reception/tax-invoices/{id}/meinvoice/sample"
     })
     public void retiredDemo() {
-        throw new AuthFailure(410, "form", "Chức năng mẫu cũ đã gỡ. Hãy phát hành qua Mắt Bão Sandbox.");
+        throw new AuthFailure(410, "form", "Chức năng mẫu cũ đã gỡ. Hãy dùng luồng SePay eInvoice.");
     }
 
     @GetMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/templates")
     public List<Map<String,Object>> templates(@AuthenticationPrincipal Identity actor,@PathVariable UUID id) {
-        meInvoiceService.requireMatBaoConfiguration();
+        meInvoiceService.requireInvoiceConfiguration();
         return meInvoiceService.templates(actor,id);
     }
 
     @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/preview")
     public Map<String,Object> preview(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody MeInvoicePayload.Command input) {
-        meInvoiceService.requireMatBaoConfiguration();
+        meInvoiceService.requireInvoiceConfiguration();
         return meInvoiceService.preview(actor,id,input);
     }
 
     @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/issue")
     public Map<String,Object> issue(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody MeInvoicePayload.Command input) {
-        meInvoiceService.requireMatBaoConfiguration();
+        meInvoiceService.requireInvoiceConfiguration();
         return meInvoiceService.issue(actor,id,input);
     }
 
     @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/sync")
     public Map<String,Object> synchronize(@AuthenticationPrincipal Identity actor,@PathVariable UUID id) {return meInvoiceService.synchronize(actor,id);}
 
+    @PostMapping("/api/v1/accounting/tax-invoices/{id}/sepay/resend")
+    public Map<String,Object> resendSePay(@AuthenticationPrincipal Identity actor, @PathVariable UUID id,
+            @RequestBody MeInvoiceService.SePayResendCommand input) {
+        return meInvoiceService.resendSePay(actor, id, input);
+    }
+
     @PostMapping({"/api/v1/accounting/tax-invoices/{id}/meinvoice/view","/api/v1/reception/tax-invoices/{id}/meinvoice/view"})
     public Map<String,Object> view(@AuthenticationPrincipal Identity actor,@PathVariable UUID id) {return meInvoiceService.view(actor,id);}
 
-    @GetMapping({"/api/v1/accounting/tax-invoices/{id}/matbao/pdf", "/api/v1/reception/tax-invoices/{id}/matbao/pdf"})
-    public ResponseEntity<byte[]> matBaoPdf(@AuthenticationPrincipal Identity actor, @PathVariable UUID id) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
-            .header("Content-Disposition", "inline; filename=hoa-don-mat-bao-sandbox.pdf")
-            .body(meInvoiceService.matBaoPdf(actor, id));
+    @GetMapping({"/api/v1/accounting/tax-invoices/{id}/sepay/{type:pdf|xml}",
+        "/api/v1/reception/tax-invoices/{id}/sepay/{type:pdf|xml}"})
+    public ResponseEntity<byte[]> sePayFile(@AuthenticationPrincipal Identity actor, @PathVariable UUID id,
+            @PathVariable String type) {
+        boolean pdf = "pdf".equals(type);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .contentType(pdf ? MediaType.APPLICATION_PDF : MediaType.APPLICATION_XML)
+            .header("Content-Disposition", (pdf ? "inline" : "attachment") + "; filename=hoa-don-sepay." + type)
+            .body(meInvoiceService.sePayFile(actor, id, type));
     }
-
 
 }

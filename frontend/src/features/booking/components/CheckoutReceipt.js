@@ -132,7 +132,12 @@ export function Summary({
         </>}
         {separateVat && <Info label={roomVatIncluded ? 'VAT cộng thêm' : 'VAT'} value={pendingVat ? 'Chưa chốt' : formatVnd(vatAmount)} />}
         {separateVat && <Info label={roomVatIncluded ? 'Tổng phải thu' : 'Tổng sau VAT'} value={pendingVat ? 'Chờ tính VAT' : formatVnd(amount)} />}
-        {ordinaryReceipt && <Info label="VAT cộng thêm" value={formatVnd(vatAmount)} />}
+        {ordinaryReceipt && (
+          <Info
+            label={preview ? 'VAT (đã bao gồm trong giá dịch vụ)' : 'VAT cộng thêm'}
+            value={formatVnd(vatAmount)}
+          />
+        )}
         <Info
           label={preview ? 'Tiền cọc sẽ áp dụng' : 'Tiền cọc đã áp dụng'}
           value={depositAmount > 0 ? `−${formatVnd(depositAmount)}` : formatVnd(0)}

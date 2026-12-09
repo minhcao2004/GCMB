@@ -14,7 +14,7 @@ The project aims to reduce duplicate data entry and manual reconciliation caused
 
 ## Table of Contents
 
-Tích hợp hóa đơn điện tử: [Hóa đơn GTGT qua Mắt Bão Sandbox](docs/MISA%20meInvoice%20Integration.md).
+Tích hợp hóa đơn điện tử: [Hóa đơn GTGT qua SePay eInvoice](docs/MISA%20meInvoice%20Integration.md).
 
 Phân công phục vụ F&B: [Trạng thái sẵn sàng/bận của nhân viên trong ca](docs/Food%20Order%20Staff%20Availability.md).
 
@@ -68,7 +68,7 @@ The current scope excludes a customer booking portal, hardware barcode-scanner i
 | Backend | Java 17, Spring Boot, Maven Wrapper |
 | Database | PostgreSQL with version-controlled SQL migration scripts |
 | Communication | REST API with JSON |
-| External integrations | SePay, email service, Mắt Bão Sandbox (REAL; API Proxy thử nghiệm) |
+| External integrations | SePay payments, email service, SePay eInvoice |
 | Version control | Git and GitHub |
 | Testing | JUnit and API testing tools such as Postman |
 | Deployment target | Docker on VPS/Cloud |
@@ -370,7 +370,7 @@ Cơ sở tạm ngừng có thể mở lại bằng **Mở lại cơ sở** và x
 
 Lễ tân chọn phòng đang sử dụng → **Checkout & lập bill**. Kiểm tra tiền phòng theo giá đã xác nhận, F&B đã SERVED (không tính lại món combo giá 0), phụ phí có lý do và xác nhận đã kiểm tra phòng. **Tiếp tục thanh toán** chốt bill và thời điểm ngừng tính sử dụng; sau đó phí/order/đổi phòng/gia hạn bị khóa. Khách trả sớm vẫn giữ các khoản booking đã xác nhận; không tự tính lại bằng bảng giá mới. Nếu đã quá giờ mà chưa có phiên giờ lẻ, cần xác nhận gia hạn trước; đồng hồ giờ lẻ đang chạy được dừng bằng service hiện hành khi chốt bill.
 
-Giá phòng, đồ ăn, thức uống và phụ thu dịch vụ đã bao gồm VAT. Phiếu thanh toán ghi **VAT = 0 ₫ (VAT đã bao gồm trong giá dịch vụ)**. Khi khách cần hóa đơn GTGT, lễ tân tiếp nhận yêu cầu và email, kế toán xem trước và xác nhận phát hành qua API Mắt Bão Sandbox. Email được chuyển trong yêu cầu tới Mắt Bão; kết quả giao thư cần xác minh từ nhà cung cấp hoặc hộp nhận. Luồng hóa đơn thuế đã gỡ mẫu MISA và gửi mẫu SMTP. [Luồng checkout và hóa đơn Mắt Bão Sandbox](docs/MISA%20meInvoice%20Integration.md)
+Giá phòng, đồ ăn, thức uống và phụ thu dịch vụ đã bao gồm VAT. Phiếu thanh toán ghi **VAT = 0 ₫ (VAT đã bao gồm trong giá dịch vụ)**. Khi khách cần hóa đơn GTGT, lễ tân ghi yêu cầu và email. Kế toán xem trước, xác nhận phát hành qua SePay eInvoice và tra cứu trạng thái hóa đơn và email. Trên Sandbox, SePay mô phỏng phát hành và lịch sử gửi. [Luồng checkout và hóa đơn SePay eInvoice](docs/MISA%20meInvoice%20Integration.md)
 
 Trong thanh toán chọn **Tiền mặt**, **SePay** hoặc **Kết hợp**. Phần tiền mặt nhập khi tạo QR được lưu thành phân bổ tạm trên bill, chưa tạo payment và không hiển thị là đã thu. **Đổi phương thức** hủy QR cũ, xóa toàn bộ phân bổ tạm và đưa form về tổng bill ban đầu. Bill 170.000đ nhập tạm 50.000đ tiền mặt + QR 120.000đ: sau đặt lại vẫn cần thanh toán 170.000đ, không giữ 50.000đ. Khi SePay đã xác nhận chuyển khoản hoặc có khoản thu thực tế, không cho đặt lại. Webhook của mã đã hủy được lưu EXCEPTION, không cộng vào bill; hủy QR không hủy giao dịch tại ngân hàng. Lễ tân bấm **Hoàn tất thanh toán** mới ghi tiền mặt, tiền khách đưa và tiền thừa trong cùng giao dịch kết thúc bill. Trường readyToComplete cho biết tổng khoản thu thực tế + tiền mặt dự kiến bằng đúng net_amount; tổng paid vẫn chỉ gồm payment thật. QR có hạn 30 phút, có thể gia hạn cùng mã sau hết hạn. Hoàn tất chuyển bill SETTLED, booking COMPLETED, allocation FINISHED và phòng AVAILABLE (Trống); gửi lặp không thu hai lần. Menu **Thanh toán** tra cứu 100 bill gần nhất của cơ sở; có in bill qua trình duyệt.
 

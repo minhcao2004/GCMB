@@ -26,7 +26,6 @@ class FoodOrderServiceAvailabilityTest {
 
     @BeforeEach void setup() {
         when(repository.lockActiveBooking(booking,branch)).thenReturn(room);
-        when(repository.lockServingEmployee(employee)).thenReturn(true);
         when(repository.eligibleOnShift(employee,branch)).thenReturn(true);
         when(repository.lockOrder(order,branch)).thenReturn(locked("PENDING"));
         when(repository.order(order,branch)).thenReturn(view());
@@ -37,49 +36,42 @@ class FoodOrderServiceAvailabilityTest {
     OrderView view() {return new OrderView(order,"OD",booking,"BK","R1","Phòng","Khách","STAFF","ACCEPTED",
         employee,"Nhân viên",Instant.now(),Instant.now(),null,BigDecimal.TEN,List.of());}
 
-    @Test void busyEmployeeCannotReceiveStaffOrderOrDeductInventory() {
-        when(repository.activeServiceOrderCount(employee,branch)).thenReturn(1);
-        var error=assertThrows(ResponseStatusException.class,()->service.addItems(actor,staffRequest()));
-        assertEquals(409,error.getStatusCode().value());
-        verify(repository,never()).createOrder(any(),any(),any(),any(),any(),any(),any(),any(),any(),any());
-        verify(repository,never()).sellableItems(any(),anyList());
-    }
-    @Test void busyEmployeeCannotBeAssignedToGuestQrRequest() {
-        when(repository.activeServiceOrderCount(employee,branch)).thenReturn(2);
-        var error=assertThrows(ResponseStatusException.class,()->service.confirmRequest(actor,order,
-            new ConfirmRequest(employee,List.of(new ItemRequest(item,1)))));
-        assertEquals(409,error.getStatusCode().value());
-        verify(repository,never()).accept(any(),any(),any(),any());
-    }
-    @Test void readinessDoesNotOverrideCurrentShiftEligibility() {
+    @Test void employeeOutsideCurrentShiftCannotReceiveStaffOrder() {
         when(repository.eligibleOnShift(employee,branch)).thenReturn(false);
         var error=assertThrows(ResponseStatusException.class,()->service.addItems(actor,staffRequest()));
         assertEquals(400,error.getStatusCode().value());
         verify(repository,never()).createOrder(any(),any(),any(),any(),any(),any(),any(),any(),any(),any());
     }
-    @Test void readyEmployeeCanReceiveAnOrderAfterTheEmployeeLock() {
-        when(repository.pendingLines(order)).thenReturn(List.of(new PendingLine(UUID.randomUUID(),item,"Món thử",BigDecimal.ONE,BigDecimal.TEN)));
+    @Test void employeeOutsideCurrentShiftCannotReceiveQrOrder() {
+        when(repository.eligibleOnShift(employee,branch)).thenReturn(false);
+        var error=assertThrows(ResponseStatusException.class,()->service.confirmRequest(actor,order,
+            new ConfirmRequest(employee,List.of(new ItemRequest(item,1)))));
+        assertEquals(400,error.getStatusCode().value());
+        verify(repository,never()).accept(any(),any(),any(),any());
+    }
+    @Test void onShiftEmployeeCanReceiveAStaffOrder() {
+        when(repository.pendingLines(order)).thenReturn(List.of(
+            new PendingLine(UUID.randomUUID(), item, "Món thử", BigDecimal.ONE, BigDecimal.TEN)));
         when(repository.sellableItems(eq(branch),anyList())).thenReturn(List.of(new SellableItem(item,"Món thử","Đồ ăn",
             "PREPARED",null,BigDecimal.TEN,null,null,BigDecimal.ZERO)));
         when(repository.createOrder(eq(branch),eq(booking),eq(allocation),eq("STAFF"),eq(actor.id()),isNull(),
             eq("ACCEPTED"),eq(actor.id()),eq(employee),anyString())).thenReturn(order);
         assertEquals(order,service.addItems(actor,staffRequest()).id());
         var sequence=inOrder(repository);
-        sequence.verify(repository).lockServingEmployee(employee);
-        sequence.verify(repository).activeServiceOrderCount(employee,branch);
+        sequence.verify(repository).eligibleOnShift(employee,branch);
         sequence.verify(repository).createOrder(eq(branch),eq(booking),eq(allocation),eq("STAFF"),eq(actor.id()),isNull(),
             eq("ACCEPTED"),eq(actor.id()),eq(employee),anyString());
     }
-    @Test void retryingAStaffOrderReturnsThePreviousOrderEvenIfEmployeeIsNowBusy() {
+    @Test void retryingAStaffOrderReturnsThePreviousOrder() {
         when(repository.existingByKey("availability-test")).thenReturn(new ExistingOrder(order,branch,booking,"STAFF",null));
         assertEquals(order,service.addItems(actor,staffRequest()).id());
-        verify(repository,never()).lockServingEmployee(any());
+        verify(repository,never()).eligibleOnShift(any(),any());
         verify(repository,never()).createOrder(any(),any(),any(),any(),any(),any(),any(),any(),any(),any());
     }
     @Test void repeatingConfirmedQrRequestDoesNotAssignOrDeductAgain() {
         when(repository.lockOrder(order,branch)).thenReturn(locked("ACCEPTED"));
         assertEquals(order,service.confirmRequest(actor,order,new ConfirmRequest(employee,List.of(new ItemRequest(item,1)))).id());
-        verify(repository,never()).lockServingEmployee(any());
+        verify(repository,never()).eligibleOnShift(any(),any());
         verify(repository,never()).accept(any(),any(),any(),any());
     }
 }

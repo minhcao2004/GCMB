@@ -11,7 +11,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class MeInvoicePayload {
     public record Command(Long version,String series,LocalDate invoiceDate,
-        Map<String,String> vatRates,Boolean confirmed,String previewHash) {}
+        Map<String,String> vatRates,Boolean confirmed,String previewHash,Boolean useSandboxBuyer) {
+        public Command(Long version, String series, LocalDate invoiceDate, Map<String,String> vatRates,
+                Boolean confirmed, String previewHash) {
+            this(version, series, invoiceDate, vatRates, confirmed, previewHash, null);
+        }
+    }
 
     Map<String,Object> build(UUID bookingId,Map<String,Object> request,Map<String,Object> bill,
             List<Map<String,Object>> lines,Command input,MeInvoiceSettings settings) {

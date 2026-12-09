@@ -191,17 +191,6 @@ public class FoodOrderRepository {
             }, branchId,branchId);
     }
 
-    // Lock first, then check workload in a separate statement so a waiting
-    // transaction sees the previous assignment after it commits (READ COMMITTED).
-    public boolean lockServingEmployee(UUID employeeId) {
-        return !jdbcTemplate.queryForList("SELECT id FROM gcmb.employee WHERE id=? FOR UPDATE",UUID.class,employeeId).isEmpty();
-    }
-
-    public int activeServiceOrderCount(UUID employeeId,UUID branchId) {
-        return jdbcTemplate.queryForObject("SELECT count(*) FROM gcmb.fb_order o WHERE o.assigned_employee_id=? AND o.branch_id=? AND "
-            +ACTIVE_SERVICE_ORDER,Integer.class,employeeId,branchId);
-    }
-
     public boolean eligibleOnShift(UUID employeeId, UUID branchId) {
         Boolean eligible = jdbcTemplate.queryForObject("""
             SELECT EXISTS(
