@@ -50,6 +50,7 @@ Các test case còn dựa trên quy tắc cũ cần được rà soát riêng; c
 - Màn **Tạo booking** của lễ tân yêu cầu nhập **Số lượng khách** thực tế dưới dạng số nguyên dương trong giới hạn của hạng phòng. Form hiển thị **Sức chứa hạng phòng** ở ô chỉ đọc và hiển thị số khách trong phần tóm tắt. API `GET /api/v1/reception/availability` nhận tham số tùy chọn `guestCount`. Khi có giá trị hợp lệ, API chỉ tính các phòng cụ thể đủ chỗ trước khi trừ các lượt giữ phòng chưa gán phòng. Form cũng gửi `guestCount` khi tạo booking.
 - Báo giá tính giờ lấy thời lượng của từng khung nhân với đơn giá theo giờ, rồi làm tròn tiền lên đồng cho từng khung. Ví dụ, cùng đơn giá 106.000 ₫/giờ, 30 phút là 53.000 ₫, 90 phút là 159.000 ₫ và 150 phút là 265.000 ₫. Tiền cọc dựa trên báo giá mới. Combo dùng giá và thời lượng của gói. Giá đã lưu tiếp tục dùng khi sửa booking cùng hạng phòng.
 - Khi đổi phòng, lễ tân phải chọn nguyên nhân. Trường **Lý do cụ thể** có thể bỏ trống và chấp nhận tối đa 1.000 ký tự. Backend lưu lý do dạng rỗng hoặc chỉ có khoảng trắng thành `null`.
+- DEF-UT-065 (RSM-013, BR-217): khi khách yêu cầu đổi phòng và chặng còn lại dùng combo tương đương có giá thấp hơn, hệ thống làm tròn khoản giảm lên bội số 1.000 ₫. Báo giá và xác nhận đổi phòng dùng cùng cách tính. Khoản giảm được trừ trên phí chặng mới, với mức phí tối thiểu là 0 ₫.
 
 ## Ghi nhận nhập hàng
 

@@ -35,6 +35,8 @@ Hai API `POST /api/v1/reception/orders` và `POST /api/v1/reception/orders/{orde
 
 Lặp lại order STAFF với cùng `idempotencyKey`, hoặc xác nhận lại order QR đã `ACCEPTED`, vẫn trả order cũ mà không trừ tồn kho hoặc tăng thêm số đơn.
 
+DEF-UT-066 (FSM-058, BR-123): `PUT /api/v1/reception/orders/{orderId}/service-status` yêu cầu tài khoản lễ tân được phân công phụ trách chính order đó. Nếu tài khoản khác hoặc order chưa có người phụ trách, API trả HTTP 403 với MSG76 **“Chỉ Lễ tân được phân công phụ trách đơn này mới có thể cập nhật tiến độ phục vụ.”** trước khi gọi lệnh ghi `SERVED`. Lễ tân được giao đơn vẫn cần có ca hợp lệ theo quy tắc hiện hành.
+
 Không thêm bảng, cột hoặc migration cho tính năng này. Truy vấn làm việc qua các tên logic `gcmb.employee`, `gcmb.fb_order`, `gcmb.booking`, `gcmb.scheduled_shift`, `gcmb.shift_assignment`; dữ liệu lưu trữ 39 bảng giữ nguyên.
 
 ## Các file chính
