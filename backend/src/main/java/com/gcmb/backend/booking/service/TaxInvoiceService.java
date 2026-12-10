@@ -11,6 +11,7 @@ import com.gcmb.backend.auth.exception.AuthFailure;
 import com.gcmb.backend.auth.service.AuthValidation;
 import com.gcmb.backend.booking.repository.TaxInvoiceRepository;
 import java.util.*;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -38,6 +39,7 @@ public class TaxInvoiceService {
     public record Progress(String status, String deliveryResult, Long version) {}
     public record BuyerUpdate(String buyerName, String taxCode, String buyerAddress, String contactEmail, Long version) {}
     record BuyerDetails(String name, String taxCode, String address, String email) {}
+    static final Pattern BUSINESS_TAX_CODE = Pattern.compile("[0-9]{10}(?:-?[0-9]{3})?");
 
     private static final Set<String> STATUSES = Set.of(
         "REQUESTED",
@@ -158,6 +160,15 @@ public class TaxInvoiceService {
         return detail(actor, bookingId); // Yêu cầu mới đồng thời xuất hiện trong hộp thông báo của kế toán.
     }
 
+    @Transactional(readOnly = true)
+    public void requireTaxLookupAccess(Identity actor, UUID bookingId) {
+        if (actor == null || !"RECEPTIONIST".equals(actor.role()) || actor.readOnly()) throw denied();
+        if (!"ACTIVE".equals(booking(actor, bookingId, false).get("status"))) throw denied();
+        if (!taxInvoiceRepository.hasSettledBill(bookingId) || taxInvoiceRepository.requestExists(bookingId)) {
+            throw new AuthFailure(409, "taxCode", "Tra cứu mã số thuế khi tạo yêu cầu mới cho booking đã tất toán.");
+        }
+    }
+
     public Map<String, Object> updateBuyer(Identity actor, UUID bookingId, BuyerUpdate input) {
         var bookingRow = invoiceScope(actor, bookingId, true);
         var rows = taxInvoiceRepository.lockRequestProgress(bookingId);
@@ -183,10 +194,10 @@ public class TaxInvoiceService {
     static BuyerDetails validateBuyer(String name, String taxCode, String address, String email) {
         String buyerName = AuthValidation.required(name, "buyerName", "tên người mua / đơn vị", 200, true);
         String code = AuthValidation.required(taxCode, "taxCode", "mã số thuế hoặc số định danh cá nhân", 14, true);
-        if (!code.matches("(?:[0-9]{10}(?:-?[0-9]{3})?|[0-9]{12})")) {
+        if (!BUSINESS_TAX_CODE.matcher(code).matches() && !code.matches("[0-9]{12}")) {
             throw new AuthFailure(400, "taxCode", "Nhập mã số thuế 10 hoặc 13 chữ số, hoặc số định danh cá nhân 12 chữ số.");
         }
-        if (code.length() == 13) code = code.substring(0, 10) + "-" + code.substring(10);
+        code = normalizeTaxCode(code);
         String buyerAddress = AuthValidation.required(address, "buyerAddress", "địa chỉ người mua", 2000, true);
         String receiverEmail = AuthValidation.required(email, "contactEmail", "email nhận hóa đơn", 254, true);
         try {
@@ -194,6 +205,10 @@ public class TaxInvoiceService {
         } catch (AuthFailure invalidEmail) {
             throw new AuthFailure(400, "contactEmail", invalidEmail.getMessage());
         }
+    }
+
+    static String normalizeTaxCode(String code) {
+        return code.length() == 13 ? code.substring(0, 10) + "-" + code.substring(10) : code;
     }
 
     public Map<String, Object> progress(Identity actor, UUID bookingId, Progress input) {

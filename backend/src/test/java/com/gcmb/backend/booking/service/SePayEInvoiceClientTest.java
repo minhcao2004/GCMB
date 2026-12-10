@@ -7,19 +7,95 @@ import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class SePayEInvoiceClientTest {
     private static final String ACCOUNT = "00000000-0000-0000-0000-000000000001";
     private static final String EMAIL = "tester@example.invalid";
     private final ObjectMapper mapper = new ObjectMapper();
+
+    @Test void identifiesATokenServerFailureAndAllowsANewAccountCheck() throws IOException {
+        var tokenRequests = new AtomicInteger();
+        var accountRequests = new AtomicInteger();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/token", exchange -> {
+            if (tokenRequests.incrementAndGet() == 1) {
+                exchange.getResponseHeaders().set("CF-Ray", "c0ffee-SIN");
+                reply(exchange, 500, "");
+                return;
+            }
+            reply(exchange, 200, """
+                {"success":true,"data":{"access_token":"fake-token","expires_in":86400}}
+                """);
+        });
+        server.createContext("/v1/provider-accounts/" + ACCOUNT, exchange -> {
+            accountRequests.incrementAndGet();
+            reply(exchange, 200, """
+                {"success":true,"data":{"id":"%s","provider":"matbao","active":true}}
+                """.formatted(ACCOUNT));
+        });
+        server.start();
+        try {
+            var base = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+            var client = new SePayEInvoiceClient(settings("sandbox"), mapper, HttpClient.newHttpClient(), base);
+            var failure = assertThrows(MeInvoiceClient.Failure.class, client::supportedAccount);
+            assertEquals("SePay eInvoice trả lỗi HTTP 500 khi lấy token xác thực. Mã tra cứu c0ffee-SIN.", failure.getMessage());
+            assertFalse(failure.uncertain);
+            assertEquals(0, accountRequests.get());
+            assertEquals(ACCOUNT, client.supportedAccount().path("id").asText());
+            assertEquals(2, tokenRequests.get());
+            assertEquals(1, accountRequests.get());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test void refreshesExpiredReadTokenAndRejectsAnInvalidXmlAttachment() throws IOException {
+        var tokenRequests = new AtomicInteger();
+        byte[] originalXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><HDon>Hóa đơn</HDon>".getBytes(StandardCharsets.UTF_8);
+        var responseFile = new AtomicReference<>(originalXml);
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/token", exchange -> reply(exchange, 200, """
+            {"data":{"access_token":"test-%s","expires_in":86400}}
+            """.formatted(tokenRequests.incrementAndGet())));
+        server.createContext("/v1/invoices/tracking-01/download", exchange -> {
+            if ("Bearer test-1".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+                reply(exchange, 401, "{\"error\":{\"code\":\"TOKEN_EXPIRED\"}}");
+                return;
+            }
+            reply(exchange, 200, """
+                {"data":{"file_type":"xml","content":"%s"}}
+                """.formatted(java.util.Base64.getEncoder().encodeToString(responseFile.get())));
+        });
+        server.start();
+        try {
+            var base = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+            var client = new SePayEInvoiceClient(settings("sandbox"), mapper, HttpClient.newHttpClient(), base);
+            assertArrayEquals(originalXml, client.download("tracking-01", "xml", ""));
+            assertEquals(2, tokenRequests.get());
+            responseFile.set("<html>Provider error</html>".getBytes(StandardCharsets.UTF_8));
+            var failure = assertThrows(MeInvoiceClient.Failure.class, () -> client.download("tracking-01", "xml", ""));
+            assertTrue(failure.getMessage().contains("Tệp XML hóa đơn"));
+            assertEquals(2, tokenRequests.get());
+        } finally {
+            server.stop(0);
+        }
+    }
 
     @Test void publishesUsingTheSandboxContractAndMatchesTheExactEmailLog() throws IOException {
         var submitted = new AtomicReference<JsonNode>();
@@ -85,7 +161,7 @@ class SePayEInvoiceClientTest {
             assertEquals("Địa chỉ khách", body.path("buyer").path("address").asText());
             assertEquals("012345678901", body.path("buyer").path("national_id").asText());
             assertEquals(Map.of("status", "sent", "sentAt", "2026-12-07 14:00:01"), client.emailStatus("ref-01", EMAIL));
-            assertArrayEquals("%PDF-".getBytes(StandardCharsets.US_ASCII), client.download("tracking-01", "pdf"));
+            assertArrayEquals("%PDF-".getBytes(StandardCharsets.US_ASCII), client.download("tracking-01", "pdf", ""));
             submitted.set(null);
             var production = new SePayEInvoiceClient(settings("production"), mapper, HttpClient.newHttpClient(), base);
             assertThrows(SePayEInvoiceClient.UnsupportedIssuer.class, production::templates);
@@ -113,6 +189,64 @@ class SePayEInvoiceClientTest {
         assertEquals("0123456789", company.path("tax_code").asText());
         assertEquals("Người mua", company.path("legal_name").asText());
         assertEquals("Người mua", company.path("name").asText());
+    }
+
+    @Test void downloadsSandboxFilesFromTheInvoiceLinksWithoutPassingSePayCredentials() throws Exception {
+        HttpClient http = mock();
+        var requests = new ArrayList<HttpRequest>();
+        var pdf = "%PDF-1.7".getBytes(StandardCharsets.US_ASCII);
+        var xml = "<HDon>Hóa đơn</HDon>".getBytes(StandardCharsets.UTF_8);
+        String downloadPdf = "https://beta-portalv2.mifi.vn/DownloadPDFCA.aspx?key=test";
+        String redirectedPdf = "https://demo.matbao.in/api/ViewInvTemplate.aspx?code=test";
+        String downloadXml = "https://beta-portalv2.mifi.vn/DownloadXml.aspx?key=test";
+        when(http.send(any(HttpRequest.class), any())).thenAnswer(call -> {
+            HttpRequest request = call.getArgument(0);
+            requests.add(request);
+            return switch (request.uri().toString()) {
+                case "https://beta-portalv2.mifi.vn/DownloadPDFCA.aspx?key=test" ->
+                    response(301, Map.of("Location", List.of(redirectedPdf)), new byte[0]);
+                case "https://demo.matbao.in/api/ViewInvTemplate.aspx?code=test" -> response(200, Map.of(), pdf);
+                case "https://beta-portalv2.mifi.vn/DownloadXml.aspx?key=test" -> response(200, Map.of(), xml);
+                default -> throw new AssertionError("Unexpected document request");
+            };
+        });
+        var client = new SePayEInvoiceClient(settings("sandbox"), mapper, http, URI.create("https://api.example.invalid"));
+        assertArrayEquals(pdf, client.download("ref-01", "pdf", downloadPdf));
+        assertArrayEquals(xml, client.download("ref-01", "xml", downloadXml));
+        assertEquals(List.of(downloadPdf, redirectedPdf, downloadXml),
+            requests.stream().map(request -> request.uri().toString()).toList());
+        assertTrue(requests.stream().allMatch(request -> request.headers().firstValue("Authorization").isEmpty()));
+    }
+
+    @Test void retainsTheStandardDownloadWhenThePartnerRedirectIsOutsideTheSupportedFileLocations() throws Exception {
+        HttpClient http = mock();
+        var requests = new ArrayList<String>();
+        when(http.send(any(HttpRequest.class), any())).thenAnswer(call -> {
+            HttpRequest request = call.getArgument(0);
+            requests.add(request.uri().toString());
+            return switch (request.uri().toString()) {
+                case "https://beta-portalv2.mifi.vn/DownloadPDFCA.aspx?key=test" ->
+                    response(302, Map.of("Location", List.of("https://files.example.invalid/document.pdf")), new byte[0]);
+                case "https://api.example.invalid/v1/token" ->
+                    response(200, Map.of(), "{\"data\":{\"access_token\":\"test-token\",\"expires_in\":86400}}");
+                case "https://api.example.invalid/v1/invoices/ref-01/download?type=pdf" ->
+                    response(200, Map.of(), "{\"data\":{\"file_type\":\"pdf\",\"content\":\"JVBERi0=\"}}");
+                default -> throw new AssertionError("Unexpected document request");
+            };
+        });
+        var client = new SePayEInvoiceClient(settings("sandbox"), mapper, http, URI.create("https://api.example.invalid"));
+        assertArrayEquals("%PDF-".getBytes(StandardCharsets.US_ASCII),
+            client.download("ref-01", "pdf", "https://beta-portalv2.mifi.vn/DownloadPDFCA.aspx?key=test"));
+        assertEquals(List.of("https://beta-portalv2.mifi.vn/DownloadPDFCA.aspx?key=test", "https://api.example.invalid/v1/token",
+            "https://api.example.invalid/v1/invoices/ref-01/download?type=pdf"), requests);
+    }
+
+    private static <T> HttpResponse<T> response(int status, Map<String, List<String>> headers, T body) {
+        HttpResponse<T> response = mock();
+        when(response.statusCode()).thenReturn(status);
+        when(response.headers()).thenReturn(HttpHeaders.of(headers, (key, value) -> true));
+        when(response.body()).thenReturn(body);
+        return response;
     }
 
     private MeInvoiceSettings settings(String environment) {

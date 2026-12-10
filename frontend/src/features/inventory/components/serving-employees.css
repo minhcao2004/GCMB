@@ -5,6 +5,7 @@
 .serving-team ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 10px; padding: 0; list-style: none; }
 .serving-team li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--gcmb-color-line); border-radius: var(--gcmb-radius-control); }
 .serving-team li strong { overflow-wrap: anywhere; }
+.serving-employee-rooms { flex-basis: 100%; color: var(--gcmb-color-text); overflow-wrap: anywhere; }
 .serving-employee-status { display: inline-block; padding: 6px 10px; border-radius: var(--gcmb-radius-control); font-size: 13px; font-weight: 600; }
 .serving-employee-status.is-ready { color: var(--gcmb-color-ink); background: var(--gcmb-color-success-soft); }
 .serving-employee-status.is-busy { color: var(--gcmb-color-ink); background: var(--gcmb-color-info-soft); }

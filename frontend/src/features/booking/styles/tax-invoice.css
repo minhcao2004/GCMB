@@ -54,7 +54,7 @@
 
 .tax-detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(390px, .9fr);
+  grid-template-columns: minmax(0, .85fr) minmax(390px, 1.15fr);
   align-items: start;
   gap: 24px;
 }
@@ -89,7 +89,7 @@
 .tax-field-wide { grid-column: 1 / -1; }
 .tax-field-wide:last-child { border-top: 1px solid var(--gcmb-color-line, #dfe4ed); padding-top: 18px; }
 
-.tax-payment-card > summary, .tax-resend-card > summary {
+.tax-payment-card > summary {
   cursor: pointer;
   font-weight: 600;
   line-height: 1.6;
@@ -112,9 +112,10 @@
 .tax-detail .meinvoice-panel > * { margin-block: 0; }
 .tax-detail .meinvoice-panel .tax-card-heading { margin: 0; }
 .tax-detail .staff-banner { padding: 13px 16px; border-radius: 10px; font-size: 13px; line-height: 1.7; }
-.tax-provider-result p { margin: 0 0 12px; overflow-wrap: anywhere; line-height: 1.65; }
-.tax-provider-result .tax-recipient-text { padding: 12px 14px; border: 1px solid var(--gcmb-color-line, #dfe4ed); border-radius: 8px; font-weight: 600; }
-.tax-provider-result .tax-email-history { font-size: 12px; }
+.tax-provider-result { display: grid; gap: 8px; }
+.tax-provider-result p { margin: 0; overflow-wrap: anywhere; line-height: 1.6; }
+.tax-email-history { display: grid; justify-items: start; gap: 8px; overflow-wrap: anywhere; }
+.tax-email-history p { margin: 0; }
 .tax-provider-status { display: flex; align-items: center; gap: 9px; color: var(--gcmb-color-info, #176780); }
 .tax-provider-status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 .tax-provider-status.is-issued { color: #08744b; }
@@ -125,18 +126,43 @@
 .tax-invoice-totals .tax-total { padding: 16px; background: var(--gcmb-color-info-soft, #e8f7fb); border-radius: 10px; }
 .tax-invoice-totals .tax-total dd { font-size: 23px; color: var(--gcmb-color-ink, #13213c); letter-spacing: -.02em; }
 .tax-detail .tax-sync-button { align-self: flex-start; }
-.tax-documents, .tax-resend-card { border-top: 1px solid var(--gcmb-color-line, #dfe4ed); padding-top: 20px; }
-.tax-documents > .staff-help { margin: 6px 0 16px; font-size: 12px; }
+.tax-documents, .tax-resend-card {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--gcmb-color-line, #dfe4ed);
+  padding-top: 18px;
+}
+.tax-documents > p, .tax-resend-card > p { margin: 0; overflow-wrap: anywhere; }
 .tax-detail .tax-documents .staff-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.tax-documents .staff-actions:empty { display: none; }
 .tax-documents .staff-actions a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--gcmb-color-line, #dfe4ed); border-radius: 8px; color: var(--gcmb-color-info, #176780); text-decoration: none; font-weight: 600; font-size: 13px; }
 .tax-documents .staff-actions a:hover { background: var(--gcmb-color-info-soft, #e8f7fb); }
-.tax-resend-card > p { font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
 .tax-detail .tax-recipient-preview { display: grid; gap: 6px; padding: 14px 16px; border-radius: 10px; background: var(--gcmb-color-bg, #f4f6fa); overflow-wrap: anywhere; }
 .tax-recipient-preview span { color: var(--gcmb-color-text, #526078); font-size: 12px; }
-.tax-detail .meinvoice-preview { display: grid; gap: 18px; padding-top: 20px; border-top: 1px solid var(--gcmb-color-line, #dfe4ed); }
-.tax-detail .meinvoice-preview .staff-summary { margin: 0; gap: 12px 16px; }
-.tax-detail .meinvoice-preview .meinvoice-confirm { margin: 0; }
-.tax-detail .meinvoice-preview > button { justify-self: stretch; width: 100%; }
+.tax-detail .meinvoice-preview { display: grid; gap: 16px; min-width: 0; }
+.tax-preview-heading { padding: 14px 16px; border-radius: 10px; background: var(--gcmb-color-bg, #f4f6fa); }
+.tax-preview-heading h4 { font-size: 17px; }
+.tax-preview-heading p { margin: 4px 0 0; color: var(--gcmb-color-text, #526078); }
+.tax-preview-fields, .tax-issue-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.tax-preview-fields dt, .tax-issue-settings > div > span { display: block; color: var(--gcmb-color-text, #526078); font-size: 12px; }
+.tax-preview-fields dd { margin: 4px 0 0; font-weight: 600; }
+.tax-issue-settings > div > strong { display: block; margin-top: 4px; }
+.tax-detail .tax-issue-settings .meinvoice-confirm { grid-column: 1 / -1; margin: 0; align-items: center; }
+.tax-detail .tax-issue-settings .meinvoice-confirm input { min-height: 0; margin: 0; }
+.tax-preview-lines { overflow-x: auto; }
+.tax-preview-lines table { min-width: 340px; }
+.tax-preview-lines :is(th, td):not(:first-child) { text-align: right; }
+.tax-preview-lines td:not(:first-child) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tax-detail .meinvoice-preview .tax-invoice-totals { margin: 0; }
+.tax-issue-action { display: grid; gap: 10px; }
+.tax-issue-action p, .meinvoice-preview > p { margin: 0; }
+.tax-invoice-page .tax-detail .tax-issue-action > button { width: 100%; }
 .tax-detail .staff-table-wrap { border-radius: 10px; }
 .tax-detail table { width: 100%; font-size: 12px; }
 .tax-detail th, .tax-detail td { padding: 12px 10px; line-height: 1.5; }
@@ -157,7 +183,11 @@
   .tax-card-heading { flex-wrap: wrap; }
   .tax-invoice-totals .tax-total dd { font-size: 20px; }
   .tax-detail .staff-form-grid { grid-template-columns: minmax(0, 1fr); }
-  .tax-detail .meinvoice-panel .staff-summary { grid-template-columns: minmax(0, 1fr); }
+  .tax-preview-fields, .tax-issue-settings { grid-template-columns: minmax(0, 1fr); }
+  .tax-preview-lines table { min-width: 0; table-layout: fixed; }
+  .tax-preview-lines th:first-child { width: 37%; }
+  .tax-detail .tax-preview-lines :is(th, td) { padding-inline: 4px; overflow-wrap: anywhere; }
+  .tax-preview-lines td:not(:first-child) { white-space: normal; }
   .tax-detail .tax-documents .staff-actions { align-items: stretch; }
   .tax-documents .staff-actions > * { justify-content: center; }
 }
@@ -175,32 +205,6 @@
 .tax-invoice-page .meinvoice-panel select,
 .tax-invoice-page .meinvoice-panel input:not([type='checkbox']) {
   min-height: 44px;
-}
-
-.tax-invoice-page .meinvoice-panel .staff-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 12px 20px;
-}
-
-.tax-invoice-page .meinvoice-panel .staff-summary dt {
-  color: var(--gcmb-color-text, #1a1a2e);
-  font-size: 12px;
-  margin: 0;
-}
-
-.tax-invoice-page .meinvoice-panel .staff-summary dd {
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 600px) {
-  .tax-invoice-page .meinvoice-panel .staff-summary {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
-  .tax-invoice-page .meinvoice-panel .staff-summary dt:not(:first-child) {
-    margin-top: 10px;
-  }
 }
 
 .meinvoice-panel .meinvoice-confirm input[type='checkbox'] {
@@ -269,6 +273,26 @@
   color: var(--gcmb-color-text);
   font-size: var(--gcmb-font-size-sm);
   font-weight: 600;
+}
+
+.tax-invoice-page .tax-code-lookup > label {
+  color: var(--gcmb-color-text);
+  font-size: var(--gcmb-font-size-sm);
+  font-weight: 600;
+}
+
+.tax-lookup-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.tax-lookup-controls input { width: 100%; min-width: 0; }
+.tax-invoice-page .tax-detail .tax-lookup-controls button { align-self: stretch; }
+.tax-code-lookup > .staff-help { margin: 0; }
+
+@media (max-width: 440px) {
+  .tax-lookup-controls { grid-template-columns: minmax(0, 1fr); }
 }
 
 .tax-invoice-page .staff-field textarea {

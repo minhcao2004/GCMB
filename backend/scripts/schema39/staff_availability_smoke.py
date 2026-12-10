@@ -86,10 +86,13 @@ def main():
             "::uuid,'MANAGER','CONFIRMED',"+literal(accounts['qlcs.hoabang']['id'])+'::uuid WHERE NOT EXISTS(SELECT 1 FROM gcmb.shift_assignment WHERE shift_id='+
             literal(shift)+'::uuid AND employee_id='+literal(employee)+"::uuid AND status='CONFIRMED');",True)
         def status():return next(row for row in reception.request('GET','/reception/orders/serving-employees') if row['id']==employee)
-        initial_count=status()['activeOrderCount']
-        def has_workload(count):
+        initial=status()
+        initial_count=initial['activeOrderCount']
+        initial_rooms=set(initial['servingRoomCodes'])
+        def has_workload(count, rooms=None):
             current=status()
-            return current['activeOrderCount']==count and current['serviceStatus']==('BUSY' if count else 'READY')
+            return (current['activeOrderCount']==count and current['serviceStatus']==('BUSY' if count else 'READY')
+                and (rooms is None or current['servingRoomCodes']==sorted(rooms)))
         check('Current shift exposes the correct status and workload',has_workload(initial_count))
         client(tokens['ketoan']).request('GET','/reception/orders/serving-employees',expected=(403,))
         check('Accountant cannot read reception-only assignment endpoint',True)
@@ -124,11 +127,13 @@ def main():
         check('Both concurrent QR assignments across different rooms are accepted for the same employee',
               {row['id'] for row in results}=={row['id'] for row in pending}
               and all(row['status']=='ACCEPTED' and row['assignedEmployeeId']==employee for row in results))
-        check('Both orders count toward the workload',has_workload(initial_count+2))
+        check('Both orders add their rooms to the workload',
+              has_workload(initial_count+2,initial_rooms|{order['roomCode'] for order in pending}))
         again=confirm(pending[0])
         check('Repeating confirmed QR order is idempotent',again['id']==pending[0]['id'] and has_workload(initial_count+2))
         reception.request('PUT',f"/reception/orders/{pending[0]['id']}/service-status",{'status':'SERVED'})
-        check('Finishing one order leaves the employee busy with the remaining order',has_workload(initial_count+1))
+        check('Finishing one order leaves the employee busy in the remaining room',
+              has_workload(initial_count+1,initial_rooms|{pending[1]['roomCode']}))
         staff={'bookingId':bookings[0],'assignedEmployeeId':employee,'idempotencyKey':'READY-STAFF-'+uuid4().hex,
             'items':[{'menuItemId':item['id'],'quantity':1}]}
         created=reception.request('POST','/reception/orders',staff)
@@ -139,7 +144,8 @@ def main():
               created['id']==repeated['id'] and has_workload(initial_count+2))
         reception.request('PUT',f"/reception/orders/{pending[1]['id']}/service-status",{'status':'SERVED'})
         reception.request('PUT',f"/reception/orders/{created['id']}/service-status",{'status':'SERVED'})
-        check('Finishing the remaining test orders restores the original workload',has_workload(initial_count))
+        check('Finishing the remaining test orders restores the original workload and rooms',
+              has_workload(initial_count,initial_rooms))
         check('Password hashes were never changed',passwords==sql('SELECT md5(jsonb_object_agg(id::text,password_hash)::text) FROM gcmb.user_account;'))
         check('Database remains39 physical tables',sql("SELECT count(*) FROM pg_tables WHERE schemaname IN ('gcmb','gcmb_store');")=='39')
         report={'database':'gcmb_schema39_validation' if STORE_LAYOUT else DATABASE,'port':55459 if STORE_LAYOUT else 55439,'backendPort':18059,'cases':cases,'passed':sum(case['passed'] for case in cases),'total':len(cases),'success':True}

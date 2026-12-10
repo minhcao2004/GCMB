@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { apiErrors } from '../../auth/services/authApi';
 import { taxInvoiceApi } from '../services/taxInvoiceApi';
 
-export default function SePayResendForm({ bookingId, request, invoice, ready, readOnly, onUpdated }) {
+export default function SePayResendForm({ bookingId, request, invoice, ready, smtpReady, readOnly, onUpdated }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const sending = useRef(false);
   const latest = invoice.sePayResend;
   const deliveryMessage = latest?.status === 'SMTP_ACCEPTED'
     ? 'Máy chủ thư GCMB đã tiếp nhận email hóa đơn. Vui lòng kiểm tra hộp thư người nhận.' : latest?.message;
@@ -17,7 +18,8 @@ export default function SePayResendForm({ bookingId, request, invoice, ready, re
 
   async function submit(event) {
     event.preventDefault();
-    if (!canConfirm || busy || readOnly || !ready) return;
+    if (!canConfirm || sending.current || readOnly || !ready) return;
+    sending.current = true;
     setBusy(true);
     setError('');
     try {
@@ -29,16 +31,20 @@ export default function SePayResendForm({ bookingId, request, invoice, ready, re
     } catch (failure) {
       setError(Object.values(apiErrors(failure)).join(' '));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
 
   return (
-    <details className="tax-resend-card">
-      <summary>{sandbox ? 'Gửi email hóa đơn' : 'Gửi lại email từ GCMB'}</summary>
-      <p>Địa chỉ nhận · <strong>{recipient || 'Chưa có email'}</strong></p>
-      <p>Email kèm PDF/XML gốc và đường dẫn tra cứu hóa đơn.</p>
-      {!ready && <p className="staff-help">Chưa cấu hình máy chủ thư của GCMB.</p>}
+    <section className="tax-resend-card" aria-labelledby="sepay-email-heading">
+      <h4 id="sepay-email-heading">{sandbox ? 'Gửi hóa đơn cho khách' : 'Gửi lại email từ GCMB'}</h4>
+      <div className="tax-recipient-preview">
+        <span>Địa chỉ nhận</span><strong>{recipient || 'Chưa có email'}</strong>
+      </div>
+      <p className="staff-help">Email đính kèm PDF, XML và đường dẫn tra cứu hóa đơn.</p>
+      {!ready && <p className="staff-help">{smtpReady
+        ? 'Cần kết nối SePay để xác minh hóa đơn và tải tệp trước khi gửi.' : 'Chưa cấu hình máy chủ thư của GCMB.'}</p>}
       {deliveryMessage && <p role="status" className="staff-help">{deliveryMessage}</p>}
       {error && <p role="alert" className="staff-banner error">{error}</p>}
       <form onSubmit={submit} aria-busy={busy}>
@@ -52,12 +58,12 @@ export default function SePayResendForm({ bookingId, request, invoice, ready, re
             </select>
           </label>}
           <div className="staff-actions full">
-            <button type="submit" disabled={!canConfirm}>
-              {busy ? 'Đang gửi email…' : sandbox ? 'Xác nhận gửi email hóa đơn' : 'Xác nhận gửi lại hóa đơn'}
+            <button className="staff-primary" type="submit" disabled={!canConfirm}>
+              {busy ? 'Đang gửi email…' : sandbox ? 'Gửi email hóa đơn' : 'Gửi lại hóa đơn'}
             </button>
           </div>
         </fieldset>
       </form>
-    </details>
+    </section>
   );
 }
