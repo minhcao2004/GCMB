@@ -120,8 +120,8 @@ export default function HeadOfficeDashboard({ user, busy, onLogout, onProfile })
         </SidebarNavigationGroup>)}
       </nav>}
     footer={<div className="manager-sidebar-footer"><strong>GenZ Cinema &amp; Music Box</strong><p>Phạm vi: toàn hệ thống</p></div>}
-    renderTopbar={({ onToggleSidebar, sidebarExpanded }) => (
-      <DashboardTopbar role="QUẢN LÝ CẤP CAO" page={activeTab} user={user} busy={busy} onProfile={onProfile} onLogout={onLogout} onToggleSidebar={onToggleSidebar} sidebarExpanded={sidebarExpanded} />
+    renderTopbar={({ onToggleSidebar, sidebarExpanded, mobileNavigation }) => (
+      <DashboardTopbar role="QUẢN LÝ CẤP CAO" page={activeTab} user={user} busy={busy} onProfile={onProfile} onLogout={onLogout} onToggleSidebar={onToggleSidebar} sidebarExpanded={sidebarExpanded} mobileNavigation={mobileNavigation} />
     )}
   >
     {activeTab === 'Tổng quan' ? (

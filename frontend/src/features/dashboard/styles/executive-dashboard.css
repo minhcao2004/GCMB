@@ -261,6 +261,17 @@
 .executive-approval-row button:focus-visible { outline:3px solid rgba(23,107,104,.2); outline-offset:2px; }
 @media (max-width:600px) { .executive-approval-row { grid-template-columns:minmax(0,1fr) auto; gap:8px 12px; } .executive-approval-row button { grid-column:1 / -1; width:100%; } }
 
+@media (max-width: 1100px) {
+  .executive-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .executive-kpis { grid-template-columns: minmax(0, 1fr); }
+  .executive-metric { min-height: 0; }
+  .executive-metric-copy > strong { font-size: 20px; }
+  .executive-metric-copy p { font-size: 12px; }
+}
+.executive-table-scroll:focus-visible { outline: 2px solid var(--gcmb-color-info); outline-offset: -2px; }
+
 /* Executive insights and chart-reading cues. */
 .executive-insights { display:grid; gap:11px; padding:17px; border:1px solid #dfe8eb; border-radius:15px; background:linear-gradient(115deg,#f9fcfc,#f2f8f7 60%,#f8fafc); }
 .executive-insights-heading { display:flex; align-items:end; justify-content:space-between; gap:12px; }

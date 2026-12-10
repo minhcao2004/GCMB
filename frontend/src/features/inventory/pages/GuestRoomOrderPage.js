@@ -178,7 +178,7 @@ export default function GuestRoomOrderPage() {
           </article>)}</PaginatedList>}
         </section>
         {items.length === 0 ? <div className="food-empty"><h2>Chưa có món đang bán</h2><p>Vui lòng gọi lễ tân nếu bạn cần hỗ trợ.</p></div> : <>
-          <nav className="food-categories" aria-label="Nhóm món">
+          <nav className="food-categories" aria-label="Nhóm món" tabIndex={0}>
             {categories.map((entry) => <button key={entry} className={category === entry ? 'is-active' : ''} onClick={() => setCategory(entry)}>{entry}</button>)}
           </nav>
           <div className="mr-order-layout">

@@ -537,6 +537,11 @@
   .finance-period-checks .finance-check-count { grid-column: 2; grid-row: 2; }
 }
 @media(max-width:380px) { .accountant-finance .finance-heading--report .finance-filters--report { grid-template-columns: 1fr; }.accountant-finance .finance-report-scope { grid-column: auto; }.finance-period-checks .finance-check-count { grid-column: 1/-1; grid-row: auto; } }
+
+.finance-table-wrap:focus-visible { outline: 2px solid var(--gcmb-color-info); outline-offset: -2px; }
+@media (max-width: 390px) {
+  .accountant-finance .finance-metrics { grid-template-columns: minmax(0, 1fr); }
+}
 /* Show the whole transaction record within the available accounting workspace. */
 .finance-transactions-panel { container: finance-transactions / inline-size; }
 .finance-transactions-panel .finance-table { min-width:0; table-layout:fixed; }

@@ -124,6 +124,7 @@
 .ba-table-scroll {
   overflow-x: auto;
 }
+.ba-table-scroll:focus-visible { outline: 2px solid var(--gcmb-color-info); outline-offset: -2px; }
 
 .branch-admin table {
   border-collapse: collapse;
@@ -446,6 +447,9 @@
 }
 
 @media (max-width: 760px) {
+  .ba-table-scroll table { min-width: 720px; }
+  .branch-admin th { font-size: 12px; }
+  .branch-admin :is(button, input, select) { min-height: 44px; }
   .branch-admin {
     padding: 18px 14px;
   }

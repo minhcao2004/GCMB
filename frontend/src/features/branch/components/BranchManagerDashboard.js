@@ -148,9 +148,9 @@ export default function BranchManagerDashboard({ user, busy, onLogout, onProfile
           <div id={`branch-nav-${group.id}`} className="branch-nav__items" hidden={!openGroups[group.id]}>{group.items.map(renderItem)}</div>
         </div>)}
       </nav>}
-    renderTopbar={({ onToggleSidebar, sidebarExpanded }) => (
+    renderTopbar={({ onToggleSidebar, sidebarExpanded, mobileNavigation }) => (
       <DashboardTopbar role="QUẢN LÝ CƠ SỞ" page={active} user={user} busy={busy || switching} onProfile={onProfile} onLogout={onLogout}
-        onToggleSidebar={onToggleSidebar} sidebarExpanded={sidebarExpanded}
+        onToggleSidebar={onToggleSidebar} sidebarExpanded={sidebarExpanded} mobileNavigation={mobileNavigation}
         accountHeader={<label className="manager-branch-selector">Cơ sở đang quản lý
           <select aria-label="Cơ sở đang quản lý" title={user.branchName || 'Cơ sở được phân quyền'}
             value={user.branchId || ''} onChange={selectBranch} disabled={busy || switching || loadingBranches}>

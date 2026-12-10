@@ -232,3 +232,9 @@
 .accountant-expense-mix .accountant-table-scroll table { min-width: 350px; }
 .accountant-expense-mix .accountant-table-scroll :is(td,th):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .accountant-expense-mix .accountant-table-scroll td:first-child { white-space: normal; }
+
+@media (max-width: 390px) {
+  .accountant-kpis { grid-template-columns: minmax(0, 1fr); }
+  .accountant-kpi { min-height: 0; }
+  .accountant-kpi small { font-size: 12px; }
+}
