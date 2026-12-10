@@ -350,6 +350,21 @@
   cursor: not-allowed;
 }
 
+@media (max-width: 900px) {
+  .manager-topbar { gap: 8px 12px; padding: 9px 16px; }
+  .manager-topbar > p { min-width: 0; flex: 1 1 auto; font-size: 13px; overflow-wrap: break-word; }
+  .manager-sidebar-toggle { min-width: 44px; min-height: 44px; }
+  .manager-account { gap: 8px; }
+  .manager-account button { min-height: 44px; }
+}
+
+@media (max-width: 600px) {
+  .manager-topbar > p { flex-basis: calc(100% - 60px); }
+  .manager-topbar > .booking-global-search { order: 2; width: 100%; min-height: 44px; margin: 0; }
+  .manager-account { order: 3; width: 100%; margin: 0; }
+  .manager-account > button { flex: 1 1 110px; min-width: 0; padding-inline: 8px; white-space: normal; }
+}
+
 .manager-content {
   flex: 1;
   background: transparent;

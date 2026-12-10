@@ -13,9 +13,13 @@ export default function DashboardTopbar({
   onLogout,
   onToggleSidebar,
   sidebarExpanded,
+  mobileNavigation = false,
   children,
   accountHeader,
 }) {
+  const sidebarLabel = mobileNavigation
+    ? (sidebarExpanded ? 'Đóng menu' : 'Mở menu')
+    : (sidebarExpanded ? 'Thu gọn thanh điều hướng' : 'Mở thanh điều hướng');
   return (
     <div className="manager-topbar">
       {onToggleSidebar && (
@@ -23,10 +27,10 @@ export default function DashboardTopbar({
           className="manager-sidebar-toggle"
           type="button"
           onClick={onToggleSidebar}
-          aria-label={sidebarExpanded ? 'Thu gọn thanh điều hướng' : 'Mở thanh điều hướng'}
+          aria-label={sidebarLabel}
           aria-expanded={sidebarExpanded}
           aria-controls="app-sidebar"
-          title={sidebarExpanded ? 'Thu gọn thanh điều hướng' : 'Mở thanh điều hướng'}
+          title={sidebarLabel}
         >
           <svg
             aria-hidden="true"
@@ -41,7 +45,7 @@ export default function DashboardTopbar({
             <path d={sidebarExpanded ? 'M9 4v16M14 9l-3 3 3 3' : 'M9 4v16M13 9l3 3-3 3'} />
           </svg>
           <span className="manager-sidebar-toggle-label">
-            {sidebarExpanded ? 'Ẩn menu' : 'Mở menu'}
+            {mobileNavigation ? sidebarLabel : (sidebarExpanded ? 'Ẩn menu' : 'Mở menu')}
           </span>
         </button>
       )}

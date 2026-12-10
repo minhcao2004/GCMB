@@ -73,7 +73,7 @@ function Metric({ label, value, footnote, comparison, negative = false, icon }) 
 }
 
 function RankingTable({ rows, emptyMessage }) {
-  return <div className="executive-table-scroll"><PaginatedTable pageSize={5} className="executive-ranking-table">
+  return <div className="executive-table-scroll" role="region" aria-label="Bảng xếp hạng cơ sở" tabIndex={0}><PaginatedTable pageSize={5} className="executive-ranking-table">
     <thead><tr><th>Cơ sở</th><th>Thu nhập vận hành</th><th>Lượt đặt không hủy</th><th>Lấp đầy</th><th>Chi phí</th><th>Trạng thái</th></tr></thead>
     <tbody>{rows.length ? rows.map((row, index) => <tr key={row.id}>
       <td><span className="executive-branch-name"><span className="executive-rank">{String(index + 1).padStart(2, '0')}</span><span>{row.name}<small>{row.code}</small></span></span></td>

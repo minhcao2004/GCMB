@@ -809,3 +809,88 @@
 .booking-app--reception .booking-card-heading h2 { color: var(--gcmb-color-ink); }
 .booking-app--reception .booking-inline-error { border: 1px solid var(--gcmb-color-danger-soft); border-radius: var(--gcmb-radius-control); color: var(--gcmb-color-danger); background: var(--gcmb-color-danger-soft); }
 .booking-app--reception .booking-main :where(button, input, select, textarea):focus-visible { outline: 2px solid var(--gcmb-color-info); outline-offset: 2px; }
+
+/* Adapt the booking controls to the width available beside the navigation. */
+@media (max-width: 1160px) {
+  .booking-date-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .booking-date-buttons button { min-width: 0; }
+  .booking-date-picker { grid-column: 1 / -1; min-width: 0; }
+}
+
+.booking-table-scroll { max-width: 100%; container: booking-list / inline-size; }
+.booking-table-scroll:focus-visible,
+.booking-status-tabs:focus-visible { outline: 2px solid var(--booking-cyan); outline-offset: -2px; }
+
+@container booking-list (max-width: 640px) {
+  .booking-table { display: block; min-width: 0; }
+  .booking-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .booking-table tbody { display: grid; gap: 10px; padding: 10px; }
+  .booking-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; border: 1px solid var(--booking-line); border-radius: 11px; padding: 12px; background: #fff; }
+  .booking-table td,
+  .booking-app--fit .booking-table td { display: block; height: auto; min-width: 0; padding: 0; border: 0; font-size: 13px; overflow-wrap: anywhere; }
+  .booking-table td:first-child { padding-left: 0; }
+  .booking-table td::before { content: attr(data-label); display: block; margin-bottom: 3px; color: #687587; font-size: 12px; font-weight: 600; }
+  .booking-table td:nth-child(3) { grid-column: 1 / -1; }
+  .booking-table td:nth-child(7) { align-self: end; }
+  .booking-table td strong,
+  .booking-table td b,
+  .booking-app--reception .booking-table td strong,
+  .booking-app--reception .booking-table td b { font-size: 13px; line-height: 1.4; }
+  .booking-table td small,
+  .booking-app--reception .booking-table td small { font-size: 12px; }
+  .booking-row-action,
+  .booking-app--reception .booking-row-action { width: 100%; min-height: 44px; font-size: 13px; }
+}
+
+@container booking-list (max-width: 280px) {
+  .booking-table td:nth-child(6),
+  .booking-table td:nth-child(7) { grid-column: 1 / -1; }
+}
+
+@media (max-width: 900px) {
+  .booking-checkin-overlay { inset: 0; height: var(--gcmb-visual-height, 100dvh); top: var(--gcmb-visual-top, 0px); }
+  .booking-checkin-panel { max-width: min(560px, 100%); }
+  .booking-details-host.is-modal { height: var(--gcmb-visual-height, 100dvh); top: var(--gcmb-visual-top, 0px); bottom: auto; }
+  .booking-details-host.is-modal .booking-details { max-height: var(--gcmb-visual-height, 100dvh); }
+  .booking-cancel-backdrop,
+  .booking-stay-backdrop,
+  .booking-gift-picker-backdrop { top: var(--gcmb-visual-top, 0px); bottom: auto; height: var(--gcmb-visual-height, 100dvh); overflow-y: auto; }
+  .booking-cancel-dialog,
+  .booking-stay-dialog,
+  .booking-gift-picker-dialog,
+  .booking-edit-dialog { max-height: calc(var(--gcmb-visual-height, 100dvh) - 16px); }
+}
+
+@media (max-width: 620px) {
+  .booking-app .booking-global-search { display: flex; min-height: 44px; }
+  .booking-page-heading { flex-wrap: wrap; }
+  .booking-page-heading p { font-size: 13px; }
+  .booking-create-button { min-height: 44px; font-size: 13px; }
+  .booking-date-buttons button,
+  .booking-date-picker,
+  .booking-room-filter select,
+  .booking-search-field,
+  .booking-filter-chip { min-height: 44px; height: auto; font-size: 14px; }
+  .booking-date-picker input,
+  .booking-search-field input { min-height: 44px; font-size: 16px; }
+  .booking-filter-chip small { font-size: 12px; }
+  .booking-status-tabs { gap: 8px; }
+  .booking-table-scroll { max-height: none; }
+  .booking-details-close,
+  .booking-panel-close { min-width: 44px; min-height: 44px; }
+  .booking-app--reception .booking-confirm-checkin { min-height: 44px; }
+  .booking-cancel-buttons .booking-button,
+  .booking-stay-actions .booking-button,
+  .booking-gift-picker-footer button { min-height: 44px; font-size: 13px; }
+  .booking-detail-list dt,
+  .booking-detail-list dd,
+  .booking-detail-note,
+  .booking-detail-room-ready { font-size: 13px; }
+}
+
+@media (max-width: 430px) {
+  .booking-customer-grid,
+  .booking-schedule-grid,
+  .booking-deposit-grid { grid-template-columns: minmax(0, 1fr); }
+  .booking-page-heading > .booking-create-button { width: 100%; }
+}

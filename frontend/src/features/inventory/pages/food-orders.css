@@ -108,6 +108,24 @@
 .mr-order-footer { border-top: 1px solid #e6e3dc; padding: 18px 20px; color: var(--food-muted); background: #fff; font-size: 12px; text-align: center; }
 .mr-order-footer span { margin: 0 5px; color: var(--food-cyan); }
 
+.mr-order-page { overflow-wrap: break-word; }
+.food-categories:focus-visible { outline: 2px solid var(--food-cyan); outline-offset: -2px; }
+.food-menu-copy,
+.food-cart li > span { min-width: 0; }
+.food-menu-item > img { max-width: 100%; }
+
+@media (pointer: coarse) {
+  .mr-order-page :is(button, .mr-services-link) { min-height: 44px; }
+  .food-quantity button { width: 44px; height: 44px; }
+  .food-categories button { min-height: 44px; }
+  .food-section-title button { min-height: 44px; }
+}
+
+@media (max-width: 600px) {
+  .mr-order-page :is(button, .mr-services-link) { min-height: 44px; }
+  .food-quantity button { width: 44px; height: 44px; }
+}
+
 .food-orders-staff { --food-ink: #1a1a2e; --food-copy: #536071; --food-muted: #687485; --food-line: #e2e7ec; --food-pink: #ed188d; --food-cyan: #087f93; color: var(--food-ink); }
 .food-staff-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 22px; border: 1px solid var(--food-line); border-radius: 18px; padding: 23px 26px; background: #fff; }
 .food-staff-eyebrow { display: block; margin-bottom: 6px; color: var(--food-cyan); font-size: 11px; font-weight: 800; letter-spacing: .1em; }
@@ -229,6 +247,23 @@
   .food-draft-lines > div { grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
   .food-draft-price { grid-column: 1; }
   .food-draft-lines > div > strong { grid-column: 2; grid-row: 2; }
+}
+
+@media (max-width: 430px) {
+  .mr-order-header { flex-wrap: wrap; gap: 0; padding-block: 7px; }
+  .mr-order-brand { width: 100%; justify-content: space-between; gap: 8px; }
+  .mr-order-header p { max-width: 100%; padding-bottom: 7px; text-align: left; }
+  .mr-order-intro h1 { font-size: 30px; }
+  .mr-room-tag { width: 100%; }
+  .food-alert { align-items: stretch; flex-direction: column; }
+  .food-alert button { align-self: flex-start; min-height: 44px; }
+  .food-menu-item { grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
+  .food-menu-item > img,
+  .food-menu-placeholder { width: 72px; height: 72px; }
+  .food-menu-copy p:not(.food-menu-category) { font-size: 13px; }
+  .food-history-list article { grid-template-columns: minmax(0, 1fr); }
+  .food-history-list .food-order-status,
+  .food-history-list ul { grid-column: 1; grid-row: auto; justify-self: start; }
 }
 
 /* Reception styling stays inside its backoffice shell; guest ordering keeps its own palette. */

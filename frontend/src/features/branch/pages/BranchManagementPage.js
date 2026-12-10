@@ -249,7 +249,7 @@ export default function BranchManagementPage({ onAccounts, initialBranchId = '',
               ))}
             </select>
           </div>
-          <div className="ba-card ba-table-scroll">
+          <div className="ba-card ba-table-scroll" role="region" aria-label="Danh sách cơ sở, cuộn để xem các cột" tabIndex={0}>
             <table>
               <thead>
                 <tr>

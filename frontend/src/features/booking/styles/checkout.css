@@ -72,6 +72,10 @@
 .co-list { overflow-x: auto; }
 .co-list table { border-collapse: collapse; width: 100%; }
 .co-list td, .co-list th { padding: 14px; border-bottom: 1px solid var(--gcmb-color-line); text-align: left; }
+.co-list { max-width: 100%; }
+.co-list table { min-width: 620px; }
+.co-list > .gcmb-pagination { position: sticky; left: 0; }
+.co-list:focus-visible { outline: 2px solid var(--gcmb-color-info); outline-offset: -2px; }
 @media (max-width: 1000px) { .co-grid { grid-template-columns: minmax(0,1fr); } .co-summary { position: static; } }
 @media (max-width: 600px) {
   .co-heading { align-items: flex-start; flex-direction: column; }
@@ -80,4 +84,11 @@
   .co-fee { grid-template-columns: minmax(0,1fr); }
   .co-card { padding: 15px; }
   .co-total, .co-amount-banner { padding: 16px; }
+  .checkout-page button,
+  .checkout-page input:not([type=checkbox]),
+  .checkout-page textarea { min-height: 44px; }
+  .co-heading > button { width: 100%; }
+  .co-totals > div { min-width: 0; flex-wrap: wrap; }
+  .co-totals dd { overflow-wrap: anywhere; }
+  .co-methods button { flex: 1 1 120px; }
 }

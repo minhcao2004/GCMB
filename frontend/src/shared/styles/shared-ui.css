@@ -150,6 +150,15 @@
 
 .gcmb-ui-app-shell__brand { min-width: 0; }
 .gcmb-ui-app-shell__footer { margin-top: auto; }
+.gcmb-ui-app-shell__close,
+.gcmb-ui-app-shell__backdrop { display: none; }
+
+@media (pointer: coarse) {
+  .gcmb-ui-app-shell :is(button, nav a, select, input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file'])) {
+    min-height: 44px;
+  }
+  .gcmb-ui-app-shell :is(button, nav a) { min-width: 44px; }
+}
 
 .gcmb-ui-app-shell__workspace {
   display: flex;
@@ -217,36 +226,70 @@
   .gcmb-ui-app-shell__main { padding-block: 14px; }
 }
 
-@media (max-width: 720px) {
-  .gcmb-ui-app-shell { flex-direction: column; }
-  .gcmb-ui-app-shell__sidebar {
+@media (max-width: 900px) {
+  .gcmb-ui-app-shell__backdrop {
+    position: fixed;
+    z-index: 1190;
+    inset: 0;
+    top: var(--gcmb-visual-top, 0px);
+    display: block;
     width: 100%;
-    max-height: 30dvh;
-    flex: 0 0 auto;
+    height: var(--gcmb-visual-height, 100dvh);
+    border: 0;
+    background: rgb(20 28 44 / 48%);
+    cursor: pointer;
+  }
+  .gcmb-ui-app-shell__sidebar {
+    position: fixed;
+    z-index: 1200;
+    inset-block: 0;
+    top: var(--gcmb-visual-top, 0px);
+    inset-inline-start: 0;
+    width: min(300px, calc(100vw - 48px));
+    height: var(--gcmb-visual-height, 100dvh);
+    max-height: none;
+    flex: none;
     align-items: stretch;
-    padding: 8px 12px;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+    box-shadow: 12px 0 32px rgb(20 28 44 / 18%);
+    transform: translateX(-100%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 180ms ease-out, visibility 180ms;
   }
-  .gcmb-ui-app-shell--collapsed .gcmb-ui-app-shell__sidebar { display: none; }
-  .gcmb-ui-app-shell__workspace { flex: 1 1 0%; }
-  .gcmb-ui-app-shell__main { padding: 12px 16px; }
-  .gcmb-ui-app-shell__sidebar .manager-navigation:not(.manager-navigation--grouped, .branch-nav) {
-    flex-direction: row;
-    overflow-x: auto;
-    overflow-y: hidden;
+  .gcmb-ui-app-shell--menu-open .gcmb-ui-app-shell__sidebar {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
   }
-  .gcmb-ui-app-shell__sidebar .manager-navigation:not(.manager-navigation--grouped, .branch-nav) > :is(button, a) {
-    width: auto;
-    min-width: max-content;
-    flex: 0 0 auto;
-    justify-content: flex-start;
-    gap: 10px;
-    white-space: nowrap;
+  .gcmb-ui-app-shell__close {
+    display: inline-flex;
+    width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-end;
+    margin-bottom: 4px;
+    border: 1px solid #dce4eb;
+    border-radius: 8px;
+    color: #52677b;
+    background: #fff;
+    font: inherit;
+    font-size: 26px;
+    cursor: pointer;
   }
+  .gcmb-ui-app-shell__close:focus-visible { outline: 2px solid #087f93; outline-offset: 2px; }
+  .gcmb-ui-app-shell__workspace { flex: 1 1 0%; width: 100%; }
+  .gcmb-ui-app-shell__main { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .gcmb-ui-app-shell--menu-open .gcmb-ui-app-shell__main { overflow: hidden; }
 }
 
 @media (max-width: 600px) {
-  .gcmb-ui-app-shell__sidebar { max-height: 32dvh; }
   .gcmb-ui-app-shell__main { padding: 10px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcmb-ui-app-shell__sidebar { transition: none; }
 }
 
 .gcmb-ui-control:focus-visible {

@@ -314,7 +314,7 @@ export default function CheckoutPage() {
           </div>
         )}
         {!bookingId && !billId ? (
-          <div className="co-card co-list">
+          <div className="co-card co-list" role="region" aria-label="Danh sách bill của cơ sở" tabIndex={0}>
             <h2>Bill của cơ sở</h2>
             <PaginatedTable pageSize={10}>
               <thead>

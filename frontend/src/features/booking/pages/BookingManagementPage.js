@@ -253,7 +253,7 @@ export function AppShell({
                 <strong>GenZ Cinema &amp; Music Box</strong>
                 <p>Phạm vi: {branchName || 'cơ sở được phân công'}</p>
               </div>}
-          renderTopbar={({ onToggleSidebar, sidebarExpanded }) => (
+          renderTopbar={({ onToggleSidebar, sidebarExpanded, mobileNavigation }) => (
               <DashboardTopbar
                 role={roleLabel}
                 page={breadcrumb}
@@ -263,6 +263,7 @@ export function AppShell({
                 onProfile={() => setProfileOpen(true)}
                 onToggleSidebar={onToggleSidebar}
                 sidebarExpanded={sidebarExpanded}
+                mobileNavigation={mobileNavigation}
               >
                 {showCurrentMonth && <span className="booking-topbar-datetime">{currentMonth}</span>}
               </DashboardTopbar>
@@ -327,7 +328,7 @@ export function AppShell({
               <strong>{branchName || 'Cơ sở theo tài khoản'}</strong>
               <p>Đang làm việc · Lễ tân</p>
             </div>}
-        renderTopbar={({ onToggleSidebar, sidebarExpanded }) => (
+        renderTopbar={({ onToggleSidebar, sidebarExpanded, mobileNavigation }) => (
             <DashboardTopbar
               role="LỄ TÂN"
               page={breadcrumb}
@@ -337,6 +338,7 @@ export function AppShell({
               onProfile={() => setProfileOpen(true)}
               onToggleSidebar={onToggleSidebar}
               sidebarExpanded={sidebarExpanded}
+              mobileNavigation={mobileNavigation}
             >
               {!hideSearch && (
                 <label className="booking-global-search">
@@ -1046,24 +1048,24 @@ export default function BookingManagementPage() {
       <label className="booking-search-field"><Icon name="search" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm tên, SĐT, mã booking, phòng..." /></label>
       <label className="booking-room-filter"><select aria-label="Hạng phòng" value={roomTier} onChange={(event) => setRoomTier(event.target.value)}><option value="all">Hạng phòng · Tất cả</option>{(options?.roomTypes || []).map((type) => <option key={type.id} value={type.name}>{type.name}</option>)}</select></label>
     </section>
-    <section className="booking-status-tabs" aria-label="Lọc theo trạng thái booking">
+    <section className="booking-status-tabs" aria-label="Lọc theo trạng thái booking" tabIndex={0}>
       {tabs.map(([id, label, count]) => <button type="button" key={id} className={`booking-filter-chip chip-${id}${activeFilter === id ? ' is-active' : ''}`} aria-pressed={activeFilter === id} onClick={() => setActiveFilter(id)}><span>{label}</span>{id === 'all' && <small>{count}</small>}</button>)}
       <span className="booking-result-count">Phù hợp {visibleRows.length}/{rows.length}</span>
     </section>
       <div className={`booking-content-grid${detailsOpen ? ' has-details' : ''}`}>
       <section className="booking-table-card" aria-label="Danh sách booking">
-        <div className="booking-table-scroll" ref={tableScrollRef}><table className="booking-table">
+        <div className="booking-table-scroll" ref={tableScrollRef} role="region" aria-label="Danh sách booking, cuộn để xem các cột" tabIndex={0}><table className="booking-table">
           <thead><tr><th>Mã booking</th><th>Giờ hẹn</th><th>Khách hàng / SĐT</th><th>Hạng / Phòng</th><th>Cọc đã nhận</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>{pageRows.map((item) => {
             const selectedRow = item.id === selected?.id;
             const lateMinutes = item.status === 'CONFIRMED' ? Math.floor((Date.now() - new Date(item.plannedStart).getTime()) / 60000) : 0;
             return <tr key={item.id} className={selectedRow ? 'is-selected' : ''} onClick={(event) => openBookingDetails(item.id, event.currentTarget)}>
-              <td><strong>{item.code}</strong></td><td><b>{timeText(item.plannedStart, timezone)}</b></td>
-              <td><strong>{item.contactName}</strong><small>{item.contactPhone || '—'}{Number(item.guestCount) > 0 ? ` · ${item.guestCount} khách` : ''}</small></td>
-              <td><span>{item.roomTypeName || item.roomName || '—'}{item.roomCode ? ` · ${item.roomCode}` : ' · Chưa gán'}</span></td>
-              <td>{Number(item.depositReceivedAmount ?? item.depositBalance) > 0 ? formatVnd(item.depositReceivedAmount ?? item.depositBalance) : '0đ'}</td>
-              <td>{lateMinutes > 0 ? <span className="booking-status booking-status-late">Quá giờ {lateMinutes} phút</span> : <span className={statusClass(statusId(item.status))}>{statusLabel(item.status)}</span>}</td>
-              <td><button type="button" className="booking-row-action" aria-label={`Xem chi tiết booking ${item.code}`} onClick={(event) => { event.stopPropagation(); openBookingDetails(item.id, event.currentTarget.closest('tr')); }}>Chi tiết</button></td>
+              <td data-label="Mã booking"><strong>{item.code}</strong></td><td data-label="Giờ hẹn"><b>{timeText(item.plannedStart, timezone)}</b></td>
+              <td data-label="Khách hàng / SĐT"><strong>{item.contactName}</strong><small>{item.contactPhone || '—'}{Number(item.guestCount) > 0 ? ` · ${item.guestCount} khách` : ''}</small></td>
+              <td data-label="Hạng / Phòng"><span>{item.roomTypeName || item.roomName || '—'}{item.roomCode ? ` · ${item.roomCode}` : ' · Chưa gán'}</span></td>
+              <td data-label="Cọc đã nhận">{Number(item.depositReceivedAmount ?? item.depositBalance) > 0 ? formatVnd(item.depositReceivedAmount ?? item.depositBalance) : '0đ'}</td>
+              <td data-label="Trạng thái">{lateMinutes > 0 ? <span className="booking-status booking-status-late">Quá giờ {lateMinutes} phút</span> : <span className={statusClass(statusId(item.status))}>{statusLabel(item.status)}</span>}</td>
+              <td data-label="Thao tác"><button type="button" className="booking-row-action" aria-label={`Xem chi tiết booking ${item.code}`} onClick={(event) => { event.stopPropagation(); openBookingDetails(item.id, event.currentTarget.closest('tr')); }}>Chi tiết</button></td>
             </tr>;
           })}</tbody>
         </table>
