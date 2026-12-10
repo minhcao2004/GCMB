@@ -3,19 +3,23 @@ import '@testing-library/jest-dom';
 import ServingEmployeeSelect, { ServingEmployeeAvailability } from './ServingEmployeeSelect';
 import IncomingRoomOrderDialog from './IncomingRoomOrderDialog';
 
-const ready = { id: 'ready', fullName: 'An', serviceStatus: 'READY', activeOrderCount: 0 };
-const busy = { id: 'busy', fullName: 'Bình', serviceStatus: 'BUSY', activeOrderCount: 1 };
+const ready = { id: 'ready', fullName: 'An', serviceStatus: 'READY', activeOrderCount: 0, servingRoomCodes: [] };
+const busy = { id: 'busy', fullName: 'Bình', serviceStatus: 'BUSY', activeOrderCount: 3, servingRoomCodes: ['Q02', 'Q03'] };
 const order = { id: 'order', code: 'OD', bookingCode: 'BK', roomCode: 'R1', roomName: 'Phòng 1',
   items: [{ id: 'line', menuItemId: 'item', name: 'Món thử', quantity: 1, unitPrice: 20000 }] };
 
-test('shows text statuses and lets reception select a busy employee', () => {
+test('shows the current rooms and lets reception select a busy employee', () => {
   const change = jest.fn();
-  render(<><ServingEmployeeAvailability employees={[ready, busy]} />
+  const { rerender } = render(<><ServingEmployeeAvailability employees={[ready, busy]} />
     <ServingEmployeeSelect employees={[ready, busy]} value="" onChange={change} /></>);
   expect(screen.getByRole('status')).toHaveTextContent('1 sẵn sàng · 1 đang phục vụ');
-  expect(screen.getByRole('option', { name: 'Bình — Đang phục vụ (1 order)' })).toBeEnabled();
+  expect(screen.getByText('Phòng Q02, Q03')).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: 'Bình — Đang phục vụ (3 order) · Phòng Q02, Q03' })).toBeEnabled();
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'busy' } });
   expect(change).toHaveBeenCalledWith('busy');
+  rerender(<><ServingEmployeeAvailability employees={[ready, busy]} />
+    <ServingEmployeeSelect employees={[ready, busy]} value="busy" onChange={change} /></>);
+  expect(screen.getByText('Đang phục vụ tại phòng Q02, Q03')).toBeInTheDocument();
 });
 test('allows assignment when everyone in the shift is busy', () => {
   render(<ServingEmployeeSelect employees={[busy]} value="" onChange={jest.fn()} />);

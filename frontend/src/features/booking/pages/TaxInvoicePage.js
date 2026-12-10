@@ -8,6 +8,7 @@ import { PaginatedTable, PaginatedList } from '../../../shared/components/Pagina
  */
 import CheckoutReceipt from '../components/CheckoutReceipt';
 import MeInvoicePanel from '../components/MeInvoicePanel';
+import TaxCodeLookupField, { businessTaxCode } from '../components/TaxCodeLookupField';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -143,17 +144,39 @@ export default function TaxInvoicePage({ accounting = false }) {
     setNotice('');
     navigate(`${accounting ? '/ke-toan' : '/le-tan'}/hoa-don-thue${id ? `?booking=${id}` : ''}`);
   };
-  const change = (key, value) => {
+  const saveDraft = (next, lookupFill) => {
     setReview(false);
+    drafts.current.set(bookingId, { form: next, lookupFill, version: detail?.request?.version ?? null });
+    setForm(next);
+  };
+  const change = (key, value) => {
     const next = { ...form, [key]: value };
+    let lookupFill = drafts.current.get(bookingId)?.lookupFill;
+    if (key === 'taxCode' && lookupFill && businessTaxCode(value) !== businessTaxCode(form.taxCode)) {
+      if (form.buyerName === lookupFill.buyerName) next.buyerName = detail?.customer || '';
+      if (form.buyerAddress === lookupFill.buyerAddress) next.buyerAddress = '';
+      lookupFill = undefined;
+    }
     if (key === 'handling') {
       const result = value.startsWith('RESULT:') ? value.slice(7) : '';
       next.status = deliveryStatus(result) || form.status;
       next.deliveryResult = result;
       delete next.handling;
     }
-    drafts.current.set(bookingId, { form: next, version: detail?.request?.version ?? null });
-    setForm(next);
+    saveDraft(next, lookupFill);
+  };
+  const applyTaxLookup = ({ taxCode, buyerName, buyerAddress }) => {
+    const latest = drafts.current.get(bookingId)?.form || form;
+    if (businessTaxCode(latest.taxCode) !== taxCode) return;
+    const next = { ...latest, taxCode };
+    const lookupFill = {};
+    for (const [key, value] of Object.entries({ buyerName, buyerAddress })) {
+      if (latest[key] === form[key]) {
+        next[key] = value;
+        lookupFill[key] = value;
+      }
+    }
+    saveDraft(next, lookupFill);
   };
   // Yêu cầu hóa đơn thuế gửi thông tin xuất hóa đơn. Khi kế toán cập nhật, hàm gửi tiến độ xử lý thay cho tạo yêu cầu.
   async function submit(e) {
@@ -448,8 +471,10 @@ export default function TaxInvoicePage({ accounting = false }) {
                         {showBuyerFields ? (
                           <>
                             {detail.customer && <p className="staff-help full">Người đặt dịch vụ: {detail.customer}</p>}
+                            {!accounting && <TaxCodeLookupField key={bookingId} bookingId={bookingId} value={form.taxCode}
+                              disabled={busy || user.readOnly} onChange={(value) => change('taxCode', value)} onFound={applyTaxLookup} />}
                             {field('buyerName', 'Người mua / đơn vị', 200, true)}
-                            {field('taxCode', 'Mã số thuế hoặc số định danh cá nhân', 14, true)}
+                            {accounting && field('taxCode', 'Mã số thuế hoặc số định danh cá nhân', 14, true)}
                             {field('buyerAddress', 'Địa chỉ người mua', 2000, true)}
                             {field('contactEmail', 'Email nhận hóa đơn', 254, true)}
                           </>

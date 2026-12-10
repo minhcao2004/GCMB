@@ -37,7 +37,7 @@ public class MeInvoiceService {
     }
 
     private record EmailClaim(UUID branchId, String transactionId, Map<String,Object> delivery) {}
-    private record SePayEmailClaim(UUID branchId, String transactionId, String issuedEmail, Map<String,Object> delivery) {}
+    private record SePayEmailClaim(UUID branchId, String documentKey, String issuedEmail, Map<String,Object> delivery) {}
     private record SampleEmailClaim(UUID branchId, String document, Map<String,Object> delivery) {}
 
     private final TaxInvoiceService invoices;
@@ -64,6 +64,7 @@ public class MeInvoiceService {
         if(actor==null || !"ACCOUNTANT".equals(actor.role())
             || !repository.isActiveAccountInScope(actor.id(),actor.role(),actor.branchId())) throw denied();
         var result = new LinkedHashMap<>(settings.description());
+        boolean sandboxAccountLookupFailed = false;
         if (!settings.sePay()) {
             result.put("ready", false);
             result.put("reason", SEPAY_REQUIRED);
@@ -72,14 +73,19 @@ public class MeInvoiceService {
             try {
                 client.requireSePayAccount();
             } catch (MeInvoiceClient.Failure failure) {
+                sandboxAccountLookupFailed = settings.sandbox()
+                    && failure instanceof SePayEInvoiceClient.AccountDetailsUnavailable;
                 result.put("ready", false);
                 result.put("reason", failure.getMessage());
             }
         }
         result.put("sampleEmailEnabled", settings.mock() && sampleMailer.enabled());
         result.put("sampleEmailReady", Boolean.TRUE.equals(result.get("ready")) && settings.mock() && sampleMailer.ready());
-        result.put("sePayResendReady", settings.sePay()
-            && Boolean.TRUE.equals(result.get("ready")) && sePayMailer.ready());
+        result.put("localDemoAvailable", settings.localDemoAvailable());
+        boolean smtpReady = settings.sePay() && sePayMailer.ready();
+        result.put("sePaySmtpReady", smtpReady);
+        result.put("sePayResendReady", smtpReady
+            && (Boolean.TRUE.equals(result.get("ready")) || sandboxAccountLookupFailed));
         return result;
     }
 
@@ -112,6 +118,33 @@ public class MeInvoiceService {
                     ?"MÔ PHỎNG - KHÔNG CÓ GIÁ TRỊ HÓA ĐƠN THUẾ. Dùng VAT đã chốt trước thanh toán."
                     : settings.sePay() && settings.sandbox() ? "SePay Sandbox mô phỏng gửi email đến địa chỉ thử hiển thị bên dưới."
                         : "Kiểm tra thông tin và thuế suất trước khi xác nhận phát hành.");
+        });
+    }
+
+    public String localDemo(Identity actor, UUID id) {
+        return transaction.execute(status -> {
+            invoices.invoiceScope(actor, id, false);
+            if (!settings.localDemoAvailable()) {
+                throw new AuthFailure(409, "form", "Hóa đơn mô phỏng chỉ có trong chế độ SePay Sandbox.");
+            }
+            var detail = invoices.detail(actor, id);
+            request(detail);
+            var bill = (Map<String,Object>) detail.get("bill");
+            if (bill == null) throw MeInvoicePayload.fail("Booking chưa có bill.");
+            var buyer = Map.<String,Object>of("buyerName", "Khách kiểm thử GCMB", "buyerAddress", "Địa chỉ demo",
+                "taxCode", "0000000000", "contactEmail", "gcmb-demo@example.invalid");
+            String series = settings.templateSeries.isBlank() ? "DEMO" : settings.templateSeries;
+            var command = new MeInvoicePayload.Command(null, series, LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")),
+                null, false, null);
+            var demo = builder.build(id, buyer, bill, (List<Map<String,Object>>) bill.get("lines"), command, settings);
+            demo.put("InvSeries", "DEMO");
+            demo.put("SellerLegalName", "GCMB · Đơn vị mô phỏng");
+            demo.keySet().removeAll(Set.of("BuyerTaxCode", "SellerTaxCode", "SellerAddress", "RoomNo", "CheckIn", "CheckOut"));
+            for (var line : (List<Map<String,Object>>) demo.get("InvoiceDetail")) {
+                line.put("ItemName", "Hàng hóa hoặc dịch vụ demo " + line.get("LineNumber"));
+            }
+            return MeInvoiceSample.render(mapper.valueToTree(Map.of("invoiceNumber", "GCMB-DEMO-" + id.toString().substring(0, 8),
+                "payload", demo)));
         });
     }
 
@@ -238,14 +271,20 @@ public class MeInvoiceService {
     }
 
     private Map<String,Object> synchronizeSePay(Identity actor, UUID id, Map<String,Object> snapshot) {
-        String tracking = Objects.toString(snapshot.get("transactionId"), id.toString());
-        var payload = (Map<?,?>) snapshot.get("payload");
+        String tracking = Objects.toString(snapshot.get("transactionId"), "");
+        if (!(snapshot.get("payload") instanceof Map<?,?> payload)) {
+            throw new AuthFailure(409, "form", "Thiếu dữ liệu đã chốt để đối chiếu hóa đơn SePay.");
+        }
         var next = new LinkedHashMap<>(snapshot);
         next.remove("requestVersion");
-        requireSupportedSePayAccount();
+        requireExistingSePayAccount();
         try {
             if (!"ISSUED".equals(next.get("state"))) {
-                applySePayStatus(next, client.sePayStatus(tracking), id, tracking, payload);
+                if (tracking.isBlank() || id.toString().equals(tracking)) {
+                    recoverSePayInvoice(next, client.sePayInvoice(id.toString()), id, payload);
+                } else {
+                    applySePayStatus(next, client.sePayStatus(tracking), id, payload);
+                }
             }
         } catch (MeInvoiceClient.Failure failure) {
             throw new AuthFailure(502, "form", failure.getMessage());
@@ -272,34 +311,51 @@ public class MeInvoiceService {
         return invoices.detail(actor, id);
     }
 
-    private void applySePayStatus(Map<String,Object> next, JsonNode remote, UUID id, String tracking, Map<?,?> payload) {
+    private void applySePayStatus(Map<String,Object> next, JsonNode remote, UUID id, Map<?,?> payload) {
         String reference = remote.path("reference_code").asText();
         if (!reference.isBlank() && !id.toString().equals(reference)) {
             throw new MeInvoiceClient.Failure(true, "Mã tham chiếu SePay eInvoice không khớp yêu cầu đã gửi.");
         }
         String progress = remote.path("status").asText();
         next.put("providerStatus", progress);
-        next.put("transactionId", tracking);
         next.put("series", payload.get("InvSeries"));
-        var invoice = remote.path("invoice");
-        String number = invoice.path("invoice_number").asText();
         next.put("state", "UNKNOWN");
         next.put("message", "SePay eInvoice đang xử lý hoặc chưa xác nhận kết quả. Tra cứu lại trước khi xử lý tiếp.");
         if ("failed".equalsIgnoreCase(progress)) {
             next.put("message", "SePay eInvoice báo lỗi xử lý. Đối chiếu mã tham chiếu trên SePay trước khi xử lý tiếp.");
-        } else if ("success".equalsIgnoreCase(progress) && "issued".equalsIgnoreCase(invoice.path("status").asText())
-                && !number.isBlank() && !"0".equals(number)) {
-            if (!id.toString().equals(invoice.path("reference_code").asText(reference))
-                    || !sePayAmountMatches(invoice, "total_before_tax", payload.get("TotalAmountWithoutVATOC"))
-                    || !sePayAmountMatches(invoice, "tax_amount", payload.get("TotalVATAmountOC"))
-                    || !sePayAmountMatches(invoice, "total_amount", payload.get("TotalAmountOC"))) {
-                next.put("message", "Kết quả phát hành SePay không khớp hóa đơn đã đối chiếu. Cần kiểm tra trên SePay.");
-                return;
-            }
-            next.put("state", "ISSUED");
-            next.put("invoiceNumber", number);
-            next.put("message", "SePay eInvoice đã phát hành hóa đơn.");
+        } else if ("success".equalsIgnoreCase(progress)) {
+            applyIssuedSePayInvoice(next, remote.path("invoice"), id, reference, payload);
         }
+    }
+
+    private void recoverSePayInvoice(Map<String,Object> next, JsonNode invoice, UUID id, Map<?,?> payload) {
+        String recipient = Objects.toString(payload.get("BuyerEmail"), "");
+        if (!id.toString().equals(invoice.path("reference_code").asText())
+                || recipient.isBlank() || !recipient.equalsIgnoreCase(invoice.path("buyer").path("email").asText())) {
+            throw new MeInvoiceClient.Failure(true, "Thông tin hóa đơn SePay không khớp yêu cầu đã gửi.");
+        }
+        next.remove("transactionId");
+        next.put("refId", id.toString());
+        next.put("series", payload.get("InvSeries"));
+        next.put("providerStatus", invoice.path("status").asText());
+        next.put("state", "UNKNOWN");
+        next.put("message", "Đã tìm thấy hóa đơn theo mã tham chiếu. SePay chưa xác nhận phát hành thành công.");
+        applyIssuedSePayInvoice(next, invoice, id, "", payload);
+    }
+
+    private void applyIssuedSePayInvoice(Map<String,Object> next, JsonNode invoice, UUID id, String reference, Map<?,?> payload) {
+        String number = invoice.path("invoice_number").asText();
+        if (!"issued".equalsIgnoreCase(invoice.path("status").asText()) || number.isBlank() || number.matches("0+")) return;
+        if (!id.toString().equals(invoice.path("reference_code").asText(reference))
+                || !sePayAmountMatches(invoice, "total_before_tax", payload.get("TotalAmountWithoutVATOC"))
+                || !sePayAmountMatches(invoice, "tax_amount", payload.get("TotalVATAmountOC"))
+                || !sePayAmountMatches(invoice, "total_amount", payload.get("TotalAmountOC"))) {
+            next.put("message", "Kết quả phát hành SePay không khớp hóa đơn đã đối chiếu. Cần kiểm tra trên SePay.");
+            return;
+        }
+        next.put("state", "ISSUED");
+        next.put("invoiceNumber", number);
+        next.put("message", "SePay eInvoice đã phát hành hóa đơn.");
     }
 
     private boolean sePayAmountMatches(JsonNode invoice, String field, Object expected) {
@@ -313,8 +369,8 @@ public class MeInvoiceService {
     public Map<String,Object> view(Identity actor,UUID id) {
         var detail=invoices.detail(actor,id); // Reception may read an invoice within its branch.
         var invoice = (Map<String,Object>) request(detail).get("eInvoice");
-        requireSePayDocument(invoice);
-        requireSupportedSePayAccount();
+        requireSePayDocument(invoice, id);
+        requireExistingSePayAccount();
         String role = "ACCOUNTANT".equals(actor.role()) ? "accounting" : "reception";
         String path = "/api/v1/" + role + "/tax-invoices/" + id + "/sepay/";
         return Map.of("url", path + "pdf", "xmlUrl", path + "xml");
@@ -322,22 +378,50 @@ public class MeInvoiceService {
 
     public byte[] sePayFile(Identity actor, UUID id, String type) {
         var invoice = (Map<String,Object>) request(invoices.detail(actor, id)).get("eInvoice");
-        requireSePayDocument(invoice);
-        requireSupportedSePayAccount();
+        String documentKey = requireSePayDocument(invoice, id);
+        requireExistingSePayAccount();
         try {
-            return client.sePayFile(invoice.get("transactionId").toString(), type);
+            JsonNode remote = settings.sandbox() ? sePayInvoiceForDownload(id) : null;
+            if (remote != null && !matchesIssuedSePayInvoice(remote, id, Objects.toString(invoice.get("invoiceNumber"), ""))) {
+                throw new MeInvoiceClient.Failure(false, "Hóa đơn trên SePay chưa khớp với hồ sơ GCMB.");
+            }
+            return client.sePayFile(documentKey, type, remote == null ? "" : remote.path(type + "_url").asText());
         } catch (MeInvoiceClient.Failure failure) {
             throw new AuthFailure(502, "form", failure.getMessage());
         }
     }
 
-    private void requireSupportedSePayAccount() {
+    private JsonNode sePayInvoiceForDownload(UUID id) {
         try {
-            client.requireSePayAccount();
+            return client.sePayInvoice(id.toString());
+        } catch (MeInvoiceClient.Failure failure) {
+            // The authenticated download endpoint can still be available during a detail lookup failure.
+            return null;
+        }
+    }
+
+    private boolean matchesIssuedSePayInvoice(JsonNode remote, UUID id, String number) {
+        return id.toString().equals(remote.path("reference_code").asText())
+            && "issued".equalsIgnoreCase(remote.path("status").asText())
+            && !number.isBlank() && number.equals(remote.path("invoice_number").asText());
+    }
+
+    private void requireExistingSePayAccount() {
+        try {
+            checkExistingSePayAccount();
         } catch (SePayEInvoiceClient.UnsupportedIssuer failure) {
             throw new AuthFailure(409, "form", failure.getMessage());
         } catch (MeInvoiceClient.Failure failure) {
             throw new AuthFailure(502, "form", failure.getMessage());
+        }
+    }
+
+    private void checkExistingSePayAccount() {
+        try {
+            client.requireSePayAccount();
+        } catch (SePayEInvoiceClient.AccountDetailsUnavailable failure) {
+            // The recorded Sandbox invoice still requires an authenticated, scoped invoice lookup.
+            if (!settings.sandbox()) throw failure;
         }
     }
 
@@ -357,7 +441,7 @@ public class MeInvoiceService {
             var row = lockInvoiceRequest(id);
             checkVersion(row, input.version());
             var invoice = state(row.get("einvoice"));
-            requireSePayDocument(invoice);
+            String documentKey = requireSePayDocument(invoice, id);
             var previous = delivery(invoice, SEPAY_RESEND);
             String previousStatus = Objects.toString(previous.get("status"), "");
             if ("SENDING".equals(previousStatus) && Instant.parse(previous.get("requestedAt").toString())
@@ -386,12 +470,12 @@ public class MeInvoiceService {
             next.put("message", "GCMB đang chuẩn bị tệp hóa đơn để gửi qua email.");
             UUID branchId = (UUID) scope.get("branch_id");
             persistDelivery(actor, id, branchId, invoice, SEPAY_RESEND, next, "REQUEST_SEPAY_RESEND", false);
-            return new SePayEmailClaim(branchId, invoice.get("transactionId").toString(), issuedEmail, next);
+            return new SePayEmailClaim(branchId, documentKey, issuedEmail, next);
         });
 
         var result = new LinkedHashMap<>(claim.delivery());
         try {
-            client.requireSePayAccount();
+            checkExistingSePayAccount();
             String recipient = result.get("recipientEmail").toString();
             String number = result.get("invoiceNumber").toString();
             if (input.reason() == SePayResendReason.SEPAY_FAILED
@@ -399,15 +483,13 @@ public class MeInvoiceService {
                 throw new MeInvoiceClient.Failure(false, "SePay chưa báo đã hết lượt gửi. Hãy tra cứu lại trạng thái email.");
             }
             var remote = client.sePayInvoice(id.toString());
-            if (!id.toString().equals(remote.path("reference_code").asText())
-                    || !"issued".equalsIgnoreCase(remote.path("status").asText())
-                    || !number.equals(remote.path("invoice_number").asText())
+            if (!matchesIssuedSePayInvoice(remote, id, number)
                     || !claim.issuedEmail().equalsIgnoreCase(remote.path("buyer").path("email").asText())) {
                 throw new MeInvoiceClient.Failure(false, "Hóa đơn hoặc email hiện tại trên SePay chưa khớp với hồ sơ GCMB.");
             }
             var link = sePayDocumentLink(remote.path("pdf_url").asText());
-            byte[] pdf = client.sePayFile(claim.transactionId(), "pdf");
-            byte[] xml = client.sePayFile(claim.transactionId(), "xml");
+            byte[] pdf = client.sePayFile(claim.documentKey(), "pdf", sandbox ? remote.path("pdf_url").asText() : "");
+            byte[] xml = client.sePayFile(claim.documentKey(), "xml", sandbox ? remote.path("xml_url").asText() : "");
             sePayMailer.send(recipient, number, link, pdf, xml);
             result.put("status", "SMTP_ACCEPTED");
             result.put("acceptedAt", Instant.now().toString());
@@ -440,13 +522,16 @@ public class MeInvoiceService {
         throw new MeInvoiceClient.Failure(false, "SePay chưa trả đường dẫn HTTPS để khách mở hóa đơn.");
     }
 
-    private void requireSePayDocument(Map<String,Object> invoice) {
+    private String requireSePayDocument(Map<String,Object> invoice, UUID id) {
         requireInvoiceConfiguration();
         requireSameProvider(invoice);
+        String documentKey = Objects.toString(invoice.get("transactionId"), "");
+        if (documentKey.isBlank() && id.toString().equals(invoice.get("refId"))) documentKey = id.toString();
         if (!settings.environment.equals(invoice.get("environment"))
-                || !"ISSUED".equals(invoice.get("state")) || Objects.toString(invoice.get("transactionId"), "").isBlank()) {
+                || !"ISSUED".equals(invoice.get("state")) || documentKey.isBlank()) {
             throw new AuthFailure(409, "form", "Chưa có hóa đơn SePay eInvoice đã phát hành trong môi trường hiện tại.");
         }
+        return documentKey;
     }
 
     private void requireSameProvider(Map<String,Object> invoice) {

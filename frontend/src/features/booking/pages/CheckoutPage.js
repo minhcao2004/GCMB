@@ -431,8 +431,6 @@ export default function CheckoutPage() {
               <section className="co-card">
                 <h2>2 Order F&B</h2>
                 <Lines lines={data.lines.filter((line) => line.category === 'FNB')} />
-                <CheckoutVatSelection data={data} category="FNB" selected={vatProfiles}
-                  onChange={setVatProfiles} disabled={busy || user.readOnly} />
                 {data.pendingOrders?.length > 0 && (
                   <div className={`co-unserved${unservedConfirmed ? ' is-confirmed' : ''}`}>
                     <div className="co-unserved-heading">
@@ -585,6 +583,13 @@ export default function CheckoutPage() {
                   </div>
                 )}
               </section>
+              {data.vatRequired && data.lines.some((line) => line.category === 'FNB' && !line.vatProfile) && (
+                <section className="co-card" aria-labelledby="co-fnb-vat-heading">
+                  <h2 id="co-fnb-vat-heading">Phân loại VAT cho F&B trước thanh toán</h2>
+                  <CheckoutVatSelection data={data} category="FNB" selected={vatProfiles}
+                    onChange={setVatProfiles} disabled={busy || user.readOnly} />
+                </section>
+              )}
             </div>
             <aside className="co-card co-summary">
               <h2>Tóm tắt thanh toán</h2>

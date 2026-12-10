@@ -86,7 +86,7 @@ class MeInvoiceServiceTest {
         assertEquals(409, assertThrows(AuthFailure.class, () -> service.synchronize(actor, id)).status());
         assertEquals(409, assertThrows(AuthFailure.class, () -> service.sePayFile(actor, id, "pdf")).status());
         verify(client, never()).sePayEmailStatus(anyString(), anyString());
-        verify(client, never()).sePayFile(anyString(), anyString());
+        verify(client, never()).sePayFile(anyString(), anyString(), anyString());
     }
 
     @Test void configurationReportsAnUnsupportedLinkedIssuerBeforeShowingIssuanceControls() {
@@ -98,6 +98,27 @@ class MeInvoiceServiceTest {
         assertEquals(false, config.get("ready"));
         assertEquals("Nhà phát hành liên kết cần được xác nhận.", config.get("reason"));
         assertEquals(false, config.get("sePayResendReady"));
+        assertEquals(true, config.get("localDemoAvailable"));
+    }
+
+    @Test void localDemoUsesSettledAmountsAndDoesNotWriteOrContactProviders() {
+        configureSePayResend("sandbox");
+        String html = service.localDemo(actor, id);
+
+        assertTrue(html.contains("KHÔNG CÓ GIÁ TRỊ HÓA ĐƠN THUẾ"));
+        assertTrue(html.contains("GCMB-DEMO-"));
+        assertTrue(html.contains("<dd class=\"total\">100.000 ₫</dd>"));
+        assertTrue(html.contains("gcmb-demo@example.invalid"));
+        assertFalse(html.contains("buyer@example.invalid"));
+        assertFalse(html.contains("0123456789"));
+        verify(invoices).invoiceScope(actor, id, false);
+        verifyNoInteractions(client, repository, sampleMailer, sePayMailer);
+    }
+
+    @Test void localDemoIsUnavailableInProduction() {
+        configureSePayResend("production");
+        assertEquals(409, assertThrows(AuthFailure.class, () -> service.localDemo(actor, id)).status());
+        verify(invoices, never()).detail(actor, id);
     }
 
     @Test void sePayTracksOnePublicationAndStoresSandboxEmailWithoutMarkingDelivery() {
@@ -160,6 +181,52 @@ class MeInvoiceServiceTest {
         verify(client, never()).publishSePay(anyMap());
     }
 
+    @Test void recoversIssuedInvoiceAndOriginalFilesByReferenceWhenCreateResponseWasLost() {
+        configureSePayResend("sandbox");
+        state.set(null);
+        when(client.publishSePay(anyMap())).thenThrow(new MeInvoiceClient.Failure(true));
+        var today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        var prepared = service.preview(actor, id, new MeInvoicePayload.Command(1L, "C26TSE", today, Map.of(), false, null));
+        var payload = (Map<?,?>) prepared.get("payload");
+        var issue = new MeInvoicePayload.Command(1L, "C26TSE", today, Map.of(), true, prepared.get("previewHash").toString());
+        service.issue(actor, id, issue);
+        assertEquals("UNKNOWN", mapper.readTree(state.get()).path("state").asText());
+        assertThrows(AuthFailure.class, () -> service.issue(actor, id, issue));
+
+        var link = java.net.URI.create("https://invoice.example.invalid/lookup");
+        var remote = new HashMap<>(Map.of("status", "issued", "invoice_number", "123", "reference_code", id.toString(),
+            "total_before_tax", payload.get("TotalAmountWithoutVATOC"), "tax_amount", payload.get("TotalVATAmountOC"),
+            "total_amount", payload.get("TotalAmountOC"), "buyer", Map.of("email", "other@example.invalid"),
+            "pdf_url", link.toString()));
+        when(client.sePayInvoice(id.toString())).thenAnswer(call -> mapper.valueToTree(remote));
+        assertThrows(AuthFailure.class, () -> service.synchronize(actor, id));
+        remote.put("buyer", Map.of("email", "buyer@example.invalid"));
+        remote.put("total_amount", 1);
+        service.synchronize(actor, id);
+        assertEquals("UNKNOWN", mapper.readTree(state.get()).path("state").asText());
+        verifyNoInteractions(sePayMailer);
+
+        remote.put("total_amount", payload.get("TotalAmountOC"));
+        when(client.sePayEmailStatus(id.toString(), "buyer@example.invalid")).thenReturn(Map.of("status", "sent"));
+        service.synchronize(actor, id);
+        var stored = mapper.readTree(state.get());
+        assertEquals("ISSUED", stored.path("state").asText());
+        assertEquals("123", stored.path("invoiceNumber").asText());
+        assertEquals("sent", stored.path("emailStatus").asText());
+        assertEquals(id.toString(), stored.path("refId").asText());
+        assertFalse(stored.has("transactionId"));
+        verify(client, never()).sePayStatus(anyString());
+        verify(client, times(1)).publishSePay(anyMap());
+
+        byte[] pdf = {1, 2}, xml = {3, 4};
+        when(client.sePayFile(id.toString(), "pdf", link.toString())).thenReturn(pdf);
+        when(client.sePayFile(id.toString(), "xml", "")).thenReturn(xml);
+        assertArrayEquals(pdf, service.sePayFile(actor, id, "pdf"));
+        service.resendSePay(actor, id, new MeInvoiceService.SePayResendCommand(version.get(),
+            MeInvoiceService.SePayResendReason.SANDBOX_DEMO, true));
+        verify(sePayMailer).send("buyer@example.invalid", "123", link, pdf, xml);
+    }
+
     @Test void resendsOriginalSePayFilesToTheIssuedAddressOnlyAfterFinalProviderFailure() {
         configureSePayResend("production");
         byte[] pdf = {1, 2}, xml = {3, 4};
@@ -168,8 +235,8 @@ class MeInvoiceServiceTest {
         when(client.sePayEmailStatus(id.toString(), recipient)).thenReturn(Map.of("status", "permanent_failed"));
         when(client.sePayInvoice(id.toString())).thenReturn(mapper.valueToTree(Map.of("reference_code", id.toString(),
             "invoice_number", "359410", "status", "issued", "buyer", Map.of("email", recipient), "pdf_url", link.toString())));
-        when(client.sePayFile("tracking-01", "pdf")).thenReturn(pdf);
-        when(client.sePayFile("tracking-01", "xml")).thenReturn(xml);
+        when(client.sePayFile("tracking-01", "pdf", "")).thenReturn(pdf);
+        when(client.sePayFile("tracking-01", "xml", "")).thenReturn(xml);
         var command = new MeInvoiceService.SePayResendCommand(1L, MeInvoiceService.SePayResendReason.SEPAY_FAILED, true);
 
         service.resendSePay(actor, id, command);
@@ -194,8 +261,8 @@ class MeInvoiceServiceTest {
         when(client.sePayInvoice(id.toString())).thenReturn(mapper.valueToTree(Map.of("reference_code", id.toString(),
             "invoice_number", "359410", "status", "issued", "buyer", Map.of("email", recipient), "pdf_url", link.toString())));
         byte[] pdf = {1, 2}, xml = {3, 4};
-        when(client.sePayFile("tracking-01", "pdf")).thenReturn(pdf);
-        when(client.sePayFile("tracking-01", "xml")).thenReturn(xml);
+        when(client.sePayFile("tracking-01", "pdf", "")).thenReturn(pdf);
+        when(client.sePayFile("tracking-01", "xml", "")).thenReturn(xml);
         service.resendSePay(actor, id, new MeInvoiceService.SePayResendCommand(version.get(),
             MeInvoiceService.SePayResendReason.CUSTOMER_REQUEST, true));
         verify(client, times(1)).sePayEmailStatus(id.toString(), recipient);
@@ -215,13 +282,23 @@ class MeInvoiceServiceTest {
         var reason = MeInvoiceService.SePayResendReason.SANDBOX_DEMO;
         assertThrows(AuthFailure.class, () -> service.resendSePay(actor, id, new MeInvoiceService.SePayResendCommand(1L, reason, false)));
         service.resendSePay(actor, id, new MeInvoiceService.SePayResendCommand(1L, reason, true));
-        verify(client, never()).sePayFile(anyString(), anyString());
+        verify(client, never()).sePayFile(anyString(), anyString(), anyString());
         verify(sePayMailer, never()).send(anyString(), anyString(), any(), any(), any());
 
+        remote.put("invoice_number", "359411");
+        assertEquals(502, assertThrows(AuthFailure.class, () -> service.sePayFile(actor, id, "xml")).status());
+        verify(client, never()).sePayFile(anyString(), anyString(), anyString());
+
+        remote.put("invoice_number", "359410");
         remote.put("buyer", Map.of("email", "issued-buyer@example.invalid"));
+        String xmlLink = "https://beta-portalv2.mifi.vn/DownloadXml.aspx?key=test";
+        remote.put("xml_url", xmlLink);
         byte[] pdf = {1, 2}, xml = {3, 4};
-        when(client.sePayFile("tracking-01", "pdf")).thenReturn(pdf);
-        when(client.sePayFile("tracking-01", "xml")).thenReturn(xml);
+        when(client.sePayFile("tracking-01", "pdf", link.toString())).thenReturn(pdf);
+        when(client.sePayFile("tracking-01", "xml", xmlLink)).thenReturn(xml);
+        doThrow(new SePayEInvoiceClient.AccountDetailsUnavailable("SePay không trả chi tiết tài khoản Sandbox."))
+            .when(client).requireSePayAccount();
+        assertArrayEquals(xml, service.sePayFile(actor, id, "xml"));
         service.resendSePay(actor, id, new MeInvoiceService.SePayResendCommand(version.get(), reason, true));
         verify(client, never()).sePayEmailStatus(anyString(), anyString());
         verify(sePayMailer).send("buyer@example.invalid", "359410", link, pdf, xml);

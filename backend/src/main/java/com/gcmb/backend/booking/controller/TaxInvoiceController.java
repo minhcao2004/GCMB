@@ -8,6 +8,7 @@ package com.gcmb.backend.booking.controller;
 
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.auth.exception.AuthFailure;
+import com.gcmb.backend.booking.service.CassoTaxLookupClient;
 import com.gcmb.backend.booking.service.TaxInvoiceService;
 import com.gcmb.backend.booking.service.MeInvoiceService;
 import com.gcmb.backend.booking.service.MeInvoicePayload;
@@ -23,10 +24,12 @@ public class TaxInvoiceController {
 
     private final TaxInvoiceService taxInvoiceService;
     private final MeInvoiceService meInvoiceService;
+    private final CassoTaxLookupClient taxLookup;
 
-    public TaxInvoiceController(TaxInvoiceService taxInvoiceService,MeInvoiceService meInvoiceService) {
+    public TaxInvoiceController(TaxInvoiceService taxInvoiceService, MeInvoiceService meInvoiceService, CassoTaxLookupClient taxLookup) {
         this.taxInvoiceService = taxInvoiceService;
         this.meInvoiceService = meInvoiceService;
+        this.taxLookup = taxLookup;
     }
 
     @GetMapping({ "/api/v1/reception/tax-invoices", "/api/v1/accounting/tax-invoices" })
@@ -49,6 +52,15 @@ public class TaxInvoiceController {
         @RequestBody TaxInvoiceService.Request input
     ) {
         return taxInvoiceService.create(actor, id, input);
+    }
+
+    public record TaxCodeLookup(String taxCode) {}
+
+    @PostMapping("/api/v1/reception/tax-invoices/{id}/tax-code-lookup")
+    public CassoTaxLookupClient.Business lookupTaxCode(@AuthenticationPrincipal Identity actor,
+            @PathVariable UUID id, @RequestBody TaxCodeLookup input) {
+        taxInvoiceService.requireTaxLookupAccess(actor, id);
+        return taxLookup.findBusiness(input.taxCode());
     }
 
     @PutMapping("/api/v1/accounting/tax-invoices/{id}")
@@ -78,6 +90,12 @@ public class TaxInvoiceController {
 
     @GetMapping("/api/v1/accounting/tax-invoices/meinvoice/config")
     public Map<String,Object> configuration(@AuthenticationPrincipal Identity actor) {return meInvoiceService.configuration(actor);}
+
+    @GetMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/local-demo")
+    public ResponseEntity<Map<String,String>> localDemo(@AuthenticationPrincipal Identity actor, @PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(Map.of("html", meInvoiceService.localDemo(actor, id)));
+    }
 
     @RequestMapping(path = {
         "/api/v1/accounting/tax-invoices/{id}/meinvoice/send-email",

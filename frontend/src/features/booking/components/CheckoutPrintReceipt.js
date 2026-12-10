@@ -31,6 +31,8 @@ export default function CheckoutPrintReceipt({ data, fallbackBranchName }) {
   const receipt = data.paymentReceipt;
   const lines = receipt?.lines ?? data.lines ?? [];
   const discount = Number(receipt?.discountAmount ?? data.discountAmount ?? 0);
+  const showPreTaxAmount = !receipt && Boolean(data.vatSnapshot);
+  const vatAdded = Number(receipt?.vatAddedAmount ?? (showPreTaxAmount ? data.vatAmount : 0) ?? 0);
   const deposit = Number(data.depositApplied || 0);
   const payments = new Map();
   if (deposit > 0) payments.set('Tiền cọc đã áp dụng', deposit);
@@ -54,6 +56,11 @@ export default function CheckoutPrintReceipt({ data, fallbackBranchName }) {
           <strong className="co-print-room">{data.room || '—'}</strong>
           <div><h2>PHIẾU TÍNH TIỀN</h2><span>{data.number}</span></div>
         </div>
+        {(data.receiptEmployeeName || data.receiptEmployeeCode) && <p className="co-print-employee">
+          {data.receiptEmployeeName && <>Nhân viên <strong>{data.receiptEmployeeName}</strong></>}
+          {data.receiptEmployeeName && data.receiptEmployeeCode && ' · '}
+          {data.receiptEmployeeCode && <>Mã NV <strong>{data.receiptEmployeeCode}</strong></>}
+        </p>}
         <div className="co-print-times">
           <span>Giờ vào {checkInTime}{checkInDate !== '—' && checkInDate !== checkoutDate && <small>{checkInDate}</small>}</span>
           <span>Giờ ra {checkoutTime}{checkoutDate !== '—' && <small>{checkoutDate}</small>}</span>
@@ -76,13 +83,10 @@ export default function CheckoutPrintReceipt({ data, fallbackBranchName }) {
       <dl className="co-print-amounts">
         <ReceiptAmount label="Tổng tiền hàng" value={formatVnd(receipt?.grossAmount ?? data.grossAmount ?? data.amount)} />
         <ReceiptAmount label="Chiết khấu" value={discount > 0 ? `−${formatVnd(discount)}` : formatVnd(0)} />
-        {receipt || !data.vatSnapshot ? (
-          <ReceiptAmount label="VAT" value={formatVnd(receipt?.vatAddedAmount ?? 0)} />
-        ) : <>
+        {showPreTaxAmount && (
           <ReceiptAmount label="Tiền trước VAT sau giảm giá" value={formatVnd(data.preTaxAmount)} />
-          <ReceiptAmount label="VAT" value={formatVnd(data.vatAmount)} />
-        </>}
-        {rounding !== 0 && <ReceiptAmount label="Điều chỉnh làm tròn" value={`${rounding > 0 ? '+' : '−'}${formatVnd(Math.abs(rounding))}`} />}
+        )}
+        {vatAdded !== 0 && <ReceiptAmount label="VAT" value={formatVnd(vatAdded)} />}
         <ReceiptAmount label="Tổng cộng" value={formatVnd(Number(data.amount) + rounding)} className="co-print-total" />
       </dl>
 

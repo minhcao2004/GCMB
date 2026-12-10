@@ -2,9 +2,9 @@
 
 Database hiện hành có 39 bảng trong `gcmb_store`, V86. Cấu hình local chọn `SEPAY_EINVOICE` với `REAL` + `sandbox`. [Cấu hình cơ sở dữ liệu](Database%2039%20Tables%20Active.md)
 
-## Luồng hiện hành từ ngày 07/12/2026
+## Luồng hiện hành
 
-Lễ tân nhập yêu cầu hóa đơn trên booking đã tất toán. Kế toán vào **Hóa đơn thuế**, chọn mẫu GTGT và xem trước dữ liệu booking. Khi kế toán xác nhận, backend lấy token từ SePay eInvoice, gửi yêu cầu tạo kèm phát hành và chuyển email trong `buyer.email`. Tra cứu theo mã theo dõi để lấy số hóa đơn và đối chiếu số tiền đã phát hành. Khi SePay xác nhận, màn hình hiển thị **Đã Phát Hành** và cho mở PDF/XML gốc. GCMB dành tối đa 45 giây cho API tải từng tệp PDF hoặc XML từ SePay.
+Lễ tân nhập yêu cầu hóa đơn trên booking đã tất toán. Kế toán mở **Hóa đơn thuế** để xem ngay bản xem trước hóa đơn GTGT. Khi kế toán bấm phát hành, backend gửi yêu cầu đến SePay eInvoice kèm địa chỉ `buyer.email`. GCMB tự tra cứu theo mã theo dõi để lấy số hóa đơn và đối chiếu số tiền. Khi SePay xác nhận, màn hình hiển thị **Đã phát hành**, tự lấy PDF/XML gốc và mở sẵn phần gửi email. GCMB dành tối đa 45 giây cho API tải từng tệp PDF hoặc XML từ SePay.
 
 Trong Sandbox và Production, GCMB lấy email từ từng yêu cầu hóa đơn, đóng băng trong payload khi phát hành và gửi đúng giá trị đó trong trường SePay `buyer.email`. Mặc định, thông tin người mua được thay bằng dữ liệu mẫu. Kế toán có thể chọn dùng thông tin người mua giả đã lưu trên yêu cầu để đối chiếu PDF/XML. Tên các dòng hàng và dịch vụ luôn lấy từ bill đã tất toán. SePay mô phỏng lịch sử gửi, kể cả trạng thái `sent`. Trên Production, `sent` là kết quả gửi do SePay báo, còn việc thư đến hộp nhận cần đối chiếu riêng. [Sandbox SePay eInvoice](https://developer.sepay.vn/vi/einvoice-api/v1/sandbox) · [Lịch sử email](https://developer.sepay.vn/vi/einvoice-api/v1/lich-su-gui-email)
 
@@ -14,7 +14,9 @@ Phiên `npm start` đọc cấu hình từ `backend/.env`. GCMB chỉ gọi API 
 
 Đơn vị dùng phương pháp khấu trừ, xuất hóa đơn GTGT. Giá phòng theo combo, theo giờ, phần thuê thêm, giá đồ ăn, thức uống và phụ thu dịch vụ đều đã gồm VAT. Phòng Music Box phục vụ nghe nhạc và giải trí.
 
-Khi lập bill, ứng dụng thu theo giá đã niêm yết sau chiết khấu và tách phần VAT nằm trong từng dòng chịu thuế để lưu snapshot. Phiếu thanh toán in **VAT = 0 ₫ (VAT đã bao gồm trong giá dịch vụ)**. Hóa đơn GTGT sử dụng tiền hàng chưa VAT và VAT thực tế theo snapshot đã chốt. [Giá tính VAT khi giá thanh toán đã gồm thuế](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/67-vbhn-btc.signed.pdf#page=14)
+Khi lập bill, ứng dụng thu theo giá đã niêm yết sau chiết khấu và tách phần VAT nằm trong từng dòng chịu thuế để lưu snapshot. Phiếu thanh toán bỏ dòng VAT khi số VAT cộng thêm bằng 0 và bỏ dòng điều chỉnh làm tròn. Phiếu theo giá đã gồm thuế hiển thị ghi chú **VAT đã bao gồm trong giá dịch vụ**. Dòng **Tổng cộng** dùng số tiền đã chốt sau làm tròn. Hóa đơn GTGT sử dụng tiền hàng chưa VAT và VAT thực tế theo snapshot đã chốt. [Giá tính VAT khi giá thanh toán đã gồm thuế](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/67-vbhn-btc.signed.pdf#page=14)
+
+**In phiếu thanh toán** hiển thị họ tên và mã nhân viên đã tất toán theo sự kiện checkout. Với bill cũ thiếu sự kiện, phiếu dùng thông tin nhân viên lập bill nếu còn liên kết hồ sơ. Chi tiết bill trên API trả hai trường `receiptEmployeeName` và `receiptEmployeeCode`.
 
 ## Chính sách cho năm 2026
 
@@ -39,23 +41,27 @@ Giao diện yêu cầu lễ tân chọn phân loại F&B/phụ thu trước than
 ## Luồng sử dụng
 
 1. Lễ tân mở checkout, kiểm tra phòng và order đã phục vụ.
-2. Chọn phân loại thuế cho các dòng cần bổ sung ngay trong **Order F&B** và **Phụ phí**. Nhập chiết khấu nếu có. **Tóm tắt thanh toán** trên màn Checkout hiển thị **VAT (đã bao gồm trong giá dịch vụ)** với mức cộng thêm 0 ₫ và tính số phải thu theo giá đã gồm VAT.
+2. Ghi nhận thêm món với số lượng và giá áp dụng. Khi checkout, phân loại món còn thiếu tại mục **Phân loại VAT cho F&B trước thanh toán** và chọn loại thuế phụ phí ngay trong **Phụ phí**. Nhập chiết khấu nếu có. **Tóm tắt thanh toán** hiển thị **VAT (đã bao gồm trong giá dịch vụ)** với mức cộng thêm 0 ₫ và tính số phải thu theo giá đã gồm VAT.
 3. Nhấn **Tiếp tục thanh toán**. Server kiểm tra lại trong transaction, lưu snapshot, áp dụng cọc và làm tròn phần còn thu theo quy tắc checkout.
 4. Sau khi tất toán, lễ tân tạo yêu cầu với tên người mua hoặc đơn vị, mã số thuế hoặc số định danh cá nhân, địa chỉ và email nhận hóa đơn. Form gợi ý tên người đặt dịch vụ. Kế toán có thể sửa thông tin người mua trước phát hành. [Nội dung hóa đơn](https://vanban.chinhphu.vn/?docid=213179&lang=vi&pageid=27160) · [Đăng ký thuế](https://vanban.chinhphu.vn/?classid=1&docid=212208&pageid=27160)
-5. Kế toán mở **Hóa đơn thuế**, kiểm tra email và chọn mẫu GTGT do tài khoản phát hành trên SePay cung cấp. GCMB kiểm tra nhà phát hành khi lấy mẫu và ngay trước khi gửi. SePay dùng ngày lập hiện tại theo giờ Việt Nam. Dùng **Xem trước hóa đơn** để đối chiếu người mua, email, tiền chưa thuế, VAT và tổng tiền.
-6. Xác nhận và bấm **Phát hành qua SePay eInvoice Sandbox**. GCMB gửi hóa đơn với mã tham chiếu cố định theo booking. Khi phản hồi chưa xác định, tra cứu theo mã này trước khi xử lý tiếp.
-7. Dùng **Tra cứu trạng thái SePay eInvoice**. Sau khi phát hành, bấm **Lấy PDF và XML từ SePay**. GCMB tải hai tệp qua phiên đăng nhập và hiện liên kết mở PDF hoặc lưu XML khi từng tệp sẵn sàng. Nếu một tệp lỗi, **Thử tải lại tệp** tiếp tục tải phần còn thiếu. Dùng **Tra cứu trạng thái email** để kiểm tra lịch sử gửi. Yêu cầu nghiệp vụ trong GCMB vẫn ở **Đang chuẩn bị** khi chạy Sandbox.
+   - Với mã doanh nghiệp 10 số hoặc mã chi nhánh 13 số, khi lễ tân rời ô mã số thuế hoặc bấm **Tra cứu mã số thuế**, GCMB gọi Casso IDKit để điền tên đơn vị và địa chỉ đăng ký. Lễ tân có thể sửa kết quả và tự nhập email nhận hóa đơn. Khi sửa sang mã khác, form bỏ những giá trị điền tự động còn nguyên từ lần tra cứu cũ. [API tra cứu mã số thuế của Casso](https://www.vietqr.io/tra-cuu-mst)
+   - Với số định danh cá nhân 12 số, lễ tân nhập thông tin trực tiếp trên form. Khi API chưa trả kết quả, có thể thử lại hoặc điền thông tin thủ công rồi kiểm tra trước khi gửi kế toán.
+5. Mở yêu cầu trong **Hóa đơn thuế**. **Xem trước hóa đơn** tự tải ở đầu phần SePay khi đủ thông tin người mua và kết nối sẵn sàng. Loại hóa đơn mặc định là **Hóa đơn giá trị gia tăng**. GCMB chọn ký hiệu GTGT đầu tiên do tài khoản phát hành cung cấp. Nếu có nhiều ký hiệu, kế toán có thể đổi và bản xem trước tự cập nhật. Ngày lập dùng giờ Việt Nam. Người mua, email, các dòng hàng, VAT và tổng tiền nằm chung trong một bản xem trước.
+6. Sau khi kiểm tra bản xem trước, bấm **Phát hành thử qua SePay** trên Sandbox hoặc **Phát hành qua SePay** trên Production. GCMB gửi hóa đơn với mã tham chiếu cố định theo booking, rồi tự tra cứu tối đa ba lần nếu SePay còn xử lý. Dùng **Tra cứu kết quả phát hành** nếu cần kiểm tra tiếp. Nếu phản hồi phát hành bị mất, backend tra theo mã tham chiếu của booking và đối chiếu email cùng các khoản tiền đã chốt. [Chi tiết hóa đơn theo mã tham chiếu](https://developer.sepay.vn/vi/einvoice-api/v1/chi-tiet-hoa-don)
+7. Khi SePay xác nhận phát hành, GCMB tự tải PDF/XML cho kế toán và hiển thị các thao tác mở PDF, tải XML và gửi email. **Thử tải lại tệp** lấy riêng các tệp tải lỗi. **Cập nhật trạng thái email** chỉ dùng để tra lịch sử gửi của SePay. Yêu cầu nghiệp vụ trong GCMB vẫn ở **Đang chuẩn bị** khi chạy Sandbox.
 8. Ở Production, SePay gửi vào email khách đã lưu tại lúc phát hành. Kế toán chỉ dùng **Gửi lại email từ GCMB** khi SePay đã hết lượt gửi (`permanent_failed`) hoặc khách yêu cầu nhận lại. GCMB kiểm tra hóa đơn đã phát hành từ tài khoản hiện tại và địa chỉ đã lưu trên SePay, rồi dùng SMTP của GCMB để gửi hai tệp PDF/XML gốc cùng đường dẫn HTTPS từ `pdf_url`. Trạng thái `SMTP_ACCEPTED` ghi nhận máy chủ SMTP đã nhận thư. Kết quả gửi trực tiếp của SePay được theo dõi độc lập.
 
-Trong chi tiết yêu cầu đã phát hành, **Email nhận hóa đơn** của phần SePay đọc `recipientEmail` hoặc `payload.BuyerEmail` của hóa đơn đã gửi. Phần thông tin người mua hiển thị email hiện lưu trên yêu cầu. **Lịch sử email SePay** hoặc **Lịch sử email Sandbox** hiển thị trạng thái và thời điểm gửi. Hóa đơn cũ giữ địa chỉ đã gửi cho nhà cung cấp để kế toán đối chiếu.
+Trong chi tiết yêu cầu đã phát hành, **Email đã chuyển sang SePay** đọc `recipientEmail` hoặc `payload.BuyerEmail` của hóa đơn đã gửi. Phần thông tin người mua hiển thị email hiện lưu trên yêu cầu. **Lịch sử email SePay** hoặc **Lịch sử email Sandbox** hiển thị trạng thái và thời điểm gửi. Hóa đơn cũ giữ địa chỉ đã gửi cho nhà cung cấp để kế toán đối chiếu.
 
-Với hóa đơn đã phát hành trên Sandbox, mục **Gửi email hóa đơn** nằm ngay dưới phần tải PDF/XML. Kế toán kiểm tra địa chỉ trong yêu cầu rồi bấm **Xác nhận gửi email hóa đơn**. GCMB đối chiếu hóa đơn và email đã gửi lúc phát hành với SePay, rồi gửi qua SMTP đến email trên yêu cầu trong GCMB. Cách này hỗ trợ hồ sơ cũ từng phát hành bằng hộp thư thử cố định. Tiêu đề thư là `[GCMB] Hóa đơn điện tử {số hóa đơn}`. Thư đính kèm PDF/XML gốc, có tên dạng `hoa-don-{số hóa đơn}`, và nút **Tra cứu hóa đơn** trên cổng nhà phát hành. Lịch sử email mô phỏng của SePay Sandbox hiển thị riêng với kết quả gửi qua SMTP của GCMB. Với hóa đơn Production và SMTP sẵn sàng, kế toán mở **Gửi lại email từ GCMB**, chọn lý do rồi bấm **Xác nhận gửi lại hóa đơn** để gửi đến địa chỉ đã lưu khi phát hành.
+Với hóa đơn đã phát hành trên Sandbox, mục **Gửi hóa đơn cho khách** hiển thị ngay dưới phần tải PDF/XML. Kế toán kiểm tra địa chỉ rồi bấm **Gửi email hóa đơn**. GCMB đối chiếu hóa đơn và email đã gửi lúc phát hành với SePay, rồi gửi qua SMTP đến email trên yêu cầu trong GCMB. Cách này hỗ trợ hồ sơ cũ từng phát hành bằng hộp thư thử cố định. Tiêu đề thư là `[GCMB] Hóa đơn điện tử {số hóa đơn}`. Thư đính kèm PDF/XML gốc, có tên dạng `hoa-don-{số hóa đơn}`, và nút **Tra cứu hóa đơn** trên cổng nhà phát hành. Lịch sử email mô phỏng của SePay Sandbox hiển thị riêng với kết quả gửi qua SMTP của GCMB. Với hóa đơn Production và SMTP sẵn sàng, kế toán chọn lý do rồi bấm **Gửi lại hóa đơn** để gửi đến địa chỉ đã lưu khi phát hành.
 
 Trang chi tiết dùng bố cục hai cột trên màn hình rộng. Thông tin người mua, bill và lịch sử ở cột thông tin, còn phát hành, tổng tiền, PDF/XML và gửi lại email ở cột SePay. Màn hình nhỏ xếp các phần thành một cột. Mã booking và trạng thái được đặt tại đầu trang. Cấu hình email Sandbox cố định đã được gỡ, mỗi yêu cầu dùng email của người mua trên chính yêu cầu đó.
 
 Bill lịch sử không có snapshot VAT giữ nguyên số tiền, thanh toán và tiền cọc. Luồng meInvoice mới chặn những bill này để kế toán xử lý riêng, không tự cộng thuế hồi tố.
 
 ## Cấu hình backend
+
+Tra cứu mã số thuế cần `CASSO_APP_ID` và `CASSO_APP_SECRET` trong `backend/.env` hoặc biến môi trường của backend. App Casso cần scope `idkit:business:read`. Có thể dùng Public Starter Key do Casso công bố để thử hoặc tạo App Key riêng để có hạn mức riêng. Chỉ gửi mã số thuế doanh nghiệp hoặc chi nhánh tới Casso. Backend giữ token ngắn hạn để dùng lại giữa các lượt tra cứu. [Cấu hình Casso IDKit](https://www.vietqr.io/tra-cuu-mst)
 
 Các khóa nằm trong `backend/.env` hoặc biến môi trường; không đặt thông tin xác thực ở frontend, log hay Git.
 
@@ -79,6 +85,16 @@ Dùng `client_id` và `client_secret` của SePay eInvoice, lấy UUID tài kho�
 
 Cấu hình tự tạo `SEPAY_EINVOICE_DIRECT_PROVIDER_CODE` trước đây đã được gỡ vì chưa có đặc tả tương ứng từ SePay. API cấu hình kế toán hiện kiểm tra tài khoản liên kết thực tế trước khi trả `ready=true`. Màn hình hiển thị nguyên nhân chưa sẵn sàng ngay khi mở yêu cầu. Lỗi JSON trong phản hồi tải PDF/XML được giải mã và hiển thị để kế toán phân biệt lỗi nhà phát hành với lỗi mạng. Phát hành, đồng bộ và tải tệp tiếp tục đối chiếu tài khoản đã lưu trên yêu cầu với tài khoản hiện tại.
 
+Khi SePay lỗi ở bước lấy token hoặc kiểm tra tài khoản, thông báo ghi rõ bước và mã HTTP nếu API có trả phản hồi. Dùng **Thử lại kết nối SePay** trong chi tiết yêu cầu để tải lại cấu hình và các mẫu khả dụng. Nút này chỉ kiểm tra kết nối và đọc thông tin mẫu. Yêu cầu phát hành cần kế toán xác nhận riêng. [Xử lý lỗi SePay eInvoice](https://developer.sepay.vn/vi/einvoice-api/v1/xu-ly-loi)
+
+GCMB chờ tối đa 25 giây cho API cấp token. Khi SePay trả lỗi 5xx với mã `CF-Ray`, ứng dụng hiển thị mã đó để đối chiếu với SePay. Nếu một API đọc trả `401`, backend làm mới token và thử lại thao tác đọc một lần. Yêu cầu tạo hóa đơn tiếp tục tra cứu theo mã tham chiếu khi kết quả chưa xác định.
+
+Trong Sandbox, nếu API chi tiết tài khoản trả `GET_EINVOICE_PROVIDER_ACCOUNT_FAIL`, GCMB vẫn cho tra cứu các hồ sơ đã gửi và tải hoặc gửi email cho hóa đơn đã phát hành thuộc cùng tài khoản đã lưu. Các thao tác này vẫn cần token hợp lệ và phản hồi từ API hóa đơn. Phát hành hóa đơn mới cần kiểm tra tài khoản và mẫu thành công. GCMB xác thực định dạng PDF/XML trước khi trả tệp hoặc đính kèm vào email.
+
+Khi tải tệp hóa đơn Sandbox, GCMB tra chi tiết bằng mã tham chiếu và đối chiếu số hóa đơn đã phát hành. Với mẫu Mắt Bão liên kết trong SePay, ứng dụng ưu tiên các liên kết PDF/XML hợp lệ do SePay trả về và kiểm tra lại địa chỉ chuyển hướng của PDF. Token SePay chỉ dùng trên máy chủ API SePay. Nếu liên kết chưa có hoặc tệp chưa lấy được, GCMB gọi API tải tệp theo mã theo dõi hoặc mã tham chiếu đã lưu. Hai thao tác tải trên giao diện và đính kèm email dùng chung cách lấy tệp. [Chi tiết hóa đơn SePay](https://developer.sepay.vn/vi/einvoice-api/v1/chi-tiet-hoa-don) · [API tải hóa đơn](https://developer.sepay.vn/vi/einvoice-api/v1/tai-hoa-don)
+
+Trong SePay Sandbox, kế toán có thể chọn **Tải hóa đơn demo nội bộ** trên yêu cầu có bill đã tất toán và đã chốt VAT. Tệp HTML giữ số tiền đã chốt và dùng thông tin người mua, người bán và dòng hàng mô phỏng. Tệp có thể mở hoặc in từ trình duyệt. Thao tác chỉ đọc dữ liệu GCMB và hiển thị nhãn mô phỏng. Việc cấp token, phát hành qua SePay và gửi email vẫn chạy theo luồng riêng.
+
 Kiểm tra lại ngày 08/12/2026 qua phiên kế toán trong database validation xác nhận `ready=true`, mẫu `C26TSE`, hóa đơn Sandbox đã phát hành số `359408` và lịch sử email mô phỏng `sent`. Hai API tải tệp của GCMB nhận PDF gốc 358.798 byte và XML 5.408 byte. Form kế toán bản chính cũng đã lấy được mẫu từ SePay. Các kiểm tra này dùng hóa đơn Sandbox đã có, chưa xác nhận gửi email Production.
 
 Khi triển khai thật, đặt `MEINVOICE_ENVIRONMENT=production` cùng thông tin xác thực và tài khoản phát hành Production đã được kích hoạt. Kiểm tra `provider` và mẫu GTGT của tài khoản trên SePay trước khi cấu hình. Ở môi trường này, SePay nhận email đã lưu trong yêu cầu hóa đơn. Cá nhân lấy tên, địa chỉ và CCCD từ yêu cầu. Đơn vị lấy tên pháp lý, địa chỉ và mã số thuế từ yêu cầu. Booking lưu tên người đặt, còn địa chỉ, CCCD hoặc mã số thuế và email được lưu trên yêu cầu hóa đơn. Hệ thống giữ quyền xác nhận phát hành cho kế toán và tra lịch sử gửi theo địa chỉ đã gửi sang SePay.
@@ -91,7 +107,7 @@ Luồng gửi email từ GCMB dùng cấu hình SMTP hiện có (`SMTP_HOST`, `S
 - Từng dòng chịu thuế của `bill.vat_snapshot` lưu `priceBasis=INCLUSIVE`, giá đã gồm VAT, chiết khấu, tiền hàng chưa thuế, VAT và tổng dòng. Trường `priceBasis` cấp snapshot vẫn là `EXCLUSIVE` theo ràng buộc V85/V86. Chiết khấu phân bổ theo giá trị từng dòng bằng phần dư lớn nhất. Tiền hàng chưa VAT bằng giá sau giảm chia `1 + thuế suất`, làm tròn VND theo HALF_UP. Phần chênh là VAT. `embeddedVatAmount` và `totalVatAmount` đều bằng tổng VAT đã nằm trong giá.
 - Tiền cọc trừ sau VAT; khoản làm tròn nghìn chỉ điều chỉnh quyết toán sau cọc. Khoản làm tròn không thêm vào hóa đơn GTGT.
 - Hóa đơn meInvoice lấy tiền hàng sau chiết khấu + VAT từ snapshot. Không trừ cọc lần nữa. Khoản bồi thường bằng tiền được loại khỏi hóa đơn và thể hiện là khoản thu riêng.
-- Ví dụ phòng giá 108.000 ₫ và món giá 54.000 ₫ đều đã gồm VAT 8%. Phiếu thanh toán ghi đúng hai giá niêm yết, VAT 0 ₫ và tổng 162.000 ₫. Hóa đơn GTGT thể hiện tiền hàng 150.000 ₫ và VAT 12.000 ₫. Cọc 50.000 ₫ làm số còn thu còn 112.000 ₫.
+- Ví dụ phòng giá 108.000 ₫ và món giá 54.000 ₫ đều đã gồm VAT 8%. Phiếu thanh toán ghi hai giá niêm yết và tổng 162.000 ₫, kèm ghi chú giá đã gồm VAT. Hóa đơn GTGT thể hiện tiền hàng 150.000 ₫ và VAT 12.000 ₫. Cọc 50.000 ₫ làm số còn thu còn 112.000 ₫.
 - Tích hợp meInvoice không sửa bill/payment/deposit/bút toán; phần checkout mới là nơi ghi VAT trước thu tiền.
 - Snapshot VAT bất biến sau khi lập bill. Bill đã chốt theo chính sách cũ tiếp tục in và phát hành theo số tiền đã thu. Bill lịch sử thiếu snapshot vẫn cần kế toán xử lý riêng.
 
@@ -103,6 +119,8 @@ Luồng gửi email từ GCMB dùng cấu hình SMTP hiện có (`SMTP_HOST`, `S
 | `POST .../{id}/checkout/vat-quote` | Tính VAT trên giá/chiết khấu/phụ thu; chỉ đọc |
 | `POST .../{id}/checkout` | Chốt lại VAT, bill và cọc trong transaction |
 | `GET /api/v1/accounting/tax-invoices/meinvoice/config` | Chế độ/sẵn sàng, không trả token |
+| `POST /api/v1/reception/tax-invoices/{id}/tax-code-lookup` | Tra cứu `{taxCode}`, trả `taxCode`, `buyerName`, `buyerAddress`. Áp dụng cho lễ tân đúng cơ sở khi booking đã tất toán và chưa tạo yêu cầu. |
+| `GET /api/v1/accounting/tax-invoices/{id}/meinvoice/local-demo` | API trả HTML mô phỏng cho kế toán trong SePay Sandbox. Màn hình phát hành đã gỡ thao tác tải bản này. |
 | `GET /api/v1/accounting/tax-invoices/{bookingId}/meinvoice/templates` | Ký hiệu/mẫu |
 | `POST .../{bookingId}/meinvoice/preview` | Payload từ bill tất toán và hash nội dung |
 | `POST .../{bookingId}/meinvoice/template-preview` | Đã gỡ, trả `410 Gone` |

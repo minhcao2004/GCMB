@@ -176,18 +176,24 @@ public class FoodOrderRepository {
             WHERE s.branch_id=? AND s.status='OPEN'
                 AND s.starts_at<=CURRENT_TIMESTAMP AND s.ends_at>CURRENT_TIMESTAMP
             GROUP BY e.id,e.full_name), workload AS (
-                SELECT o.assigned_employee_id,count(*) AS active_order_count
-                FROM gcmb.fb_order o WHERE o.branch_id=? AND
+                SELECT o.assigned_employee_id,count(*) AS active_order_count,
+                    array_agg(DISTINCT r.code::text ORDER BY r.code::text) FILTER (WHERE r.code IS NOT NULL) AS room_codes
+                FROM gcmb.fb_order o
+                LEFT JOIN gcmb.room_allocation a ON a.booking_id=o.booking_id AND a.branch_id=o.branch_id AND a.state='OCCUPIED'
+                LEFT JOIN gcmb.room r ON r.id=a.room_id AND r.branch_id=o.branch_id
+                WHERE o.branch_id=? AND
             """ + ACTIVE_SERVICE_ORDER + """
                 GROUP BY o.assigned_employee_id
             )
-            SELECT e.id,e.full_name,COALESCE(w.active_order_count,0)::int AS active_order_count
+            SELECT e.id,e.full_name,COALESCE(w.active_order_count,0)::int AS active_order_count,
+                COALESCE(w.room_codes,ARRAY[]::text[]) AS serving_room_codes
             FROM eligible e LEFT JOIN workload w ON w.assigned_employee_id=e.id
             ORDER BY COALESCE(w.active_order_count,0),lower(e.full_name),e.id
             """, (resultSet, row) -> {
                 int count=resultSet.getInt("active_order_count");
+                String[] roomCodes = (String[]) resultSet.getArray("serving_room_codes").getArray();
                 return new ServingEmployee(resultSet.getObject("id", UUID.class),resultSet.getString("full_name"),
-                    count==0?"READY":"BUSY",count);
+                    count == 0 ? "READY" : "BUSY", count, List.of(roomCodes));
             }, branchId,branchId);
     }
 

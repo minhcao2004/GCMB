@@ -1,22 +1,38 @@
 package com.gcmb.backend.booking.service;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 final class SePayEInvoiceClient {
     private static final Duration API_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration TOKEN_TIMEOUT = Duration.ofSeconds(25);
     private static final Duration DOWNLOAD_TIMEOUT = Duration.ofSeconds(45);
+    private static final Set<Integer> DOCUMENT_REDIRECTS = Set.of(301, 302, 303, 307, 308);
 
     static final class UnsupportedIssuer extends MeInvoiceClient.Failure {
         UnsupportedIssuer(String message) { super(false, message); }
+    }
+
+    static final class AccountDetailsUnavailable extends MeInvoiceClient.Failure {
+        AccountDetailsUnavailable(String message) { super(false, message); }
+    }
+
+    private static final class ExpiredSession extends MeInvoiceClient.Failure {
+        ExpiredSession(String message) { super(false, message); }
     }
 
     private final MeInvoiceSettings settings;
@@ -36,9 +52,6 @@ final class SePayEInvoiceClient {
     List<Map<String,Object>> templates() {
         var account = supportedAccount();
         String issuingProvider = account.path("provider").asText().trim();
-        if (!settings.sandbox() && "matbao".equalsIgnoreCase(issuingProvider)) {
-            throw new UnsupportedIssuer("Mắt Bão Invoice qua SePay hiện chỉ được dùng cho demo Sandbox trong GCMB.");
-        }
         List<Map<String,Object>> result = new ArrayList<>();
         for (var template : account.path("templates")) {
             String series = template.path("invoice_series").asText();
@@ -51,13 +64,16 @@ final class SePayEInvoiceClient {
     }
 
     JsonNode supportedAccount() {
-        var account = get("/provider-accounts/" + settings.sePayAccountId);
+        var account = get("/provider-accounts/" + settings.sePayAccountId, "kiểm tra tài khoản phát hành");
         if (!settings.sePayAccountId.equalsIgnoreCase(account.path("id").asText()) || !account.path("active").asBoolean()) {
             throw new MeInvoiceClient.Failure(false, "Tài khoản nhà cung cấp SePay eInvoice chưa hoạt động.");
         }
         String issuingProvider = account.path("provider").asText().trim();
         if (issuingProvider.isEmpty()) {
             throw new UnsupportedIssuer("SePay chưa trả thông tin nhà phát hành của tài khoản đã cấu hình.");
+        }
+        if (!settings.sandbox() && "matbao".equalsIgnoreCase(issuingProvider)) {
+            throw new UnsupportedIssuer("Mắt Bão Invoice qua SePay hiện chỉ được dùng cho demo Sandbox trong GCMB.");
         }
         return account;
     }
@@ -67,7 +83,8 @@ final class SePayEInvoiceClient {
             throw new MeInvoiceClient.Failure(false, "Ký hiệu GTGT đã chọn không còn khả dụng trên SePay eInvoice.");
         }
         String authorization = "Bearer " + accessToken();
-        var data = request("POST", "/invoices/create", authorization, createBody(invoice), true, API_TIMEOUT);
+        var data = request("POST", "/invoices/create", authorization, createBody(invoice), true,
+                API_TIMEOUT, "gửi yêu cầu phát hành");
         String tracking = data.path("tracking_code").asText();
         if (!validReference(tracking)) throw failure(true);
         return tracking;
@@ -126,15 +143,15 @@ final class SePayEInvoiceClient {
     }
 
     JsonNode status(String tracking) {
-        return get("/invoices/create/check/" + reference(tracking));
+        return get("/invoices/create/check/" + reference(tracking), "tra cứu trạng thái phát hành");
     }
 
     JsonNode invoice(String reference) {
-        return get("/invoices/" + reference(reference));
+        return get("/invoices/" + reference(reference), "tra cứu hóa đơn");
     }
 
     Map<String,String> emailStatus(String reference, String recipient) {
-        var rows = get("/email-logs?per_page=100&reference_code=" + reference(reference)).path("items");
+        var rows = get("/email-logs?per_page=100&reference_code=" + reference(reference), "tra cứu lịch sử email").path("items");
         if (!rows.isArray()) throw failure(false);
         JsonNode latest = null;
         for (var row : rows) {
@@ -148,39 +165,124 @@ final class SePayEInvoiceClient {
         return Map.of("status", latest.path("status").asText("unknown"), "sentAt", latest.path("sent_at").asText(""));
     }
 
-    byte[] download(String tracking, String type) {
+    byte[] download(String tracking, String type, String downloadUrl) {
         if (!Set.of("pdf", "xml").contains(type)) throw failure(false);
-        var data = request("GET", "/invoices/" + reference(tracking) + "/download?type=" + type,
-                "Bearer " + accessToken(), null, false, DOWNLOAD_TIMEOUT);
+        URI link = settings.sandbox() ? sandboxDocumentUri(downloadUrl, type) : null;
+        if (link != null) {
+            try {
+                return downloadSandboxDocument(link, type);
+            } catch (IOException | MeInvoiceClient.Failure ignored) {
+                // An unavailable or invalid partner file can still be served by SePay's download API.
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new MeInvoiceClient.Failure(false, "Tải tệp hóa đơn SePay eInvoice bị gián đoạn.");
+            }
+        }
+        var data = get("/invoices/" + reference(tracking) + "/download?type=" + type,
+                "tải tệp " + type.toUpperCase(Locale.ROOT), DOWNLOAD_TIMEOUT);
         try {
             if (!type.equals(data.path("file_type").asText())) throw failure(false);
-            byte[] file = Base64.getDecoder().decode(data.path("content").asText());
-            if (file.length == 0 || ("pdf".equals(type) && !new String(file, 0, Math.min(file.length, 5),
-                    StandardCharsets.US_ASCII).equals("%PDF-"))) throw failure(false);
-            return file;
+            return verifyDocument(Base64.getDecoder().decode(data.path("content").asText()), type);
         } catch (IllegalArgumentException error) {
             throw failure(false);
         }
     }
 
-    private JsonNode get(String path) {
-        return request("GET", path, "Bearer " + accessToken(), null, false, API_TIMEOUT);
+    private byte[] downloadSandboxDocument(URI link, String type) throws IOException, InterruptedException {
+        var response = requestDocument(link, type);
+        if (DOCUMENT_REDIRECTS.contains(response.statusCode())) {
+            URI redirected;
+            try {
+                redirected = sandboxDocumentUri(link.resolve(response.headers().firstValue("Location").orElse("")).toString(), type);
+            } catch (IllegalArgumentException error) {
+                throw failure(false);
+            }
+            if (redirected == null || redirected.equals(link)) throw failure(false);
+            response = requestDocument(redirected, type);
+        }
+        if (response.statusCode() != 200) throw failure(false);
+        return verifyDocument(response.body(), type);
+    }
+
+    private HttpResponse<byte[]> requestDocument(URI link, String type) throws IOException, InterruptedException {
+        // The client does not follow redirects. Each partner URL is checked before requesting it.
+        return http.send(HttpRequest.newBuilder(link).timeout(DOWNLOAD_TIMEOUT)
+            .header("Accept", "pdf".equals(type) ? "application/pdf" : "application/xml, text/xml")
+            .GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    private URI sandboxDocumentUri(String value, String type) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            URI link = URI.create(value);
+            if (!"https".equalsIgnoreCase(link.getScheme()) || link.getHost() == null || link.getUserInfo() != null
+                    || link.getFragment() != null || (link.getPort() != -1 && link.getPort() != 443)) return null;
+            String host = link.getHost().toLowerCase(Locale.ROOT);
+            String path = link.getRawPath();
+            if ("beta-portalv2.mifi.vn".equals(host)
+                    && ("pdf".equals(type) ? "/DownloadPDFCA.aspx" : "/DownloadXml.aspx").equalsIgnoreCase(path)) return link;
+            if ("demo.matbao.in".equals(host) && "pdf".equals(type) && "/api/ViewInvTemplate.aspx".equalsIgnoreCase(path)) {
+                return link;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // The SePay API remains available for invoices without a supported partner link.
+        }
+        return null;
+    }
+
+    private byte[] verifyDocument(byte[] file, String type) {
+        if (file.length == 0 || ("pdf".equals(type) && !new String(file, 0, Math.min(file.length, 5),
+                StandardCharsets.US_ASCII).equals("%PDF-"))) throw failure(false);
+        if ("xml".equals(type)) verifyInvoiceXml(file);
+        return file;
+    }
+
+    private void verifyInvoiceXml(byte[] file) {
+        var factory = XMLInputFactory.newFactory();
+        factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        try {
+            var reader = factory.createXMLStreamReader(new ByteArrayInputStream(file));
+            try {
+                if (reader.nextTag() != XMLStreamConstants.START_ELEMENT || "html".equalsIgnoreCase(reader.getLocalName())) {
+                    throw new XMLStreamException("Expected invoice XML");
+                }
+                while (reader.hasNext()) reader.next();
+            } finally {
+                reader.close();
+            }
+        } catch (XMLStreamException error) {
+            throw new MeInvoiceClient.Failure(false, "Tệp XML hóa đơn từ SePay không hợp lệ. Hãy thử tải lại.");
+        }
+    }
+
+    private JsonNode get(String path, String action) {
+        return get(path, action, API_TIMEOUT);
+    }
+
+    private JsonNode get(String path, String action, Duration timeout) {
+        String authorization = "Bearer " + accessToken();
+        try {
+            return request("GET", path, authorization, null, false, timeout, action);
+        } catch (ExpiredSession ignored) {
+            return request("GET", path, "Bearer " + accessToken(), null, false, timeout, action);
+        }
     }
 
     private synchronized String accessToken() {
         if (Instant.now().isBefore(tokenExpiry)) return token;
         String basic = Base64.getEncoder().encodeToString((settings.sePayClientId + ":" + settings.sePayClientSecret)
                 .getBytes(StandardCharsets.UTF_8));
-        var data = request("POST", "/token", "Basic " + basic, null, false, API_TIMEOUT);
+        var data = request("POST", "/token", "Basic " + basic, null, false, TOKEN_TIMEOUT, "lấy token xác thực");
         String value = data.path("access_token").asText();
-        if (value.isBlank()) throw failure(false);
+        if (value.isBlank()) throw new MeInvoiceClient.Failure(false, "Phản hồi lấy token của SePay eInvoice thiếu mã xác thực.");
         token = value;
         tokenExpiry = Instant.now().plusSeconds(Math.max(0, data.path("expires_in").asLong(0) - 60));
         return token;
     }
 
     private JsonNode request(String method, String path, String authorization, Object body, boolean publication,
-                             Duration timeout) {
+                             Duration timeout, String action) {
         var call = HttpRequest.newBuilder(base.resolve("/v1" + path)).timeout(timeout)
                 .header("Authorization", authorization).header("Accept", "application/json");
         if (body == null) call.method(method, HttpRequest.BodyPublishers.noBody());
@@ -191,32 +293,48 @@ final class SePayEInvoiceClient {
             response = http.send(call.build(), HttpResponse.BodyHandlers.ofString());
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
-            throw failure(publication);
+            throw requestFailure(publication, "Kết nối SePay eInvoice bị gián đoạn khi " + action + ".");
+        } catch (HttpTimeoutException error) {
+            throw requestFailure(publication, "Quá thời gian chờ SePay eInvoice khi " + action + ".");
         } catch (java.io.IOException error) {
-            throw failure(publication);
+            throw requestFailure(publication, "Không kết nối được SePay eInvoice khi " + action + ".");
         }
         int status = response.statusCode();
         if (status == 401) {
-            synchronized (this) { tokenExpiry = Instant.EPOCH; }
-            throw new MeInvoiceClient.Failure(false, "SePay eInvoice từ chối xác thực. Kiểm tra thông tin API và môi trường.");
+            String message = "SePay eInvoice từ chối xác thực khi " + action + ". Kiểm tra thông tin API và môi trường.";
+            if (!authorization.startsWith("Bearer ")) throw new MeInvoiceClient.Failure(false, message);
+            synchronized (this) {
+                if (authorization.equals("Bearer " + token)) tokenExpiry = Instant.EPOCH;
+            }
+            throw new ExpiredSession(message);
         }
         if (status == 404 && !publication) {
-            throw new MeInvoiceClient.Failure(false, "SePay eInvoice chưa trả dữ liệu cho yêu cầu này.");
+            throw new MeInvoiceClient.Failure(false, "SePay eInvoice chưa tìm thấy dữ liệu khi " + action + " (HTTP 404).");
         }
         if (status < 200 || status >= 300) {
             boolean uncertain = publication && (status == 408 || status == 409 || status >= 500);
-            var fallback = failure(uncertain);
             String code = errorCode(response.body());
-            throw code.isEmpty() ? fallback : new MeInvoiceClient.Failure(uncertain, fallback.getMessage() + " Mã SePay " + code + ".");
+            String message = "SePay eInvoice trả lỗi HTTP " + status + " khi " + action + "."
+                    + (code.isEmpty() ? "" : " Mã SePay " + code + ".");
+            if (status >= 500) {
+                message += response.headers().firstValue("CF-Ray").filter(value -> value.matches("[a-zA-Z0-9-]{1,70}"))
+                    .map(value -> " Mã tra cứu " + value + ".").orElse("");
+                if (path.startsWith("/provider-accounts/") && "GET_EINVOICE_PROVIDER_ACCOUNT_FAIL".equals(code)) {
+                    throw new AccountDetailsUnavailable(message);
+                }
+            }
+            throw requestFailure(uncertain, message);
         }
         JsonNode root;
         try {
             root = mapper.readTree(response.body());
         } catch (RuntimeException error) {
-            throw failure(publication);
+            throw requestFailure(publication, "SePay eInvoice trả phản hồi không hợp lệ khi " + action + ".");
         }
         if (root == null || !root.path("data").isObject() || (root.has("success") && !root.path("success").asBoolean())) {
-            throw failure(publication);
+            String code = errorCode(response.body());
+            throw requestFailure(publication, "SePay eInvoice trả phản hồi không hợp lệ khi " + action + "."
+                    + (code.isEmpty() ? "" : " Mã SePay " + code + "."));
         }
         return root.path("data");
     }
@@ -243,5 +361,11 @@ final class SePayEInvoiceClient {
         return new MeInvoiceClient.Failure(uncertain, uncertain
                 ? "Chưa xác định kết quả từ SePay eInvoice. Tra cứu trước khi xử lý tiếp."
                 : "Không lấy được kết quả từ SePay eInvoice. Kiểm tra kết nối, tài khoản và dữ liệu hóa đơn.");
+    }
+
+    private static MeInvoiceClient.Failure requestFailure(boolean uncertain, String message) {
+        return new MeInvoiceClient.Failure(uncertain, uncertain
+                ? message + " Chưa xác định kết quả phát hành. Tra cứu trước khi xử lý tiếp."
+                : message);
     }
 }

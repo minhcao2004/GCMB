@@ -366,6 +366,14 @@ Khôi phục tính tương thích Flyway (11/11/2026): giữ nội dung đã ph�
 
 Cơ sở tạm ngừng có thể mở lại bằng **Mở lại cơ sở** và xác nhận; hệ thống ghi nhật ký `REACTIVATE_BRANCH`, chuyển về ACTIVE và xóa lý do trạng thái hiện tại, giữ lịch sử tạm ngừng. API: `POST /api/v1/head-office/branches/{id}/reactivate` dành cho quản lý cấp cao, chỉ nhận cơ sở SUSPENDED (gọi lại với ACTIVE không đổi dữ liệu). Màn cơ sở không còn nút **Đóng cơ sở**; bản ghi CLOSED cũ vẫn được giữ để tra cứu. Lịch sử sửa thông tin không dùng lại lý do tạm ngừng; ghi chú vận hành và lý do trạng thái là hai thông tin riêng. Không cần migration.
 
+### Tổng quan Quản lý cấp cao
+
+Mở **Tổng quan** để xem sáu chỉ số, xu hướng kinh doanh, cảnh báo ưu tiên, Top 5 cơ sở, cơ cấu doanh thu và bảng so sánh. Chọn ngày, tháng hoặc năm và phạm vi toàn chuỗi hoặc một cơ sở. Bấm tên trong Top 5 hoặc trong bảng để chuyển sang cơ sở đó. Bảng hỗ trợ tìm tên hoặc mã cơ sở, sắp xếp và phân trang. **Xuất CSV** tải báo cáo tài chính theo kỳ và phạm vi ở đầu trang.
+
+Doanh thu, chi phí, lợi nhuận và biên lợi nhuận theo kỳ đã chọn. **Cơ cấu doanh thu** dùng thanh toán hóa đơn theo phương thức và cọc tịch thu trong kỳ, từ `GET /api/v1/head-office/dashboard/revenue-mix`. Lượt đặt, tỷ lệ lấp đầy và các khối phân tích phòng dùng tháng vận hành được ghi trên màn hình. Khi xem theo năm, tháng vận hành là tháng hiện tại đối với năm nay hoặc tháng 12 đối với năm đã qua.
+
+`GET /api/v1/head-office/dashboard` bổ sung `hourlyOccupancy` (số lượt phòng có khách theo thứ và giờ trong khung 08:00–20:00) và `roomTypePerformance` (lượt phòng đã sử dụng, tiền phòng và thời lượng trung bình theo loại). Hai trường theo tháng báo cáo và theo `branchId` khi được cung cấp. Nguồn khách vẫn có bộ lọc riêng. Đề nghị chi chờ duyệt phản ánh trạng thái hiện tại trong phạm vi cơ sở đang xem.
+
 ### Checkout, bill và SePay (14/10/2026)
 
 Lễ tân chọn phòng đang sử dụng → **Checkout & lập bill**. Kiểm tra tiền phòng theo giá đã xác nhận, F&B đã SERVED (không tính lại món combo giá 0), phụ phí có lý do và xác nhận đã kiểm tra phòng. **Tiếp tục thanh toán** chốt bill và thời điểm ngừng tính sử dụng; sau đó phí/order/đổi phòng/gia hạn bị khóa. Khách trả sớm vẫn giữ các khoản booking đã xác nhận; không tự tính lại bằng bảng giá mới. Nếu đã quá giờ mà chưa có phiên giờ lẻ, cần xác nhận gia hạn trước; đồng hồ giờ lẻ đang chạy được dừng bằng service hiện hành khi chốt bill.
