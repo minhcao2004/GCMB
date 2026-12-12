@@ -126,7 +126,7 @@ public class ShiftService {
         result.put("templates", templates);
         result.put("shifts", shifts);
         // UC-85 mở rộng theo yêu cầu: quản lý chỉnh tuần hiện tại và tuần tới; dùng giờ server.
-        var editable = new ArrayList<String>();
+        var editable = new LinkedHashMap<String, String>();
         if (
             manager &&
             "ACTIVE".equals(branch.get("status")) &&
@@ -151,13 +151,14 @@ public class ShiftService {
                                 Boolean.TRUE.equals(s.get("hasAttendance"))
                         );
                     if (end.isAfter(now) && !closed.contains(date.withDayOfMonth(1)) && !attended) {
-                        editable.add(date + "/" + template.get("id"));
+                        editable.put(date + "/" + template.get("id"), end.toString());
                     }
                 }
             }
         }
         if (!manager) shifts.forEach(shift -> shift.remove("hasAttendance")); // BR-60: chỉ quản lý cần trạng thái khóa công của cả ca.
-        result.put("editableSlots", editable);
+        result.put("editableSlots", List.copyOf(editable.keySet()));
+        result.put("editableSlotEndsAt", editable);
         result.put("assignments", shiftRepository.assignments(actor.branchId(), week, employee));
         if(manager) result.put("employeeClosings",shiftRepository.employeeClosings(actor.branchId(),week));
         result.put("history", manager ? shiftRepository.history(actor.branchId(), week) : List.of());
