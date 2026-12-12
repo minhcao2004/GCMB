@@ -364,7 +364,7 @@ Cơ sở tạm ngừng có thể mở lại bằng **Mở lại cơ sở** và x
 
 ### Tổng quan Quản lý cấp cao
 
-Mở **Tổng quan** để xem sáu chỉ số, xu hướng kinh doanh, cảnh báo ưu tiên, Top 5 cơ sở, cơ cấu doanh thu và bảng so sánh. Chọn ngày, tháng hoặc năm và phạm vi toàn chuỗi hoặc một cơ sở. Bấm tên trong Top 5 hoặc trong bảng để chuyển sang cơ sở đó. Bảng hỗ trợ tìm tên hoặc mã cơ sở, sắp xếp và phân trang. **Xuất CSV** tải báo cáo tài chính theo kỳ và phạm vi ở đầu trang.
+Mở **Tổng quan** để xem sáu chỉ số, xu hướng kinh doanh, cảnh báo ưu tiên, Top 5 cơ sở, cơ cấu doanh thu và bảng so sánh. Chọn ngày, tháng hoặc năm và phạm vi toàn chuỗi hoặc một cơ sở. Bấm tên trong Top 5 hoặc trong bảng để chuyển sang cơ sở đó. Để quay lại phạm vi toàn chuỗi, chọn **Toàn chuỗi** trong **Phạm vi báo cáo**. Bảng hỗ trợ tìm tên hoặc mã cơ sở, sắp xếp và phân trang. **Xuất CSV** tải báo cáo tài chính theo kỳ và phạm vi ở đầu trang.
 
 Doanh thu, chi phí, lợi nhuận và biên lợi nhuận theo kỳ đã chọn. **Cơ cấu doanh thu** dùng thanh toán hóa đơn theo phương thức và cọc tịch thu trong kỳ, từ `GET /api/v1/head-office/dashboard/revenue-mix`. Lượt đặt, tỷ lệ lấp đầy và các khối phân tích phòng dùng tháng vận hành được ghi trên màn hình. Khi xem theo năm, tháng vận hành là tháng hiện tại đối với năm nay hoặc tháng 12 đối với năm đã qua.
 
@@ -374,7 +374,7 @@ Doanh thu, chi phí, lợi nhuận và biên lợi nhuận theo kỳ đã chọn
 
 Lễ tân chọn phòng đang sử dụng → **Checkout & lập bill**. Kiểm tra tiền phòng theo giá đã xác nhận, F&B đã SERVED (không tính lại món combo giá 0), phụ phí có lý do và xác nhận đã kiểm tra phòng. **Tiếp tục thanh toán** chốt bill và thời điểm ngừng tính sử dụng; sau đó phí/order/đổi phòng/gia hạn bị khóa. Khách trả sớm vẫn giữ các khoản booking đã xác nhận; không tự tính lại bằng bảng giá mới. Nếu đã quá giờ mà chưa có phiên giờ lẻ, cần xác nhận gia hạn trước; đồng hồ giờ lẻ đang chạy được dừng bằng service hiện hành khi chốt bill.
 
-Giá phòng, đồ ăn, thức uống và phụ thu dịch vụ đã bao gồm VAT. Phiếu thanh toán ghi **VAT = 0 ₫ (VAT đã bao gồm trong giá dịch vụ)**. Khi khách cần hóa đơn GTGT, lễ tân ghi yêu cầu và email. Kế toán xem trước, xác nhận phát hành qua SePay eInvoice và tra cứu trạng thái hóa đơn và email. Trên Sandbox, SePay mô phỏng phát hành và lịch sử gửi. [Luồng checkout và hóa đơn SePay eInvoice](docs/MISA%20meInvoice%20Integration.md)
+Giá phòng, đồ ăn, thức uống và phụ thu dịch vụ đã bao gồm VAT. Màn **Thanh toán** ẩn dòng **VAT cộng thêm** khi số tiền bằng 0. Phiếu in ghi **VAT đã bao gồm trong giá dịch vụ**. Khi khách cần hóa đơn GTGT, lễ tân ghi yêu cầu và email. Kế toán xem trước, xác nhận phát hành qua SePay eInvoice và tra cứu trạng thái hóa đơn và email. Trên Sandbox, SePay mô phỏng phát hành và lịch sử gửi. [Luồng checkout và hóa đơn SePay eInvoice](docs/MISA%20meInvoice%20Integration.md)
 
 Trong thanh toán chọn **Tiền mặt**, **SePay** hoặc **Kết hợp**. Phần tiền mặt nhập khi tạo QR được lưu thành phân bổ tạm trên bill, chưa tạo payment và không hiển thị là đã thu. **Đổi phương thức** hủy QR cũ, xóa toàn bộ phân bổ tạm và đưa form về tổng bill ban đầu. Bill 170.000đ nhập tạm 50.000đ tiền mặt + QR 120.000đ: sau đặt lại vẫn cần thanh toán 170.000đ, không giữ 50.000đ. Khi SePay đã xác nhận chuyển khoản hoặc có khoản thu thực tế, không cho đặt lại. Webhook của mã đã hủy được lưu EXCEPTION, không cộng vào bill; hủy QR không hủy giao dịch tại ngân hàng. Lễ tân bấm **Hoàn tất thanh toán** mới ghi tiền mặt, tiền khách đưa và tiền thừa trong cùng giao dịch kết thúc bill. Trường readyToComplete cho biết tổng khoản thu thực tế + tiền mặt dự kiến bằng đúng net_amount; tổng paid vẫn chỉ gồm payment thật. QR có hạn 30 phút, có thể gia hạn cùng mã sau hết hạn. Hoàn tất chuyển bill SETTLED, booking COMPLETED, allocation FINISHED và phòng AVAILABLE (Trống); gửi lặp không thu hai lần. Menu **Thanh toán** tra cứu 100 bill gần nhất của cơ sở; có in bill qua trình duyệt.
 
@@ -565,7 +565,7 @@ Hợp nhất giao diện (25/10/2026): `BookingManagementPage` giữ khung chi t
 
 - Lễ tân mở chi tiết bill đã thanh toán và chọn **In hóa đơn**. Trình duyệt in mẫu phiếu đen trắng cho giấy nhiệt 80 mm với logo GenZ, tên và hotline của cơ sở lập bill. Chọn khổ 80 mm trong cài đặt máy in.
 - Khi bill đã tất toán (`SETTLED`), Lễ tân có thể chọn **Yêu cầu hóa đơn thuế** bên cạnh nút in. API trả HTTP 409 nếu gửi yêu cầu mới trước khi tất toán. Các yêu cầu đã gửi vẫn có thể tra cứu và xử lý.
-- API chi tiết bill trả thêm `branchName`, `branchPhone` và `branchTimezone` từ cơ sở trên hóa đơn. Phiếu in dùng giờ vào/ra theo múi giờ cơ sở, các dòng hàng đã chốt, chiết khấu, làm tròn và số tiền theo từng phương thức, gồm cọc đã áp dụng. Tổng cộng bằng tổng sau chiết khấu cộng điều chỉnh làm tròn.
+- API chi tiết bill trả thêm `branchName`, `branchPhone` và `branchTimezone` từ cơ sở trên hóa đơn. Phiếu in dùng giờ vào/ra theo múi giờ cơ sở, các dòng hàng đã chốt, dòng **Giảm giá** và số tiền theo từng phương thức, gồm cọc đã áp dụng. Hai dòng **F&B** và **Phụ phí** cộng các dòng hàng tương ứng trước giảm giá. Tổng cộng bằng tổng sau giảm giá cộng điều chỉnh làm tròn.
 
 ### Tạo tài khoản và thông báo theo Expected UT (02/11/2026)
 

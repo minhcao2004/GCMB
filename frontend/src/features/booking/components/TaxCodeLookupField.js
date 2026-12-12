@@ -26,7 +26,11 @@ export default function TaxCodeLookupField({ bookingId, value, disabled, onChang
     try {
       const business = await taxInvoiceApi.lookupTaxCode(bookingId, code, controller.signal);
       if (controller.signal.aborted) return;
-      onFound(business);
+      if (businessTaxCode(business?.taxCode ?? '') !== code) {
+        setLookup({ code, status: 'error', message: 'Kết quả tra cứu không khớp mã số thuế đã nhập. Hãy thử lại hoặc nhập thông tin thủ công.' });
+        return;
+      }
+      onFound({ ...business, taxCode: code });
       setLookup({ code, status: 'found', message: 'Đã tìm thấy đơn vị. Hãy kiểm tra tên và địa chỉ trước khi gửi.' });
     } catch (error) {
       if (controller.signal.aborted) return;

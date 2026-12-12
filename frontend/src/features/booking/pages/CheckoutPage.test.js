@@ -87,6 +87,8 @@ test('prints the settled bill with its own branch and recorded payment amounts',
     expect(receipt.getByText('Giờ vào 00:33')).toBeInTheDocument();
     expect(receipt.getByText('Giờ ra 06:50')).toBeInTheDocument();
     expect(receipt.getByRole('columnheader', { name: 'Đơn giá' })).toBeInTheDocument();
+    expect(receipt.getByText('F&B').parentElement).toHaveTextContent('0đ');
+    expect(receipt.getByText('Phụ phí').parentElement).toHaveTextContent('0đ');
     expect(receipt.queryByText('VAT', { exact: true })).not.toBeInTheDocument();
     expect(receipt.queryByText('Điều chỉnh làm tròn')).not.toBeInTheDocument();
     expect(receipt.getByText('Tổng cộng').parentElement).toHaveTextContent('321.000đ');
@@ -100,23 +102,26 @@ test('prints the settled bill with its own branch and recorded payment amounts',
   }
 });
 
-test('prints VAT-inclusive room and food amounts with no VAT added on the receipt', async () => {
+test('prints VAT-inclusive food and surcharge subtotals with no VAT added on the receipt', async () => {
   const food = { category: 'FNB', description: 'Đồ uống', quantity: 1, unitPrice: 20000, amount: 20000 };
   const room = { category: 'ROOM', description: 'Tiền phòng', quantity: 1, unitPrice: 108000, amount: 108000 };
-  checkoutApi.bill.mockResolvedValue({ ...bill, amount: 117000, grossAmount: 128000, discountAmount: 12800,
-    vatAmount: 1800, vatSnapshot: { roomPriceBasis: 'INCLUSIVE', totalVatAmount: 9000 }, roundingAdjustment: 0,
-    lines: [room, food], paymentReceipt: { grossAmount: 130000, discountAmount: 13000, vatAddedAmount: 0,
-      lines: [room, { ...food, unitPrice: 22000, amount: 22000 }] } });
+  const surcharge = { category: 'SURCHARGE', description: 'Phụ thu thiết bị', quantity: 1, unitPrice: 10000, amount: 10000 };
+  checkoutApi.bill.mockResolvedValue({ ...bill, amount: 126720, grossAmount: 138000, discountAmount: 13800,
+    vatAmount: 2520, vatSnapshot: { roomPriceBasis: 'INCLUSIVE', totalVatAmount: 9720 }, roundingAdjustment: 0,
+    lines: [room, food, surcharge], paymentReceipt: { grossAmount: 140800, discountAmount: 14080, vatAddedAmount: 0,
+      lines: [room, { ...food, unitPrice: 22000, amount: 22000 }, { ...surcharge, unitPrice: 10800, amount: 10800 }] } });
   render(<CheckoutPage />);
 
   const receipt = within(await screen.findByRole('article', { name: 'Phiếu tính tiền' }));
   expect(receipt.getByRole('row', { name: /Tiền phòng/ })).toHaveTextContent('108.000');
   expect(receipt.getByRole('row', { name: /Đồ uống/ })).toHaveTextContent('22.000');
-  expect(receipt.getByText('Tổng tiền hàng').parentElement).toHaveTextContent('130.000đ');
-  expect(receipt.getByText('Chiết khấu').parentElement).toHaveTextContent('−13.000đ');
+  expect(receipt.getByText('F&B').parentElement).toHaveTextContent('22.000đ');
+  expect(receipt.getByText('Phụ phí').parentElement).toHaveTextContent('10.800đ');
+  expect(receipt.getByText('Tổng tiền hàng').parentElement).toHaveTextContent('140.800đ');
+  expect(receipt.getByText('Giảm giá').parentElement).toHaveTextContent('−14.080đ');
   expect(receipt.queryByText('VAT', { exact: true })).not.toBeInTheDocument();
   expect(receipt.getByText('(VAT đã bao gồm trong giá dịch vụ)')).toBeInTheDocument();
-  expect(receipt.getByText('Tổng cộng').parentElement).toHaveTextContent('117.000đ');
+  expect(receipt.getByText('Tổng cộng').parentElement).toHaveTextContent('126.720đ');
 });
 
 test('prints nonzero VAT on a bill with the previous tax snapshot format', async () => {
@@ -130,11 +135,18 @@ test('prints nonzero VAT on a bill with the previous tax snapshot format', async
   expect(receipt.getByText('Tổng cộng').parentElement).toHaveTextContent('321.000đ');
 });
 
-test('shows the payment form before the bill is settled', async () => {
-  checkoutApi.bill.mockResolvedValue({ ...bill, status: 'ISSUED', payments: [], remaining: 301000, paid: 0 });
+test('shows the payment form and amount due without a zero added VAT row', async () => {
+  checkoutApi.bill.mockResolvedValue({
+    ...bill, status: 'ISSUED', payments: [], remaining: 301000, paid: 0,
+    vatSnapshot: { roomPriceBasis: 'INCLUSIVE' },
+    paymentReceipt: { grossAmount: bill.grossAmount, discountAmount: bill.discountAmount, lines: bill.lines, vatAddedAmount: 0 },
+  });
   render(<CheckoutPage />);
 
   expect(await screen.findByRole('heading', { name: 'Phương thức thanh toán' })).toBeInTheDocument();
+  const summary = within(screen.getByRole('complementary'));
+  expect(summary.queryByText('VAT cộng thêm')).not.toBeInTheDocument();
+  expect(summary.getByText('CÒN PHẢI THANH TOÁN').parentElement).toHaveTextContent('301.000đ');
   expect(screen.queryByRole('button', { name: 'In hóa đơn' })).toBeNull();
   expect(screen.queryByRole('article', { name: 'Phiếu tính tiền' })).toBeNull();
 });

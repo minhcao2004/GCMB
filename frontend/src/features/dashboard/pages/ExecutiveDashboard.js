@@ -339,7 +339,6 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
       </label>
       <PeriodControls id="tổng quan" type={periodType} value={periodValue} onTypeChange={setPeriodType} onValueChange={setPeriodValue} />
       <div className="executive-filter-actions">
-        <button type="button" className="executive-button" disabled={!branchId} onClick={() => setBranchId('')}>Về toàn chuỗi</button>
         <button type="button" className="executive-button is-primary" disabled={loading || !overview || exporting} onClick={exportCsv}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" /></svg>
           {exporting ? 'Đang xuất CSV…' : 'Xuất CSV'}

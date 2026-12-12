@@ -8,10 +8,10 @@ package com.gcmb.backend.booking.controller;
 
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.auth.exception.AuthFailure;
-import com.gcmb.backend.booking.service.CassoTaxLookupClient;
 import com.gcmb.backend.booking.service.TaxInvoiceService;
 import com.gcmb.backend.booking.service.MeInvoiceService;
 import com.gcmb.backend.booking.service.MeInvoicePayload;
+import com.gcmb.backend.booking.service.VietQrTaxLookupClient;
 import java.util.*;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -24,9 +24,9 @@ public class TaxInvoiceController {
 
     private final TaxInvoiceService taxInvoiceService;
     private final MeInvoiceService meInvoiceService;
-    private final CassoTaxLookupClient taxLookup;
+    private final VietQrTaxLookupClient taxLookup;
 
-    public TaxInvoiceController(TaxInvoiceService taxInvoiceService, MeInvoiceService meInvoiceService, CassoTaxLookupClient taxLookup) {
+    public TaxInvoiceController(TaxInvoiceService taxInvoiceService, MeInvoiceService meInvoiceService, VietQrTaxLookupClient taxLookup) {
         this.taxInvoiceService = taxInvoiceService;
         this.meInvoiceService = meInvoiceService;
         this.taxLookup = taxLookup;
@@ -57,7 +57,7 @@ public class TaxInvoiceController {
     public record TaxCodeLookup(String taxCode) {}
 
     @PostMapping("/api/v1/reception/tax-invoices/{id}/tax-code-lookup")
-    public CassoTaxLookupClient.Business lookupTaxCode(@AuthenticationPrincipal Identity actor,
+    public VietQrTaxLookupClient.Business lookupTaxCode(@AuthenticationPrincipal Identity actor,
             @PathVariable UUID id, @RequestBody TaxCodeLookup input) {
         taxInvoiceService.requireTaxLookupAccess(actor, id);
         return taxLookup.findBusiness(input.taxCode());

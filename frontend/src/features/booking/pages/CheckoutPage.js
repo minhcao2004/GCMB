@@ -900,7 +900,7 @@ export default function CheckoutPage() {
                 )}
               </section>
               <div className="co-card co-summary">
-                <CheckoutReceipt data={data} className="co-receipt-body" />
+                <CheckoutReceipt data={data} className="co-receipt-body" hideZeroAddedVat />
                 {roundingAdjustment !== 0 && (
                   <dl className="co-totals">
                     <Info

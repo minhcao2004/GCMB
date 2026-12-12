@@ -72,6 +72,18 @@ test('ignores stale lookup results and allows manual entry after an API error', 
   expect(taxInvoiceApi.lookupTaxCode.mock.calls[0][2].aborted).toBe(true);
 });
 
+test('rejects a lookup response for a different company or branch', async () => {
+  taxInvoiceApi.lookupTaxCode.mockResolvedValue({ ...result, taxCode: '0316794479' });
+  const tax = await page();
+  fireEvent.change(tax, { target: { value: result.taxCode } });
+  fireEvent.blur(tax);
+
+  expect(await screen.findByText(/Kết quả tra cứu không khớp mã số thuế đã nhập/)).toBeInTheDocument();
+  expect(screen.queryByText(/Đã tìm thấy đơn vị/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText(/Người mua \/ đơn vị/)).toHaveValue('Người đặt phòng');
+  expect(screen.getByLabelText(/Địa chỉ người mua/)).toHaveValue('');
+});
+
 test('retains edits made while the tax lookup is in progress', async () => {
   let finish;
   taxInvoiceApi.lookupTaxCode.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
