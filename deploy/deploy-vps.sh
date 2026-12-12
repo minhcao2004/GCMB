@@ -94,6 +94,7 @@ curl -4fLsS --connect-timeout 10 --max-time 25 \
   -H 'Accept: application/octet-stream' "$api/releases/assets/$proof_id?download=$sha" -o "$work/proof.json"
 GH_NO_UPDATE_NOTIFIER=1 /usr/local/lib/gcmb/gh attestation verify "$work/images.tar.gz" \
   --bundle "$work/proof.json" --repo minhcao2004/GCMB \
+  --custom-trusted-root /usr/local/lib/gcmb/trusted-root.jsonl \
   --signer-workflow minhcao2004/GCMB/.github/workflows/deploy-vps.yml \
   --source-ref refs/heads/main --source-digest "$sha" --deny-self-hosted-runners
 [[ "$(main_revision)" == "$sha" ]] || exit 0

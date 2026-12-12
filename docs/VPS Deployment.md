@@ -150,7 +150,7 @@ Khi kiểm tra sự cố, tạm dừng lịch bằng `sudo systemctl disable --n
 
 ### Cài đặt lại trên VPS
 
-Cài Docker Compose, `curl`, `jq` và bản GitHub CLI hỗ trợ `gh attestation verify --source-digest`. Đặt binary `gh` đã xác minh checksum ở `/usr/local/lib/gcmb/gh`. Từ bản checkout của commit đã được kiểm tra, cài script và unit như sau:
+Cài Docker Compose, `curl`, `jq` và bản GitHub CLI hỗ trợ `gh attestation verify --source-digest`. Đặt binary `gh` đã xác minh checksum ở `/usr/local/lib/gcmb/gh`. Trên máy có kết nối tới Sigstore, chạy `gh attestation trusted-root > trusted-root.jsonl` rồi cài tệp đó ở `/usr/local/lib/gcmb/trusted-root.jsonl` với chủ sở hữu `root`. VPS dùng tệp này để kiểm tra chữ ký ngoại tuyến. Cập nhật tệp từ nguồn tin cậy nếu Sigstore thay gốc chứng thực. Từ bản checkout của commit đã được kiểm tra, cài script và unit như sau:
 
 ```bash
 sudo install -D -m 0755 deploy/deploy-vps.sh /usr/local/lib/gcmb/deploy-vps.sh
