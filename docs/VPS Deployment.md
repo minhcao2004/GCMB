@@ -132,7 +132,7 @@ Nếu lệnh backup lỗi, không coi file dump là hợp lệ; kiểm tra lỗi
 
 Mỗi lần một PR từ bất kỳ nhánh nào được merge vào `main`, hoặc có push trực tiếp lên `main`, workflow **Deploy GCMB VPS** sẽ build image backend và web của commit đó trên GitHub Actions. Workflow đưa bộ image và chữ ký xác thực nguồn gốc lên prerelease công khai `vps-auto` của repo. Hai Dockerfile chỉ đóng gói các tệp cần cho ứng dụng. `.env`, dữ liệu và thư mục `secrets` được loại khỏi Docker build context.
 
-Trên VPS, `gcmb-auto-deploy.timer` kiểm tra khoảng 3 phút một lần. VPS lấy đúng gói của đầu nhánh `main`, đối chiếu SHA-256 và xác minh chữ ký đến từ `.github/workflows/deploy-vps.yml` chạy trên `refs/heads/main`. Nếu có nhiều merge nối tiếp, VPS có thể triển khai luôn commit mới nhất. Push lên nhánh làm việc hoặc mở PR chỉ để chuẩn bị merge.
+Trên VPS, `gcmb-auto-deploy.timer` kiểm tra khoảng 3 phút một lần. VPS tải đúng gói của đầu nhánh `main` theo các đoạn song song, đối chiếu SHA-256 của toàn bộ gói và xác minh chữ ký đến từ `.github/workflows/deploy-vps.yml` chạy trên `refs/heads/main`. Nếu có nhiều merge nối tiếp, VPS có thể triển khai luôn commit mới nhất. Push lên nhánh làm việc hoặc mở PR chỉ để chuẩn bị merge.
 
 Trước khi chuyển bản, VPS sao lưu PostgreSQL và ảnh local vào `/opt/gcmb/private/auto-deploy/`, kiểm tra danh mục dump rồi cập nhật hai service bằng Compose. Quy trình giữ hai thư mục backup tự động gần nhất sau một lần deploy thành công. `.env`, cấu hình Caddy và các volume đang dùng trên VPS được giữ nguyên. Nếu thay đổi `compose.yaml`, `deploy/Caddyfile` hoặc yêu cầu biến môi trường mới, người vận hành cần cập nhật cấu hình trên VPS theo thay đổi đó. Build hiện dùng các Dockerfile của dự án và chưa chạy toàn bộ test suite.
 

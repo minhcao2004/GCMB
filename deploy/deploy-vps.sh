@@ -39,6 +39,24 @@ switch_services() {
   docker compose up -d --no-build --pull never --no-deps --wait --wait-timeout 55 web
 }
 
+download_images() {
+  local url="$1" bytes="$2" output="$3"
+  local chunk=$(( (bytes + 5) / 6 )) start end
+  local -a requests=() parts=()
+  for (( start=0; start<bytes; start+=chunk )); do
+    end=$(( start + chunk - 1 ))
+    if (( end >= bytes )); then end=$(( bytes - 1 )); fi
+    local piece="$output.part.${#parts[@]}"
+    parts+=("$piece")
+    requests+=(-4fsS --retry 2 --connect-timeout 10 --max-time 600 \
+      --range "$start-$end" --max-filesize "$(( end - start + 1 ))" -o "$piece" "$url" --next)
+  done
+  unset "requests[${#requests[@]}-1]"
+  curl --parallel --parallel-immediate --parallel-max 6 --fail-early "${requests[@]}"
+  cat -- "${parts[@]}" > "$output"
+  rm -- "${parts[@]}"
+}
+
 sha="$(main_revision)"
 if [[ "$(revision gcmb-backend-1)" == "$sha" && "$(revision gcmb-web-1)" == "$sha" ]]; then
   exit 0
@@ -79,7 +97,7 @@ asset="$(jq -r --arg name "gcmb-$sha.tar.gz" '.assets[] | select(.name == $name 
 proof_id="$(jq -r --arg name "gcmb-$sha.sigstore.json" '.assets[] | select(.name == $name and .state == "uploaded") | .id' "$work/release.json")"
 [[ -n "$asset" && -n "$proof_id" ]] || exit 0
 IFS=$'\t' read -r asset_id digest bytes <<< "$asset"
-[[ "$asset_id" =~ ^[0-9]+$ && "$proof_id" =~ ^[0-9]+$ && "$digest" =~ ^sha256:[0-9a-f]{64}$ && "$bytes" =~ ^[0-9]+$ ]]
+[[ "$asset_id" =~ ^[0-9]+$ && "$proof_id" =~ ^[0-9]+$ && "$digest" =~ ^sha256:[0-9a-f]{64}$ && "$bytes" =~ ^[1-9][0-9]*$ ]]
 free_bytes="$(df -B1 --output=avail "$state" | tail -n 1)"
 if (( free_bytes < bytes + 1073741824 )); then
   echo 'Insufficient space for the GCMB bundle and local backup.' >&2
@@ -87,8 +105,10 @@ if (( free_bytes < bytes + 1073741824 )); then
 fi
 
 echo "Downloading main $sha"
-curl -4fLsS --retry 2 --connect-timeout 10 --max-time 500 \
-  -H 'Accept: application/octet-stream' "$api/releases/assets/$asset_id?download=$sha" -o "$work/images.tar.gz"
+image_url="$(curl -4fsS --connect-timeout 10 --max-time 25 -o /dev/null -w '%{redirect_url}' \
+  -H 'Accept: application/octet-stream' "$api/releases/assets/$asset_id?download=$(date +%s)")"
+[[ "$image_url" == https://release-assets.githubusercontent.com/* ]]
+download_images "$image_url" "$bytes" "$work/images.tar.gz"
 printf '%s  %s\n' "${digest#sha256:}" "$work/images.tar.gz" | sha256sum --check
 curl -4fLsS --connect-timeout 10 --max-time 25 \
   -H 'Accept: application/octet-stream' "$api/releases/assets/$proof_id?download=$sha" -o "$work/proof.json"
