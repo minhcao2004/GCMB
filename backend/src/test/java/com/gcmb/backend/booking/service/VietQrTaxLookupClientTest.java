@@ -19,59 +19,50 @@ import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-class CassoTaxLookupClientTest {
+class VietQrTaxLookupClientTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
-    @Test void fetchesBusinessDetailsWithABackendTokenAndPreservesBranchCodes() throws Exception {
-        var tokenRequests = new AtomicInteger();
+    @Test void acceptsOnlyCompleteVietQrResultsForTheExactBusinessOrBranchCode() throws Exception {
         var lookupRequests = new AtomicInteger();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/oauth/token", exchange -> {
-            var body = mapper.readTree(exchange.getRequestBody());
-            assertEquals("POST", exchange.getRequestMethod());
-            assertEquals("test-app", body.path("app_id").asText());
-            assertEquals("test-secret", body.path("app_secret").asText());
-            reply(exchange, 200, "{\"access_token\":\"test-token\",\"expires_in\":900}");
-            tokenRequests.incrementAndGet();
-        });
-        server.createContext("/idkit/v1/business/", exchange -> {
-            assertEquals("Bearer test-token", exchange.getRequestHeaders().getFirst("Authorization"));
-            String code = exchange.getRequestURI().getPath().substring("/idkit/v1/business/".length());
-            int attempt = lookupRequests.incrementAndGet();
-            if (attempt == 1) {
-                assertEquals("0316794479", code);
-                reply(exchange, 200, """
-                    {"business":{"taxCode":"0316794479","name":"Công ty thử","address":"Hà Nội"}}
-                    """);
-            } else if (attempt == 2) {
-                assertEquals("0316794479-001", code);
-                reply(exchange, 200, """
-                    {"business":{"taxCode":"0316794479001","name":"Chi nhánh thử","address":"Đà Nẵng"}}
-                    """);
-            } else if (attempt == 3) {
-                reply(exchange, 404, "{}");
-            } else {
-                reply(exchange, 200, """
-                    {"business":{"taxCode":"0316794479","name":"Công ty khác","address":"Hà Nội"}}
-                    """);
+        server.createContext("/v2/business/", exchange -> {
+            assertEquals("GET", exchange.getRequestMethod());
+            assertNull(exchange.getRequestHeaders().getFirst("Authorization"));
+            lookupRequests.incrementAndGet();
+            String code = exchange.getRequestURI().getPath().substring("/v2/business/".length());
+            switch (code) {
+                case "0316794479" -> reply(exchange, 200, business("0316794479", "Công ty thử", "Hà Nội"));
+                case "0316794479-001" -> reply(exchange, 200, business("0316794479001", "Chi nhánh thử", "Đà Nẵng"));
+                case "0316794479-002" -> reply(exchange, 200, business("0316794479", "Công ty mẹ", "Hà Nội"));
+                case "0000000001" -> reply(exchange, 200, business("0000000001", "Thiếu địa chỉ", ""));
+                case "0000000002" -> reply(exchange, 200, "{\"code\":\"51\"}");
+                case "0000000003" -> reply(exchange, 200, "{\"code\":\"52\"}");
+                case "0000000004" -> reply(exchange, 429, "{}");
+                default -> reply(exchange, 404, "{}");
             }
         });
         server.start();
         try {
             var origin = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
-            var client = new CassoTaxLookupClient(mapper, "test-app", "test-secret", HttpClient.newHttpClient(), origin);
+            var client = new VietQrTaxLookupClient(mapper, HttpClient.newHttpClient(), origin);
             assertEquals(400, assertThrows(AuthFailure.class, () -> client.findBusiness("012345678901")).status());
-            assertEquals(0, tokenRequests.get());
-            assertEquals(new CassoTaxLookupClient.Business("0316794479", "Công ty thử", "Hà Nội"), client.findBusiness("0316794479"));
-            assertEquals(new CassoTaxLookupClient.Business("0316794479-001", "Chi nhánh thử", "Đà Nẵng"),
+            assertEquals(0, lookupRequests.get());
+            assertEquals(new VietQrTaxLookupClient.Business("0316794479", "Công ty thử", "Hà Nội"), client.findBusiness("0316794479"));
+            assertEquals(new VietQrTaxLookupClient.Business("0316794479-001", "Chi nhánh thử", "Đà Nẵng"),
                 client.findBusiness("0316794479001"));
-            assertEquals(404, assertThrows(AuthFailure.class, () -> client.findBusiness("0000000000")).status());
-            assertEquals(502, assertThrows(AuthFailure.class, () -> client.findBusiness("0000000000")).status());
-            assertEquals(1, tokenRequests.get());
-            assertEquals(4, lookupRequests.get());
+            assertEquals(502, assertThrows(AuthFailure.class, () -> client.findBusiness("0316794479-002")).status());
+            assertEquals(502, assertThrows(AuthFailure.class, () -> client.findBusiness("0000000001")).status());
+            assertEquals(400, assertThrows(AuthFailure.class, () -> client.findBusiness("0000000002")).status());
+            assertEquals(404, assertThrows(AuthFailure.class, () -> client.findBusiness("0000000003")).status());
+            assertEquals(503, assertThrows(AuthFailure.class, () -> client.findBusiness("0000000004")).status());
+            assertEquals(7, lookupRequests.get());
         } finally {
             server.stop(0);
         }
+    }
+
+    private String business(String code, String name, String address) {
+        return mapper.writeValueAsString(Map.of("code", "00", "data", Map.of("id", code, "name", name, "address", address)));
     }
 
     @Test void requiresReceptionInTheBookingBranchAndANewRequestForASettledBill() {

@@ -30,6 +30,10 @@ export default function CheckoutPrintReceipt({ data, fallbackBranchName }) {
   const rounding = Number(data.roundingAdjustment || 0);
   const receipt = data.paymentReceipt;
   const lines = receipt?.lines ?? data.lines ?? [];
+  const amountsByCategory = new Map();
+  for (const line of lines) {
+    amountsByCategory.set(line.category, (amountsByCategory.get(line.category) ?? 0) + Number(line.amount));
+  }
   const discount = Number(receipt?.discountAmount ?? data.discountAmount ?? 0);
   const showPreTaxAmount = !receipt && Boolean(data.vatSnapshot);
   const vatAdded = Number(receipt?.vatAddedAmount ?? (showPreTaxAmount ? data.vatAmount : 0) ?? 0);
@@ -81,8 +85,10 @@ export default function CheckoutPrintReceipt({ data, fallbackBranchName }) {
       </table>
 
       <dl className="co-print-amounts">
+        <ReceiptAmount label="F&B" value={formatVnd(amountsByCategory.get('FNB') ?? 0)} />
+        <ReceiptAmount label="Phụ phí" value={formatVnd(amountsByCategory.get('SURCHARGE') ?? 0)} />
         <ReceiptAmount label="Tổng tiền hàng" value={formatVnd(receipt?.grossAmount ?? data.grossAmount ?? data.amount)} />
-        <ReceiptAmount label="Chiết khấu" value={discount > 0 ? `−${formatVnd(discount)}` : formatVnd(0)} />
+        <ReceiptAmount label="Giảm giá" value={discount > 0 ? `−${formatVnd(discount)}` : formatVnd(0)} />
         {showPreTaxAmount && (
           <ReceiptAmount label="Tiền trước VAT sau giảm giá" value={formatVnd(data.preTaxAmount)} />
         )}

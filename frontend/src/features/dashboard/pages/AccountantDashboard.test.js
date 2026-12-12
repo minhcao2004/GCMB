@@ -65,6 +65,29 @@ test('keeps the previous cash figures visible when a background refresh fails', 
   expect(screen.getByText('+20%')).toBeInTheDocument();
 });
 
+test.each([
+  ['HEAD_OFFICE_MANAGER', true, ['Thu chi', 'Doanh thu', 'Chi phí', 'So sánh cơ sở']],
+  ['ACCOUNTANT', false, ['Thu chi', 'Doanh thu', 'Chi phí', 'Phương thức thanh toán', 'So sánh cơ sở']],
+])('shows the report views available to %s', async (role, reportsOnly, expectedViews) => {
+  authApi.me.mockResolvedValue({ id: 'report-user', role });
+  mockUseSearchParams.mockReturnValue([new URLSearchParams('month=2024-11'), jest.fn()]);
+  api.get.mockImplementation(async (path) => ({
+    data: ['/accounting/transactions', '/accounting/financial-periods'].includes(path) ? [] : {},
+  }));
+
+  render(<AccountantFinancePage reportsOnly={reportsOnly} />);
+  const views = within(await screen.findByRole('navigation', { name: 'Loại báo cáo' }));
+  expect(views.getAllByRole('button').map((button) => button.textContent)).toEqual(expectedViews);
+  expect(views.getByRole('button', { name: 'Thu chi', pressed: true })).toBeInTheDocument();
+  fireEvent.click(views.getByRole('button', { name: 'So sánh cơ sở' }));
+  expect(screen.getByRole('heading', { name: 'So sánh các cơ sở' })).toBeInTheDocument();
+  if (!reportsOnly) {
+    fireEvent.click(views.getByRole('button', { name: 'Phương thức thanh toán' }));
+    expect(screen.getByRole('heading', { name: 'Khoản thu theo phương thức thanh toán' })).toBeInTheDocument();
+  }
+  await waitFor(() => expect(screen.queryByText('Đang tải báo cáo…')).not.toBeInTheDocument());
+});
+
 test('reopens a locked month from the period list and opens transactions for that month', async () => {
   const oldMonth = '2024-08';
   const selectedMonth = '2024-11';

@@ -16,7 +16,7 @@ Phiên `npm start` đọc cấu hình từ `backend/.env`. GCMB chỉ gọi API 
 
 Khi lập bill, ứng dụng thu theo giá đã niêm yết sau chiết khấu và tách phần VAT nằm trong từng dòng chịu thuế để lưu snapshot. Phiếu thanh toán bỏ dòng VAT khi số VAT cộng thêm bằng 0 và bỏ dòng điều chỉnh làm tròn. Phiếu theo giá đã gồm thuế hiển thị ghi chú **VAT đã bao gồm trong giá dịch vụ**. Dòng **Tổng cộng** dùng số tiền đã chốt sau làm tròn. Hóa đơn GTGT sử dụng tiền hàng chưa VAT và VAT thực tế theo snapshot đã chốt. [Giá tính VAT khi giá thanh toán đã gồm thuế](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/67-vbhn-btc.signed.pdf#page=14)
 
-**In phiếu thanh toán** hiển thị họ tên và mã nhân viên đã tất toán theo sự kiện checkout. Với bill cũ thiếu sự kiện, phiếu dùng thông tin nhân viên lập bill nếu còn liên kết hồ sơ. Chi tiết bill trên API trả hai trường `receiptEmployeeName` và `receiptEmployeeCode`.
+Màn **Thanh toán** ẩn dòng **VAT cộng thêm** khi giá trị bằng 0. Phiếu in liệt kê tổng **F&B** và **Phụ phí** theo các dòng trên phiếu trước giảm giá, rồi hiển thị **Tổng tiền hàng** và **Giảm giá**. Phiếu hiển thị họ tên và mã nhân viên đã tất toán theo sự kiện checkout. Với bill cũ thiếu sự kiện, phiếu dùng thông tin nhân viên lập bill nếu còn liên kết hồ sơ. Chi tiết bill trên API trả hai trường `receiptEmployeeName` và `receiptEmployeeCode`.
 
 ## Chính sách cho năm 2026
 
@@ -44,7 +44,7 @@ Giao diện yêu cầu lễ tân chọn phân loại F&B/phụ thu trước than
 2. Ghi nhận thêm món với số lượng và giá áp dụng. Khi checkout, phân loại món còn thiếu tại mục **Phân loại VAT cho F&B trước thanh toán** và chọn loại thuế phụ phí ngay trong **Phụ phí**. Nhập chiết khấu nếu có. **Tóm tắt thanh toán** hiển thị **VAT (đã bao gồm trong giá dịch vụ)** với mức cộng thêm 0 ₫ và tính số phải thu theo giá đã gồm VAT.
 3. Nhấn **Tiếp tục thanh toán**. Server kiểm tra lại trong transaction, lưu snapshot, áp dụng cọc và làm tròn phần còn thu theo quy tắc checkout.
 4. Sau khi tất toán, lễ tân tạo yêu cầu với tên người mua hoặc đơn vị, mã số thuế hoặc số định danh cá nhân, địa chỉ và email nhận hóa đơn. Form gợi ý tên người đặt dịch vụ. Kế toán có thể sửa thông tin người mua trước phát hành. [Nội dung hóa đơn](https://vanban.chinhphu.vn/?docid=213179&lang=vi&pageid=27160) · [Đăng ký thuế](https://vanban.chinhphu.vn/?classid=1&docid=212208&pageid=27160)
-   - Với mã doanh nghiệp 10 số hoặc mã chi nhánh 13 số, khi lễ tân rời ô mã số thuế hoặc bấm **Tra cứu mã số thuế**, GCMB gọi Casso IDKit để điền tên đơn vị và địa chỉ đăng ký. Lễ tân có thể sửa kết quả và tự nhập email nhận hóa đơn. Khi sửa sang mã khác, form bỏ những giá trị điền tự động còn nguyên từ lần tra cứu cũ. [API tra cứu mã số thuế của Casso](https://www.vietqr.io/tra-cuu-mst)
+   - Với mã doanh nghiệp 10 số hoặc mã chi nhánh 13 số, khi lễ tân rời ô mã số thuế hoặc bấm **Tra cứu mã số thuế**, backend gọi VietQR và chỉ tự điền tên đơn vị, địa chỉ khi kết quả có đủ thông tin và khớp chính xác mã đã nhập. Kết quả trả về mã công ty mẹ cho mã chi nhánh được xem là không khớp. Lễ tân có thể sửa kết quả và tự nhập email nhận hóa đơn. Khi sửa sang mã khác, form bỏ những giá trị điền tự động còn nguyên từ lần tra cứu cũ. [API tra cứu mã số thuế VietQR](https://www.vietqr.io/tra-cuu-mst)
    - Với số định danh cá nhân 12 số, lễ tân nhập thông tin trực tiếp trên form. Khi API chưa trả kết quả, có thể thử lại hoặc điền thông tin thủ công rồi kiểm tra trước khi gửi kế toán.
 5. Mở yêu cầu trong **Hóa đơn thuế**. **Xem trước hóa đơn** tự tải ở đầu phần SePay khi đủ thông tin người mua và kết nối sẵn sàng. Loại hóa đơn mặc định là **Hóa đơn giá trị gia tăng**. GCMB chọn ký hiệu GTGT đầu tiên do tài khoản phát hành cung cấp. Nếu có nhiều ký hiệu, kế toán có thể đổi và bản xem trước tự cập nhật. Ngày lập dùng giờ Việt Nam. Người mua, email, các dòng hàng, VAT và tổng tiền nằm chung trong một bản xem trước.
 6. Sau khi kiểm tra bản xem trước, bấm **Phát hành thử qua SePay** trên Sandbox hoặc **Phát hành qua SePay** trên Production. GCMB gửi hóa đơn với mã tham chiếu cố định theo booking, rồi tự tra cứu tối đa ba lần nếu SePay còn xử lý. Dùng **Tra cứu kết quả phát hành** nếu cần kiểm tra tiếp. Nếu phản hồi phát hành bị mất, backend tra theo mã tham chiếu của booking và đối chiếu email cùng các khoản tiền đã chốt. [Chi tiết hóa đơn theo mã tham chiếu](https://developer.sepay.vn/vi/einvoice-api/v1/chi-tiet-hoa-don)
@@ -61,7 +61,7 @@ Bill lịch sử không có snapshot VAT giữ nguyên số tiền, thanh toán 
 
 ## Cấu hình backend
 
-Tra cứu mã số thuế cần `CASSO_APP_ID` và `CASSO_APP_SECRET` trong `backend/.env` hoặc biến môi trường của backend. App Casso cần scope `idkit:business:read`. Có thể dùng Public Starter Key do Casso công bố để thử hoặc tạo App Key riêng để có hạn mức riêng. Chỉ gửi mã số thuế doanh nghiệp hoặc chi nhánh tới Casso. Backend giữ token ngắn hạn để dùng lại giữa các lượt tra cứu. [Cấu hình Casso IDKit](https://www.vietqr.io/tra-cuu-mst)
+Tra cứu mã số thuế sử dụng API công khai `GET https://api.vietqr.io/v2/business/{taxCode}`. Backend chỉ gửi mã số thuế doanh nghiệp hoặc chi nhánh. API công khai có giới hạn lượt gọi. Khi VietQR giới hạn lượt, lễ tân có thể thử lại sau hoặc nhập thủ công. [Tài liệu API VietQR](https://www.vietqr.io/tra-cuu-mst)
 
 Các khóa nằm trong `backend/.env` hoặc biến môi trường; không đặt thông tin xác thực ở frontend, log hay Git.
 

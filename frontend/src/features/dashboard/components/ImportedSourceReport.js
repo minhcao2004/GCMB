@@ -9,6 +9,7 @@ const tabs = [
   ['cashflow', 'Thu chi'], ['revenue', 'Doanh thu'], ['cost', 'Chi phí'],
   ['method', 'Phương thức thanh toán'], ['branch', 'So sánh cơ sở'],
 ];
+const businessTabs = tabs.filter(([key]) => key !== 'method');
 const money = (value) => `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(Number(value) || 0)} ₫`;
 const dateLabel = (value) => value ? `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : '—';
 const periodLabel = (date, monthly) => monthly ? `${date.slice(5, 7)}/${date.slice(0, 4)}` : `${date.slice(8, 10)}/${date.slice(5, 7)}`;
@@ -116,7 +117,9 @@ function SourceChart({ type, rows, financialReport, monthly }) {
 }
 
 export default function ImportedSourceReport({ range, branchId, reportTotals, financialReport, operationalTransactions = [], periodType }) {
-  const [reportType, setReportType] = useState('cashflow');
+  const [selectedReport, setSelectedReport] = useState('cashflow');
+  const reportTabs = periodType ? businessTabs : tabs;
+  const reportType = reportTabs.some(([key]) => key === selectedReport) ? selectedReport : 'cashflow';
   const [source, setSource] = useState(null);
   const [comparisonSource, setComparisonSource] = useState(null);
   const [query, setQuery] = useState('');
@@ -187,7 +190,7 @@ export default function ImportedSourceReport({ range, branchId, reportTotals, fi
   return <section className={`imported-source-report${periodType ? ' imported-source-report--business' : ''}`} aria-labelledby="isr-title" aria-busy={loading}>
     <header className="isr-heading"><div><span className="isr-eyebrow">SỔ KẾ TOÁN</span><h2 id="isr-title">Báo cáo &amp; thống kê</h2></div></header>
     {allRows.some((row) => row.sourceSystem === 'SYNTHETIC_DEMO') && <p className="isr-data-notice" role="status"><strong>Báo cáo có dữ liệu mô phỏng.</strong> Các dòng mô phỏng được ghi nhãn trong bảng chi tiết.</p>}
-    <nav className="isr-tabs" aria-label="Loại báo cáo">{tabs.map(([key, title]) => <button type="button" key={key} aria-pressed={reportType === key} onClick={() => { setReportType(key); setPage(1); }}>{title}</button>)}</nav>
+    <nav className="isr-tabs" aria-label="Loại báo cáo">{reportTabs.map(([key, title]) => <button type="button" key={key} aria-pressed={reportType === key} onClick={() => { setSelectedReport(key); setPage(1); }}>{title}</button>)}</nav>
     <div className="isr-kpis" aria-label="Tổng hợp báo cáo">
       <article><span>{periodType ? 'Doanh Thu' : 'Thu khách hàng'}</span><strong>{incomeAvailable ? money(receipts) : '—'}</strong>
         {periodType ? <KpiComparison {...comparison} change={percentChange(incomeAvailable ? receipts : null, previous?.receipts)} />

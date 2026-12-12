@@ -8,7 +8,7 @@ const dateTime = (value) =>
       })
     : '—';
 
-export default function CheckoutReceipt({ data, className = 'co-card' }) {
+export default function CheckoutReceipt({ data, className = 'co-card', hideZeroAddedVat = false }) {
   const amount = Number(data.amount);
   const depositAmount = Number(data.depositApplied || 0);
   const settled = data.status === 'SETTLED';
@@ -43,6 +43,7 @@ export default function CheckoutReceipt({ data, className = 'co-card' }) {
         hasVat={Boolean(data.vatSnapshot)}
         roomVatIncluded={data.vatSnapshot?.roomPriceBasis === 'INCLUSIVE'}
         ordinaryReceipt={Boolean(receipt) || !data.vatSnapshot}
+        hideZeroAddedVat={hideZeroAddedVat}
         depositAmount={depositAmount}
         paid={Number(data.paid || 0)}
         paymentDue={paymentDue}
@@ -102,8 +103,10 @@ export function Summary({
   pendingVat = false,
   roomVatIncluded = false,
   ordinaryReceipt = false,
+  hideZeroAddedVat = false,
 }) {
   const separateVat = hasVat && !ordinaryReceipt;
+  const showAddedVat = !hideZeroAddedVat || vatAmount !== 0;
   return (
     <>
       <dl className="co-totals">
@@ -130,9 +133,9 @@ export function Summary({
           <Info label="Giảm giá" value={`−${formatVnd(discountAmount)}`} />
           <Info label="Tổng sau giảm giá" value={formatVnd(preTaxAmount)} />
         </>}
-        {separateVat && <Info label={roomVatIncluded ? 'VAT cộng thêm' : 'VAT'} value={pendingVat ? 'Chưa chốt' : formatVnd(vatAmount)} />}
+        {separateVat && (!roomVatIncluded || showAddedVat) && <Info label={roomVatIncluded ? 'VAT cộng thêm' : 'VAT'} value={pendingVat ? 'Chưa chốt' : formatVnd(vatAmount)} />}
         {separateVat && <Info label={roomVatIncluded ? 'Tổng phải thu' : 'Tổng sau VAT'} value={pendingVat ? 'Chờ tính VAT' : formatVnd(amount)} />}
-        {ordinaryReceipt && (
+        {ordinaryReceipt && (preview || showAddedVat) && (
           <Info
             label={preview ? 'VAT (đã bao gồm trong giá dịch vụ)' : 'VAT cộng thêm'}
             value={formatVnd(vatAmount)}
