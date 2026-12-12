@@ -120,13 +120,8 @@ export default function EquipmentAssetsPage({ user, headOffice = false }) {
       const payload = { ...fields, ...(requiresFirstCode ? { code: code.trim() } : {}), roomId: form.roomId || null,
         purchaseDate: form.purchaseDate || null, purchaseValue: form.purchaseValue === '' ? null : Number(form.purchaseValue),
         warrantyExpiry: form.warrantyExpiry || null };
-      const asset = editing
-        ? await equipmentAssetApi.update(scopedHeadOffice, branchId, editing.id, payload)
-        : await equipmentAssetApi.create(scopedHeadOffice, branchId, payload);
-      if (imageFile) {
-        try { await equipmentAssetApi.uploadImage(scopedHeadOffice, branchId, asset.id, imageFile); }
-        catch (imageError) { setError(`Hồ sơ đã lưu nhưng ảnh chưa tải lên: ${errorText(imageError)}`); await load(); setEditing(asset); return; }
-      }
+      if (editing) await equipmentAssetApi.update(scopedHeadOffice, branchId, editing.id, payload, imageFile);
+      else await equipmentAssetApi.create(scopedHeadOffice, branchId, payload, imageFile);
       if (!editing) setNotice('Đã thêm thiết bị.');
       setDrawer(false); setImageFile(null); setImagePreview(''); await load();
     } catch (e) { setError(errorText(e)); }

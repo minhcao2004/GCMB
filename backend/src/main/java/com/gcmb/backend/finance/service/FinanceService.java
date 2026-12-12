@@ -368,8 +368,8 @@ public class FinanceService {
         financialPeriodService.requireOpen(toLocalDate(expenseRequest.get("expense_on")), "ghi nhận thanh toán đề nghị chi hoặc hoàn ứng");
         if(!"APPROVED_TO_PAY".equals(expenseRequest.get("status"))) conflict("Chỉ có thể ghi nhận đã thanh toán khi đề nghị đã được phê duyệt và việc thanh toán đã được xác nhận."); // MSG97 / BR-207.
         requireHeadOfficeApprovalForReimbursement(expenseRequest);
-        if(!"BRANCH_MANAGER".equals(expenseRequest.get("origin")) && (proof==null||proof.isEmpty()))
-            bad("Vui lòng đính kèm chứng từ hoặc minh chứng cho khoản đề nghị thanh toán."); // MSG95 / BR-90: chi trực tiếp và chi định kỳ.
+        if(proof==null||proof.isEmpty())
+            bad("Vui lòng đính kèm chứng từ hoặc minh chứng cho khoản đề nghị thanh toán."); // MSG95 / BR-90.
         if(requireCategoryInvoice&&Boolean.TRUE.equals(expenseRequest.get("invoice_required"))&&attachments(requestId).stream().noneMatch(attachment->"INVOICE".equals(attachment.get("kind"))))
             bad("Hạng mục này bắt buộc có hóa đơn. Vui lòng tải hóa đơn trước khi thanh toán.");
         // BR-90, BR-207: chỉ ghi cách chi thực tế sau khi kế toán xác nhận thanh toán.
@@ -417,7 +417,7 @@ public class FinanceService {
                     firstMonth.plusMonths(line.sequence()-1L),line.sequence(),line.amount());
             }
         }
-        if(proof!=null&&!proof.isEmpty()) attach("EXPENSE_REQUEST",requestId,"PAYMENT_PROOF",proof,actor.id());
+        attach("EXPENSE_REQUEST",requestId,"PAYMENT_PROOF",proof,actor.id());
         financeRepository.insertHistory(requestId,actor.id(),"PAID",clean(reference,1000));
         return request(requestId);
     }

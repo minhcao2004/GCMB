@@ -25,6 +25,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -174,14 +176,16 @@ public class EquipmentAssetService {
         UUID authorizedBranch = scope(actor, branchId);
         if (equipmentAssetRepository.get(authorizedBranch, id) == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị trong phạm vi cơ sở");
         EquipmentAssetFileStorageService.StoredFile stored = equipmentAssetFileStorageService.store(image, "thiet-bi");
-        try {
-            equipmentAssetRepository.insertImage(stored, actor.id());
-            if (!equipmentAssetRepository.setImage(authorizedBranch, id, stored.id())) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị trong phạm vi cơ sở");
-            return equipmentAssetRepository.get(authorizedBranch, id);
-        } catch (RuntimeException error) {
-            equipmentAssetFileStorageService.deleteQuietly(stored.objectKey());
-            throw error;
-        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) equipmentAssetFileStorageService.deleteQuietly(stored.objectKey());
+            }
+        });
+        equipmentAssetRepository.insertImage(stored, actor.id());
+        if (!equipmentAssetRepository.setImage(authorizedBranch, id, stored.id()))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị trong phạm vi cơ sở");
+        return equipmentAssetRepository.get(authorizedBranch, id);
     }
 
     // UC-66: Chỉ đọc file đính kèm tài sản thuộc cơ sở được quyền xem.

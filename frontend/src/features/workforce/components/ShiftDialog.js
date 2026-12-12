@@ -197,9 +197,9 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
                     {canReplace && <button type="button" onClick={() => dialog.onReplace(participant)}>Làm thay</button>}
                   </li>)}
                 </PaginatedList> : <p>Chưa có nhân viên đăng ký ca này.</p>}
-                {canReplace && shift.status !== 'CANCELLED' && participants.length < Math.min(3, shift.capacity) && (
+                {canReplace && shift.status !== 'CANCELLED' && participants.length < shift.capacity && (
                   <div className="shift-empty-assignment">
-                    <label>Phân công thêm nhân viên (còn {Math.min(3, shift.capacity) - participants.length} chỗ)
+                    <label>Phân công thêm nhân viên (còn {shift.capacity - participants.length} chỗ)
                       <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
                         <option value="">Chọn nhân viên</option>
                         {candidates.map((e) => <option key={e.id} value={e.id}>{e.fullName} · {e.code}</option>)}
@@ -231,9 +231,8 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
                     Số người mặc định
                     <input
                       type="number"
-                      min="3"
+                      min="1"
                       step="1"
-                      readOnly
                       value={defaultCapacity}
                       onChange={(e) => setDefaultCapacity(e.target.value)}
                     />
@@ -292,9 +291,7 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
                                 aria-label={`Số chỗ ${slot.date} ca ${i + 1}`}
                                 type="number"
                                 min="1"
-                                max="3"
                                 step="1"
-                                readOnly
                                 value={slot.capacity}
                                 disabled={!editable(slot) || (!slot.open && !before)}
                                 onChange={(e) => updateSlot(index, 'capacity', e.target.value)}

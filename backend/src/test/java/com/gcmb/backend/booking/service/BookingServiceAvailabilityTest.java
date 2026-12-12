@@ -7,10 +7,14 @@ import static org.mockito.Mockito.when;
 
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.booking.dto.BookingDtos.AvailableRoom;
+import com.gcmb.backend.booking.dto.BookingDtos.ExtendStayRequest;
 import com.gcmb.backend.booking.exception.BookingFailure;
 import com.gcmb.backend.booking.repository.BookingRepository;
+import com.gcmb.backend.booking.repository.BookingRepository.AllocationRow;
+import com.gcmb.backend.booking.repository.BookingRepository.BookingRow;
 import com.gcmb.backend.booking.repository.BookingRepository.BranchScope;
 import com.gcmb.backend.booking.repository.BookingRepository.RoomRow;
+import com.gcmb.backend.booking.repository.BookingRepository.RoomHold;
 import com.gcmb.backend.booking.repository.BookingRepository.RoomTypeRow;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -53,6 +57,34 @@ class BookingServiceAvailabilityTest {
         var error = assertThrows(BookingFailure.class, () -> availableRoomCodes(guestCount));
 
         assertEquals(400, error.status());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void extensionPreservesRoomOptionsForOverlappingConfirmedHolds(boolean spareRoom) {
+        UUID booking = UUID.randomUUID();
+        UUID currentRoom = UUID.randomUUID();
+        UUID otherRoom = UUID.randomUUID();
+        UUID thirdRoom = UUID.randomUUID();
+        Instant extensionEnd = end.plus(1, ChronoUnit.HOURS);
+        Instant nextStart = end.plus(30, ChronoUnit.MINUTES);
+        Instant nextEnd = extensionEnd.plus(2, ChronoUnit.HOURS);
+        when(repository.booking(booking, branchId)).thenReturn(new BookingRow(booking, branchId, roomTypeId,
+            "BK-01", "Khách thử", "", 2, "WALK_IN", start, end, start, null, "IN_HOUSE",
+            null, null, 40, receptionist.id(), null, start));
+        when(repository.currentAllocation(booking)).thenReturn(new AllocationRow(UUID.randomUUID(), booking,
+            currentRoom, roomTypeId, "K01", "K01", "King", "AVAILABLE", start, end, "OCCUPIED", null, start));
+        when(repository.roomHoldsAffectedByExtension(branchId, roomTypeId, end, extensionEnd)).thenReturn(List.of(
+            new RoomHold(nextStart, nextEnd, spareRoom ? List.of(currentRoom, otherRoom, thirdRoom) : List.of(currentRoom, otherRoom)),
+            new RoomHold(extensionEnd, nextEnd, List.of(otherRoom))));
+
+        var request = new ExtendStayRequest("HOURLY", null, 1);
+        if (spareRoom) {
+            assertEquals(extensionEnd, service.extensionQuote(receptionist, booking, request).endsAt());
+        } else {
+            assertEquals(409, assertThrows(BookingFailure.class,
+                () -> service.extensionQuote(receptionist, booking, request)).status());
+        }
     }
 
     private RoomRow room(String code, int capacity) {

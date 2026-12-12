@@ -101,7 +101,8 @@ test('head office sends the selected transfer date in ISO format', async () => {
   expect(equipmentIncidentApi.transfers.mock.calls.every(([headOffice, branchId]) => headOffice && !branchId)).toBe(true);
 });
 
-test('branch manager accepts an incoming transfer after handover without selecting a room', async () => {
+test('branch manager confirms the receiving room after handover', async () => {
+  equipmentAssetApi.options.mockResolvedValue({ rooms: [{ id: 'room-2', code: 'K02', name: 'Phòng K02' }] });
   equipmentIncidentApi.transfers.mockResolvedValueOnce(rows)
     .mockResolvedValue([waiting, { ...incoming, status: 'COMPLETED' }, outgoing]);
   render(<EquipmentTransfersPage user={branchUser} />);
@@ -119,7 +120,12 @@ test('branch manager accepts an incoming transfer after handover without selecti
   const receive = readyRow.getByRole('button', { name: 'Xác nhận tiếp nhận' });
   expect(receive).toBeEnabled();
   fireEvent.click(receive);
+  const room = await readyRow.findByRole('combobox', { name: 'Phòng nhận' });
+  expect(readyRow.getByRole('button', { name: 'Lưu tiếp nhận' })).toBeDisabled();
+  await readyRow.findByRole('option', { name: 'K02 · Phòng K02' });
+  fireEvent.change(room, { target: { value: 'room-2' } });
+  fireEvent.click(readyRow.getByRole('button', { name: 'Lưu tiếp nhận' }));
 
   await readyRow.findByText('Đã tiếp nhận');
-  expect(equipmentIncidentApi.receive).toHaveBeenCalledWith(incoming.id, {});
+  expect(equipmentIncidentApi.receive).toHaveBeenCalledWith(incoming.id, { toRoomId: 'room-2', note: '' });
 });

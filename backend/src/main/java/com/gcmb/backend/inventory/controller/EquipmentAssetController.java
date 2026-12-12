@@ -67,6 +67,27 @@ public class EquipmentAssetController {
             () -> equipmentAssetService.update(actor, branchId, id, command), View::id);
     }
 
+    @PostMapping(value = {"/api/v1/branch-management/equipment-assets", "/api/v1/head-office/equipment-assets"},
+                 consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public View createWithImage(@AuthenticationPrincipal Identity actor, @RequestParam(required = false) UUID branchId,
+                                @RequestPart("command") Command command, @RequestPart("image") MultipartFile image) {
+        return mutationAudit.record("CREATE_EQUIPMENT_ASSET", "ASSET", null, () -> {
+            View created = equipmentAssetService.create(actor, branchId, command);
+            return equipmentAssetService.uploadImage(actor, branchId, created.id(), image);
+        }, View::id);
+    }
+
+    @PutMapping(value = {"/api/v1/branch-management/equipment-assets/{id}", "/api/v1/head-office/equipment-assets/{id}"},
+                consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public View updateWithImage(@AuthenticationPrincipal Identity actor, @RequestParam(required = false) UUID branchId,
+                                @PathVariable UUID id, @RequestPart("command") Command command,
+                                @RequestPart("image") MultipartFile image) {
+        return mutationAudit.record("UPDATE_EQUIPMENT_ASSET", "ASSET", id, () -> {
+            equipmentAssetService.update(actor, branchId, id, command);
+            return equipmentAssetService.uploadImage(actor, branchId, id, image);
+        }, View::id);
+    }
+
     // UC-68: Bật/ngừng sử dụng tài sản mà không thay đổi tình trạng vận hành hay lịch sử.
     @PutMapping({"/api/v1/branch-management/equipment-assets/{id}/status", "/api/v1/head-office/equipment-assets/{id}/status"})
     public View status(@AuthenticationPrincipal Identity actor, @RequestParam(required = false) UUID branchId,

@@ -264,7 +264,15 @@ public class EquipmentIncidentService {
     public void receive(Identity actor, UUID id, TransferReceiptCommand command) {
         UUID branchId = transferScope(actor, id, false, "xác nhận tiếp nhận");
         UUID roomId = command == null ? null : command.toRoomId();
-        if (equipmentIncidentRepository.receive(id, branchId, actor.id(), roomId) == 0) {
+        String locationNote = command == null || command.note() == null ? "" : command.note().strip();
+        if (roomId == null && locationNote.isEmpty()) {
+            if (equipmentIncidentRepository.awaitingHandover(id, branchId))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Chưa thể xác nhận nhận thiết bị vì cơ sở gửi chưa xác nhận bàn giao.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn phòng nhận hoặc nhập vị trí nhận thiết bị.");
+        }
+        if (locationNote.length() > 200)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vị trí nhận thiết bị chỉ được chứa tối đa 200 ký tự.");
+        if (equipmentIncidentRepository.receive(id, branchId, actor.id(), roomId, locationNote.isEmpty() ? null : locationNote) == 0) {
             // BR-49 / MSG82: cơ sở nguồn phải bàn giao trước khi cơ sở đích xác nhận nhận.
             if (equipmentIncidentRepository.awaitingHandover(id, branchId)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Chưa thể xác nhận nhận thiết bị vì cơ sở gửi chưa xác nhận bàn giao.");

@@ -9,7 +9,7 @@
 - UC73: Quản lý cơ sở chọn sửa chữa, thay thế hoặc không cần xử lý; nhập ghi chú đánh giá. Sự cố ảnh hưởng khả dụng phòng ghi nhận trạng thái phòng bảo trì theo BR-43.
 - UC74 — Quản lý cấp cao tạo yêu cầu điều chuyển giữa hai cơ sở và chọn ngày điều chuyển.
 - UC75: Quản lý cơ sở nguồn xác nhận bàn giao; tài sản chuyển sang trạng thái đang vận chuyển.
-- UC76 — Quản lý cơ sở đích xác nhận tiếp nhận trực tiếp. Xác nhận thành công cập nhật cơ sở của thiết bị và lưu lịch sử điều chuyển.
+- UC76 — Quản lý cơ sở đích xác nhận tiếp nhận với phòng hoặc vị trí nhận. Xác nhận thành công cập nhật cơ sở, vị trí thiết bị và lưu lịch sử điều chuyển.
 
 ## Quy tắc nghiệp vụ
 
@@ -32,15 +32,15 @@ Trả phòng vẫn hoàn tất hóa đơn và giải phóng lượt sử dụng.
 - `POST /api/v1/head-office/equipment-transfers` — tạo yêu cầu với `transferDate` dạng `yyyy-MM-dd`. Khi ứng dụng gọi API bỏ qua trường này, hệ thống dùng ngày tạo phiếu theo múi giờ Việt Nam.
 - `GET /api/v1/{branch-management|head-office}/equipment-transfers` — trả danh sách và ngày điều chuyển trong `transferDate`. Phiếu cũ dùng ngày tạo theo múi giờ Việt Nam. Quản lý cơ sở xem phiếu liên quan đến cơ sở của mình. Quản lý cấp cao xem toàn chuỗi khi bỏ qua `branchId`.
 - `PUT /api/v1/branch-management/equipment-transfers/{id}/handover` — xác nhận bàn giao nguồn.
-- `PUT /api/v1/branch-management/equipment-transfers/{id}/receipt` — xác nhận tiếp nhận bằng `{}`. API vẫn nhận `toRoomId` tùy chọn từ ứng dụng cũ nếu phòng thuộc cơ sở đích và chưa ở trạng thái `INACTIVE`.
+- `PUT /api/v1/branch-management/equipment-transfers/{id}/receipt` — gửi `toRoomId` hoặc `note` (vị trí nhận, tối đa 200 ký tự). Nếu chọn phòng, phòng phải thuộc cơ sở đích và chưa ở trạng thái `INACTIVE`. Khi nguồn đã bàn giao, thiếu cả phòng và vị trí nhận trả HTTP 400.
 
 ## Tìm kiếm, tạo và tiếp nhận phiếu điều chuyển
 
 - Ở mục **Phiếu điều chuyển**, cả hai vai trò có thể tìm theo mã phiếu, mã hoặc tên thiết bị, tên cơ sở và lý do. Tìm kiếm hỗ trợ chữ tiếng Việt không dấu. Bộ lọc nhận ngày, tháng hoặc năm của ngày điều chuyển và có thể dùng cùng từ khóa.
 - Quản lý cấp cao tạo phiếu với **Ngày điều chuyển**. Form điền sẵn ngày hiện tại theo múi giờ Việt Nam. Ngày trên form và danh sách hiển thị theo `dd/MM/yyyy`.
 - Migration Flyway `V76__equipment_transfer_date.sql` thêm ngày điều chuyển và điền ngày tạo theo múi giờ Việt Nam cho phiếu cũ.
-- Quản lý cơ sở thấy **Từ** và tên cơ sở gửi trên phiếu đến. Phiếu đi hiển thị **Đến** và tên cơ sở nhận. Khi phiếu đến còn `REQUESTED`, nút **Xác nhận tiếp nhận** chờ cơ sở nguồn bàn giao. Khi phiếu chuyển sang `IN_TRANSIT`, quản lý cơ sở có thể xác nhận ngay. Danh sách tự cập nhật mỗi 15 giây hoặc khi người dùng quay lại tab.
-- Tiếp nhận trực tiếp chuyển thiết bị sang cơ sở nhận và xóa phòng cùng ghi chú vị trí cũ của thiết bị. Quản lý cơ sở có thể cập nhật vị trí sau khi nhận trong danh sách thiết bị.
+- Quản lý cơ sở thấy **Từ** và tên cơ sở gửi trên phiếu đến. Phiếu đi hiển thị **Đến** và tên cơ sở nhận. Khi phiếu đến còn `REQUESTED`, nút **Xác nhận tiếp nhận** chờ cơ sở nguồn bàn giao. Khi phiếu chuyển sang `IN_TRANSIT`, quản lý mở form, chọn **Phòng nhận** hoặc nhập **Vị trí khác**, rồi bấm **Lưu tiếp nhận**. Danh sách tự cập nhật mỗi 15 giây hoặc khi người dùng quay lại tab.
+- Hệ thống lưu phòng nhận trên phiếu nếu có và thay vị trí cũ trên hồ sơ thiết bị bằng thông tin nhận mới trong cùng giao dịch.
 
 ## Bố cục Thiết bị & sự cố của Quản lý cơ sở
 

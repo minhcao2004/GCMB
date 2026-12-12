@@ -29,7 +29,15 @@ export const authApi = {
   sendCode: (email) => post('forgot-password', { email }),
   reset: (body) => post('reset-password', body),
   changePassword: (body) => post('change-password', body),
-  logout: () => { clearStale(); return post('logout', {}); },
+  logout: async () => {
+    clearStale();
+    try {
+      return await post('logout', {});
+    } catch (error) {
+      // A revoked session is already signed out; let the caller return to login.
+      if (error.response?.status !== 401) throw error;
+    }
+  },
 };
 // Đổi lỗi HTTP hoặc lỗi mạng thành thông báo trường biểu mẫu.
 export function apiErrors(error) {

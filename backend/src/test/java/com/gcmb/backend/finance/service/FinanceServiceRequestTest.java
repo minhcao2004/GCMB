@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -26,17 +27,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.mock.web.MockMultipartFile;
 
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.finance.repository.CashClosingRepository;
 import com.gcmb.backend.finance.repository.FinanceRepository;
+import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService;
+import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService.StoredFile;
 import tools.jackson.databind.json.JsonMapper;
 
 class FinanceServiceRequestTest {
     private final FinanceRepository repository = mock(FinanceRepository.class);
     private final FinancialPeriodService periods = mock(FinancialPeriodService.class);
     private final OperatingPolicyService policies = mock(OperatingPolicyService.class);
-    private final FinanceService service = new FinanceService(repository, null, periods, policies);
+    private final EquipmentAssetFileStorageService storage = mock(EquipmentAssetFileStorageService.class);
+    private final FinanceService service = new FinanceService(repository, storage, periods, policies);
     private final UUID branchId = UUID.randomUUID();
     private final UUID categoryId = UUID.randomUUID();
     private final Identity manager = new Identity(UUID.randomUUID(), "manager", "BRANCH_MANAGER", "", branchId, "");
@@ -124,7 +129,7 @@ class FinanceServiceRequestTest {
             return 1;
         });
 
-        assertEquals("PAID", service.pay(accountant, requestId, "", null, "BANK", "99999", "Ngân hàng khác", null, null).get("status"));
+        assertEquals("PAID", service.pay(accountant, requestId, "", paymentProof(), "BANK", "99999", "Ngân hàng khác", null, null).get("status"));
         verify(repository).markRequestPaid(requestId, accountant.id(), "", "BANK", "0001234", "MB", null, null);
     }
 
@@ -162,7 +167,19 @@ class FinanceServiceRequestTest {
         });
 
         assertEquals("APPROVED_TO_PAY", service.review(headOffice, requestId, true, "").get("status"));
-        assertEquals("PAID", service.pay(accountant, requestId, "", null, "CASH", null, null, null, null).get("status"));
+        var failure = assertThrows(ResponseStatusException.class,
+            () -> service.pay(accountant, requestId, "", null, "CASH", null, null, null, null));
+        assertEquals(400, failure.getStatusCode().value());
+        verify(repository, never()).markRequestPaid(requestId, accountant.id(), "", "CASH", "", "", null, null);
+        assertEquals("PAID", service.pay(accountant, requestId, "", paymentProof(), "CASH", null, null, null, null).get("status"));
+    }
+
+    private MockMultipartFile paymentProof() {
+        byte[] bytes = "%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        var file = new MockMultipartFile("proof", "chung-tu.pdf", "application/pdf", bytes);
+        when(storage.store(file, "thu-chi")).thenReturn(
+            new StoredFile(UUID.randomUUID(), "proof.pdf", file.getOriginalFilename(), file.getContentType(), bytes.length, "checksum", bytes));
+        return file;
     }
 
     private Map<String,Object> highReimbursement(String status) {

@@ -22,6 +22,14 @@ async function mutate(headOffice, branchId, method, url, data, multipart = false
       ...(multipart ? { 'Content-Type': 'multipart/form-data' } : {}) } });
 }
 
+async function save(headOffice, branchId, method, url, body, image) {
+  if (!image) return (await mutate(headOffice, branchId, method, url, body)).data;
+  const data = new FormData();
+  data.append('command', new Blob([JSON.stringify(body)], { type: 'application/json' }));
+  data.append('image', image);
+  return (await mutate(headOffice, branchId, method, url, data, true)).data;
+}
+
 export const equipmentAssetApi = {
   // UC-66: Tìm và lọc tài sản; dữ liệu chỉ đọc trong phạm vi chi nhánh hiện tại.
   list: (headOffice, branchId, filters) => apiClient.get(root(headOffice), {
@@ -32,9 +40,9 @@ export const equipmentAssetApi = {
     params: scopeParams(headOffice, branchId, assetId ? { assetId } : {}), headers: scopeHeaders(headOffice, branchId),
   }).then((response) => response.data),
   // UC-65: Backend cấp mã chính thức khi lưu tài sản.
-  create: async (headOffice, branchId, body) => (await mutate(headOffice, branchId, 'post', root(headOffice), body)).data,
+  create: (headOffice, branchId, body, image) => save(headOffice, branchId, 'post', root(headOffice), body, image),
   // UC-67/BR-110: Cập nhật thông tin nhưng không cho đổi cơ sở ngoài luồng điều chuyển.
-  update: async (headOffice, branchId, id, body) => (await mutate(headOffice, branchId, 'put', `${root(headOffice)}/${id}`, body)).data,
+  update: (headOffice, branchId, id, body, image) => save(headOffice, branchId, 'put', `${root(headOffice)}/${id}`, body, image),
   // UC-68: Bật/ngừng sử dụng riêng với tình trạng vận hành của tài sản.
   setActive: async (headOffice, branchId, id, active) => (await mutate(headOffice, branchId, 'put', `${root(headOffice)}/${id}/status`, { active })).data,
   // UC-69/BR-118: Backend chỉ xóa tài sản chưa phát sinh lịch sử nghiệp vụ.

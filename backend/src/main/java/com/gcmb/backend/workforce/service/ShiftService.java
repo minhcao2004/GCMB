@@ -224,7 +224,6 @@ public class ShiftService {
                     registered +
                     "."
             );
-            if (slot.capacity() != 3) throw bad("capacity", "Mỗi ca làm việc có sức chứa 3 nhân viên.");
             if (shiftRepository.closedPeriod(actor.branchId(), slot.date())) throw locked();
             var t = templates.get(slot.templateId());
             int start = ((Number) t.get("startMinute")).intValue(),
@@ -308,7 +307,7 @@ public class ShiftService {
         if (shiftRepository.employeeClosed(actor.branchId(),employee,date)) throw locked();
         long registered = shiftRepository.registered(shift);
         // BR-56 / MSG19: khóa ca trước khi kiểm tra chỗ; đăng ký đủ điều kiện tự xác nhận, không duyệt tay.
-        if (registered >= Math.min(3, ((Number) row.get("capacity")).longValue())) throw new AuthFailure(
+        if (registered >= ((Number) row.get("capacity")).longValue()) throw new AuthFailure(
             409,
             "form",
             "Ca " +
@@ -347,7 +346,7 @@ public class ShiftService {
         if (!end.isAfter(now) || shiftRepository.closedPeriod(actor.branchId(), date)) {
             throw locked();
         }
-        if (shiftRepository.registered(shift) >= Math.min(3,((Number)row.get("capacity")).longValue()))
+        if (shiftRepository.registered(shift) >= ((Number)row.get("capacity")).longValue())
             throw bad("form","Ca đã đủ người. Không thể phân công thêm.");
         if (employee == null || !shiftRepository.belongs(employee, actor.branchId(), start.isAfter(now) ? start : now, end)) {
             throw bad("employeeId", "Vui lòng chọn lễ tân đang hoạt động tại cơ sở của ca.");
