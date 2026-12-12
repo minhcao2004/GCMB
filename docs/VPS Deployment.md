@@ -128,7 +128,42 @@ docker compose start backend web
 
 Nếu lệnh backup lỗi, không coi file dump là hợp lệ; kiểm tra lỗi và khởi động lại các service đã dừng. Tải bản sao lưu về nơi riêng có bảo vệ. Cloudinary/S3 cần chính sách sao lưu riêng. Diễn tập restore sang database tách biệt trước khi tin cậy quy trình; không restore đè môi trường đang test. Các lệnh trên tạo backup thủ công, chưa có lịch backup tự động.
 
-Trước mỗi cập nhật: ghi lại commit/image đang chạy và backup dữ liệu. Đưa source mới đã kiểm tra lên VPS rồi:
+### Tự triển khai từ `main`
+
+Mỗi lần một PR từ bất kỳ nhánh nào được merge vào `main`, hoặc có push trực tiếp lên `main`, workflow **Deploy GCMB VPS** sẽ build image backend và web của commit đó trên GitHub Actions. Workflow đưa bộ image và chữ ký xác thực nguồn gốc lên prerelease công khai `vps-auto` của repo. Hai Dockerfile chỉ đóng gói các tệp cần cho ứng dụng. `.env`, dữ liệu và thư mục `secrets` được loại khỏi Docker build context.
+
+Trên VPS, `gcmb-auto-deploy.timer` kiểm tra khoảng 3 phút một lần. VPS lấy đúng gói của đầu nhánh `main`, đối chiếu SHA-256 và xác minh chữ ký đến từ `.github/workflows/deploy-vps.yml` chạy trên `refs/heads/main`. Nếu có nhiều merge nối tiếp, VPS có thể triển khai luôn commit mới nhất. Push lên nhánh làm việc hoặc mở PR chỉ để chuẩn bị merge.
+
+Trước khi chuyển bản, VPS sao lưu PostgreSQL và ảnh local vào `/opt/gcmb/private/auto-deploy/`, kiểm tra danh mục dump rồi cập nhật hai service bằng Compose. Quy trình giữ hai thư mục backup tự động gần nhất sau một lần deploy thành công. `.env`, cấu hình Caddy và các volume đang dùng trên VPS được giữ nguyên. Nếu thay đổi `compose.yaml`, `deploy/Caddyfile` hoặc yêu cầu biến môi trường mới, người vận hành cần cập nhật cấu hình trên VPS theo thay đổi đó. Build hiện dùng các Dockerfile của dự án và chưa chạy toàn bộ test suite.
+
+Mở **Actions → Deploy GCMB VPS** trên GitHub để xem bước build và phát hành. Xác minh bước cập nhật VPS qua nhật ký và API health:
+
+```bash
+sudo journalctl -u gcmb-auto-deploy.service -n 60 --no-pager
+sudo systemctl list-timers gcmb-auto-deploy.timer
+curl --fail https://gcmb.103.78.1.178.sslip.io/api/v1/auth/health
+```
+
+Nhật ký `Deployed main <SHA>` xác nhận phiên bản đã lên VPS. Nếu build hoặc xác minh gói lỗi, VPS tiếp tục chạy bản cũ. Nếu lỗi sau khi chuyển bản, script khôi phục hai image trước đó khi lịch sử Flyway vẫn khớp. Nếu lịch sử Flyway đã thay đổi, không đọc được lịch sử hoặc khôi phục thất bại, script ghi `needs-review` và dừng chuyển các bản tiếp theo để người vận hành kiểm tra. Việc khôi phục database từ dump cần làm theo kế hoạch bảo trì để giữ dữ liệu đã phát sinh.
+
+Khi kiểm tra sự cố, tạm dừng lịch bằng `sudo systemctl disable --now gcmb-auto-deploy.timer`. ID hai image trước lần chuyển nằm trong tệp `before.txt` dưới thư mục backup tương ứng. Sau khi xác minh database và xử lý lỗi, xóa cờ `failed` để thử lại commit đã lỗi hoặc xóa `needs-review` khi đã xử lý lý do tạm dừng, rồi bật lại timer.
+
+### Cài đặt lại trên VPS
+
+Cài Docker Compose, `curl`, `jq` và bản GitHub CLI hỗ trợ `gh attestation verify --source-digest`. Đặt binary `gh` đã xác minh checksum ở `/usr/local/lib/gcmb/gh`. Từ bản checkout của commit đã được kiểm tra, cài script và unit như sau:
+
+```bash
+sudo install -D -m 0755 deploy/deploy-vps.sh /usr/local/lib/gcmb/deploy-vps.sh
+sudo install -m 0644 deploy/gcmb-auto-deploy.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now gcmb-auto-deploy.timer
+```
+
+Các lệnh này dùng lại `/opt/gcmb` và Compose project `gcmb` đã khởi tạo. Khi sửa script triển khai hoặc unit systemd, cài lại các tệp tương ứng. Dùng bản source đang chạy nếu cần build thủ công vì auto deploy chuyển image, còn checkout nguồn được quản lý riêng.
+
+### Cập nhật thủ công khi bảo trì
+
+Dừng timer trước khi thay image hoặc cấu hình thủ công. Ghi lại commit/image đang chạy, sao lưu dữ liệu và đưa source mới đã kiểm tra vào `/opt/gcmb` rồi chạy:
 
 ```bash
 docker compose build backend
