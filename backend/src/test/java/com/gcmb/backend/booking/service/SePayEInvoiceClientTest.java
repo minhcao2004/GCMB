@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -176,6 +177,31 @@ class SePayEInvoiceClientTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test void distinguishesInvoiceLookupNotFoundFromOtherProvider404Responses() throws Exception {
+        HttpClient http = mock();
+        var tokenAvailable = new AtomicBoolean();
+        when(http.send(any(HttpRequest.class), any())).thenAnswer(call -> {
+            HttpRequest request = call.getArgument(0);
+            if ("/v1/token".equals(request.uri().getPath()) && tokenAvailable.get()) {
+                return response(200, Map.of(), "{\"data\":{\"access_token\":\"test-token\",\"expires_in\":86400}}");
+            }
+            return response(404, Map.of(), "");
+        });
+        var client = new SePayEInvoiceClient(settings("sandbox"), mapper, http, URI.create("https://api.example.invalid"));
+
+        assertThrowsExactly(MeInvoiceClient.Failure.class, () -> client.invoice("ref-01"));
+        tokenAvailable.set(true);
+        var statusFailure = assertThrowsExactly(SePayEInvoiceClient.InvoiceLookupNotFound.class,
+            () -> client.status("tracking-01"));
+        assertEquals("SePay eInvoice chưa tìm thấy dữ liệu khi tra cứu trạng thái phát hành (HTTP 404).", statusFailure.getMessage());
+        var detailFailure = assertThrowsExactly(SePayEInvoiceClient.InvoiceLookupNotFound.class,
+            () -> client.invoice("ref-01"));
+        assertEquals("SePay eInvoice chưa tìm thấy dữ liệu khi tra cứu hóa đơn (HTTP 404).", detailFailure.getMessage());
+        assertThrowsExactly(MeInvoiceClient.Failure.class, client::supportedAccount);
+        assertThrowsExactly(MeInvoiceClient.Failure.class, () -> client.emailStatus("ref-01", EMAIL));
+        assertThrowsExactly(MeInvoiceClient.Failure.class, () -> client.download("ref-01", "pdf", ""));
     }
 
     @Test void productionUsesTheRequestedEmailAndDistinguishesPersonalIdentifierFromTaxCode() {

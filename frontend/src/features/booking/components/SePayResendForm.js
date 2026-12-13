@@ -42,7 +42,7 @@ export default function SePayResendForm({ bookingId, request, invoice, ready, sm
       <div className="tax-recipient-preview">
         <span>Địa chỉ nhận</span><strong>{recipient || 'Chưa có email'}</strong>
       </div>
-      <p className="staff-help">Email đính kèm PDF, XML và đường dẫn tra cứu hóa đơn.</p>
+      <p className="staff-help">Email đính kèm tệp PDF và có đường dẫn tra cứu hóa đơn.</p>
       {!ready && <p className="staff-help">{smtpReady
         ? 'Cần kết nối SePay để xác minh hóa đơn và tải tệp trước khi gửi.' : 'Chưa cấu hình máy chủ thư của GCMB.'}</p>}
       {deliveryMessage && <p role="status" className="staff-help">{deliveryMessage}</p>}

@@ -22,6 +22,7 @@ final class SePayEInvoiceClient {
     private static final Duration TOKEN_TIMEOUT = Duration.ofSeconds(25);
     private static final Duration DOWNLOAD_TIMEOUT = Duration.ofSeconds(45);
     private static final Set<Integer> DOCUMENT_REDIRECTS = Set.of(301, 302, 303, 307, 308);
+    private static final String REFERENCE_PATTERN = "[A-Za-z0-9-]{1,100}";
 
     static final class UnsupportedIssuer extends MeInvoiceClient.Failure {
         UnsupportedIssuer(String message) { super(false, message); }
@@ -29,6 +30,10 @@ final class SePayEInvoiceClient {
 
     static final class AccountDetailsUnavailable extends MeInvoiceClient.Failure {
         AccountDetailsUnavailable(String message) { super(false, message); }
+    }
+
+    static final class InvoiceLookupNotFound extends MeInvoiceClient.Failure {
+        InvoiceLookupNotFound(String message) { super(false, message); }
     }
 
     private static final class ExpiredSession extends MeInvoiceClient.Failure {
@@ -309,7 +314,11 @@ final class SePayEInvoiceClient {
             throw new ExpiredSession(message);
         }
         if (status == 404 && !publication) {
-            throw new MeInvoiceClient.Failure(false, "SePay eInvoice chưa tìm thấy dữ liệu khi " + action + " (HTTP 404).");
+            String message = "SePay eInvoice chưa tìm thấy dữ liệu khi " + action + " (HTTP 404).";
+            if ("GET".equals(method) && path.matches("/invoices/(?:create/check/)?" + REFERENCE_PATTERN)) {
+                throw new InvoiceLookupNotFound(message);
+            }
+            throw new MeInvoiceClient.Failure(false, message);
         }
         if (status < 200 || status >= 300) {
             boolean uncertain = publication && (status == 408 || status == 409 || status >= 500);
@@ -349,7 +358,7 @@ final class SePayEInvoiceClient {
     }
 
     private static boolean validReference(String value) {
-        return value.matches("[A-Za-z0-9-]{1,100}");
+        return value.matches(REFERENCE_PATTERN);
     }
 
     private static String reference(String value) {

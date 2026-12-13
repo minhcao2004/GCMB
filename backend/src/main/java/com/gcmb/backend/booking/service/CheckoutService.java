@@ -159,7 +159,9 @@ public class CheckoutService {
         result.put("lines", lines);
         for(int i=0;i<lines.size();i++) {
             lines.set(i,new LinkedHashMap<>(lines.get(i)));
-            lines.get(i).put("taxKey",CheckoutVatPolicy.key(lines.get(i),i));
+            var line = lines.get(i);
+            if ("FNB".equals(line.get("category"))) line.remove("vatProfile");
+            else line.put("taxKey", CheckoutVatPolicy.key(line, i));
         }
         result.put("vatRequired",vatPolicy.enabled);result.put("vatPolicy",vatPolicy.configuration());
         BigDecimal amount = total(lines);
@@ -439,7 +441,7 @@ public class CheckoutService {
 
     // The payment receipt lists gross amounts. The frozen tax snapshot remains available for a GTGT invoice.
     static Map<String, Object> paymentReceipt(List<Map<String, Object>> lines, Map<?, ?> snapshot, BigDecimal amount) {
-        if (!(snapshot.get("lines") instanceof List<?> taxLines) || taxLines.size() != lines.size()) return null;
+        if (!(snapshot.get("lines") instanceof List<?> taxLines) || taxLines.size() > lines.size()) return null;
         var taxByKey = new HashMap<Object, Map<?, ?>>();
         for (Object entry : taxLines) {
             if (!(entry instanceof Map<?, ?> taxLine) || taxLine.get("sourceKey") == null
@@ -449,9 +451,17 @@ public class CheckoutService {
         var receiptLines = new ArrayList<Map<String, Object>>();
         BigDecimal subtotal = BigDecimal.ZERO;
         BigDecimal discountedTotal = BigDecimal.ZERO;
+        BigDecimal unmatchedFoodGross = BigDecimal.ZERO;
         for (var line : lines) {
             var taxLine = taxByKey.remove(line.get("taxKey"));
-            if (taxLine == null || !(taxLine.get("rate") instanceof Number rate)) return null;
+            if (taxLine == null) {
+                if (!"FNB".equals(line.get("category"))) return null;
+                BigDecimal listed = CheckoutVatPolicy.money(line.get("amount"));
+                subtotal = subtotal.add(listed);
+                unmatchedFoodGross = unmatchedFoodGross.add(listed);
+                receiptLines.add(new LinkedHashMap<>(line));
+                continue;
+            }
             BigDecimal listedAmount = CheckoutVatPolicy.money(taxLine.get("amount"));
             BigDecimal lineTotal = CheckoutVatPolicy.money(taxLine.get("total"));
             if (listedAmount.compareTo(decimal(line, "amount")) != 0) return null;
@@ -459,6 +469,7 @@ public class CheckoutService {
             var receiptLine = new LinkedHashMap<>(line);
             BigDecimal gross = listedAmount;
             if (taxLine.get("priceBasis") == null || "EXCLUSIVE".equals(taxLine.get("priceBasis"))) {
+                if (!(taxLine.get("rate") instanceof Number rate)) return null;
                 gross = gross.add(CheckoutVatPolicy.vatOn(listedAmount, rate.intValue()));
                 if (line.get("unitPrice") != null) {
                     receiptLine.put("unitPrice", decimal(line, "unitPrice")
@@ -470,7 +481,9 @@ public class CheckoutService {
             subtotal = subtotal.add(gross);
             discountedTotal = discountedTotal.add(lineTotal);
         }
-        if (discountedTotal.compareTo(amount) != 0 || subtotal.compareTo(amount) < 0) return null;
+        BigDecimal remaining = amount.subtract(discountedTotal);
+        if (!taxByKey.isEmpty() || remaining.signum() < 0 || remaining.compareTo(unmatchedFoodGross) > 0
+            || subtotal.compareTo(amount) < 0) return null;
         return Map.of("lines", receiptLines, "grossAmount", subtotal, "discountAmount", subtotal.subtract(amount),
             "vatAddedAmount", BigDecimal.ZERO);
     }
