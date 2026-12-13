@@ -214,6 +214,82 @@ class PayrollServiceFundTest {
         verify(repository, never()).insertPaymentBatch(any(), any(), any(), any(), any(), any(), any());
     }
 
+    @Test
+    void exportedSelectionRevalidatesVersionEmployeeAndBankDetails() {
+        var selection = batchSelection(1);
+        UUID branch = selection.branchId();
+        var employees = selection.employeeIds();
+        assertEquals(employees.get(0), service.exportBatchRecipients(actor, "2026-11", selection).get(0).get("employee_id"));
+        verify(access).accountant(actor);
+        verify(access).lock();
+
+        var stale = new PayrollService.BatchSelection(0, branch, employees);
+        var duplicate = new PayrollService.BatchSelection(1, branch, List.of(employees.get(0), employees.get(0)));
+        var absent = new PayrollService.BatchSelection(1, branch, java.util.Arrays.asList(employees.get(0), null));
+        var noEmployees = new PayrollService.BatchSelection(1, branch, List.of());
+        var missingBranch = new PayrollService.BatchSelection(1, null, employees);
+        for (var invalid : List.of(stale, duplicate, absent, noEmployees, missingBranch)) {
+            assertThrows(AuthFailure.class, () -> service.exportBatchRecipients(actor, "2026-11", invalid));
+        }
+        assertThrows(AuthFailure.class, () -> service.exportBatchRecipients(actor, "2026-10", selection));
+
+        var entry = new HashMap<String, Object>(Map.of(
+            "name", "Nhân viên thử", "net_amount", amount, "bank_name_snapshot", "MB",
+            "bank_account_snapshot", "000012", "bank_holder_snapshot", " "));
+        when(repository.findBatchEntries(periodId, branch, employees)).thenReturn(List.of(entry));
+        assertTrue(assertThrows(AuthFailure.class, () -> service.exportBatchRecipients(actor, "2026-11", selection))
+            .getMessage().contains("Thiếu thông tin tài khoản"));
+        entry.put("paid", true);
+        assertTrue(assertThrows(AuthFailure.class, () -> service.exportBatchRecipients(actor, "2026-11", selection))
+            .getMessage().contains("Không còn khoản lương"));
+        entry.put("paid", false);
+        entry.put("net_amount", BigDecimal.ZERO);
+        assertTrue(assertThrows(AuthFailure.class, () -> service.exportBatchRecipients(actor, "2026-11", selection))
+            .getMessage().contains("Không còn khoản lương"));
+        when(repository.findPayrollPeriod(LocalDate.of(2026, 11, 1))).thenReturn(List.of(
+            Map.of("id", periodId, "version", 1, "status", "DRAFT")));
+        assertTrue(assertThrows(AuthFailure.class, () -> service.exportBatchRecipients(actor, "2026-11", selection))
+            .getMessage().contains("chưa được chốt"));
+    }
+
+    @Test
+    void paymentAndBatchEvidenceReturnBytesAndDistinguishMissingMetadataFromReadFailures() throws Exception {
+        var storage = mock(EquipmentAssetFileStorageService.class);
+        ReflectionTestUtils.setField(service, "evidenceStorage", storage);
+        UUID paymentId = UUID.randomUUID();
+        UUID batchId = UUID.randomUUID();
+        byte[] expected = {1, 2};
+        when(repository.findPaymentEvidence(paymentId)).thenReturn(List.of(
+            new HashMap<>(Map.of("object_key", "payments/receipt.pdf", "original_name", "receipt.pdf"))));
+        when(repository.findBatchEvidence(batchId)).thenReturn(List.of(
+            new HashMap<>(Map.of("object_key", "batches/evidence.pdf", "original_name", "evidence.pdf"))));
+        when(storage.read("payments/receipt.pdf")).thenReturn(expected);
+        when(storage.read("batches/evidence.pdf")).thenThrow(new java.io.IOException("fixture missing"));
+
+        org.junit.jupiter.api.Assertions.assertArrayEquals(expected, (byte[]) service.paymentEvidence(actor, paymentId).get("bytes"));
+        assertTrue(assertThrows(AuthFailure.class, () -> service.batchEvidence(actor, batchId))
+            .getMessage().contains("Không đọc được"));
+        assertTrue(assertThrows(AuthFailure.class, () -> service.paymentEvidence(actor, UUID.randomUUID()))
+            .getMessage().contains("Không tìm thấy"));
+        verify(access, times(3)).accountant(actor);
+    }
+
+    @Test
+    void rejectsInvalidBatchDatesAndOversizeEvidenceBeforePosting() {
+        var selection = batchSelection(1);
+        var batch = paymentBatch(selection);
+        assertThrows(AuthFailure.class, () -> service.payBatch(actor, "2026-11", null));
+        for (LocalDate date : List.of(LocalDate.of(1999, 12, 31), LocalDate.of(9999, 12, 31))) {
+            var badDate = new PayrollService.PaymentBatch(UUID.randomUUID(), selection, date, "MB", "REF");
+            assertThrows(AuthFailure.class, () -> service.payBatch(actor, "2026-11", badDate));
+        }
+        var proof = mock(org.springframework.web.multipart.MultipartFile.class);
+        when(proof.getSize()).thenReturn(20_000_001L);
+        assertThrows(AuthFailure.class, () -> service.payBatchWithEvidence(actor, "2026-11", batch, proof));
+        verify(access, never()).lock();
+        verify(repository, never()).insertPaymentBatch(any(), any(), any(), any(), any(), any(), any());
+    }
+
     private PayrollService.BatchSelection batchSelection(int size) {
         var employeeIds = IntStream.range(0, size).mapToObj(index -> UUID.randomUUID()).toList();
         var selection = new PayrollService.BatchSelection(1, UUID.randomUUID(), employeeIds);

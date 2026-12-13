@@ -5,6 +5,9 @@ import com.gcmb.backend.auth.exception.AuthFailure;
 import com.gcmb.backend.booking.repository.TaxInvoiceRepository;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.ObjectMapper;
 
@@ -215,6 +218,98 @@ class TaxInvoiceServiceReportTest {
             "12 phố Hoa Bằng, Hà Nội", "ketoan.saomai@example.com", "Xuất hóa đơn cho buổi chiếu riêng", USER);
         f.assertAudit("CREATE_TAX_INVOICE_REQUEST", "REQUESTED", "");
         verify(f.repo, never()).updateProgress(any(), any(), any(), any());
+    }
+
+    @Test
+    void taxLookup_requiresAnActiveBranchAndANewRequestForASettledBooking() {
+        var f = new Fixture("478498f4-b672-485a-a18a-b367ef62d101", "RECEPTIONIST");
+        f.stubDetail();
+        assertEquals(409, assertThrows(AuthFailure.class,
+            () -> f.service.requireTaxLookupAccess(f.actor, f.bookingId)).status());
+        when(f.repo.hasSettledBill(f.bookingId)).thenReturn(true);
+        when(f.repo.requestExists(f.bookingId)).thenReturn(true);
+        assertEquals(409, assertThrows(AuthFailure.class,
+            () -> f.service.requireTaxLookupAccess(f.actor, f.bookingId)).status());
+        when(f.repo.requestExists(f.bookingId)).thenReturn(false);
+        assertDoesNotThrow(() -> f.service.requireTaxLookupAccess(f.actor, f.bookingId));
+        f.booking.put("status", "SUSPENDED");
+        assertEquals(403, assertThrows(AuthFailure.class,
+            () -> f.service.requireTaxLookupAccess(f.actor, f.bookingId)).status());
+        f.assertNoWrites();
+    }
+
+    @Test
+    void taxLookup_readOnlyOrWrongRole_neverLoadsBooking() {
+        var f = new Fixture("478498f4-b672-485a-a18a-b367ef62d102", "ACCOUNTANT");
+        var readOnly = new Identity(USER, "operator", "RECEPTIONIST", "/", BRANCH, "Hoa Bằng", true);
+        for (var actor : Arrays.asList(null, f.actor, readOnly)) {
+            assertEquals(403, assertThrows(AuthFailure.class,
+                () -> f.service.requireTaxLookupAccess(actor, f.bookingId)).status());
+        }
+        verify(f.repo, never()).findBookingWithBranch(any(), anyBoolean());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{\"state\":\"REJECTED\"}", "{\"mode\":\"MOCK\",\"state\":\"SIMULATED\"}"})
+    void updateBuyer_editableInvoice_normalizesInputAndAuditsTheNewBuyer(String json) {
+        var f = new Fixture("478498f4-b672-485a-a18a-b367ef62d103", "ACCOUNTANT");
+        f.stubWritableBooking();
+        f.stubDetail();
+        var row = new LinkedHashMap<String, Object>(Map.of("version", 3L, "status", "PREPARING"));
+        if (!json.isEmpty()) row.put("einvoice", json);
+        when(f.repo.lockRequestProgress(f.bookingId)).thenReturn(List.of(row));
+        var input = new TaxInvoiceService.BuyerUpdate("  Đơn vị A  ", " 0101234567001 ",
+            "  Hải Phòng  ", "BUYER@example.com", 3L);
+
+        f.assertDetail(f.service.updateBuyer(f.actor, f.bookingId, input));
+
+        verify(f.repo).updateBuyer(f.bookingId, "Đơn vị A", "0101234567-001", "Hải Phòng", "buyer@example.com", USER);
+        f.assertAudit("UPDATE_TAX_INVOICE_BUYER", "REQUESTED", "");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"REQUESTED, ISSUED, 3", "DELIVERED, REJECTED, 3", "PREPARING, SENDING, 3", "PREPARING, REJECTED, 2"})
+    void updateBuyer_lockedOrStaleInvoice_doesNotWrite(String status, String providerState, long version) {
+        var f = new Fixture("478498f4-b672-485a-a18a-b367ef62d104", "ACCOUNTANT");
+        f.stubWritableBooking();
+        when(f.repo.lockRequestProgress(f.bookingId)).thenReturn(List.of(Map.of(
+            "version", 3L, "status", status, "einvoice", "{\"state\":\"" + providerState + "\"}")));
+
+        var input = new TaxInvoiceService.BuyerUpdate("Buyer", "0100000000", "Hải Phòng", "buyer@example.com", version);
+        assertEquals(409, assertThrows(AuthFailure.class, () -> f.service.updateBuyer(f.actor, f.bookingId, input)).status());
+        verify(f.repo, never()).updateBuyer(any(), anyString(), anyString(), anyString(), anyString(), any());
+        f.assertNoWrites();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0101234567, 0101234567", "0101234567001, 0101234567-001", "0101234567-001, 0101234567-001",
+        "012345678901, 012345678901"
+    })
+    void validateBuyer_validBusinessOrPersonalCode_preservesMeaning(String input, String expected) {
+        assertEquals(new TaxInvoiceService.BuyerDetails("Buyer", expected, "Hải Phòng", "buyer@example.com"),
+            TaxInvoiceService.validateBuyer(" Buyer ", input, " Hải Phòng ", " BUYER@example.com "));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"abc, buyer@example.com", "0101234567, broken-mail"})
+    void create_invalidBuyerInput_failsBeforePersistence(String taxCode, String email) {
+        var f = new Fixture("478498f4-b672-485a-a18a-b367ef62d105", "RECEPTIONIST");
+        f.stubWritableBooking();
+        when(f.repo.hasSettledBill(f.bookingId)).thenReturn(true);
+        var input = new TaxInvoiceService.Request("Buyer", taxCode, "Hải Phòng", email, null);
+        assertEquals(400, assertThrows(AuthFailure.class, () -> f.service.create(f.actor, f.bookingId, input)).status());
+        f.assertNoWrites();
+    }
+
+    @Test
+    void markRead_existingRequest_tracksTheAccountantSeparately() {
+        var f = new Fixture("478498f4-b672-485a-a18a-b367ef62d106", "ACCOUNTANT");
+        when(f.repo.requestExists(f.bookingId)).thenReturn(true);
+        f.service.read(f.actor, f.bookingId);
+        verify(f.repo).markRead(f.bookingId, USER);
+        when(f.repo.requestExists(f.bookingId)).thenReturn(false);
+        assertEquals(404, assertThrows(AuthFailure.class, () -> f.service.read(f.actor, f.bookingId)).status());
     }
 
     private static class Fixture {

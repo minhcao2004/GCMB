@@ -13,6 +13,9 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 class EquipmentIncidentLifecycleTest {
@@ -21,6 +24,140 @@ class EquipmentIncidentLifecycleTest {
     private static final UUID ASSET=UUID.fromString("10d27c9e-fedb-aefa-d9f0-3d402df0ece7");
     private final EquipmentIncidentRepository repository=mock(EquipmentIncidentRepository.class);
     private final EquipmentIncidentService service=new EquipmentIncidentService(repository,null);
+
+    @Test
+    void repair_completedWithBothDocuments_reopensTheRoomAndKeepsCommittedFiles() throws Exception {
+        var storage = mock(EquipmentAssetFileStorageService.class);
+        var workflow = new EquipmentIncidentService(repository, storage);
+        var manager = actor("BRANCH_MANAGER");
+        var command = repairCommand("IN_USE");
+        var invoice = new MockMultipartFile("invoice", "invoice.pdf", "application/pdf", new byte[]{1});
+        var transfer = new MockMultipartFile("transferProof", "transfer.pdf", "application/pdf", new byte[]{2});
+        var first = stored(invoice, "invoice-object");
+        var second = stored(transfer, "transfer-object");
+        when(storage.store(invoice, "su-co-thiet-bi")).thenReturn(first);
+        when(storage.store(transfer, "su-co-thiet-bi")).thenReturn(second);
+        when(repository.lockIncidentForRepair(BRANCH, ASSET)).thenReturn("IN_PROGRESS");
+        when(repository.repair(BRANCH, ASSET, manager.id(), command, first.id(), second.id())).thenReturn(1);
+        when(repository.updateAssetCondition(BRANCH, ASSET, "IN_USE")).thenReturn(1);
+        var version = OffsetDateTime.parse("2026-11-27T10:30:00+07:00");
+        when(repository.latestRepair(ASSET)).thenReturn(new EquipmentIncidentRepository.SavedRepair(
+            OTHER, first.id(), second.id(), version));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            assertEquals(new RepairOutcomeState(version, true, true),
+                workflow.repair(manager, BRANCH, ASSET, command, invoice, transfer));
+            for (var callback : TransactionSynchronizationManager.getSynchronizations()) {
+                callback.afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
+            }
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+        verify(repository).saveEvidence(first, manager.id());
+        verify(repository).saveEvidence(second, manager.id());
+        verify(repository).reopenRoomAfterRepair(BRANCH, manager.id(), ASSET);
+        verify(repository).logProgress(manager.id(), ASSET, "VERIFIED", command.outcome(), command.completedOn());
+        verify(storage, never()).deleteQuietly(anyString());
+    }
+
+    @Test
+    void repair_concurrentStateChange_removesTheNewFilesWhenTheTransactionRollsBack() throws Exception {
+        var storage = mock(EquipmentAssetFileStorageService.class);
+        var workflow = new EquipmentIncidentService(repository, storage);
+        var manager = actor("BRANCH_MANAGER");
+        var command = repairCommand("IN_USE");
+        var invoice = new MockMultipartFile("invoice", "invoice.pdf", "application/pdf", new byte[]{1});
+        var transfer = new MockMultipartFile("transferProof", "transfer.pdf", "application/pdf", new byte[]{2});
+        when(storage.store(invoice, "su-co-thiet-bi")).thenReturn(stored(invoice, "invoice-object"));
+        when(storage.store(transfer, "su-co-thiet-bi")).thenReturn(stored(transfer, "transfer-object"));
+        when(repository.lockIncidentForRepair(BRANCH, ASSET)).thenReturn("ASSESSED");
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> workflow.repair(manager, BRANCH, ASSET, command, invoice, transfer)).getStatusCode().value());
+            for (var callback : TransactionSynchronizationManager.getSynchronizations()) {
+                callback.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
+            }
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+        verify(storage).deleteQuietly("invoice-object");
+        verify(storage).deleteQuietly("transfer-object");
+        verify(repository, never()).updateAssetCondition(any(), any(), any());
+        verify(repository, never()).logProgress(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void updateRepair_keepsExistingProofAtTheSameVersionAndReturnsRoomToMaintenance() {
+        var manager = actor("BRANCH_MANAGER");
+        var version = OffsetDateTime.parse("2026-11-27T10:30:00+07:00");
+        var updatedVersion = version.plusMinutes(5);
+        var invoice = UUID.randomUUID();
+        var transfer = UUID.randomUUID();
+        var command = repairCommand("REPAIRING");
+        when(repository.lockIncidentForRepair(BRANCH, ASSET)).thenReturn("CLOSED");
+        when(repository.latestRepair(ASSET)).thenReturn(
+            new EquipmentIncidentRepository.SavedRepair(OTHER, invoice, transfer, version),
+            new EquipmentIncidentRepository.SavedRepair(OTHER, invoice, transfer, updatedVersion));
+        when(repository.updateAssetCondition(BRANCH, ASSET, "REPAIRING")).thenReturn(1);
+
+        assertEquals(new RepairOutcomeState(updatedVersion, true, true),
+            service.updateRepair(manager, ASSET, command, null, null, version.withOffsetSameInstant(ZoneOffset.UTC)));
+        verify(repository).updateRepair(OTHER, manager.id(), command, invoice, transfer);
+        verify(repository).markRoomMaintenance(BRANCH, manager.id(), ASSET, "Thiết bị cần sửa tiếp");
+        verify(repository).logProgress(manager.id(), ASSET, "CLOSED",
+            "Cập nhật kết quả: " + command.outcome(), command.completedOn());
+    }
+
+    @Test
+    void updateRepair_missingOrStaleVersion_doesNotWrite() {
+        var manager = actor("BRANCH_MANAGER");
+        var version = OffsetDateTime.parse("2026-11-27T10:30:00+07:00");
+        when(repository.lockIncidentForRepair(BRANCH, ASSET)).thenReturn("VERIFIED");
+        when(repository.latestRepair(ASSET)).thenReturn(new EquipmentIncidentRepository.SavedRepair(OTHER, null, null, version));
+        assertEquals(400, assertThrows(ResponseStatusException.class,
+            () -> service.updateRepair(manager, ASSET, repairCommand("IN_USE"), null, null, null)).getStatusCode().value());
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+            () -> service.updateRepair(manager, ASSET, repairCommand("IN_USE"), null, null, version.minusSeconds(1)))
+            .getStatusCode().value());
+        verify(repository, never()).updateRepair(any(), any(), any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"invoice,invoice", "transfer-proof,transfer"})
+    void repairAttachment_supportedKinds_usesScopedMetadataAndReturnsOriginalBytes(String kind, String storedKind) throws Exception {
+        var storage = mock(EquipmentAssetFileStorageService.class);
+        var workflow = new EquipmentIncidentService(repository, storage);
+        var manager = actor("BRANCH_MANAGER");
+        var file = new EquipmentIncidentRepository.AttachmentView("proof.pdf", "application/pdf", "object-key");
+        byte[] expected = {34, 17};
+        when(repository.repairAttachment(BRANCH, ASSET, storedKind)).thenReturn(file);
+        when(storage.read("object-key")).thenReturn(expected);
+
+        assertArrayEquals(expected, workflow.repairAttachment(manager, ASSET, kind).bytes());
+        when(storage.read("object-key")).thenThrow(new java.io.IOException("missing"));
+        assertEquals(404, assertThrows(ResponseStatusException.class, () -> workflow.repairAttachment(manager, ASSET, kind))
+            .getStatusCode().value());
+    }
+
+    @Test
+    void repairAttachment_unknownKindOrMissingMetadata_returnsNotFound() {
+        var manager = actor("BRANCH_MANAGER");
+        assertEquals(404, assertThrows(ResponseStatusException.class, () -> service.repairAttachment(manager, ASSET, "other"))
+            .getStatusCode().value());
+        assertEquals(404, assertThrows(ResponseStatusException.class, () -> service.repairAttachment(manager, ASSET, "invoice"))
+            .getStatusCode().value());
+    }
+
+    private static RepairCommand repairCommand(String condition) {
+        return new RepairCommand("Trung tâm kỹ thuật", "Đã thay dây nguồn", new BigDecimal("180000"),
+            LocalDate.of(2026, 11, 27), condition);
+    }
+
+    private static EquipmentAssetFileStorageService.StoredFile stored(MockMultipartFile file, String key) throws java.io.IOException {
+        return new EquipmentAssetFileStorageService.StoredFile(UUID.randomUUID(), key, file.getOriginalFilename(),
+            file.getContentType(), file.getSize(), "test-hash", file.getBytes());
+    }
     private static Identity actor(String role) {
         return new Identity(UUID.fromString("6abda81c-8a57-4171-a828-a137ee6a3713"),
             role.equals("HEAD_OFFICE_MANAGER")?"qlcc":role.equals("RECEPTIONIST")?"builanhan":"qlcs.hoabang",

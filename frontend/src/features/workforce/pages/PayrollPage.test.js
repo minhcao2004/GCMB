@@ -119,3 +119,115 @@ test('groups batch history while keeping legacy results visible in the payment m
   fireEvent.click(screen.getByRole('button', { name: 'Tải chứng từ lô' }));
   expect(financeApi.download).toHaveBeenCalledWith('/accounting/payroll/payment-batches/batch-2/evidence', 'bang-ke.pdf');
 });
+
+test('scopes payment selection and export to the current branch and month', async () => {
+  const branch = { id: 'hk & 1', name: 'Hoa Bằng' };
+  financeApi.get.mockImplementation((path) => Promise.resolve(path.endsWith('/options')
+    ? { employees: [], branches: [branch] }
+    : {
+      status: 'DRAFT', version: 3, rows: [
+        { ...rows[0], submitted_branch_id: 'elsewhere', components: [{ branch_id: branch.id }] },
+        { ...rows[1], submitted_branch_id: branch.id, bank_account_snapshot: '' },
+        { ...rows[2], submitted_branch_id: branch.id, paid: true },
+        { ...rows[3], submitted_branch_id: branch.id, net_amount: 0 },
+        { ...rows[4], submitted_branch_id: null },
+      ],
+    }));
+  financeApi.download.mockRejectedValueOnce(new Error('temporary export failure')).mockResolvedValueOnce(undefined);
+  render(<PayrollPage />);
+  await screen.findByRole('option', { name: branch.name });
+  fireEvent.change(screen.getByLabelText('Cơ sở'), { target: { value: branch.id } });
+  expect(screen.queryByText('Nhân viên 5')).not.toBeInTheDocument();
+  expect(screen.getByText('1 nhân viên thiếu tài khoản nhận')).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: 'Chọn Nhân viên 2' })).toBeDisabled();
+  expect(screen.getByRole('checkbox', { name: 'Chọn Nhân viên 3' })).toBeDisabled();
+  expect(screen.getByText('Không còn phải trả')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Chọn tất cả 1 nhân viên' }));
+  fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'paid' } });
+  expect(screen.getByText('Đã chọn 1 nhân viên · 490000đ')).toBeInTheDocument();
+  expect(screen.queryByText('Nhân viên 1')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Xóa lựa chọn' }));
+  expect(screen.getByRole('button', { name: 'Lập lô chuyển khoản' })).toBeDisabled();
+  const exportButton = screen.getByRole('button', { name: 'Xuất bảng lương' });
+  fireEvent.click(exportButton);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không thể xuất bảng lương');
+  fireEvent.click(exportButton);
+  await waitFor(() => expect(exportButton).toBeEnabled());
+  expect(financeApi.download).toHaveBeenLastCalledWith(
+    '/accounting/payroll/2026-11/export?branchId=hk%20%26%201', 'Bang-luong-2026-11.xlsx');
+  fireEvent.change(screen.getByLabelText('Tháng lương'), { target: { value: '2026-10' } });
+  await waitFor(() => expect(financeApi.get).toHaveBeenCalledWith('/accounting/payroll/2026-10'));
+  await screen.findByText('Nhân viên 3');
+});
+
+test('recovers history after a failed load and shows individual evidence errors', async () => {
+  const payment = {
+    id: 'receipt-1', payment_date: '2026-12-04', payroll_month: '2026-11',
+    employee_code: 'NV12', employee_name: 'Nguyễn Hà', evidence_name: 'bien-nhan.pdf',
+    status: 'FAILED', amount: 160000, failure_reason: 'Tài khoản đã đóng', recorded_by: 'ketoan',
+  };
+  financeApi.get.mockImplementation((path, params) => {
+    if (path.endsWith('/options')) return Promise.resolve({ branches: [{ id: 'a', name: 'Cơ sở A' }] });
+    if (!path.endsWith('/payment-history')) return Promise.resolve({ rows: [] });
+    if (params.branchId) return Promise.resolve([]);
+    return params.month === '2026-11' ? Promise.resolve([payment]) : Promise.reject(new Error('offline'));
+  });
+  financeApi.download.mockRejectedValueOnce(new Error('offline'));
+  render(<PayrollPage />);
+  await screen.findByRole('option', { name: 'Cơ sở A' });
+  fireEvent.click(screen.getByRole('button', { name: 'Lịch sử thanh toán' }));
+  const history = within(screen.getByRole('region', { name: 'Lịch sử thanh toán lương' }));
+  expect(await history.findByRole('alert')).toHaveTextContent('Lỗi tải dữ liệu');
+  fireEvent.change(history.getByLabelText('Tháng thanh toán'), { target: { value: '2026-11' } });
+  await history.findByText('Nguyễn Hà');
+  fireEvent.change(history.getByRole('searchbox'), { target: { value: 'nguyen ha' } });
+  fireEvent.click(history.getByRole('button', { name: 'Chi tiết' }));
+  const detail = within(screen.getByRole('dialog', { name: 'Chi tiết thanh toán lương' }));
+  expect(detail.getByText('Tài khoản đã đóng')).toBeInTheDocument();
+  fireEvent.click(detail.getByRole('button', { name: 'Tải chứng từ' }));
+  expect(await detail.findByRole('alert')).toHaveTextContent('Không tải được chứng từ trả lương');
+  expect(financeApi.download).toHaveBeenLastCalledWith('/accounting/payroll/payments/receipt-1/evidence', 'bien-nhan.pdf');
+  fireEvent.click(detail.getByRole('button', { name: 'Đóng' }));
+  fireEvent.change(history.getByRole('searchbox'), { target: { value: 'khác' } });
+  expect(history.getByText('Không tìm thấy giao dịch phù hợp.')).toBeInTheDocument();
+  fireEvent.change(history.getByLabelText('Cơ sở'), { target: { value: 'a' } });
+  expect(await history.findByText('Chưa có thanh toán lương trong phạm vi này.')).toBeInTheDocument();
+});
+
+test('shows pending branch work, advances and itemized pay without duplicating settled payments', async () => {
+  financeApi.get.mockImplementation((path) => Promise.resolve(path.endsWith('/options')
+    ? { employees: [], branches: [{ id: 'branch-1', name: 'Cơ sở A' }] }
+    : {
+      status: 'CONFIRMED', version: 1,
+      pendingBranches: [{ code: 'NV2', name: 'Nhân viên 2', branch_id: 'branch-1', branch_name: 'Cơ sở A' }],
+      advances: [{ id: 'advance', code: 'NV1', name: 'Nhân viên 1', amount: 150000, status: 'PAID', branch_id: 'branch-1' }],
+      rows: [{
+        ...rows[0], paid: true, advances: 150000,
+        components: [
+          { kind: 'BASE', amount: 600000, branch_name: 'Cơ sở A' },
+          { kind: 'ADDITION', reason: 'Sửa hệ thống cuối ca', amount: 40000 },
+        ],
+        payments: [{ id: 'payroll-proof', status: 'PAID', amount: 490000, evidence_name: 'da-chi.pdf',
+          payment_date: '2026-12-03', external_reference: 'GD0002' }],
+      }],
+    }));
+  financeApi.download.mockRejectedValueOnce(new Error('temporary evidence failure')).mockResolvedValueOnce();
+  render(<PayrollPage />);
+  const pending = await screen.findByText('Chờ cơ sở chốt đủ (1)');
+  fireEvent.click(pending);
+  expect(screen.getByText('NV2 · Nhân viên 2 — Cơ sở A đã gửi')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Lịch sử ứng lương (1)'));
+  expect(screen.getByText('150000đ')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }));
+  const detail = within(screen.getByRole('dialog', { name: 'Chi tiết lương' }));
+  expect(detail.getByText('Tiền công theo ca')).toBeInTheDocument();
+  expect(detail.getByText('Sửa hệ thống cuối ca')).toBeInTheDocument();
+  expect(detail.getByText('GD0002')).toBeInTheDocument();
+  expect(detail.queryByRole('button', { name: 'Ghi nhận kết quả từng người' })).not.toBeInTheDocument();
+  const proof = detail.getByRole('button', { name: 'Tải chứng từ' });
+  fireEvent.click(proof);
+  expect(await detail.findByRole('alert')).toHaveTextContent('Không tải được chứng từ trả lương');
+  fireEvent.click(proof);
+  await waitFor(() => expect(detail.queryByRole('alert')).not.toBeInTheDocument());
+  expect(financeApi.download).toHaveBeenLastCalledWith('/accounting/payroll/payments/payroll-proof/evidence', 'da-chi.pdf');
+});

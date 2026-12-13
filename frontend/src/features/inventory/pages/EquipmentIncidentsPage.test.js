@@ -1,12 +1,13 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import apiClient from '../../../api/client';
 import { equipmentIncidentApi } from '../services/equipmentIncidentApi';
 import { incidentToday } from '../components/IncidentDateInput';
 import EquipmentIncidentsPage from './EquipmentIncidentsPage';
 
-jest.mock('../../../api/client', () => ({}));
+jest.mock('../../../api/client', () => ({ get: jest.fn() }));
 jest.mock('../services/equipmentIncidentApi', () => ({
-  equipmentIncidentApi: { list: jest.fn(), assets: jest.fn(), create: jest.fn(), history: jest.fn(), review: jest.fn(), assess: jest.fn(), repair: jest.fn(), document: jest.fn() },
+  equipmentIncidentApi: { list: jest.fn(), assets: jest.fn(), create: jest.fn(), history: jest.fn(), review: jest.fn(), assess: jest.fn(), repair: jest.fn(), document: jest.fn(), updateRepair: jest.fn(), suggest: jest.fn() },
 }));
 
 const dayOffset = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
@@ -181,4 +182,114 @@ test('manager date entry uses day/month/year and sends an ISO date', async () =>
   await waitFor(() => expect(equipmentIncidentApi.create).toHaveBeenCalledWith(expect.objectContaining({
     expectedCompletionOn: dueOn(), serviceProvider: 'Đơn vị sửa chữa A', handlingPlan: 'REPAIR',
   }), undefined, 'BRANCH_MANAGER'));
+});
+
+test('updates an existing repair using its version while retaining stored evidence', async () => {
+  const createObjectURL = URL.createObjectURL;
+  const revokeObjectURL = URL.revokeObjectURL;
+  URL.createObjectURL = jest.fn(({ type }) => type === 'image/png' ? 'blob:invoice' : 'blob:transfer');
+  URL.revokeObjectURL = jest.fn();
+  try {
+    equipmentIncidentApi.document.mockImplementation((id, kind) => Promise.resolve({
+      data: new Blob(['fixture'], { type: kind === 'invoice' ? 'image/png' : 'application/pdf' }),
+    }));
+    equipmentIncidentApi.updateRepair
+      .mockRejectedValueOnce({ response: { data: { detail: 'Phiên bản đã thay đổi' } } })
+      .mockResolvedValueOnce({ data: { repairVersion: 8 } });
+    const detail = within(await openIncident('VERIFIED', {
+      repairVersion: 7, handlingPlan: 'REPAIR', actualCost: '100000', vendorName: 'Xưởng A',
+      completedOn: incidentToday(), assetCondition: 'BROKEN', outcome: 'Chờ linh kiện',
+      hasInvoice: true, hasTransferProof: true, roomUnusable: true,
+    }));
+    expect(await detail.findByRole('img', { name: 'Hóa đơn sửa chữa' })).toHaveAttribute('src', 'blob:invoice');
+    expect(await detail.findByTitle('Chứng từ chuyển khoản')).toHaveAttribute('src', 'blob:transfer');
+    expect(detail.getByText('Phòng không thể phục vụ')).toBeInTheDocument();
+    fireEvent.click(detail.getByRole('button', { name: 'Sửa kết quả' }));
+    expect(detail.getByLabelText(/Tình trạng thiết bị/)).toHaveValue('REPAIRING');
+    expect(detail.getByText('Để trống để giữ hóa đơn hiện tại.')).toBeInTheDocument();
+    fireEvent.change(detail.getByLabelText(/Kết quả sửa chữa/, { selector: 'textarea' }), { target: { value: ' Đã thử máy ' } });
+    fireEvent.click(detail.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(await detail.findAllByText('Phiên bản đã thay đổi')).not.toHaveLength(0);
+    fireEvent.click(detail.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(await detail.findByText('Đã cập nhật kết quả sửa chữa.')).toBeInTheDocument();
+    expect(equipmentIncidentApi.updateRepair).toHaveBeenLastCalledWith('incident-1', 7, {
+      vendorName: 'Xưởng A', completedOn: incidentToday(), actualCost: '100000',
+      assetCondition: 'REPAIRING', outcome: 'Đã thử máy',
+    }, null, null);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:invoice');
+    await detail.findByTitle('Chứng từ chuyển khoản');
+    fireEvent.click(detail.getAllByRole('button', { name: 'Đóng' }).at(-1));
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:transfer');
+  } finally {
+    cleanup();
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+  }
+});
+
+test('requires a reason when declining and displays the server error for a rejected action', async () => {
+  const prompt = jest.spyOn(window, 'prompt').mockReturnValueOnce('  ').mockReturnValue(' Thiếu ảnh ');
+  equipmentIncidentApi.review
+    .mockRejectedValueOnce({ response: { data: { message: 'Báo cáo đã được xử lý' } } })
+    .mockResolvedValueOnce({});
+  const detail = within(await openIncident('WAITING_APPROVAL'));
+  const reject = detail.getByRole('button', { name: 'Từ chối' });
+  const before = equipmentIncidentApi.review.mock.calls.length;
+  fireEvent.click(reject);
+  expect(equipmentIncidentApi.review).toHaveBeenCalledTimes(before);
+  fireEvent.click(reject);
+  expect(await detail.findByText('Báo cáo đã được xử lý')).toBeInTheDocument();
+  fireEvent.click(reject);
+  expect(await screen.findByText('Đã từ chối báo cáo.')).toBeInTheDocument();
+  expect(equipmentIncidentApi.review).toHaveBeenLastCalledWith('incident-1', false, 'Thiếu ảnh');
+  expect(prompt).toHaveBeenCalledTimes(3);
+});
+
+test('reception can retry a failed repair suggestion while the incident is open', async () => {
+  equipmentIncidentApi.list.mockResolvedValue([{
+    id: 'incident-2', assetName: 'Quạt', status: 'ASSESSED', createdAt: '2026-11-28',
+  }]);
+  jest.spyOn(window, 'prompt').mockReturnValueOnce(null).mockReturnValue(' Thay dây nguồn ');
+  equipmentIncidentApi.suggest.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({});
+  render(<EquipmentIncidentsPage user={{ role: 'RECEPTIONIST' }} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Quạt' }));
+  const suggest = screen.getByRole('button', { name: 'Đề xuất thêm' });
+  fireEvent.click(suggest);
+  expect(equipmentIncidentApi.suggest).not.toHaveBeenCalled();
+  fireEvent.click(suggest);
+  const detail = within(screen.getByRole('dialog', { name: 'Chi tiết sự cố' }));
+  expect(await detail.findByText('Không thể hoàn tất thao tác.')).toBeInTheDocument();
+  fireEvent.click(suggest);
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chi tiết sự cố' })).not.toBeInTheDocument());
+  expect(equipmentIncidentApi.suggest).toHaveBeenLastCalledWith('incident-2', 'Thay dây nguồn');
+});
+
+test('loads head-office incidents for a chosen branch and combines server search with a report date', async () => {
+  apiClient.get.mockResolvedValue({ data: [
+    { branchId: 'branch-1', branchName: 'Hoa Bằng' }, { id: 'branch-2', name: 'Hồ Tây' },
+  ] });
+  equipmentIncidentApi.list.mockImplementation((_filters) => Promise.resolve([
+    { id: 'i-1', branchName: 'Hoa Bằng', assetName: 'Loa K01', status: 'CLOSED', actualCost: 80000,
+      roomCode: 'K01', severity: 'HIGH', priority: 'URGENT', createdAt: '2026-11-27T18:45:00Z' },
+    { id: 'i-2', branchName: 'Hồ Tây', assetName: 'Đèn K02', status: 'WAITING_APPROVAL', estimatedCost: '20000',
+      location: 'Quầy', severity: 'LOW', priority: 'NORMAL', createdAt: '2026-11-28T18:00:00Z' },
+  ]));
+  equipmentIncidentApi.document.mockRejectedValue(new Error('fixture has no stored document'));
+  render(<EquipmentIncidentsPage headOffice initialBranchId="branch-1" initialIncidentId="i-1"
+    user={{ role: 'HEAD_OFFICE_MANAGER' }} />);
+  const detail = within(await screen.findByRole('dialog', { name: 'Chi tiết sự cố' }));
+  expect(detail.getByText('K01')).toBeInTheDocument();
+  fireEvent.click(detail.getAllByRole('button', { name: 'Đóng' }).at(-1));
+  expect(screen.queryByRole('button', { name: /Báo sự cố/ })).not.toBeInTheDocument();
+  expect(screen.getByText(/Phạm vi: Hoa Bằng/)).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Cơ sở' })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Cơ sở'), { target: { value: 'branch-2' } });
+  fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'CLOSED' } });
+  fireEvent.change(screen.getByLabelText('Tìm kiếm'), { target: { value: 'loa' } });
+  await waitFor(() => expect(equipmentIncidentApi.list).toHaveBeenLastCalledWith(
+    { branchId: 'branch-2', status: 'CLOSED', search: 'loa' }, 'HEAD_OFFICE_MANAGER'));
+  fireEvent.change(screen.getByLabelText('Ngày báo cáo'), { target: { value: '28/11/2026' } });
+  expect(screen.getByRole('button', { name: 'Loa K01' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Đèn K02' })).not.toBeInTheDocument();
+  expect(screen.getByText(/Phạm vi: Hồ Tây · 1 bản ghi/)).toBeInTheDocument();
 });

@@ -70,6 +70,91 @@ class RoomStayReportTest {
             ()->assertThat(result.updatedAmount()).isEqualByComparingTo(expected),
             ()->assertThat(used.getValue().amount().add(next.getValue().amount())).isEqualByComparingTo(expected));
     }
+
+    @Test
+    void extensionQuote_lastEligibleRoomWouldBeTaken_protectsConfirmedReservation() {
+        var f = new Fixture(27);
+        var nextStart = f.end.plusSeconds(1800);
+        var hold = new RoomHold(nextStart, nextStart.plusSeconds(3600), List.of(ROOM));
+        when(f.repo.roomHoldsAffectedByExtension(BRANCH, TYPE, f.end, f.end.plusSeconds(3600))).thenReturn(List.of(hold));
+
+        var failure = assertThrows(BookingFailure.class, () -> f.service.extensionQuote(ACTOR, BOOKING,
+            new ExtendStayRequest("HOURLY", null, 1)));
+        assertThat(failure.status()).isEqualTo(409);
+        assertThat(failure.getMessage()).contains("booking đã xác nhận tiếp theo sẽ không còn phòng");
+        noWrites(f);
+    }
+
+    @Test
+    void extensionQuote_twoReservationsWithAlternativeRooms_allowsAFeasibleAssignment() {
+        var f = new Fixture(27);
+        var start = f.end.plusSeconds(900);
+        var alternative = id(32);
+        var holds = List.of(
+            new RoomHold(start, start.plusSeconds(4000), List.of(ROOM, TARGET, alternative)),
+            new RoomHold(start.plusSeconds(30), start.plusSeconds(1800), List.of(TARGET)));
+        when(f.repo.roomHoldsAffectedByExtension(BRANCH, TYPE, f.end, f.end.plusSeconds(3600))).thenReturn(holds);
+
+        var quote = f.service.extensionQuote(ACTOR, BOOKING, new ExtendStayRequest(" hourly ", null, 1));
+
+        assertThat(quote.startsAt()).isEqualTo(f.end);
+        assertThat(quote.endsAt()).isEqualTo(f.end.plusSeconds(3600));
+        assertThat(quote.quote().expectedAmount()).isEqualByComparingTo("96000");
+        noWrites(f);
+    }
+
+    @Test
+    void extendStay_validComboGifts_linksTheOrderToTheExtensionIdempotencyKey() {
+        var f = new Fixture(28);
+        when(f.repo.combo(COMBO, BRANCH)).thenReturn(new ComboRow(COMBO, "COMBO-EXT", 1, TYPE, "Combo gia hạn",
+            120, bd("236000"), ZERO, bd("96000"), Instant.parse("2026-01-01T00:00:00Z"), null, 2, 1, 0, 1440));
+        var drinks = List.of(new ComboGiftItem(ITEM, 2));
+        var food = List.of(new ComboGiftItem(id(101), 1));
+        var command = new ExtendStayRequest("COMBO", COMBO, null, EXTEND_KEY, drinks, food);
+        String expected = "COMBO-GIFT-" + BOOKING + "-" + UUID.nameUUIDFromBytes(
+            (BOOKING + ":" + EXTEND_KEY).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        var result = f.service.extendStay(ACTOR, BOOKING, command);
+
+        assertThat(result.endsAt()).isEqualTo(f.end.plusSeconds(7200));
+        verify(f.food).createComboGiftOrder(ACTOR, BOOKING, ALLOCATION, drinks, food, expected);
+        verify(f.repo).event(eq(BOOKING), eq(USER), eq("BOOKING_EXTENDED"), isNull(),
+            argThat(value -> EXTEND_KEY.equals(value.get("idempotencyKey"))));
+    }
+
+    @Test
+    void checkoutOvertime_stoppedMeter_usesSavedActualSecondsInsteadOfTheLaterCheckoutTime() {
+        var f = new Fixture(44);
+        var from = f.end;
+        var to = f.end.plusSeconds(601);
+        when(f.repo.meter(BOOKING)).thenReturn(new MeterRow(METER, ALLOCATION, RULE, from, from,
+            from, from.plusSeconds(3600), bd("96000"), "STOPPED", to, 11, bd("16027")));
+        var snapshot = f.mapper.writeValueAsString(Map.of("billing", "ACTUAL_SECONDS_BR170", "from", from, "to", to));
+        when(f.repo.charges(BOOKING)).thenReturn(List.of(new ChargeRow(CHARGE, ALLOCATION, "OVERTIME", "Giờ lẻ đã chốt",
+            bd("1"), bd("96000"), bd("16027"), "ACTIVE", RULE, null, snapshot, from)));
+
+        assertThat(f.service.checkoutOvertime(ACTOR, BOOKING, to.plusSeconds(300))).singleElement().satisfies(line -> {
+            assertThat(line.from()).isEqualTo(from);
+            assertThat(line.to()).isEqualTo(to);
+            assertThat(line.seconds()).isEqualTo(601);
+            assertThat(line.amount()).isEqualByComparingTo("16027");
+        });
+        verify(f.repo, never()).pricingRules(any(), any(), any(), any());
+        noWrites(f);
+    }
+
+    @Test
+    void extendStay_staleAllocationUpdate_skipsChargesAndGiftCreation() {
+        var f = new Fixture(27);
+        when(f.repo.updateOccupiedAllocationEnd(ALLOCATION, f.end, f.end.plusSeconds(3600))).thenReturn(0);
+
+        var failure = assertThrows(BookingFailure.class, () -> f.service.extendStay(ACTOR, BOOKING,
+            new ExtendStayRequest("HOURLY", null, 1)));
+
+        assertThat(failure.status()).isEqualTo(409);
+        verify(f.repo, never()).insertCharge(any(), any(), any());
+        verifyNoInteractions(f.food);
+    }
     static void options(Fixture f){
         when(f.repo.availableRoomsForEdit(eq(BRANCH),any(),eq(f.end),eq(BOOKING))).thenReturn(List.of(room(ROOM,"Q03",4,"AVAILABLE",TYPE),room(TARGET,"Q02",4,"AVAILABLE",NEXT_TYPE),room(id(32),"Q04",1,"AVAILABLE",TYPE)));
         var result=f.service.stayOptions(ACTOR,BOOKING);
