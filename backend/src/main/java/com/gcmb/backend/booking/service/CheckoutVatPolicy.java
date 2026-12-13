@@ -9,15 +9,18 @@ import org.springframework.stereotype.Component;
 
 /** VAT deduction method for entertainment without karaoke. Listed taxable prices include VAT.
  * Policy reviewed for2026 under Decree174/2025 and the supplied business facts.
- * Food/drink classification is explicit; product names are never tax evidence.
+ * VAT for F&B is extracted from the aggregate food amount after checkout discounts.
  */
 @Component
 public class CheckoutVatPolicy {
+    private static final int ROOM_AND_FOOD_RATE = 8;
+
     public final boolean enabled;
     public CheckoutVatPolicy(@Value("${CHECKOUT_VAT_ENABLED:false}") boolean enabled) {this.enabled=enabled;}
     public Map<String,Object> configuration() {
         return Map.of("enabled",enabled,"priceBasis","INCLUSIVE","roomPriceBasis","INCLUSIVE","method","DEDUCTION",
-            "validFrom","2026-01-01","validTo","2026-12-31","roomRate","8%",
+            "validFrom","2026-01-01","validTo","2026-12-31","roomRate",ROOM_AND_FOOD_RATE + "%",
+            "fnbRate",ROOM_AND_FOOD_RATE + "%",
             "reference","174/2025/NĐ-CP;48/2024/QH15;BTC156795");
     }
     public Map<String,Object> calculate(List<Map<String,Object>> source,BigDecimal discount,Map<String,String> profiles,LocalDate date) {
@@ -26,20 +29,21 @@ public class CheckoutVatPolicy {
         var rows=new ArrayList<Map<String,Object>>();
         for(int i=0;i<source.size();i++) {
             var item=new LinkedHashMap<String,Object>(source.get(i));
-            String key=key(item,i),category=Objects.toString(item.get("category"),"");
-            String profile="ROOM".equals(category)?"ROOM_ENTERTAINMENT":Objects.toString(item.get("vatProfile"),"");
-            if(profile.isBlank()&&profiles!=null) profile=profiles.getOrDefault(key,"");
-            int rate;boolean invoice=true;
-            if("ROOM".equals(category)&&"ROOM_ENTERTAINMENT".equals(profile)) rate=8;
-            else if("FNB".equals(category)&&"FNB_STANDARD".equals(profile)) rate=8;
-            else if("FNB".equals(category)&&"FNB_EXCLUDED".equals(profile)) rate=10;
-            else if("SURCHARGE".equals(category)&&"FEE_SERVICE".equals(profile)) rate=8;
-            else if("SURCHARGE".equals(category)&&"FEE_COMPENSATION".equals(profile)){rate=0;invoice=false;}
-            else throw fail("Phân loại VAT cho từng dòng F&B/phụ thu trước khi thanh toán; không suy đoán từ tên mặt hàng.");
             if(money(item.get("amount")).signum()<0 || decimal(item.get("quantity")).signum()<=0)
                 throw fail("Dòng thanh toán không hợp lệ để tính VAT.");
-            item.put("sourceKey",key);item.put("profile",profile);item.put("rate",rate);item.put("invoiceEligible",invoice);
             rows.add(item);
+            String category=Objects.toString(item.get("category"),"");
+            if ("FNB".equals(category)) continue;
+            String key=key(item,i);
+            String profile="ROOM".equals(category)?"ROOM_ENTERTAINMENT":Objects.toString(item.get("vatProfile"),"");
+            if(profile.isBlank()&&profiles!=null) profile=Objects.toString(profiles.get(key), "");
+            int rate;boolean invoice=true;
+            if("ROOM".equals(category)&&"ROOM_ENTERTAINMENT".equals(profile)) rate=ROOM_AND_FOOD_RATE;
+            else if("SURCHARGE".equals(category)&&"FEE_SERVICE".equals(profile)) rate=8;
+            else if("SURCHARGE".equals(category)&&"FEE_COMPENSATION".equals(profile)){rate=0;invoice=false;}
+            else throw fail("Phân loại VAT của dòng thanh toán còn thiếu hoặc không hợp lệ.");
+            item.put("sourceKey", key);
+            item.put("profile",profile);item.put("rate",rate);item.put("invoiceEligible",invoice);
         }
         BigDecimal gross=rows.stream().map(x->money(x.get("amount"))).reduce(BigDecimal.ZERO,BigDecimal::add);
         if(gross.signum()<0 || discount.signum()<0 || discount.compareTo(gross)>0) throw fail("Tổng tiền hàng hoặc chiết khấu không hợp lệ.");
@@ -59,38 +63,67 @@ public class CheckoutVatPolicy {
         for(int i=0;i<remaining;i++){var item=rows.get(order.get(i));item.put("discount",money(item.get("discount")).add(BigDecimal.ONE));}
         BigDecimal embeddedVat = BigDecimal.ZERO;
         BigDecimal nonInvoice = BigDecimal.ZERO;
+        BigDecimal foodGross = BigDecimal.ZERO;
+        BigDecimal foodDiscount = BigDecimal.ZERO;
+        boolean hasFood = false;
+        var vatLines = new ArrayList<Map<String, Object>>();
         for (var item : rows) {
-            BigDecimal listedAmount = money(item.get("amount"));
-            BigDecimal discountedAmount = listedAmount.subtract(money(item.get("discount")));
-            int rate = ((Number) item.get("rate")).intValue();
-            boolean invoiceEligible = Boolean.TRUE.equals(item.get("invoiceEligible"));
-            BigDecimal invoiceAmount = netFromGross(listedAmount, rate);
-            BigDecimal base = netFromGross(discountedAmount, rate);
-            BigDecimal tax = discountedAmount.subtract(base);
-            item.put("priceBasis", invoiceEligible ? "INCLUSIVE" : "OUTSIDE_VAT");
-            item.put("invoiceAmount", invoiceAmount);
-            item.put("invoiceDiscount", invoiceAmount.subtract(base));
-            item.put("base", base);
-            item.put("vat", tax);
-            item.put("total", discountedAmount);
-            item.put("vatAddedAmount", BigDecimal.ZERO);
-            embeddedVat = embeddedVat.add(tax);
-            if (!invoiceEligible) nonInvoice = nonInvoice.add(base);
+            if ("FNB".equals(item.get("category"))) {
+                hasFood = true;
+                foodGross = foodGross.add(money(item.get("amount")));
+                foodDiscount = foodDiscount.add(money(item.get("discount")));
+                continue;
+            }
+            addVatBreakdown(item);
+            embeddedVat = embeddedVat.add(money(item.get("vat")));
+            if (!Boolean.TRUE.equals(item.get("invoiceEligible"))) nonInvoice = nonInvoice.add(money(item.get("base")));
+            vatLines.add(item);
         }
         var snapshot=new LinkedHashMap<String,Object>();
         // V85/V86 require this legacy snapshot marker; each line records the actual price basis.
         snapshot.put("priceBasis","EXCLUSIVE");snapshot.put("method","DEDUCTION");snapshot.put("taxDate",date.toString());
         snapshot.put("reference","174/2025/NĐ-CP;BTC156795");snapshot.put("gross",gross);snapshot.put("discount",discount);
-        // Keep the legacy API field for the net bill amount. Fiscal bases live on individual lines.
+        // Keep the legacy API field for the net bill amount. Fiscal bases live on the breakdown rows.
         snapshot.put("preTaxAmount", gross.subtract(discount));
         snapshot.put("vatAmount", BigDecimal.ZERO);
         snapshot.put("roomPriceBasis", "INCLUSIVE");
+        if (hasFood) {
+            var food = foodVat(foodGross, foodDiscount);
+            snapshot.put("fnb", food);
+            embeddedVat = embeddedVat.add(money(food.get("vat")));
+        }
         snapshot.put("embeddedVatAmount", embeddedVat);
         snapshot.put("totalVatAmount", embeddedVat);
         snapshot.put("totalAmount", gross.subtract(discount));
         snapshot.put("nonInvoiceAmount", nonInvoice);
-        snapshot.put("lines", rows);
+        snapshot.put("lines", vatLines);
         return snapshot;
+    }
+
+    static Map<String,Object> foodVat(BigDecimal gross, BigDecimal discount) {
+        var food = new LinkedHashMap<String,Object>();
+        food.put("amount", gross);
+        food.put("discount", discount);
+        food.put("quantity", BigDecimal.ONE);
+        food.put("invoiceEligible", true);
+        food.put("rate", ROOM_AND_FOOD_RATE);
+        addVatBreakdown(food);
+        return food;
+    }
+
+    private static void addVatBreakdown(Map<String,Object> item) {
+        BigDecimal listedAmount = money(item.get("amount"));
+        BigDecimal discountedAmount = listedAmount.subtract(money(item.get("discount")));
+        int rate = ((Number) item.get("rate")).intValue();
+        BigDecimal invoiceAmount = netFromGross(listedAmount, rate);
+        BigDecimal base = netFromGross(discountedAmount, rate);
+        item.put("total", discountedAmount);
+        item.put("vatAddedAmount", BigDecimal.ZERO);
+        item.put("priceBasis", Boolean.TRUE.equals(item.get("invoiceEligible")) ? "INCLUSIVE" : "OUTSIDE_VAT");
+        item.put("invoiceAmount", invoiceAmount);
+        item.put("invoiceDiscount", invoiceAmount.subtract(base));
+        item.put("base", base);
+        item.put("vat", discountedAmount.subtract(base));
     }
 
     static BigDecimal netFromGross(BigDecimal gross, int rate) {

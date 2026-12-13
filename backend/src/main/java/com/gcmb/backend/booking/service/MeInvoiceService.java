@@ -271,7 +271,6 @@ public class MeInvoiceService {
     }
 
     private Map<String,Object> synchronizeSePay(Identity actor, UUID id, Map<String,Object> snapshot) {
-        String tracking = Objects.toString(snapshot.get("transactionId"), "");
         if (!(snapshot.get("payload") instanceof Map<?,?> payload)) {
             throw new AuthFailure(409, "form", "Thiếu dữ liệu đã chốt để đối chiếu hóa đơn SePay.");
         }
@@ -280,12 +279,16 @@ public class MeInvoiceService {
         requireExistingSePayAccount();
         try {
             if (!"ISSUED".equals(next.get("state"))) {
-                if (tracking.isBlank() || id.toString().equals(tracking)) {
-                    recoverSePayInvoice(next, client.sePayInvoice(id.toString()), id, payload);
-                } else {
-                    applySePayStatus(next, client.sePayStatus(tracking), id, payload);
-                }
+                lookupSePayIssue(next, id, payload);
             }
+        } catch (SePayEInvoiceClient.InvoiceLookupNotFound failure) {
+            String localState = Objects.toString(snapshot.get("state"), "");
+            String progress = Objects.toString(snapshot.get("providerStatus"), "");
+            if (Set.of("UNKNOWN", "SENDING", "PUBLISHED").contains(localState)
+                    && (progress.isBlank() || "Pending".equalsIgnoreCase(progress))) {
+                return invoices.detail(actor, id);
+            }
+            throw new AuthFailure(502, "form", failure.getMessage());
         } catch (MeInvoiceClient.Failure failure) {
             throw new AuthFailure(502, "form", failure.getMessage());
         }
@@ -309,6 +312,21 @@ public class MeInvoiceService {
             }
         });
         return invoices.detail(actor, id);
+    }
+
+    private void lookupSePayIssue(Map<String,Object> next, UUID id, Map<?,?> payload) {
+        String reference = id.toString();
+        String tracking = Objects.toString(next.get("transactionId"), "");
+        if (!tracking.isBlank()) {
+            try {
+                applySePayStatus(next, client.sePayStatus(tracking), id, payload);
+                return;
+            } catch (SePayEInvoiceClient.InvoiceLookupNotFound failure) {
+                // Some older records stored the booking reference instead of a tracking code.
+                if (!reference.equals(tracking)) throw failure;
+            }
+        }
+        recoverSePayInvoice(next, client.sePayInvoice(reference), id, payload);
     }
 
     private void applySePayStatus(Map<String,Object> next, JsonNode remote, UUID id, Map<?,?> payload) {
@@ -489,8 +507,7 @@ public class MeInvoiceService {
             }
             var link = sePayDocumentLink(remote.path("pdf_url").asText());
             byte[] pdf = client.sePayFile(claim.documentKey(), "pdf", sandbox ? remote.path("pdf_url").asText() : "");
-            byte[] xml = client.sePayFile(claim.documentKey(), "xml", sandbox ? remote.path("xml_url").asText() : "");
-            sePayMailer.send(recipient, number, link, pdf, xml);
+            sePayMailer.send(recipient, number, link, pdf);
             result.put("status", "SMTP_ACCEPTED");
             result.put("acceptedAt", Instant.now().toString());
             result.put("message", "Máy chủ thư GCMB đã tiếp nhận email hóa đơn. Vui lòng kiểm tra hộp thư người nhận.");

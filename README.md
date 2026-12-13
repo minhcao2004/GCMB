@@ -174,6 +174,8 @@ GCMB/
 
 F&B charges are linked to an active booking and included in its checkout bill. Order processing and inventory updates belong to `inventory`; bill calculation belongs to `booking`. Accountant responsibilities span `booking`, `workforce`, and `finance`.
 
+Checkout keeps F&B items on the payment bill at their listed prices. GCMB applies the project's room VAT rate of 8% to the F&B total after discounts and records one F&B summary in `bill.vat_snapshot.fnb`. The VAT is included in the listed prices. SePay uses the summary as one **Tiền món F&B** line in Sandbox and Production. For an unissued bill with a VAT snapshot missing the F&B amounts, GCMB derives the missing summary from the settled bill. [Payment and e-invoice workflow](docs/MISA%20meInvoice%20Integration.md)
+
 Within a backend feature, create `controller/`, `service/`, `repository/`, `entity/`, and `dto/` as needed. Within a frontend feature, use `pages/`, `components/`, `services/`, `hooks/`, and `styles/` as needed.
 
 The backend `dashboard` package places HTTP endpoints in `controller/`, report and assistant services in `service/`, JDBC queries in `repository/`, Excel and CSV generation in `export/`, and the report cache and its invalidation filter in `cache/`. Dashboard tests follow the packages of the controllers and services they cover.

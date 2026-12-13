@@ -44,7 +44,7 @@ beforeEach(() => {
   mockParams.mockReturnValue({ billId: 'bill-1' });
 });
 
-test('requires F&B classification and server VAT quote before collecting payment', async () => {
+test('quotes and issues the bill without an F&B tax classification', async () => {
   mockParams.mockReturnValue({ bookingId: 'booking-vat' });
   checkoutApi.preview.mockResolvedValue({ amount: 120000, depositBalance: 20000, vatRequired: true,
     vatPolicy: { priceBasis: 'INCLUSIVE', roomPriceBasis: 'INCLUSIVE' },
@@ -56,18 +56,18 @@ test('requires F&B classification and server VAT quote before collecting payment
   render(<CheckoutPage />);
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Đã kiểm tra phòng và xác nhận các khoản phí' }));
   expect(screen.getByRole('button', { name: 'Tiếp tục thanh toán' })).toBeDisabled();
-  expect(checkoutApi.vatQuote).not.toHaveBeenCalled();
   expect(screen.getByText('CÒN PHẢI THANH TOÁN').parentElement).toHaveTextContent('100.000đ');
   const foodOrders = within(screen.getByRole('heading', { name: '2 Order F&B' }).parentElement);
   expect(foodOrders.getByText('Đồ uống')).toBeInTheDocument();
   expect(foodOrders.queryByRole('combobox')).not.toBeInTheDocument();
-  const vatSection = within(screen.getByRole('region', { name: 'Phân loại VAT cho F&B trước thanh toán' }));
-  fireEvent.change(vatSection.getByRole('combobox', { name: 'Phân loại thuế: Đồ uống' }), { target: { value: 'FNB_EXCLUDED' } });
+  expect(screen.queryByRole('heading', { name: 'Phân loại VAT cho F&B trước thanh toán' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Phân loại thuế: Đồ uống' })).not.toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Tiếp tục thanh toán' })).toBeEnabled());
+  expect(checkoutApi.vatQuote).toHaveBeenCalledWith('booking-vat', expect.objectContaining({ vatProfiles: {} }));
   expect(screen.getByText('VAT (đã bao gồm trong giá dịch vụ)').parentElement).toHaveTextContent('0đ');
   fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
   await waitFor(() => expect(checkoutApi.issue).toHaveBeenCalledWith('booking-vat', expect.objectContaining({
-    payableAmount: 100000, vatProfiles: { 'FNB:food': 'FNB_EXCLUDED' },
+    payableAmount: 100000, vatProfiles: {},
   })));
 });
 

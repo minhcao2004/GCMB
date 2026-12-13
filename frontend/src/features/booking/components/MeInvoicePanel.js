@@ -29,7 +29,19 @@ function InvoiceTotals({ base, vat, total }) {
   </dl>;
 }
 
-export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated }) {
+function savedInvoiceTotals(payload, snapshot) {
+  if (payload?.TotalAmountWithoutVATOC != null && payload.TotalVATAmountOC != null && payload.TotalAmountOC != null) {
+    return { base: payload.TotalAmountWithoutVATOC, vat: payload.TotalVATAmountOC, total: payload.TotalAmountOC };
+  }
+  if (!snapshot) return null;
+  const lines = (snapshot.lines || []).concat(snapshot.fnb || []);
+  const { base, vat } = lines.reduce((totals, line) => line.invoiceEligible ? {
+    base: totals.base + Number(line.base), vat: totals.vat + Number(line.vat),
+  } : totals, { base: 0, vat: 0 });
+  return { base, vat, total: base + vat };
+}
+
+export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated, deliveryForm }) {
   const [config, setConfig] = useState(null);
   const [templateLookup, setTemplateLookup] = useState(null);
   const [selectedSeries, setSelectedSeries] = useState('');
@@ -56,6 +68,7 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
   const legacyIssued = !state.state && ['ISSUED', 'DELIVERED'].includes(request?.status);
   const mayChooseTemplate = !historicalInvoice && !inFlight && !legacyIssued && !issued
     && activeState !== 'CANCELLED' && !(sePayInvoice && state.transactionId);
+  const preparingSandbox = config?.environment === 'sandbox' && config?.provider === 'SEPAY_EINVOICE';
   const mayPrepare = accounting && mayChooseTemplate && detail.bill?.status === 'SETTLED' && Boolean(vatSnapshot);
 
   useEffect(() => {
@@ -76,7 +89,6 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
   useEffect(() => () => { activeOperation.current?.abort(); }, [id]);
 
   const invoiceEnvironment = state.environment;
-  const preparingSandbox = config?.environment === 'sandbox' && config?.provider === 'SEPAY_EINVOICE';
   const sandbox = sePayInvoice && activeState ? invoiceEnvironment === 'sandbox' : !historicalInvoice && preparingSandbox;
   const providerReady = sePayReady(config);
   const lookupKey = mayPrepare && providerReady && !connectionLoading && !connectionError ? `${id}:${attempt}` : '';
@@ -111,9 +123,7 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
   const canDownload = sePayInvoice && matchesConfig && documentKey && issued;
   const issuedRecipient = state.recipientEmail || state.payload?.BuyerEmail || request?.contactEmail;
   const statusLabel = state.providerStatus === 'Pending' && !issued ? 'SePay đang xử lý' : labels[activeState] || activeState;
-  const invoiceTotals = (vatSnapshot?.lines || []).reduce((totals, line) => line.invoiceEligible ? {
-    base: totals.base + Number(line.base), vat: totals.vat + Number(line.vat),
-  } : totals, { base: 0, vat: 0 });
+  const invoiceTotals = savedInvoiceTotals(state.payload, vatSnapshot);
   const currentPreview = previewKey && preview?.key === previewKey ? preview : null;
   const payload = currentPreview?.result?.payload;
   const loadingPreview = Boolean(lookupKey && !currentLookup) || (canPreview && !currentPreview);
@@ -279,11 +289,16 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
           {action === 'sync' ? 'Đang cập nhật…' : 'Cập nhật trạng thái email'}
         </button>}
       </div>}
+      {accounting && issued && sePayInvoice && invoiceEnvironment === 'production' && deliveryForm && (
+        <details className="tax-delivery-details">
+          <summary>Ghi nhận giao khách</summary>
+          {deliveryForm}
+        </details>
+      )}
       {canSync && inFlight && action !== 'issue' && <button className="tax-sync-button" type="button" disabled={busy || readOnly} onClick={sync}>
         {action === 'sync' ? 'Đang tra cứu…' : 'Tra cứu kết quả phát hành'}
       </button>}
-      {vatSnapshot && sePayInvoice && activeState && !mayPrepare && <InvoiceTotals
-        base={invoiceTotals.base} vat={invoiceTotals.vat} total={invoiceTotals.base + invoiceTotals.vat} />}
+      {invoiceTotals && sePayInvoice && activeState && !mayPrepare && <InvoiceTotals {...invoiceTotals} />}
     </section>
   );
 }

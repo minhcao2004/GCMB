@@ -101,7 +101,6 @@
 .tax-payment-card[open] > summary { margin-bottom: 20px; }
 .tax-payment-card .checkout-receipt { margin-top: 16px; }
 .tax-processing-card .staff-form-grid { row-gap: 18px; }
-.tax-detail .tax-invoice-read-actions { margin: 0; border: 0; padding: 0; }
 
 .tax-history-item { position: relative; padding: 0 0 24px 22px; border-left: 1px solid var(--gcmb-color-line, #dfe4ed); margin-left: 4px; }
 .tax-history-item::before { content: ''; position: absolute; left: -4px; top: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--gcmb-color-info, #176780); }
@@ -116,6 +115,9 @@
 .tax-provider-result p { margin: 0; overflow-wrap: anywhere; line-height: 1.6; }
 .tax-email-history { display: grid; justify-items: start; gap: 8px; overflow-wrap: anywhere; }
 .tax-email-history p { margin: 0; }
+.tax-delivery-details { border-top: 1px solid var(--gcmb-color-line, #dfe4ed); padding-top: 14px; }
+.tax-delivery-details > summary { cursor: pointer; font-weight: 600; line-height: 1.6; }
+.tax-delivery-details[open] > summary { margin-bottom: 16px; }
 .tax-provider-status { display: flex; align-items: center; gap: 9px; color: var(--gcmb-color-info, #176780); }
 .tax-provider-status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 .tax-provider-status.is-issued { color: #08744b; }
@@ -397,13 +399,6 @@
 .tax-invoice-page .staff-form-grid > h3,
 .tax-invoice-page .staff-form-grid > .staff-help {
   margin: 0;
-}
-
-.tax-invoice-page .tax-invoice-read-actions {
-  justify-content: flex-end;
-  border-top: 1px solid var(--gcmb-color-line);
-  margin: 24px 0 0;
-  padding-top: 16px;
 }
 
 @media (max-width: 600px) {

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { taxInvoiceApi } from '../services/taxInvoiceApi';
 import { apiErrors } from '../../auth/services/authApi';
 
-const documentTypes = ['pdf', 'xml'];
+const accountingDocumentTypes = ['pdf'];
+const receptionDocumentTypes = ['pdf', 'xml'];
 
 export default function SePayDocuments({ bookingId, accounting, invoiceNumber }) {
   const [files, setFiles] = useState({});
@@ -11,7 +12,8 @@ export default function SePayDocuments({ bookingId, accounting, invoiceNumber })
   const [errors, setErrors] = useState([]);
   const urls = useRef({});
   const downloadRequest = useRef(null);
-  const complete = files.pdf && files.xml;
+  const documentTypes = accounting ? accountingDocumentTypes : receptionDocumentTypes;
+  const complete = documentTypes.every((type) => files[type]);
 
   const loadFiles = useCallback(async () => {
     if (downloadRequest.current) return;
@@ -40,7 +42,7 @@ export default function SePayDocuments({ bookingId, accounting, invoiceNumber })
       downloadRequest.current = null;
       setLoading(false);
     }
-  }, [accounting, bookingId]);
+  }, [accounting, bookingId, documentTypes]);
 
   useEffect(() => {
     let active = true;
@@ -62,9 +64,9 @@ export default function SePayDocuments({ bookingId, accounting, invoiceNumber })
           {failed.length ? 'Thử tải lại tệp' : 'Lấy PDF và XML từ SePay'}
         </button>}
         {files.pdf && <a href={files.pdf} target="_blank" rel="noopener noreferrer">Mở PDF hóa đơn</a>}
-        {files.xml && <a href={files.xml} download={`hoa-don-sepay${invoiceNumber ? `-${invoiceNumber}` : ''}.xml`}>Tải XML hóa đơn</a>}
+        {!accounting && files.xml && <a href={files.xml} download={`hoa-don-sepay${invoiceNumber ? `-${invoiceNumber}` : ''}.xml`}>Tải XML hóa đơn</a>}
       </div>
-      {loading && <p role="status" className="staff-help">Đang lấy PDF và XML gốc từ SePay…</p>}
+      {loading && <p role="status" className="staff-help">Đang lấy {accounting ? 'PDF' : 'PDF và XML'} gốc từ SePay…</p>}
       {failed.length > 0 && <p role="alert" className="staff-banner error">
         Chưa tải được {failed.map((type) => type.toUpperCase()).join(' và ')} từ SePay.
         {' '}{errors.join(' ')}

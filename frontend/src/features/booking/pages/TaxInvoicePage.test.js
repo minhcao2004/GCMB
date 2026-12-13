@@ -1,13 +1,15 @@
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useSearchParams } from 'react-router-dom';
 import { authApi } from '../../auth/services/authApi';
 import { taxInvoiceApi } from '../services/taxInvoiceApi';
 import TaxInvoicePage from './TaxInvoicePage';
 
 jest.mock('./BookingManagementPage', () => ({ AppShell: ({ children }) => children }));
+jest.mock('../components/MeInvoicePanel', () => ({ deliveryForm }) => deliveryForm || null);
 jest.mock('react-router-dom', () => {
   const navigate = jest.fn();
-  return { useNavigate: () => navigate, useSearchParams: () => [new URLSearchParams('booking=fixture')] };
+  return { useNavigate: () => navigate, useSearchParams: jest.fn() };
 });
 jest.mock('../../auth/services/authApi', () => ({
   authApi: { me: jest.fn() },
@@ -15,7 +17,7 @@ jest.mock('../../auth/services/authApi', () => ({
 }));
 jest.mock('../services/taxInvoiceApi', () => ({
   ...jest.requireActual('../services/taxInvoiceApi'),
-  taxInvoiceApi: { detail: jest.fn(), lookupTaxCode: jest.fn(), create: jest.fn() },
+  taxInvoiceApi: { detail: jest.fn(), list: jest.fn(), read: jest.fn(), lookupTaxCode: jest.fn(), create: jest.fn(), update: jest.fn() },
 }));
 
 const detail = {
@@ -26,8 +28,10 @@ const result = { taxCode: '0316794479-001', buyerName: 'Chi nhánh thử', buyer
 
 beforeEach(() => {
   jest.resetAllMocks();
+  useSearchParams.mockReturnValue([new URLSearchParams('booking=fixture')]);
   authApi.me.mockResolvedValue({ role: 'RECEPTIONIST', readOnly: false });
   taxInvoiceApi.detail.mockResolvedValue(detail);
+  taxInvoiceApi.read.mockResolvedValue(undefined);
 });
 
 function page() {
@@ -94,4 +98,73 @@ test('retains edits made while the tax lookup is in progress', async () => {
   await act(async () => { finish(result); });
   await waitFor(() => expect(screen.getByLabelText(/Địa chỉ người mua/)).toHaveValue('Đà Nẵng'));
   expect(screen.getByLabelText(/Người mua \/ đơn vị/)).toHaveValue('Tên khách xác nhận');
+});
+
+test('opening an accounting detail marks it read and refreshes the badge after the server accepts it', async () => {
+  authApi.me.mockResolvedValue({ role: 'ACCOUNTANT', readOnly: false });
+  taxInvoiceApi.detail.mockResolvedValue({ ...detail, request: { version: 1, status: 'REQUESTED' } });
+  let finishRead;
+  taxInvoiceApi.read.mockImplementation(() => new Promise((resolve) => { finishRead = resolve; }));
+  const refreshBadge = jest.fn();
+  window.addEventListener('tax-invoice-read', refreshBadge);
+
+  try {
+    render(<TaxInvoicePage accounting />);
+    await screen.findByRole('heading', { name: detail.bookingCode });
+
+    expect(taxInvoiceApi.read).toHaveBeenCalledTimes(1);
+    expect(taxInvoiceApi.read).toHaveBeenCalledWith(detail.bookingId);
+    expect(refreshBadge).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Đánh dấu đã đọc' })).not.toBeInTheDocument();
+
+    await act(async () => { finishRead(); });
+    expect(refreshBadge).toHaveBeenCalledTimes(1);
+  } finally {
+    window.removeEventListener('tax-invoice-read', refreshBadge);
+  }
+});
+
+test('opening the accounting list keeps individual requests unread', async () => {
+  authApi.me.mockResolvedValue({ role: 'ACCOUNTANT', readOnly: false });
+  useSearchParams.mockReturnValue([new URLSearchParams()]);
+  taxInvoiceApi.list.mockResolvedValue([{ ...detail, status: 'REQUESTED' }]);
+
+  render(<TaxInvoicePage accounting />);
+
+  await screen.findByRole('button', { name: 'Chi tiết' });
+  expect(taxInvoiceApi.read).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['prior to submission', {}],
+  ['while awaiting Production issuance', { provider: 'SEPAY_EINVOICE', environment: 'production', state: 'UNKNOWN' }],
+  ['after Sandbox issuance', { provider: 'SEPAY_EINVOICE', environment: 'sandbox', state: 'ISSUED' }],
+])('keeps manual delivery recording hidden %s', async (_stage, eInvoice) => {
+  authApi.me.mockResolvedValue({ role: 'ACCOUNTANT', readOnly: false });
+  taxInvoiceApi.detail.mockResolvedValue({ ...detail, request: { version: 1, status: 'REQUESTED', eInvoice } });
+
+  render(<TaxInvoicePage accounting />);
+
+  await screen.findByRole('heading', { name: detail.bookingCode });
+  expect(screen.queryByLabelText('Trạng thái xử lý')).not.toBeInTheDocument();
+});
+
+test('passes the delivery form to the SePay panel and saves the confirmed Production result', async () => {
+  authApi.me.mockResolvedValue({ role: 'ACCOUNTANT', readOnly: false });
+  const request = {
+    version: 1, status: 'ISSUED', eInvoice: { provider: 'SEPAY_EINVOICE', environment: 'production', state: 'ISSUED' },
+  };
+  taxInvoiceApi.detail.mockResolvedValue({ ...detail, request });
+  taxInvoiceApi.update.mockResolvedValue({ ...detail, request: { ...request, version: 2, status: 'DELIVERED', deliveryResult: 'DIRECT' } });
+
+  render(<TaxInvoicePage accounting />);
+
+  fireEvent.change(await screen.findByLabelText('Trạng thái xử lý'), { target: { value: 'RESULT:DIRECT' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra thông tin' }));
+  expect(taxInvoiceApi.update).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận cập nhật' }));
+  await waitFor(() => expect(taxInvoiceApi.update).toHaveBeenCalledWith(detail.bookingId, {
+    version: 1, status: 'DELIVERED', deliveryResult: 'DIRECT',
+  }));
+  expect(await screen.findByText('Đã cập nhật yêu cầu hóa đơn thuế.')).toBeInTheDocument();
 });
