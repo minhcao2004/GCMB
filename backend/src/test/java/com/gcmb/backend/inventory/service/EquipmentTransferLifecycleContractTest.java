@@ -20,11 +20,26 @@ class EquipmentTransferLifecycleContractTest {
     void handsOverFromSourceBranch(){when(repo.transferBranch(TRANSFER,true)).thenReturn(SOURCE);when(repo.handover(TRANSFER,SOURCE,ACTOR)).thenReturn(1);
         service.handover(actor(SOURCE),TRANSFER);verify(repo).transferBranch(TRANSFER,true);verify(repo).handover(TRANSFER,SOURCE,ACTOR);verifyNoMoreInteractions(repo);}
     @Test @DisplayName("ETM-015 | Tiếp nhận vào phòng thuộc cơ sở đích")
-    void receivesIntoSelectedDestinationRoom(){when(repo.transferBranch(TRANSFER,false)).thenReturn(DESTINATION);when(repo.receive(TRANSFER,DESTINATION,ACTOR,ROOM)).thenReturn(1);
-        service.receive(actor(DESTINATION),TRANSFER,new TransferReceiptCommand(ROOM,"Đã nhận và kiểm tra thiết bị"));verify(repo).transferBranch(TRANSFER,false);verify(repo).receive(TRANSFER,DESTINATION,ACTOR,ROOM);verifyNoMoreInteractions(repo);}
-    @Test @DisplayName("ETM-019 | Tiếp nhận không bắt buộc chọn phòng")
-    void receivesWithoutRoom(){when(repo.transferBranch(TRANSFER,false)).thenReturn(DESTINATION);when(repo.receive(TRANSFER,DESTINATION,ACTOR,null)).thenReturn(1);
-        service.receive(actor(DESTINATION),TRANSFER,new TransferReceiptCommand(null,null));verify(repo).transferBranch(TRANSFER,false);verify(repo).receive(TRANSFER,DESTINATION,ACTOR,null);verifyNoMoreInteractions(repo);}
+    void receivesIntoSelectedDestinationRoom() {
+        String note = "Đã nhận và kiểm tra thiết bị";
+        when(repo.transferBranch(TRANSFER, false)).thenReturn(DESTINATION);
+        when(repo.receive(TRANSFER, DESTINATION, ACTOR, ROOM, note)).thenReturn(1);
+        service.receive(actor(DESTINATION), TRANSFER, new TransferReceiptCommand(ROOM, note));
+        verify(repo).transferBranch(TRANSFER, false);
+        verify(repo).receive(TRANSFER, DESTINATION, ACTOR, ROOM, note);
+        verifyNoMoreInteractions(repo);
+    }
+
+    @Test @DisplayName("ETM-019 | Tiếp nhận theo vị trí nhập tay khi không chọn phòng")
+    void receivesWithoutRoom() {
+        String location = "Kho thiết bị";
+        when(repo.transferBranch(TRANSFER, false)).thenReturn(DESTINATION);
+        when(repo.receive(TRANSFER, DESTINATION, ACTOR, null, location)).thenReturn(1);
+        service.receive(actor(DESTINATION), TRANSFER, new TransferReceiptCommand(null, " " + location + " "));
+        verify(repo).transferBranch(TRANSFER, false);
+        verify(repo).receive(TRANSFER, DESTINATION, ACTOR, null, location);
+        verifyNoMoreInteractions(repo);
+    }
     @Test @DisplayName("EMM-041 | API hiện tại chỉ đọc lịch sử xử lý")
     void readsProgressAfterRetiredUpdateAction(){var item=new ProgressView(TRANSFER,ACTOR,"IN_PROGRESS","Đã bắt đầu kiểm tra dây nguồn",LocalDate.of(2026,11,28),OffsetDateTime.parse("2026-11-27T09:00:00+07:00"));
         when(repo.progress(SOURCE,TRANSFER)).thenReturn(List.of(item));assertEquals(List.of(item),service.progress(actor(SOURCE),SOURCE,TRANSFER));verify(repo).progress(SOURCE,TRANSFER);verifyNoMoreInteractions(repo);}

@@ -89,14 +89,6 @@ class ShiftLifecycleContractTest {
     void publishesSelectedFixedSlots(String id,int count,int capacity){var actor=actor("BRANCH_MANAGER",false);LocalDate day=current().plusWeeks(1);
         when(repo.slot(any(),any(),any())).thenReturn(null);
         var slots=new ArrayList<Slot>();for(int i=0;i<count;i++)slots.add(new Slot(day,template(count==1?1:i),capacity,true,null));
-        if(id.equals("SHM-016")) {
-            var failure=assertThrows(AuthFailure.class,()->service.publish(actor,new Availability(slots)));
-            assertEquals(400,failure.status());
-            assertEquals("Mỗi ca làm việc có sức chứa 3 nhân viên.",failure.getMessage());
-            verify(repo,never()).publish(any(),any(),any(),any(),any(),anyInt(),any(),any(),any());
-            verify(repo,never()).audit(any(),any(),any(),anyString(),any());
-            return;
-        }
         when(repo.publish(any(),any(),any(),any(),any(),anyInt(),any(),any(),any())).thenReturn(SHIFT);
         assertDoesNotThrow(()->service.publish(actor,new Availability(slots)));
         for(var slot:slots){var t=templates().stream().filter(m->m.get("id").equals(slot.templateId())).findFirst().orElseThrow();

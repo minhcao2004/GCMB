@@ -86,7 +86,11 @@ def main():
             "::uuid,'MANAGER','CONFIRMED',"+literal(accounts['qlcs.hoabang']['id'])+'::uuid WHERE NOT EXISTS(SELECT 1 FROM gcmb.shift_assignment WHERE shift_id='+
             literal(shift)+'::uuid AND employee_id='+literal(employee)+"::uuid AND status='CONFIRMED');",True)
         def status():return next(row for row in reception.request('GET','/reception/orders/serving-employees') if row['id']==employee)
-        check('Employee with no active orders is ready in the current shift',status()['serviceStatus']=='READY' and status()['activeOrderCount']==0)
+        baseline=status()['activeOrderCount']
+        def has_workload(order_count):
+            current=status()
+            return current['activeOrderCount']==order_count and current['serviceStatus']==('BUSY' if order_count else 'READY')
+        check('Initial employee status agrees with the current workload',has_workload(baseline))
         client(tokens['ketoan']).request('GET','/reception/orders/serving-employees',expected=(403,))
         check('Accountant cannot read reception-only assignment endpoint',True)
         item=manager.request('POST','/branch-management/menu-items',{'name':'STAFF-READY-'+uuid4().hex[:8],
@@ -113,31 +117,33 @@ def main():
             pending.append(next(row for row in reception.request('GET','/reception/orders',query={'status':'PENDING'}) if row['bookingId']==bookings[-1]))
             guests.append((guest,mr,session))
         command={'assignedEmployeeId':employee,'items':[{'menuItemId':item['id'],'quantity':1}]}
-        def confirm(order):return client(tokens['letan.hoabang']).request('POST',f"/reception/orders/{order['id']}/confirm",command,expected=(200,409))
-        with ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(confirm,pending))
-        winners=[row for row in results if row.get('status')=='ACCEPTED']
-        check('Concurrent assignments across different rooms accept exactly one order',len(winners)==1)
-        winner=winners[0];loser=next(row for row in pending if row['id']!=winner['id'])
-        check('Employee immediately becomes busy with one active order',status()['serviceStatus']=='BUSY' and status()['activeOrderCount']==1)
-        reception.request('POST',f"/reception/orders/{loser['id']}/confirm",command,expected=(409,))
-        check('Busy employee cannot accept another guest order',True)
-        again=reception.request('POST',f"/reception/orders/{winner['id']}/confirm",command)
-        check('Repeating confirmed QR order is idempotent',again['id']==winner['id'] and status()['activeOrderCount']==1)
         other_employee=sql('SELECT id FROM gcmb.employee WHERE user_id='+literal(accounts['letan.nguyenluongbang']['id'])+'::uuid;')
-        reception.request('POST',f"/reception/orders/{loser['id']}/confirm",{**command,'assignedEmployeeId':other_employee},expected=(400,))
+        reception.request('POST',f"/reception/orders/{pending[1]['id']}/confirm",{**command,'assignedEmployeeId':other_employee},expected=(400,))
         check('Employee from another branch cannot be assigned',True)
-        reception.request('PUT',f"/reception/orders/{winner['id']}/service-status",{'status':'SERVED'})
-        check('Finishing service makes employee ready again',status()['serviceStatus']=='READY' and status()['activeOrderCount']==0)
-        reception.request('POST',f"/reception/orders/{loser['id']}/confirm",command)
-        reception.request('PUT',f"/reception/orders/{loser['id']}/service-status",{'status':'SERVED'})
+        def confirm(order):return client(tokens['letan.hoabang']).request('POST',f"/reception/orders/{order['id']}/confirm",command)
+        with ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(confirm,pending))
+        check('Both concurrent assignments are accepted for the same employee',
+              {row['id'] for row in results}=={row['id'] for row in pending}
+              and all(row['status']=='ACCEPTED' and row['assignedEmployeeId']==employee for row in results))
+        check('The workload includes both active orders',has_workload(baseline+2))
+        check('The employee status lists both rooms',
+              {row['roomCode'] for row in results}<=set(status()['servingRoomCodes']))
+        first,second=results
+        again=confirm(first)
+        check('Repeating confirmed QR order is idempotent',again['id']==first['id'] and has_workload(baseline+2))
+        reception.request('PUT',f"/reception/orders/{first['id']}/service-status",{'status':'SERVED'})
+        check('Finishing one order leaves the employee busy',has_workload(baseline+1))
         staff={'bookingId':bookings[0],'assignedEmployeeId':employee,'idempotencyKey':'READY-STAFF-'+uuid4().hex,
             'items':[{'menuItemId':item['id'],'quantity':1}]}
         created=reception.request('POST','/reception/orders',staff)
-        check('Reception-created order also marks employee busy',status()['serviceStatus']=='BUSY')
+        check('Reception can assign a new order to the busy employee',
+              created['assignedEmployeeId']==employee and has_workload(baseline+2))
         repeated=reception.request('POST','/reception/orders',staff)
-        check('Retrying reception order does not create another assignment',created['id']==repeated['id'] and status()['activeOrderCount']==1)
-        reception.request('POST','/reception/orders',{**staff,'idempotencyKey':'READY-STAFF-'+uuid4().hex},expected=(409,))
-        check('Another reception order cannot be assigned while busy',True)
+        check('Retrying reception order does not create another assignment',created['id']==repeated['id'] and has_workload(baseline+2))
+        reception.request('PUT',f"/reception/orders/{second['id']}/service-status",{'status':'SERVED'})
+        if not args.keep_ui_session:
+            reception.request('PUT',f"/reception/orders/{created['id']}/service-status",{'status':'SERVED'})
+        check('Finished orders are removed from the workload',has_workload(baseline+int(args.keep_ui_session)))
         check('Password hashes were never changed',passwords==sql('SELECT md5(jsonb_object_agg(id::text,password_hash)::text) FROM gcmb.user_account;'))
         check('Database remains39 physical tables',sql("SELECT count(*) FROM pg_tables WHERE schemaname IN ('gcmb','gcmb_store');")=='39')
         report={'database':'gcmb_schema39_validation' if STORE_LAYOUT else DATABASE,'port':55459 if STORE_LAYOUT else 55439,'backendPort':18059,'cases':cases,'passed':sum(case['passed'] for case in cases),'total':len(cases),'success':True}

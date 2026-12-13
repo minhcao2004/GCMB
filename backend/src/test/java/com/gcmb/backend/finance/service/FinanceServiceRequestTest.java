@@ -25,18 +25,26 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.finance.repository.CashClosingRepository;
 import com.gcmb.backend.finance.repository.FinanceRepository;
+import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService;
+import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService.StoredFile;
 import tools.jackson.databind.json.JsonMapper;
 
 class FinanceServiceRequestTest {
     private final FinanceRepository repository = mock(FinanceRepository.class);
     private final FinancialPeriodService periods = mock(FinancialPeriodService.class);
     private final OperatingPolicyService policies = mock(OperatingPolicyService.class);
-    private final FinanceService service = new FinanceService(repository, null, periods, policies);
+    private final EquipmentAssetFileStorageService storage = mock(EquipmentAssetFileStorageService.class);
+    private final FinanceService service = new FinanceService(repository, storage, periods, policies);
+    private final byte[] proofBytes = {1};
+    private final MockMultipartFile proof = new MockMultipartFile("proof", "payment.pdf", "application/pdf", proofBytes);
+    private final StoredFile storedProof = new StoredFile(UUID.randomUUID(), "payment.pdf", "payment.pdf",
+        "application/pdf", proof.getSize(), "digest", proofBytes);
     private final UUID branchId = UUID.randomUUID();
     private final UUID categoryId = UUID.randomUUID();
     private final Identity manager = new Identity(UUID.randomUUID(), "manager", "BRANCH_MANAGER", "", branchId, "");
@@ -119,13 +127,17 @@ class FinanceServiceRequestTest {
         request.put("bank_name", "MB");
         when(repository.findRequest(requestId)).thenReturn(Optional.of(request));
         when(repository.accountantFundBalance()).thenReturn(new BigDecimal("4000000"));
+        when(storage.store(proof, "thu-chi")).thenReturn(storedProof);
         when(repository.markRequestPaid(requestId, accountant.id(), "", "BANK", "0001234", "MB", null, null)).thenAnswer(call -> {
             request.put("status", "PAID");
             return 1;
         });
 
-        assertEquals("PAID", service.pay(accountant, requestId, "", null, "BANK", "99999", "Ngân hàng khác", null, null).get("status"));
+        assertEquals("PAID", service.pay(accountant, requestId, "", proof, "BANK", "99999", "Ngân hàng khác", null, null).get("status"));
         verify(repository).markRequestPaid(requestId, accountant.id(), "", "BANK", "0001234", "MB", null, null);
+        verify(repository).insertAttachment(storedProof.id(), "EXPENSE_REQUEST", requestId, "PAYMENT_PROOF",
+            storedProof.objectKey(), storedProof.originalName(), storedProof.mimeType(), storedProof.byteSize(),
+            storedProof.sha256(), accountant.id());
     }
 
     @Test
@@ -156,13 +168,14 @@ class FinanceServiceRequestTest {
             return 1;
         });
         when(repository.accountantFundBalance()).thenReturn(new BigDecimal("4000000"));
+        when(storage.store(proof, "thu-chi")).thenReturn(storedProof);
         when(repository.markRequestPaid(requestId, accountant.id(), "", "CASH", "", "", null, null)).thenAnswer(call -> {
             request.put("status", "PAID");
             return 1;
         });
 
         assertEquals("APPROVED_TO_PAY", service.review(headOffice, requestId, true, "").get("status"));
-        assertEquals("PAID", service.pay(accountant, requestId, "", null, "CASH", null, null, null, null).get("status"));
+        assertEquals("PAID", service.pay(accountant, requestId, "", proof, "CASH", null, null, null, null).get("status"));
     }
 
     private Map<String,Object> highReimbursement(String status) {

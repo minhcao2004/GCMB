@@ -41,11 +41,13 @@ class BranchRoomServiceTest {
         var command = new RoomCommand("CINEMA-03", "Phòng chiếu Hoa Bằng 03", 1, ROOM_TYPE, 4, DESCRIPTION);
         var persisted = new RoomView(ROOM, command.code(), command.name(), 1, ROOM_TYPE, "RT-QN",
                 "Phòng chiếu riêng", "CINEMA", 4, DESCRIPTION, "AVAILABLE", null, null, null, null);
+        when(repository.lockActiveRoomType(ROOM_TYPE)).thenReturn(true);
         when(repository.create(BRANCH, command)).thenReturn(persisted);
 
         var result = new BranchRoomService(repository).create(MANAGER, command);
 
         verify(repository).requireActive(BRANCH);
+        verify(repository).lockActiveRoomType(ROOM_TYPE);
         verify(repository).codeExists(BRANCH, "CINEMA-03", null);
         verify(repository).create(BRANCH, command);
         assertThat(result).isEqualTo(persisted);

@@ -99,14 +99,14 @@ class EquipmentTransferServiceTest {
     }
 
     @Test
-    void receivesAtDestinationWithoutRoom() {
+    void rejectsReceiptWithoutRoomOrLocation() {
         Identity manager = actor("BRANCH_MANAGER", destination);
         when(repository.transferBranch(transferId, false)).thenReturn(destination);
-        when(repository.receive(transferId, destination, manager.id(), null)).thenReturn(1);
+        var error = assertThrows(ResponseStatusException.class, () -> service.receive(manager, transferId, null));
 
-        service.receive(manager, transferId, null);
-
-        verify(repository).receive(transferId, destination, manager.id(), null);
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals("Vui lòng chọn phòng nhận hoặc nhập vị trí nhận thiết bị.", error.getReason());
+        verify(repository, never()).receive(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -114,11 +114,11 @@ class EquipmentTransferServiceTest {
         Identity manager = actor("BRANCH_MANAGER", destination);
         UUID room = UUID.randomUUID();
         when(repository.transferBranch(transferId, false)).thenReturn(destination);
-        when(repository.receive(transferId, destination, manager.id(), room)).thenReturn(1);
+        when(repository.receive(transferId, destination, manager.id(), room, null)).thenReturn(1);
 
         service.receive(manager, transferId, new TransferReceiptCommand(room, null));
 
-        verify(repository).receive(transferId, destination, manager.id(), room);
+        verify(repository).receive(transferId, destination, manager.id(), room, null);
     }
 
     @Test
@@ -141,7 +141,7 @@ class EquipmentTransferServiceTest {
         var error = assertThrows(ResponseStatusException.class, () -> service.receive(manager, transferId, null));
 
         assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
-        verify(repository, never()).receive(any(), any(), any(), any());
+        verify(repository, never()).receive(any(), any(), any(), any(), any());
     }
 
     private Identity actor(String role, UUID branch) {

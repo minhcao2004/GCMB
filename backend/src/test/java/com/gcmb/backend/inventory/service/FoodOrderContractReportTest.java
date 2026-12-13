@@ -109,7 +109,7 @@ class FoodOrderContractReportTest {
             verify(repository).validSession(MR,AuthCrypto.hash(TOKEN));
             verifyNoMoreInteractions(repository,menu,crypto);
         } else {
-            var rows=List.of(new ServingEmployee(EMPLOYEE,"Bùi Lan Hân","READY",0));
+            var rows=List.of(new ServingEmployee(EMPLOYEE,"Bùi Lan Hân","READY",0,List.of()));
             when(repository.onShiftEmployees(BRANCH)).thenReturn(rows);
             assertThat(service.servingEmployees(ACTOR)).isSameAs(rows);
             verify(repository).onShiftEmployees(BRANCH);
@@ -138,7 +138,6 @@ class FoodOrderContractReportTest {
         } else {
             if (scenario!=36) {
                 when(repository.lockActiveBooking(BOOKING,BRANCH)).thenReturn(active());
-                when(repository.lockServingEmployee(EMPLOYEE)).thenReturn(true);
                 when(repository.eligibleOnShift(EMPLOYEE,BRANCH)).thenReturn(scenario!=35);
             }
             if (scenario==36) error(409,"Booking không còn lượt sử dụng đang hoạt động tại cơ sở này.",()->service.addItems(ACTOR,request));
@@ -202,7 +201,6 @@ class FoodOrderContractReportTest {
             verifyNoMoreInteractions(repository,menu,crypto);
         } else {
             when(repository.lockActiveBooking(BOOKING,BRANCH)).thenReturn(active());
-            when(repository.lockServingEmployee(EMPLOYEE)).thenReturn(true);
             when(repository.eligibleOnShift(EMPLOYEE,BRANCH)).thenReturn(scenario!=53);
             if(scenario==53) error(400,"Vui lòng chọn Lễ tân đang làm ca hiện tại tại cơ sở của booking để phụ trách đơn.",()->service.confirmRequest(ACTOR,ORDER,request));
             else {
@@ -220,18 +218,15 @@ class FoodOrderContractReportTest {
             ? new OrderLock(ORDER,BRANCH,BOOKING,ALLOCATION,"STAFF",null,"ACCEPTED",id(22),id(2))
             : lock("STAFF",scenario==59?"SERVED":"ACCEPTED",USER);
         when(repository.lockOrder(ORDER,BRANCH)).thenReturn(locked);
-        when(repository.employeeForUser(USER)).thenReturn(EMPLOYEE);
-        when(repository.eligibleOnShift(EMPLOYEE,BRANCH)).thenReturn(true);
         if(scenario==58) {
-            // Report 5.1 requires refusal even when the unassigned receptionist is on shift.
-            var failure=assertThrows(ResponseStatusException.class,()->service.updateServiceStatus(ACTOR,ORDER,new ServiceStatusCommand("SERVED")));
-            org.junit.jupiter.api.Assertions.assertAll("FSM-058 | unassigned receptionist must not serve the order",
-                ()->assertThat(failure.getStatusCode().value()).isEqualTo(403),
-                ()->assertThat(failure.getReason()).contains("lễ tân phụ trách"),
-                ()->verify(repository,never()).serve(any(),any()),
-                ()->noFinancialWrites());
+            error(403,"Chỉ Lễ tân được phân công phụ trách đơn này mới có thể cập nhật tiến độ phục vụ.",
+                    ()->service.updateServiceStatus(ACTOR,ORDER,new ServiceStatusCommand("SERVED")));
+            verify(repository).lockOrder(ORDER,BRANCH);
+            verifyNoMoreInteractions(repository,menu,crypto);
             return;
         }
+        when(repository.employeeForUser(USER)).thenReturn(EMPLOYEE);
+        when(repository.eligibleOnShift(EMPLOYEE,BRANCH)).thenReturn(true);
         var result=order("SERVED","STAFF");
         if(scenario!=59) when(repository.serve(ORDER,BRANCH)).thenReturn(1);
         when(repository.order(ORDER,BRANCH)).thenReturn(result);

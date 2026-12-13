@@ -101,7 +101,7 @@ test('head office sends the selected transfer date in ISO format', async () => {
   expect(equipmentIncidentApi.transfers.mock.calls.every(([headOffice, branchId]) => headOffice && !branchId)).toBe(true);
 });
 
-test('branch manager accepts an incoming transfer after handover without selecting a room', async () => {
+test('branch manager accepts an incoming transfer with a location note instead of a room', async () => {
   equipmentIncidentApi.transfers.mockResolvedValueOnce(rows)
     .mockResolvedValue([waiting, { ...incoming, status: 'COMPLETED' }, outgoing]);
   render(<EquipmentTransfersPage user={branchUser} />);
@@ -119,7 +119,12 @@ test('branch manager accepts an incoming transfer after handover without selecti
   const receive = readyRow.getByRole('button', { name: 'Xác nhận tiếp nhận' });
   expect(receive).toBeEnabled();
   fireEvent.click(receive);
+  const save = readyRow.getByRole('button', { name: 'Lưu tiếp nhận' });
+  expect(save).toBeDisabled();
+  fireEvent.change(readyRow.getByRole('textbox', { name: 'Vị trí khác' }), { target: { value: '  Kho kỹ thuật  ' } });
+  expect(save).toBeEnabled();
+  fireEvent.click(save);
 
   await readyRow.findByText('Đã tiếp nhận');
-  expect(equipmentIncidentApi.receive).toHaveBeenCalledWith(incoming.id, {});
+  expect(equipmentIncidentApi.receive).toHaveBeenCalledWith(incoming.id, { toRoomId: null, note: 'Kho kỹ thuật' });
 });

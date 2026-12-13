@@ -50,7 +50,7 @@ Không thêm bảng, cột hoặc migration cho tính năng này. Truy vấn là
 
 ## Kiểm thử và môi trường
 
-Nhánh `Cao` giữ bộ kiểm thử từ trước khi merge `main`. Các test cũ về phân công nhân viên cần được cập nhật theo API và quy tắc cho phép một nhân viên phụ trách nhiều đơn trước khi dùng để xác nhận luồng hiện hành.
+Nhánh `Cao` dùng các file kiểm thử sẵn có để kiểm tra API và quy tắc cho phép một nhân viên phụ trách nhiều đơn.
 
 ```powershell
 cd backend
@@ -71,7 +71,7 @@ Runner chỉ tạo database có tên cố định trên cụm lab đã xác minh
 
 Với bản sao của database `gcmb_store` hiện hành, chạy backend bằng `run-validation.ps1`, sau đó `python -B backend/scripts/schema39/staff_availability_smoke.py --store39`. Chế độ này yêu cầu `55459/gcmb_schema39_validation`, thư mục `GCMB_LOCAL_PGDATA` đã cấu hình, 39 bảng và 120 view. Script tạo thêm phòng thử khi bản sao thiếu phòng trống để kiểm tra phân công đồng thời giữa hai booking.
 
-Script API tạo ca làm và dữ liệu thử trên bản sao, giữ nguyên mật khẩu và dọn phiên tạm. Phiên bản script trên `Cao` vẫn kiểm tra quy tắc cũ chỉ cho phép một đơn đang phục vụ; ca phân công đồng thời cần được cập nhật theo quy tắc hiện hành.
+Script API tạo ca làm và dữ liệu thử trên bản sao, giữ nguyên mật khẩu và dọn phiên tạm. Script kiểm tra phân công đồng thời hai đơn QR cho cùng một nhân viên, theo dõi số đơn và các phòng đang phục vụ, đồng thời kiểm tra phân công thêm đơn lễ tân và xử lý gửi lặp.
 
 Ngày 02/12/2026: 6 kiểm thử Java, 6 kiểm thử giao diện và 13 kiểm tra API đã qua. API kiểm tra phân công đồng thời hai phòng, bận/sẵn sàng, quyền/cơ sở, gửi lặp và giữ đúng 39 bảng. Build frontend thành công, có cảnh báo hook sẵn có ở BookingEditDialog.js:130. Edge headless kiểm tra luồng phục vụ xong → sẵn sàng → nhận order mới → bận, desktop/mobile375/ngang812, reduced motion, cỡ chữ lớn và dark preference; ứng dụng giữ giao diện sáng theo theme hiện có.
 

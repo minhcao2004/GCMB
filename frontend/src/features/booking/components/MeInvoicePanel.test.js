@@ -5,7 +5,7 @@ import { taxInvoiceApi } from '../services/taxInvoiceApi';
 
 jest.mock('../services/taxInvoiceApi', () => ({ taxInvoiceApi: {
   meInvoiceConfig: jest.fn(), meInvoiceTemplates: jest.fn(), meInvoicePreview: jest.fn(),
-  meInvoiceIssue: jest.fn(), meInvoiceSync: jest.fn(), meInvoiceView: jest.fn(),
+  meInvoiceIssue: jest.fn(), meInvoiceSync: jest.fn(), sePayDocument: jest.fn(),
 } }));
 jest.mock('../../auth/services/authApi', () => ({ apiErrors: () => ({ form: 'Lỗi thử' }) }));
 
@@ -21,25 +21,27 @@ const preview = { previewHash: 'hash', notice: 'MÔ PHỎNG KHÔNG CÓ GIÁ TR�
 beforeEach(() => {
   jest.clearAllMocks();
   taxInvoiceApi.meInvoiceConfig.mockResolvedValue({
-    mode: 'REAL', environment: 'sandbox', provider: 'MATBAO_SANDBOX', ready: true,
+    mode: 'REAL', environment: 'sandbox', provider: 'SEPAY_EINVOICE', ready: true,
   });
   taxInvoiceApi.meInvoiceTemplates.mockResolvedValue([{ InvSeries: 'C26TAT', TemplateName: 'GTGT' }]);
   taxInvoiceApi.meInvoicePreview.mockResolvedValue(preview);
   taxInvoiceApi.meInvoiceIssue.mockResolvedValue(detail);
 });
 
-test('requires a reviewed preview and confirmation before calling the provider', async () => {
+test('loads a preview and issues only after accounting clicks the SePay action', async () => {
   const updated = jest.fn();
   render(<MeInvoicePanel detail={detail} accounting onUpdated={updated} />);
-  await screen.findByRole('option', { name: /C26TAT/ });
-  fireEvent.click(screen.getByRole('button', { name: 'Xem trước hóa đơn' }));
-  const issue = await screen.findByRole('button', { name: 'Phát hành qua Mắt Bão Sandbox' });
-  expect(issue).toBeDisabled();
-  fireEvent.click(screen.getByRole('checkbox'));
+  expect(screen.queryByRole('button', { name: 'Phát hành thử qua SePay' })).not.toBeInTheDocument();
+  const issue = await screen.findByRole('button', { name: 'Phát hành thử qua SePay' });
+  expect(screen.getByRole('row', { name: /Tiền phòng/ })).toBeInTheDocument();
+  expect(taxInvoiceApi.meInvoicePreview).toHaveBeenCalledWith('booking', expect.objectContaining({
+    version: 1, series: 'C26TAT', useSandboxBuyer: false,
+  }), expect.any(AbortSignal));
+  expect(taxInvoiceApi.meInvoiceIssue).not.toHaveBeenCalled();
   fireEvent.click(issue);
   await waitFor(() => expect(updated).toHaveBeenCalledWith(detail));
   expect(taxInvoiceApi.meInvoiceIssue).toHaveBeenCalledWith('booking', expect.objectContaining({
-    confirmed: true, previewHash: 'hash', series: 'C26TAT',
+    confirmed: true, previewHash: 'hash', series: 'C26TAT', useSandboxBuyer: false,
   }));
 });
 
@@ -49,25 +51,30 @@ test('old local simulation can proceed through the supplier without displaying i
     delivery: { status: 'SIMULATED' },
   } } };
   render(<MeInvoicePanel detail={legacy} accounting onUpdated={jest.fn()} />);
-  await screen.findByRole('option', { name: /C26TAT/ });
-  expect(screen.getByRole('button', { name: 'Xem trước hóa đơn' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Phát hành thử qua SePay' })).toBeEnabled();
   expect(screen.queryByText(/MOCK-old|MISA|Xem hóa đơn mẫu/)).toBeNull();
 });
 
-test('a pending provider result exposes reconciliation and its PDF', async () => {
-  const issued = { ...detail, request: { ...detail.request, eInvoice: {
-    provider: 'MATBAO_SANDBOX', mode: 'REAL', state: 'PUBLISHED',
-    transactionId: 'provider-id', invoiceNumber: '12612', providerStatus: 'Không đủ đk cấp mã/tiếp nhận',
+test('a pending SePay invoice can be reconciled before its documents become available', async () => {
+  const pending = { ...detail, request: { ...detail.request, eInvoice: {
+    provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'sandbox', state: 'PUBLISHED',
+    transactionId: 'provider-id', invoiceNumber: '12612', providerStatus: 'Pending',
   } } };
-  render(<MeInvoicePanel detail={issued} accounting onUpdated={jest.fn()} />);
-  await waitFor(() => expect(taxInvoiceApi.meInvoiceTemplates).toHaveBeenCalled());
-  expect(screen.getByRole('button', { name: 'Tra cứu trạng thái Mắt Bão' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Lấy PDF từ Mắt Bão' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /Gửi email|Xem trước hóa đơn/ })).toBeNull();
+  const updated = jest.fn();
+  taxInvoiceApi.meInvoiceSync.mockResolvedValue(pending);
+  render(<MeInvoicePanel detail={pending} accounting onUpdated={updated} />);
+  expect(screen.getByText('SePay đang xử lý')).toBeInTheDocument();
+  const sync = await screen.findByRole('button', { name: 'Tra cứu kết quả phát hành' });
+  expect(screen.queryByRole('region', { name: 'Tệp hóa đơn gốc' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Xem trước hóa đơn' })).not.toBeInTheDocument();
+  fireEvent.click(sync);
+  await waitFor(() => expect(updated).toHaveBeenCalledWith(pending));
+  expect(taxInvoiceApi.meInvoiceSync).toHaveBeenCalledWith('booking', expect.any(AbortSignal));
+  expect(taxInvoiceApi.sePayDocument).not.toHaveBeenCalled();
 });
 
 test('reception reads provider state without fetching accounting configuration', () => {
   render(<MeInvoicePanel detail={detail} accounting={false} onUpdated={jest.fn()} />);
   expect(taxInvoiceApi.meInvoiceConfig).not.toHaveBeenCalled();
-  expect(screen.queryByRole('button', { name: 'Xem trước hóa đơn' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Xem trước hóa đơn' })).not.toBeInTheDocument();
 });

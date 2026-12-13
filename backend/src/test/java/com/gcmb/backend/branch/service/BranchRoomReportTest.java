@@ -115,6 +115,9 @@ class BranchRoomReportTest {
             boolean duplicate, boolean used, boolean empty, int expectedStatus, String expectedMessage) {
         BranchRoomRepository repository = mock(BranchRoomRepository.class);
         BranchRoomService service = new BranchRoomService(repository);
+        if (command != null && command.roomTypeId() != null) {
+            when(repository.lockActiveRoomType(command.roomTypeId())).thenReturn(true);
+        }
         if (suspended) {
             doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Cơ sở đang tạm ngừng hoạt động. Bạn có thể xem dữ liệu nhưng không thể thực hiện thay đổi."))
@@ -161,11 +164,13 @@ class BranchRoomReportTest {
         switch (operation) {
             case "create" -> {
                 assertThat(returned).isEqualTo(room(command));
+                verify(repository).lockActiveRoomType(command.roomTypeId());
                 verify(repository).create(BRANCH, command);
                 verify(repository).requireActive(BRANCH);
             }
             case "update" -> {
                 assertThat(returned).isEqualTo(room(command));
+                verify(repository).lockActiveRoomType(command.roomTypeId());
                 verify(repository).update(BRANCH, target, command);
                 verify(repository).requireActive(BRANCH);
             }

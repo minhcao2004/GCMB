@@ -89,7 +89,7 @@ class EquipmentTransferBoundaryTest {
             new TransferReceiptCommand(UUID.fromString("e1f5aaff-f9a6-4e63-b4b9-eef73dc26490"),"Đã nhận máy chiếu và kiểm tra vị trí")));
         assertEquals(HttpStatus.FORBIDDEN,failure.getStatusCode());
         assertEquals("Bạn không có quyền xác nhận tiếp nhận đối với phiếu điều chuyển.",failure.getReason());
-        verify(repository,never()).receive(any(),any(),any(),any());
+        verify(repository,never()).receive(any(),any(),any(),any(),any());
     }
 
     static Stream<Arguments> refusedReceipt() {
@@ -109,7 +109,7 @@ class EquipmentTransferBoundaryTest {
             transfer,new TransferReceiptCommand(room,"Đã nhận máy chiếu và kiểm tra vị trí")));
         assertEquals(HttpStatus.CONFLICT,failure.getStatusCode());
         assertEquals(awaiting?"Chưa thể xác nhận nhận thiết bị vì cơ sở gửi chưa xác nhận bàn giao.":"Chưa thể xác nhận nhận thiết bị. Vui lòng kiểm tra trạng thái phiếu và phòng nhận.",failure.getReason());
-        verify(repository).receive(eq(transfer),eq(DESTINATION),any(),eq(room));
+        verify(repository).receive(eq(transfer),eq(DESTINATION),any(),eq(room),eq("Đã nhận máy chiếu và kiểm tra vị trí"));
     }
 }
 
