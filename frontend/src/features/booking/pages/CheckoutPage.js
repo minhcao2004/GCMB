@@ -91,6 +91,7 @@ export default function CheckoutPage() {
           return;
         }
         setUser(identity);
+        // Mở từ booking lấy báo giá hoặc bill sẵn có. Mở từ URL của bill thì tải chi tiết theo billId.
         const result = bookingId
           ? await api.preview(bookingId)
           : billId
@@ -194,6 +195,7 @@ export default function CheckoutPage() {
     run(async () => {
       let result;
       try {
+        // Tiếp tục thanh toán gửi báo giá đã ký và các xác nhận để backend kiểm tra trước khi lập bill.
         result = await api.issue(bookingId, {
           inspected,
           inspectionNote,
@@ -531,10 +533,10 @@ export default function CheckoutPage() {
                       onChange={(taxProfile) => setFees(fees.map((item, i) => i === index ? { ...item, taxProfile } : item))} />}
                   </div>
                 ))}
+                <CheckoutVatSelection data={data} category="SURCHARGE" selected={vatProfiles}
+                  onChange={setVatProfiles} disabled={busy || user.readOnly} />
                 <small>Chỉ thêm phụ phí khi có lý do.</small>
               </section>
-              <CheckoutVatSelection data={data} selected={vatProfiles} onChange={setVatProfiles}
-                disabled={busy || user.readOnly} error={vatError} busy={vatBusy} />
               <section className="co-card co-discount-field">
                 <label htmlFor="co-discount-percent">Giảm giá (%)</label>
                 <input
@@ -581,6 +583,13 @@ export default function CheckoutPage() {
                   </div>
                 )}
               </section>
+              {data.vatRequired && data.lines.some((line) => line.category === 'FNB' && !line.vatProfile) && (
+                <section className="co-card" aria-labelledby="co-fnb-vat-heading">
+                  <h2 id="co-fnb-vat-heading">Phân loại VAT cho F&B trước thanh toán</h2>
+                  <CheckoutVatSelection data={data} category="FNB" selected={vatProfiles}
+                    onChange={setVatProfiles} disabled={busy || user.readOnly} />
+                </section>
+              )}
             </div>
             <aside className="co-card co-summary">
               <h2>Tóm tắt thanh toán</h2>
@@ -612,6 +621,8 @@ export default function CheckoutPage() {
                 </dl>
               )}
 
+              {vatBusy && <p role="status">Đang kiểm tra VAT…</p>}
+              {vatError && <p className="co-warning" role="alert">{vatError}</p>}
               <button
                 className="co-primary"
                 disabled={
@@ -891,7 +902,7 @@ export default function CheckoutPage() {
                 )}
               </section>
               <div className="co-card co-summary">
-                <CheckoutReceipt data={data} className="co-receipt-body" />
+                <CheckoutReceipt data={data} className="co-receipt-body" hideZeroAddedVat />
                 {roundingAdjustment !== 0 && (
                   <dl className="co-totals">
                     <Info

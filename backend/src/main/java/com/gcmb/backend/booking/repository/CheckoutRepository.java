@@ -94,6 +94,7 @@ public class CheckoutRepository {
                 b.gross_amount AS "grossAmount",b.discount_amount AS "discountAmount",
                 b.checkout_rounding_adjustment AS "roundingAdjustment",
                 b.checkout_at AS "checkoutAt",b.inspection_note AS "inspectionNote",
+                employee.full_name AS "receiptEmployeeName",employee.code AS "receiptEmployeeCode",
                 b.planned_cash AS "plannedCash",b.planned_cash_tendered AS "plannedCashTendered",
                 COALESCE((SELECT sum(e.amount) FROM gcmb.deposit_entry e WHERE e.bill_id=b.id AND e.kind='APPLY'),0) AS "depositApplied",
                 COALESCE(rr.amount,0) AS "depositRefundAmount",rr.status AS "depositRefundStatus",
@@ -103,6 +104,12 @@ public class CheckoutRepository {
                 COALESCE((SELECT sum(p.amount) FROM gcmb.payment p WHERE p.bill_id=b.id AND NOT EXISTS (SELECT 1 FROM gcmb.checkout_cash_reclassification c WHERE c.payment_id=p.id)),0) AS paid
             FROM gcmb.bill b JOIN gcmb.booking k ON k.id=b.booking_id
             JOIN gcmb.branch br ON br.id=b.branch_id
+            LEFT JOIN gcmb.employee employee ON employee.user_id=COALESCE((
+                SELECT event.actor_id FROM gcmb.booking_event event
+                WHERE b.status='SETTLED' AND event.booking_id=b.booking_id
+                    AND event.event_type='BOOKING_CHECKED_OUT' AND event.details->>'billId'=b.id::text
+                ORDER BY event.created_at DESC,event.id DESC LIMIT 1
+            ),b.issued_by)
             LEFT JOIN gcmb.refund_request rr ON rr.checkout_bill_id=b.id
             WHERE b.id=? AND b.branch_id=?
             """, billId, branchId);

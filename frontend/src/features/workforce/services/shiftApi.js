@@ -17,6 +17,7 @@ export const shiftApi = {
   weekly: async (week, scope) =>
     (await api.get(base(scope), { params: { week }, headers: headers(scope) })).data,
   publish: (slots, scope) => write(`${base(scope)}/availability`, { slots }, scope, 'put'),
+  // Đăng ký ca lấy người đăng ký từ phiên ở backend. FE chỉ gửi ID ca trong đường dẫn.
   register: (id) => write(`${base()}/${id}/register`, {}),
   assign: (id, employeeId, scope) => write(`${base(scope)}/${id}/assign`, { employeeId }, scope),
   replace: (id, body, scope) => write(`${base(scope)}/assignments/${id}/replacement`, body, scope),

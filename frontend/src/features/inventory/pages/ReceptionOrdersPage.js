@@ -8,7 +8,7 @@ import { apiErrors, authApi } from '../../auth/services/authApi';
 import { AppShell } from '../../booking/pages/BookingManagementPage';
 import { formatVnd } from '../../booking/data/bookingData';
 import { foodOrderApi } from '../services/foodOrderApi';
-import ServingEmployeeSelect, { ServingEmployeeAvailability, canAssignEmployee, isReadyEmployee } from '../components/ServingEmployeeSelect';
+import ServingEmployeeSelect, { ServingEmployeeAvailability, canAssignEmployee, preferredServingEmployee } from '../components/ServingEmployeeSelect';
 import '../../booking/styles/rooms.css';
 import './food-orders.css';
 
@@ -121,7 +121,7 @@ export default function ReceptionOrdersPage() {
       setBookings(activeBookings);
       setMenu(menuItems);
       setBookingId((current) => current || checkoutBookingId || activeBookings[0]?.id || '');
-      setEmployeeId((current) => canAssignEmployee(servingEmployees, current) ? current : servingEmployees.find(isReadyEmployee)?.id || '');
+      setEmployeeId((current) => canAssignEmployee(servingEmployees, current) ? current : preferredServingEmployee(servingEmployees)?.id || '');
     } catch (loadError) {
       if (loadError.response?.status === 401) navigate('/dang-nhap', { replace: true });
       else setError(errorText(loadError));

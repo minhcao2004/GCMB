@@ -301,8 +301,8 @@ public class EquipmentIncidentRepository {
             resultSet -> resultSet.next() ? resultSet.getObject(1, UUID.class) : null, id);
     }
 
-    // UC-76: Chuyển cơ sở, gỡ vị trí cũ và gán phòng nhận nếu có sau hai xác nhận.
-    public int receive(UUID id, UUID branch, UUID actor, UUID room) {
+    // UC-76: Chuyển cơ sở và lưu vị trí nhận trong cùng lệnh.
+    public int receive(UUID id, UUID branch, UUID actor, UUID room, String locationNote) {
         return jdbcTemplate.update("""
             WITH received AS (
                 UPDATE gcmb.asset_transfer t
@@ -314,9 +314,9 @@ public class EquipmentIncidentRepository {
                 RETURNING t.asset_id,t.to_branch_id,t.to_room_id
             )
             UPDATE gcmb.asset a
-            SET branch_id=received.to_branch_id,room_id=received.to_room_id,location_note=NULL,status='IN_USE'
+            SET branch_id=received.to_branch_id,room_id=received.to_room_id,location_note=?,status='IN_USE'
             FROM received WHERE a.id=received.asset_id
-            """, actor, room, id, branch, room, room);
+            """, actor, room, id, branch, room, room, locationNote);
     }
 
     // UC-74–UC-76: Liệt kê theo cơ sở liên quan hoặc toàn chuỗi khi cấp cao không chọn cơ sở.

@@ -144,6 +144,7 @@ public class FinanceService {
         return financeRepository.findCategories(activeOnly);
     }
 
+    // Màn quản lý hạng mục xem cả hạng mục đã ngừng để kế toán có thể bật lại.
     public List<Map<String,Object>> accountantCategories(Identity actor) {
         requireRole(actor,"ACCOUNTANT");
         return categories(false);
@@ -295,6 +296,7 @@ public class FinanceService {
         return request(requestId);
     }
 
+    // Danh sách đề nghị của kế toán và trụ sở là toàn chuỗi. Quản lý cơ sở lấy dữ liệu của cơ sở được giao.
     public List<Map<String,Object>> listRequests(Identity actor) {
         if("HEAD_OFFICE_MANAGER".equals(actor.role())) return requests(null);
         if("ACCOUNTANT".equals(actor.role())) return requests(null);
@@ -366,8 +368,8 @@ public class FinanceService {
         financialPeriodService.requireOpen(toLocalDate(expenseRequest.get("expense_on")), "ghi nhận thanh toán đề nghị chi hoặc hoàn ứng");
         if(!"APPROVED_TO_PAY".equals(expenseRequest.get("status"))) conflict("Chỉ có thể ghi nhận đã thanh toán khi đề nghị đã được phê duyệt và việc thanh toán đã được xác nhận."); // MSG97 / BR-207.
         requireHeadOfficeApprovalForReimbursement(expenseRequest);
-        if(!"BRANCH_MANAGER".equals(expenseRequest.get("origin")) && (proof==null||proof.isEmpty()))
-            bad("Vui lòng đính kèm chứng từ hoặc minh chứng cho khoản đề nghị thanh toán."); // MSG95 / BR-90: chi trực tiếp và chi định kỳ.
+        if(proof==null||proof.isEmpty())
+            bad("Vui lòng đính kèm chứng từ hoặc minh chứng cho khoản đề nghị thanh toán."); // MSG95 / BR-90.
         if(requireCategoryInvoice&&Boolean.TRUE.equals(expenseRequest.get("invoice_required"))&&attachments(requestId).stream().noneMatch(attachment->"INVOICE".equals(attachment.get("kind"))))
             bad("Hạng mục này bắt buộc có hóa đơn. Vui lòng tải hóa đơn trước khi thanh toán.");
         // BR-90, BR-207: chỉ ghi cách chi thực tế sau khi kế toán xác nhận thanh toán.
@@ -415,7 +417,7 @@ public class FinanceService {
                     firstMonth.plusMonths(line.sequence()-1L),line.sequence(),line.amount());
             }
         }
-        if(proof!=null&&!proof.isEmpty()) attach("EXPENSE_REQUEST",requestId,"PAYMENT_PROOF",proof,actor.id());
+        attach("EXPENSE_REQUEST",requestId,"PAYMENT_PROOF",proof,actor.id());
         financeRepository.insertHistory(requestId,actor.id(),"PAID",clean(reference,1000));
         return request(requestId);
     }
@@ -588,6 +590,7 @@ public class FinanceService {
         expenseRequest.put("stockReceipts",financeRepository.findLinkedStockReceipts(requestId));
     }
 
+    // Xem số dư quỹ lấy từ các giao dịch đã ghi nhận. Khoản chuyển đang chờ xác nhận chưa được cộng.
     private BigDecimal balance() {
         return financeRepository.accountantFundBalance();
     }

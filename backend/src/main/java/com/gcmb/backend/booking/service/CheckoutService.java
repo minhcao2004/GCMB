@@ -126,6 +126,7 @@ public class CheckoutService {
     }
 
     // Xem trước checkout lấy các khoản phải thu và tình trạng cọc của booking trước khi lập hóa đơn.
+    // Nếu booking đã có bill, FE dùng ID bill trong phản hồi để mở thẳng màn thanh toán.
     public Map<String, Object> preview(Identity actor, UUID bookingId) {
         return previewAt(actor,bookingId,Instant.now());
     }
@@ -280,6 +281,7 @@ public class CheckoutService {
                 input.quoteToken().getBytes(StandardCharsets.UTF_8)
             )
         ) throw fail(409, "Báo giá đã thay đổi. Vui lòng cập nhật tiền phòng và xác nhận lại.");
+        // Chốt phí tại mốc đã xác nhận để các dòng bill và báo giá sử dụng cùng thời điểm tính tiền.
         bookingService.settleCheckoutCharges(actor, bookingId, quotedAt, overtime);
         if (input.surcharges() != null) {
             if (input.surcharges().size() > 20) throw fail(400, "Tối đa 20 phụ phí.");
@@ -345,6 +347,7 @@ public class CheckoutService {
             actor.id()
         );
         for (var line : lines) {
+            // Bill giữ tổng tiền, còn vòng lặp lưu từng khoản chi tiết với cùng ID bill.
             checkoutRepository.insertBillLine(
                 billId,
                 line.get("chargeId"),
@@ -357,6 +360,7 @@ public class CheckoutService {
         }
         // Dùng bút toán APPLY; không sửa tiền cọc gốc và không tạo khoản thu lần hai.
         if (depositApplied.signum() > 0) {
+            // Áp cọc ghi khoản cọc đã dùng cho bill để số còn phải thu chỉ gồm phần khách chưa thanh toán.
             checkoutRepository.insertDepositApplication(depositId, depositApplied, billId, actor.id(), "CHECKOUT-DEPOSIT-" + billId);
         }
         var auditDetails = new LinkedHashMap<String, Object>();
@@ -570,6 +574,7 @@ public class CheckoutService {
             );
         }
         received = received.add(plannedCash);
+        // Hoàn tất trả phòng chốt bill cùng lượt giữ phòng và booking trong một giao dịch.
         checkoutRepository.settleBill(billId);
         Timestamp checkoutAt = (Timestamp) bill.get("checkoutAt");
         checkoutRepository.finishAllocation(allocation.id(), checkoutAt);

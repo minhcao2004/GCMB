@@ -47,8 +47,20 @@ export default function EquipmentTransfersPage({ user, headOffice = false }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  const [receiptRooms, setReceiptRooms] = useState([]);
   const latestLoad = useRef(0);
   const branchId = headOffice ? undefined : user?.branchId;
+  const receiptId = receipt?.branchId === branchId ? receipt?.id : null;
+
+  useEffect(() => {
+    if (!receiptId) return undefined;
+    let active = true;
+    equipmentAssetApi.options(false, branchId).then((options) => {
+      if (active) setReceiptRooms(options.rooms || []);
+    }).catch((cause) => { if (active) setError(err(cause)); });
+    return () => { active = false; };
+  }, [branchId, receiptId]);
 
   const reload = useCallback(async () => {
     const loadId = ++latestLoad.current;
@@ -231,13 +243,36 @@ export default function EquipmentTransfersPage({ user, headOffice = false }) {
           {!headOffice && <td className="ei-transfer-actions">
             {item.status === 'REQUESTED' && item.fromBranchId === branchId && <button type="button" disabled={busy}
               onClick={() => action(() => equipmentIncidentApi.handover(item.id), 'Đã xác nhận bàn giao thiết bị.')}>Xác nhận bàn giao</button>}
-            {isIncoming(item) && ['REQUESTED', 'IN_TRANSIT'].includes(item.status) && <div className="ei-receipt-action">
-              <button type="button" disabled={busy || item.status !== 'IN_TRANSIT'}
-                onClick={() => action(() => equipmentIncidentApi.receive(item.id, {}), 'Đã xác nhận tiếp nhận thiết bị.')}>
-                Xác nhận tiếp nhận
-              </button>
-              {item.status === 'REQUESTED' && <small>Chờ cơ sở nguồn xác nhận bàn giao.</small>}
+            {isIncoming(item) && item.status === 'REQUESTED' && <div className="ei-receipt-action">
+              <button type="button" disabled>Xác nhận tiếp nhận</button>
+              <small>Chờ cơ sở nguồn xác nhận bàn giao.</small>
             </div>}
+            {isIncoming(item) && item.status === 'IN_TRANSIT' && (receiptId !== item.id ?
+              <button type="button" disabled={busy} onClick={() => {
+                setError('');
+                setReceiptRooms([]);
+                setReceipt({ id: item.id, branchId, toRoomId: '', note: '' });
+              }}>Xác nhận tiếp nhận</button> :
+              <form className="ei-receipt-action" onSubmit={(event) => {
+                event.preventDefault();
+                if (!receipt.toRoomId && !receipt.note.trim()) return;
+                action(async () => {
+                  await equipmentIncidentApi.receive(item.id, { toRoomId: receipt.toRoomId || null, note: receipt.note.trim() });
+                  setReceipt(null);
+                }, 'Đã xác nhận tiếp nhận thiết bị.');
+              }}>
+                <label>Phòng nhận<select value={receipt.toRoomId} disabled={busy}
+                  onChange={(event) => setReceipt({ ...receipt, toRoomId: event.target.value })}>
+                  <option value="">Chọn phòng</option>
+                  {receiptRooms.map((room) => <option key={room.id} value={room.id}>{room.code} · {room.name}</option>)}
+                </select></label>
+                <label>Vị trí khác<input value={receipt.note} maxLength={200} disabled={busy}
+                  placeholder="Ví dụ: Kho kỹ thuật" onChange={(event) => setReceipt({ ...receipt, note: event.target.value })} /></label>
+                <div className="ei-receipt-buttons">
+                  <button type="button" disabled={busy} onClick={() => setReceipt(null)}>Hủy</button>
+                  <button type="submit" disabled={busy || (!receipt.toRoomId && !receipt.note.trim())}>Lưu tiếp nhận</button>
+                </div>
+              </form>)}
           </td>}
         </tr>)}
         {!filteredRows.length && <tr><td colSpan={headOffice ? 5 : 6} className="ei-empty">

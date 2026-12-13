@@ -75,6 +75,7 @@ export default function AuthPage({ mode, recovery, onRecovery }) {
     setBusy('submit');
     try {
       if (login) {
+        // Khi đăng nhập, phản hồi cho biết vai trò và trang đích để chuyển người dùng vào đúng màn hình.
         const user = await authApi.login({
           username: values.username.trim(),
           password: values.password,
@@ -82,6 +83,7 @@ export default function AuthPage({ mode, recovery, onRecovery }) {
         });
         navigate(user.destination, { replace: true });
       } else if (forgot) {
+        // Quên mật khẩu bắt đầu bằng lấy mã và thông tin xác minh để dùng khi gửi mật khẩu mới.
         const result = await authApi.sendCode(values.email.trim());
         onRecovery(result);
         navigate('/dat-lai-mat-khau');

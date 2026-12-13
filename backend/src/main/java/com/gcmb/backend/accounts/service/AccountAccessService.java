@@ -61,6 +61,7 @@ public class AccountAccessService {
 
     @Transactional
     // Phân quyền tài khoản lưu vai trò và phạm vi cơ sở mới, rồi thu hồi phiên đang dùng quyền cũ.
+    // Đổi vai trò cập nhật cùng phạm vi truy cập để quyền và các cơ sở phụ trách khớp với nhau.
     public AccountView setRole(UUID id, SetRole input, UUID actor) {
         // Đổi vai trò quản lý và phạm vi cơ sở đi qua cùng luồng phân công với màn Quản lý cơ sở.
         AccountView before = editable(id, actor, "phân quyền");
@@ -138,6 +139,7 @@ public class AccountAccessService {
 
     // UC-07, BR-131, BR-177, BR-183: đổi trạng thái trong đúng phạm vi, giữ hồ sơ và audit.
     @Transactional
+    // Ngừng hoặc kích hoạt tài khoản theo quyền của người thao tác để giữ hồ sơ và lịch sử truy cập.
     public AccountView changeStatus(UUID id, Deactivate input, Identity actor, boolean activate) {
         if (id.equals(actor.id())) throw new AuthFailure(
             400,

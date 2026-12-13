@@ -37,6 +37,28 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
   const [busy, setBusy] = useState(false),
     [errors, setErrors] = useState({});
   const [stale, setStale] = useState(false);
+  const [refreshedAvailability, setRefreshedAvailability] = useState(null);
+  const [now, setNow] = useState(Date.now);
+  const availability = refreshedAvailability ?? data;
+  const endsAt = (slot) => {
+    const key = slotKey(slot.date, slot.templateId);
+    return Date.parse(availability.editableSlotEndsAt?.[key] ?? original.get(key)?.endsAt);
+  };
+  const editable = (slot, time = now) => {
+    const end = endsAt(slot);
+    return availability.editableSlots?.includes(slotKey(slot.date, slot.templateId))
+      && (!Number.isFinite(end) || end > time);
+  };
+  // Re-render at the nearest expiry so a modal left open follows the weekly schedule.
+  const nextExpiry = type === 'publish' ? Math.min(...slots
+    .filter((slot) => editable(slot))
+    .map(endsAt)
+    .filter(Number.isFinite)) : Infinity;
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry)) return undefined;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(1, nextExpiry - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [nextExpiry, now]);
   const names = {
     publish: 'Mở / chỉnh ca trong tuần',
     register: 'Xác nhận đăng ký ca',
@@ -56,11 +78,10 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
     };
   }, []);
   const updateSlot = (index, key, value) => {
-    if (!data.editableSlots?.includes(slotKey(slots[index].date, slots[index].templateId))) return;
+    if (!editable(slots[index], Date.now())) return;
     setErrors({});
     setSlots((old) => old.map((item, i) => (i === index ? { ...item, [key]: value } : item)));
   };
-  const editable = (slot) => !!data.editableSlots?.includes(slotKey(slot.date, slot.templateId));
   const participants = shift ? data.assignments.filter((assignmentItem) => assignmentItem.shiftId === shift.id) : [];
   const candidates = data.employees.filter(
     (e) => e.id !== assignment?.employeeId && !participants.some((participant) => participant.employeeId === e.id)
@@ -74,14 +95,20 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
       ? before.capacity !== Number(slot.capacity) || (before.status === 'OPEN') !== slot.open
       : slot.open;
   });
+  const hasLockedChanges = type === 'publish' && changes.some((slot) => !editable(slot));
   // Mở ca, đăng ký ca, phân ca và đổi người dùng API theo thao tác của hộp thoại.
   async function submit(event) {
     event.preventDefault();
     if (busy || sending.current || stale) return;
     const found = {};
+    const submitTime = Date.now();
+    const editableChanges = changes.filter((slot) => editable(slot, submitTime));
     if (type === 'publish') {
-      if (!changes.length) found.form = 'Chưa có thay đổi để công bố.';
-      for (const slot of changes) {
+      setNow(submitTime);
+      if (!editableChanges.length) found.form = changes.length
+        ? 'Các ca bạn đã chỉnh hiện đã khóa. Vui lòng chọn ca còn chỉnh được.'
+        : 'Chưa có thay đổi để công bố.';
+      for (const slot of editableChanges) {
         const count = original.get(slotKey(slot.date, slot.templateId))?.registered || 0;
         if (
           !Number.isInteger(Number(slot.capacity)) ||
@@ -106,10 +133,11 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
     setBusy(true);
     setErrors({});
     try {
+      // Loại hộp thoại chọn API tương ứng. Tự đăng ký gửi ID ca, còn Làm thay gửi ID của phân công cũ.
       const result =
         type === 'publish'
           ? await shiftApi.publish(
-              changes.map((change) => ({ ...change, capacity: Number(change.capacity) })),
+              editableChanges.map((change) => ({ ...change, capacity: Number(change.capacity) })),
               scope
             )
           : type === 'replace'
@@ -122,6 +150,7 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
               ? await shiftApi.assign(shift.id, employeeId, scope)
               : await shiftApi.register(shift.id);
       setEmployeeId('');
+      // Chuyển lịch từ response về trang cha để cập nhật ô ca vừa thao tác.
       onSaved(
         result,
         type === 'register'
@@ -133,11 +162,19 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
               : 'Đã cập nhật lịch mở ca trong tuần.'
       ); // MSG11/12
     } catch (e) {
-      setErrors(apiErrors(e));
-      setStale(
-        e.response?.status === 409 &&
-          Object.values(apiErrors(e)).some((value) => value.includes('đã thay đổi'))
-      );
+      const responseErrors = apiErrors(e);
+      setErrors(responseErrors);
+      if (type === 'publish' && responseErrors.slots?.startsWith('Ca đã kết thúc')) {
+        try {
+          setRefreshedAvailability(await shiftApi.weekly(data.week, scope));
+          setNow(Date.now());
+        } catch {
+          setStale(true);
+        }
+      } else {
+        setStale(e.response?.status === 409 &&
+          Object.values(responseErrors).some((value) => value.includes('đã thay đổi')));
+      }
     } finally {
       sending.current = false;
       setBusy(false);
@@ -181,6 +218,9 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
               Tải lại lịch để kiểm tra
             </button>
           )}
+          {hasLockedChanges && (
+            <p className="shift-message" role="status">Thay đổi ở ca đã khóa sẽ không được lưu. Bạn vẫn có thể lưu các ca còn chỉnh được.</p>
+          )}
           <fieldset disabled={busy || stale || data.readOnly}>
             {type === 'detail' ? (
               <>
@@ -195,9 +235,9 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
                     {canReplace && <button type="button" onClick={() => dialog.onReplace(participant)}>Làm thay</button>}
                   </li>)}
                 </PaginatedList> : <p>Chưa có nhân viên đăng ký ca này.</p>}
-                {canReplace && shift.status !== 'CANCELLED' && participants.length < Math.min(3, shift.capacity) && (
+                {canReplace && shift.status !== 'CANCELLED' && participants.length < shift.capacity && (
                   <div className="shift-empty-assignment">
-                    <label>Phân công thêm nhân viên (còn {Math.min(3, shift.capacity) - participants.length} chỗ)
+                    <label>Phân công thêm nhân viên (còn {shift.capacity - participants.length} chỗ)
                       <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
                         <option value="">Chọn nhân viên</option>
                         {candidates.map((e) => <option key={e.id} value={e.id}>{e.fullName} · {e.code}</option>)}
@@ -229,9 +269,8 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
                     Số người mặc định
                     <input
                       type="number"
-                      min="3"
+                      min="1"
                       step="1"
-                      readOnly
                       value={defaultCapacity}
                       onChange={(e) => setDefaultCapacity(e.target.value)}
                     />
@@ -241,7 +280,7 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
                     onClick={() =>
                       setSlots((old) =>
                         old.map((item) =>
-                          editable(item) && item.open ? { ...item, capacity: defaultCapacity } : item
+                          editable(item, Date.now()) && item.open ? { ...item, capacity: defaultCapacity } : item
                         )
                       )
                     }
@@ -251,7 +290,7 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
                   <button
                     type="button"
                     onClick={() =>
-                      setSlots((old) => old.map((item) => (editable(item) ? { ...item, open: true } : item)))
+                      setSlots((old) => old.map((item) => (editable(item, Date.now()) ? { ...item, open: true } : item)))
                     }
                   >
                     Chọn các ca còn chỉnh được
@@ -271,14 +310,16 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
                       {data.templates.map((templateItem, i) => {
                         const index = day * data.templates.length + i,
                           slot = slots[index],
-                          before = original.get(slotKey(slot.date, templateItem.id));
+                          before = original.get(slotKey(slot.date, templateItem.id)),
+                          canEdit = editable(slot),
+                          open = canEdit ? slot.open : before?.status === 'OPEN';
                         return (
-                          <div key={templateItem.id} className={slot.open ? 'selected' : ''}>
+                          <div key={templateItem.id} className={open ? 'selected' : ''}>
                             <label>
                               <input
                                 type="checkbox"
-                                checked={slot.open}
-                                disabled={!editable(slot)}
+                                checked={open}
+                                disabled={!canEdit}
                                 onChange={(e) => updateSlot(index, 'open', e.target.checked)}
                               />
                               Ca {i + 1}
@@ -290,16 +331,14 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
                                 aria-label={`Số chỗ ${slot.date} ca ${i + 1}`}
                                 type="number"
                                 min="1"
-                                max="3"
                                 step="1"
-                                readOnly
-                                value={slot.capacity}
-                                disabled={!editable(slot) || (!slot.open && !before)}
+                                value={canEdit ? slot.capacity : before?.capacity ?? 3}
+                                disabled={!canEdit || (!slot.open && !before)}
                                 onChange={(e) => updateSlot(index, 'capacity', e.target.value)}
                               />
                             </label>
                             <small>Đã đăng ký: {before?.registered || 0}</small>
-                            {!editable(slot) && <small>Ca đã khóa chỉnh sửa</small>}
+                            {!canEdit && <small>{endsAt(slot) <= now ? 'Ca đã kết thúc' : 'Ca đã khóa chỉnh sửa'}</small>}
                           </div>
                         );
                       })}

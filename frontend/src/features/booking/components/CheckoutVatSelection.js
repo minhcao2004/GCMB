@@ -19,19 +19,18 @@ export function VatProfileSelect({ category, value, onChange, label, disabled })
   </label>;
 }
 
-export default function CheckoutVatSelection({ data, selected, onChange, disabled, error, busy }) {
+export default function CheckoutVatSelection({ data, category, selected, onChange, disabled }) {
   if (!data.vatRequired) return null;
-  const manual = data.lines.filter((line) => line.category !== 'ROOM' && !line.vatProfile);
-  return <section className="co-card co-vat-selection" aria-label="Thông tin VAT">
-    <h2>Thông tin VAT</h2>
-    <p>{data.vatPolicy?.priceBasis === 'INCLUSIVE'
-      ? 'Giá phòng, đồ ăn, thức uống và phụ thu dịch vụ đã bao gồm VAT. Phân loại thuế để lập hóa đơn GTGT khi khách yêu cầu.'
-      : 'Giá phòng đã bao gồm VAT. Phân loại thuế của F&B và phụ thu để chốt số tiền.'}</p>
-    {manual.map((line) => <VatProfileSelect key={line.taxKey} category={line.category}
-      label={`Phân loại thuế: ${line.description}`} value={selected[line.taxKey]}
-      onChange={(value) => onChange({ ...selected, [line.taxKey]: value })} disabled={disabled} />)}
-    <small>Nếu chưa xác định loại hàng, dừng để kế toán đối chiếu. Khoản bồi thường bằng tiền dùng chứng từ thu riêng.</small>
-    {busy && <p role="status">Đang kiểm tra thông tin VAT…</p>}
-    {error && <p className="co-warning" role="alert">{error}</p>}
-  </section>;
+  return data.lines
+    .filter((line) => line.category === category && !line.vatProfile)
+    .map((line) => (
+      <VatProfileSelect
+        key={line.taxKey}
+        category={category}
+        label={`Phân loại thuế: ${line.description}`}
+        value={selected[line.taxKey]}
+        onChange={(value) => onChange({ ...selected, [line.taxKey]: value })}
+        disabled={disabled}
+      />
+    ));
 }

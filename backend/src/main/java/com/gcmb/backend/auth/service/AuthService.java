@@ -58,6 +58,7 @@ public class AuthService {
 
     @Transactional(noRollbackFor = AuthFailure.class)
     // Xác thực username và mật khẩu, tạo phiên lưu bằng hash token.
+    // Đăng nhập tạo phiên cho tài khoản hợp lệ. Controller đặt cookie phiên để FE dùng ở các request sau.
     public LoginResult login(String username, String password, boolean remember) {
         username = AuthValidation.required(username, "username", "tên đăng nhập", 100, true);
         AuthValidation.required(password, "password", "mật khẩu", Integer.MAX_VALUE, false);
@@ -171,6 +172,7 @@ public class AuthService {
             );
         }
         authRepository.changePassword(account.id(), authCrypto.encode(password), now);
+        // Đặt lại mật khẩu dùng mã xác minh một lần và buộc các phiên trước đó đăng nhập lại.
         authRepository.consumeReset(reset.id(), now);
         authRepository.revokeTokens(account.id(), now);
     }
@@ -198,6 +200,7 @@ public class AuthService {
             "Vui lòng đăng nhập lại"
         );
         active(account);
+        // Đổi mật khẩu từ trang cá nhân xác minh bằng mật khẩu hiện tại của tài khoản trong phiên.
         if (!authCrypto.matches(current, account.hash())) throw new AuthFailure(
             400,
             "currentPassword",

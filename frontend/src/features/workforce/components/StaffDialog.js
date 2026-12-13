@@ -163,6 +163,8 @@ export default function StaffDialog({
     setBusy(true);
     setErrors({});
     try {
+      // Lần xác nhận mới gửi API tạo, sửa, đổi trạng thái, gán cơ sở hoặc điều chuyển.
+      // Với hồ sơ có sẵn, gửi version để backend phát hiện cập nhật từ tab khác.
       const command = { ...form, resignedOn: form.resignedOn || null, version: current?.version };
       const result =
         mode === 'create'
@@ -192,6 +194,7 @@ export default function StaffDialog({
             ? `Đã chuyển trạng thái của hồ sơ thành “${activate ? 'Đang làm việc' : 'Đã ngừng'}”.`
             : 'Đã cập nhật hồ sơ nhân viên.';
       setSaved(result);
+      // Trả hồ sơ mới về StaffPage để màn danh sách và chi tiết dùng dữ liệu đã lưu.
       onSaved(result, message);
     } catch (e) {
       const found = apiErrors(e);

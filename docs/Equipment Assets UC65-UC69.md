@@ -26,6 +26,7 @@ UC65–UC69 hỗ trợ tạo, xem/tìm kiếm/lọc, cập nhật, ngừng/kích
 - Quản lý cơ sở: `/api/v1/branch-management/equipment-assets`
 - Quản lý cấp cao: `/api/v1/head-office/equipment-assets?branchId={id}`
 - `GET` hỗ trợ từ khóa, phòng, tình trạng, trạng thái sử dụng; `POST` tạo; `PUT /{id}` sửa; `PUT /{id}/status` đổi trạng thái sử dụng; `DELETE /{id}` xóa khi không có lịch sử; `POST /{id}/image` tải ảnh; `GET /{id}/image` xem ảnh.
+- Form lưu thiết bị kèm tệp qua cùng đường dẫn `POST` hoặc `PUT /{id}`, với multipart gồm phần JSON `command` và tệp `image`. Hồ sơ, tệp và nhật ký được xác nhận cùng nhau. Tệp không hợp lệ hoặc không lưu được khiến giao dịch hoàn tác, bao gồm cả thay đổi tên hoặc mã được cấp khi tạo. Form không chọn tệp tiếp tục gửi JSON.
 - `GET /options` trả `codePrefix` và `nextCode` khi thêm. `nextCode` là `null` nếu cần nhập mã bắt đầu. `POST` nhận `code` dưới dạng mã đầy đủ theo cơ sở hoặc số bắt đầu dương cho dãy chưa khởi tạo. Dãy đang có tiếp tục cấp số tự động, kể cả khi client gửi `code`. Phản hồi luôn trả mã chính thức ở `code`. `PUT /{id}` cho phép bỏ qua `code` hoặc gửi lại chính mã hiện tại. Gửi mã khác trả HTTP 400.
 
 ## Migration

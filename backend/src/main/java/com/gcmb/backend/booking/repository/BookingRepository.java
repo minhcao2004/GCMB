@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -62,6 +63,7 @@ public class BookingRepository {
     public record ComboGiftRequirements(int drinkQuantity, int foodQuantity) {}
     public record RoomRow(UUID id, String code, String name, int capacity, String operatingStatus,
                           UUID roomTypeId, String roomTypeName) {}
+    public record RoomHold(Instant startsAt, Instant endsAt, List<UUID> rooms) {}
     public record PricingRule(UUID id, String name, UUID branchId, LocalDate validFrom, LocalDate validTo,
                               String dayKind, LocalDate specificDate, int minuteFrom, int minuteTo,
                               BigDecimal hourlyPrice, BigDecimal overtimeHourlyPrice,
@@ -149,6 +151,46 @@ public class BookingRepository {
             FROM points p
             """, Integer.class, branchId, roomTypeId, ts(end), ts(start), excludeBookingId, excludeBookingId,
             ts(start), ts(start));
+    }
+
+    public List<RoomHold> roomHoldsAffectedByExtension(UUID branchId, UUID roomTypeId, Instant start, Instant end) {
+        return jdbcTemplate.query("""
+            WITH RECURSIVE held AS (
+                SELECT b.id,b.planned_start,b.planned_end,b.guest_count
+                FROM gcmb.booking b
+                WHERE b.branch_id=? AND b.room_type_id=? AND b.status='CONFIRMED'
+                  AND NOT EXISTS (SELECT 1 FROM gcmb.room_allocation a
+                    WHERE a.booking_id=b.id AND a.state IN ('RESERVED','OCCUPIED'))
+            ), affected AS (
+                SELECT * FROM held WHERE planned_start < ? AND planned_end > ?
+                UNION
+                SELECT h.* FROM held h JOIN affected a
+                  ON h.planned_start < a.planned_end AND h.planned_end > a.planned_start
+            )
+            SELECT h.id,h.planned_start,h.planned_end,r.id AS room_id
+            FROM affected h
+            LEFT JOIN gcmb.room r ON r.branch_id=? AND r.room_type_id=? AND r.capacity >= h.guest_count
+              AND r.operating_status='AVAILABLE' AND NOT gcmb.room_has_blocking_incident(r.id,r.branch_id)
+              AND NOT EXISTS (
+                SELECT 1 FROM gcmb.room_allocation a JOIN gcmb.booking b ON b.id=a.booking_id
+                WHERE a.room_id=r.id AND a.state IN ('RESERVED','OCCUPIED') AND b.status IN ('CONFIRMED','IN_HOUSE')
+                  AND a.starts_at < h.planned_end AND a.ends_at > h.planned_start
+              )
+            ORDER BY h.planned_start,h.id,r.id
+            """, rs -> {
+                Map<UUID, RoomHold> holds = new LinkedHashMap<>();
+                while (rs.next()) {
+                    UUID bookingId = rs.getObject("id", UUID.class);
+                    RoomHold hold = holds.get(bookingId);
+                    if (hold == null) {
+                        hold = new RoomHold(instant(rs, "planned_start"), instant(rs, "planned_end"), new ArrayList<>());
+                        holds.put(bookingId, hold);
+                    }
+                    UUID roomId = rs.getObject("room_id", UUID.class);
+                    if (roomId != null) hold.rooms().add(roomId);
+                }
+                return List.copyOf(holds.values());
+            }, branchId, roomTypeId, ts(end), ts(start), branchId, roomTypeId);
     }
 
     // Lấy combo hiện hành của hạng phòng.

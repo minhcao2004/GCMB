@@ -93,6 +93,7 @@ export default function AccountProfileDialog({ onClose }) {
     setBusy(true);
     setErrors({});
     try {
+      // Lưu thông tin cá nhân của tài khoản đang đăng nhập. Phản hồi là hồ sơ đã được backend kiểm tra.
       const data = await accountProfileApi.update({
         fullName: profile.linkedEmployee ? form.fullName : null,
         phone: profile.linkedEmployee ? form.phone : null,

@@ -11,6 +11,7 @@ import com.gcmb.backend.auth.exception.AuthFailure;
 import com.gcmb.backend.booking.service.TaxInvoiceService;
 import com.gcmb.backend.booking.service.MeInvoiceService;
 import com.gcmb.backend.booking.service.MeInvoicePayload;
+import com.gcmb.backend.booking.service.VietQrTaxLookupClient;
 import java.util.*;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -23,10 +24,12 @@ public class TaxInvoiceController {
 
     private final TaxInvoiceService taxInvoiceService;
     private final MeInvoiceService meInvoiceService;
+    private final VietQrTaxLookupClient taxLookup;
 
-    public TaxInvoiceController(TaxInvoiceService taxInvoiceService,MeInvoiceService meInvoiceService) {
+    public TaxInvoiceController(TaxInvoiceService taxInvoiceService, MeInvoiceService meInvoiceService, VietQrTaxLookupClient taxLookup) {
         this.taxInvoiceService = taxInvoiceService;
         this.meInvoiceService = meInvoiceService;
+        this.taxLookup = taxLookup;
     }
 
     @GetMapping({ "/api/v1/reception/tax-invoices", "/api/v1/accounting/tax-invoices" })
@@ -49,6 +52,15 @@ public class TaxInvoiceController {
         @RequestBody TaxInvoiceService.Request input
     ) {
         return taxInvoiceService.create(actor, id, input);
+    }
+
+    public record TaxCodeLookup(String taxCode) {}
+
+    @PostMapping("/api/v1/reception/tax-invoices/{id}/tax-code-lookup")
+    public VietQrTaxLookupClient.Business lookupTaxCode(@AuthenticationPrincipal Identity actor,
+            @PathVariable UUID id, @RequestBody TaxCodeLookup input) {
+        taxInvoiceService.requireTaxLookupAccess(actor, id);
+        return taxLookup.findBusiness(input.taxCode());
     }
 
     @PutMapping("/api/v1/accounting/tax-invoices/{id}")
@@ -79,6 +91,12 @@ public class TaxInvoiceController {
     @GetMapping("/api/v1/accounting/tax-invoices/meinvoice/config")
     public Map<String,Object> configuration(@AuthenticationPrincipal Identity actor) {return meInvoiceService.configuration(actor);}
 
+    @GetMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/local-demo")
+    public ResponseEntity<Map<String,String>> localDemo(@AuthenticationPrincipal Identity actor, @PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(Map.of("html", meInvoiceService.localDemo(actor, id)));
+    }
+
     @RequestMapping(path = {
         "/api/v1/accounting/tax-invoices/{id}/meinvoice/send-email",
         "/api/v1/accounting/tax-invoices/{id}/meinvoice/sample-email",
@@ -88,39 +106,48 @@ public class TaxInvoiceController {
         "/api/v1/reception/tax-invoices/{id}/meinvoice/sample"
     })
     public void retiredDemo() {
-        throw new AuthFailure(410, "form", "Chức năng mẫu cũ đã gỡ. Hãy phát hành qua Mắt Bão Sandbox.");
+        throw new AuthFailure(410, "form", "Chức năng mẫu cũ đã gỡ. Hãy dùng luồng SePay eInvoice.");
     }
 
     @GetMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/templates")
     public List<Map<String,Object>> templates(@AuthenticationPrincipal Identity actor,@PathVariable UUID id) {
-        meInvoiceService.requireMatBaoConfiguration();
+        meInvoiceService.requireInvoiceConfiguration();
         return meInvoiceService.templates(actor,id);
     }
 
     @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/preview")
     public Map<String,Object> preview(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody MeInvoicePayload.Command input) {
-        meInvoiceService.requireMatBaoConfiguration();
+        meInvoiceService.requireInvoiceConfiguration();
         return meInvoiceService.preview(actor,id,input);
     }
 
     @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/issue")
     public Map<String,Object> issue(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody MeInvoicePayload.Command input) {
-        meInvoiceService.requireMatBaoConfiguration();
+        meInvoiceService.requireInvoiceConfiguration();
         return meInvoiceService.issue(actor,id,input);
     }
 
     @PostMapping("/api/v1/accounting/tax-invoices/{id}/meinvoice/sync")
     public Map<String,Object> synchronize(@AuthenticationPrincipal Identity actor,@PathVariable UUID id) {return meInvoiceService.synchronize(actor,id);}
 
+    @PostMapping("/api/v1/accounting/tax-invoices/{id}/sepay/resend")
+    public Map<String,Object> resendSePay(@AuthenticationPrincipal Identity actor, @PathVariable UUID id,
+            @RequestBody MeInvoiceService.SePayResendCommand input) {
+        return meInvoiceService.resendSePay(actor, id, input);
+    }
+
     @PostMapping({"/api/v1/accounting/tax-invoices/{id}/meinvoice/view","/api/v1/reception/tax-invoices/{id}/meinvoice/view"})
     public Map<String,Object> view(@AuthenticationPrincipal Identity actor,@PathVariable UUID id) {return meInvoiceService.view(actor,id);}
 
-    @GetMapping({"/api/v1/accounting/tax-invoices/{id}/matbao/pdf", "/api/v1/reception/tax-invoices/{id}/matbao/pdf"})
-    public ResponseEntity<byte[]> matBaoPdf(@AuthenticationPrincipal Identity actor, @PathVariable UUID id) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
-            .header("Content-Disposition", "inline; filename=hoa-don-mat-bao-sandbox.pdf")
-            .body(meInvoiceService.matBaoPdf(actor, id));
+    @GetMapping({"/api/v1/accounting/tax-invoices/{id}/sepay/{type:pdf|xml}",
+        "/api/v1/reception/tax-invoices/{id}/sepay/{type:pdf|xml}"})
+    public ResponseEntity<byte[]> sePayFile(@AuthenticationPrincipal Identity actor, @PathVariable UUID id,
+            @PathVariable String type) {
+        boolean pdf = "pdf".equals(type);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .contentType(pdf ? MediaType.APPLICATION_PDF : MediaType.APPLICATION_XML)
+            .header("Content-Disposition", (pdf ? "inline" : "attachment") + "; filename=hoa-don-sepay." + type)
+            .body(meInvoiceService.sePayFile(actor, id, type));
     }
-
 
 }

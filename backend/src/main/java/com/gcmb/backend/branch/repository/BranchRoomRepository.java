@@ -54,6 +54,10 @@ public class BranchRoomRepository {
         return jdbcTemplate.query("SELECT id, code, name, mode FROM gcmb.room_type WHERE active=true ORDER BY name",
             (resultSet, rowNumber) ->new RoomView(null,resultSet.getString("code"),resultSet.getString("name"),null,resultSet.getObject("id",UUID.class),resultSet.getString("code"),resultSet.getString("name"),resultSet.getString("mode"),null,null,null,null,null,null,null));
     }
+    public boolean lockActiveRoomType(UUID roomTypeId) {
+        return jdbcTemplate.query("SELECT active FROM gcmb.room_type WHERE id=? FOR SHARE",
+            rs -> rs.next() && rs.getBoolean("active"), roomTypeId);
+    }
     public RoomView create(UUID branch, RoomCommand command) {
         UUID id=jdbcTemplate.queryForObject("INSERT INTO gcmb.room(branch_id,room_type_id,code,name,capacity,operating_status,floor_number,description,status_reason) SELECT ?,id,?,?,?,'AVAILABLE',?,?,'' FROM gcmb.room_type WHERE id=? AND active=true RETURNING id",UUID.class,branch,command.code().trim(),command.name().trim(),command.capacity(),command.floorNumber(),command.description()==null?"":command.description().trim(),command.roomTypeId());
         return get(branch,id);

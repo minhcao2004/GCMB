@@ -156,6 +156,7 @@ public class DrawerFundingService {
         }
       });
     }
+    // Cấp tiền cho két ghi theo yêu cầu cấp lại cụ thể. Quỹ kế toán và két cơ sở được đối ứng khi đánh dấu đã chi.
     drawerFundingRepository.markPaid(fundingId,actor.id(),reference,note,
       storedProof==null?null:storedProof.originalName(),
       storedProof==null?null:storedProof.mimeType(),

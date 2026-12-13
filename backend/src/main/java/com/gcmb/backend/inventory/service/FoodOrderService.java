@@ -258,7 +258,7 @@ public class FoodOrderService {
 
         ActiveRoom booking = foodOrderRepository.lockActiveBooking(request.bookingId(), branchId);
         if (booking == null) throw conflict("Booking không còn lượt sử dụng đang hoạt động tại cơ sở này.");
-        requireReadyEmployee(request.assignedEmployeeId(), branchId);
+        requireOnShift(request.assignedEmployeeId(), branchId);
         Map<UUID, SellableItem> sellable = requireSellableItems(branchId, quantities.keySet());
         requireAvailableItems(sellable);
         for (var entry : requestedPrices.entrySet()) {
@@ -302,7 +302,7 @@ public class FoodOrderService {
             throw conflict("Booking hoặc phòng đã thay đổi; không thể xác nhận yêu cầu cũ.");
         }
         if (request == null || request.assignedEmployeeId() == null) throw bad("Vui lòng chọn lễ tân phụ trách đơn.");
-        requireReadyEmployee(request.assignedEmployeeId(), branchId);
+        requireOnShift(request.assignedEmployeeId(), branchId);
 
         List<PendingLine> pending = foodOrderRepository.pendingLines(orderId);
         if (pending.isEmpty()) throw conflict("Yêu cầu không còn món để xác nhận.");
@@ -351,11 +351,15 @@ public class FoodOrderService {
     }
 
     @Transactional
-    // BR-123: lễ tân đang làm ca tại cùng cơ sở được cập nhật tiến độ; tài khoản thử nghiệm chỉ được miễn kiểm tra ca ở dev.
+    // BR-123/MSG76: chỉ lễ tân được phân công mới được cập nhật tiến độ.
     public OrderView updateServiceStatus(Identity actor, UUID orderId, ServiceStatusCommand command) {
         UUID branchId = branch(actor);
         OrderLock order = lockOrder(orderId, branchId);
         if (order == null) throw notFound("Không tìm thấy order tại cơ sở này.");
+        if (order.assignedUserId() == null || !order.assignedUserId().equals(actor.id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Chỉ Lễ tân được phân công phụ trách đơn này mới có thể cập nhật tiến độ phục vụ.");
+        }
         boolean localTester = environment.acceptsProfiles(Profiles.of("dev & !prod"))
             && "letan.nguyenluongbang".equalsIgnoreCase(actor.username());
         UUID actingEmployeeId = localTester ? null : foodOrderRepository.employeeForUser(actor.id());
@@ -478,16 +482,6 @@ public class FoodOrderService {
     private void requireOnShift(UUID employeeId, UUID branchId) {
         if (!foodOrderRepository.eligibleOnShift(employeeId, branchId)) {
             throw bad("Vui lòng chọn Lễ tân đang làm ca hiện tại tại cơ sở của booking để phụ trách đơn.");
-        }
-    }
-
-    private void requireReadyEmployee(UUID employeeId,UUID branchId) {
-        if (!foodOrderRepository.lockServingEmployee(employeeId)) {
-            throw bad("Không tìm thấy nhân viên phục vụ.");
-        }
-        requireOnShift(employeeId,branchId);
-        if (foodOrderRepository.activeServiceOrderCount(employeeId,branchId)>0) {
-            throw conflict("Nhân viên này đang phục vụ order khác. Vui lòng chọn nhân viên sẵn sàng hoặc chờ hoàn tất phục vụ.");
         }
     }
 

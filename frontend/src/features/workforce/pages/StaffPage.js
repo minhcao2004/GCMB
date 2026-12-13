@@ -52,6 +52,7 @@ export default function StaffPage({ user, branchScope, readOnly = false, onAccou
         unassigned: filters.branchId === 'NONE',
         size: 5,
       };
+      // Danh sách nhân viên và dữ liệu bộ lọc tải cùng lúc. Mở từng hồ sơ sẽ gọi API chi tiết riêng.
       Promise.all([staffApi.list(params, branchScope), staffApi.options(branchScope)])
         .then(([page, options]) => {
           if (active) {

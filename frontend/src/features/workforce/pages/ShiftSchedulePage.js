@@ -60,6 +60,7 @@ export default function ShiftSchedulePage({ user, branchScope, readOnly = false 
         setError('');
       }
       try {
+        // Xem lịch theo ngày thứ Hai của tuần. Kết quả gồm khung giờ, các ca đã tạo và người được phân công.
         const result = await shiftApi.weekly(week, branchScope);
         if (active) {
           setData(result);
@@ -90,6 +91,7 @@ export default function ShiftSchedulePage({ user, branchScope, readOnly = false 
     setError('');
     try {
       // Nạp lại tuần đích ngay trước khi mở hộp thoại xếp ca để thao tác trên dữ liệu mới nhất.
+      // Mở form chỉnh ca dùng dữ liệu tuần mới nhất để lấy version trước khi người quản lý bấm Lưu.
       const result = await shiftApi.weekly(targetWeek, branchScope);
       setDialog({ type: 'publish', data: result, focusSlot });
     } catch (e) {
@@ -105,6 +107,7 @@ export default function ShiftSchedulePage({ user, branchScope, readOnly = false 
       .filter((slot) => slot.status !== 'CANCELLED')
       .map((slot) => [slotKey(slot.date, slot.templateId), slot])
   );
+  // Nút Đăng ký ca chỉ mở form xác nhận. ID ca được đưa vào hộp thoại để dùng khi gửi API.
   const open = (type, shift, assignment) => {
     setNotice('');
     setDialog({ type, data: { ...data, readOnly: readonly }, shift, assignment });
@@ -470,6 +473,7 @@ export default function ShiftSchedulePage({ user, branchScope, readOnly = false 
             setRevision((previousRevision) => previousRevision + 1);
           }}
           onSaved={(next, message) => {
+            // ShiftDialog chuyển lịch từ response này về trang cha. Bảng dùng state mới để vẽ lại số người và nhãn đăng ký.
             setData(next);
             setWeek(next.week);
             if (dialog.type === 'detail') {

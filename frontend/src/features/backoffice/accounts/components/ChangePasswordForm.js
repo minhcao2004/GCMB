@@ -27,6 +27,7 @@ export default function ChangePasswordForm({ busy, onBusyChange, onCancel }) {
     onBusyChange(true);
     setErrors({});
     try {
+      // Đổi mật khẩu từ phiên đang đăng nhập. Backend dùng mật khẩu hiện tại để xác minh người thao tác.
       await authApi.changePassword(form);
       setNotice('Đã cập nhật mật khẩu.');
     } catch (error) {

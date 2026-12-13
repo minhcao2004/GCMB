@@ -108,6 +108,7 @@ public class AccountService {
 
     @Transactional
     // Tạo tài khoản kiểm tra vai trò và cơ sở mà người thao tác được phép cấp.
+    // Tạo tài khoản kiểm tra quyền theo cơ sở. Quản lý cơ sở chỉ cấp tài khoản lễ tân trong phạm vi của mình.
     public AccountView create(CreateAccount input, Identity actor) {
         if (actor == null) throw new AuthFailure(403, "form", "Bạn không có quyền tạo đối với tài khoản.");
         if (!"HEAD_OFFICE_MANAGER".equals(actor.role())) {
