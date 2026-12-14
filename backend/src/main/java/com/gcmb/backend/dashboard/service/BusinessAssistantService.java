@@ -47,7 +47,7 @@ public class BusinessAssistantService {
     return result;
   }
 
-  // Luồng chat kiểm tra quyền và đầu vào, lấy dữ liệu báo cáo, rồi điều phối các lượt gọi Gemini.
+  // [Hỏi trợ lý AI] Kiểm tra quyền và độ dài đầu vào, rồi điều phối các lượt tra cứu và gọi Gemini.
   public Map<String, Object> chat(Identity actor, Question question) {
     context.authorize(actor);
     if (!enabled || key.isBlank()) throw new AuthFailure(503, "form", "Trợ lý chưa được cấu hình Gemini API. Vui lòng cấu hình trên máy chủ.");
@@ -65,6 +65,7 @@ public class BusinessAssistantService {
       if (System.currentTimeMillis() - lastRequestAt < 5000)
         throw new AuthFailure(429, "form", "Vui lòng đợi vài giây trước khi gửi câu tiếp theo.");
       // BR-251 (UC-144) lấy lại dữ liệu theo kỳ và cơ sở trên server để dùng làm căn cứ trả lời.
+      // [Hỏi trợ lý AI] Lấy lại dữ liệu báo cáo từ server theo kỳ và cơ sở để làm căn cứ trả lời.
       var snapshot = overview(actor, question.month(), question.branchId());
       var facts = new LinkedHashMap<>(snapshot);
       facts.remove("branches"); facts.remove("branchId"); facts.remove("configured"); facts.remove("sources");
@@ -88,6 +89,7 @@ public class BusinessAssistantService {
       lastRequestAt = System.currentTimeMillis();
       long deadline = System.nanoTime() + Duration.ofSeconds(45).toNanos();
       int[] retries = { 1 };
+      // [Hỏi trợ lý AI] Gửi yêu cầu đến Gemini sau khi chuẩn bị câu hỏi và dữ liệu nền.
       var response = send(request, deadline, retries);
       int toolCalls = 0;
       String tenureAnswer = null;
@@ -119,6 +121,7 @@ public class BusinessAssistantService {
               }
               function.put("response", Map.of("result", STAFF_TENURE_READY));
             } else {
+              // [Hỏi trợ lý AI] Chạy công cụ báo cáo chỉ đọc được cho phép rồi trả dữ liệu tra cứu cho Gemini.
               function.put("response", Map.of("result", businessData(readTool(actor, name, arguments))));
             }
           } catch (AuthFailure failure) {
@@ -150,6 +153,7 @@ public class BusinessAssistantService {
         answer = answerText(response.body());
         if (genericGreeting(answer)) throw new AuthFailure(502, "form", "Gemini chưa trả lời đúng câu hỏi. Vui lòng thử lại sau.");
       }
+      // [Hỏi trợ lý AI] Chuẩn hóa câu trả lời trước khi trả cho frontend.
       String safeAnswer = businessText(answer);
       if (tenureAnswer != null) {
         return Map.of("answer", safeAnswer, "displayAnswer", tenureAnswer + "\n\n" + safeAnswer, "context", snapshot);

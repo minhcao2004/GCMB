@@ -22,15 +22,18 @@ public class DrawerFundingController {
   }
   @PostMapping("/api/v1/branch-management/cash-closing/funding")
   public Map<String,Object> request(@AuthenticationPrincipal Identity actor,@RequestBody Request input) {
+    // [Yêu cầu cấp tiền két] Chuyển phiếu xin tiền của quản lý cơ sở sang Service kiểm tra số dư két.
     return drawerFundingService.request(actor,input);
   }
   @PostMapping(value="/api/v1/accounting/cash-closing/funding/{id}/pay",consumes=MediaType.APPLICATION_JSON_VALUE)
   public Map<String,Object> pay(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody Payment input) {
+    // [Cấp tiền két] Nhận xác nhận cấp tiền theo ID phiếu khi không gửi tệp.
     return drawerFundingService.pay(actor,id,input);
   }
   @PostMapping(value="/api/v1/accounting/cash-closing/funding/{id}/pay",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
   public Map<String,Object> payWithEvidence(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,
       @RequestPart Payment command,@RequestPart(required=false) MultipartFile proof) {
+    // [Cấp tiền két] Chuyển dữ liệu xác nhận và tệp chứng từ sang Service ghi nhận chi.
     return drawerFundingService.pay(actor,id,command,proof);
   }
   @PostMapping({"/api/v1/branch-management/cash-closing/funding/{id}/recipient",
@@ -51,6 +54,7 @@ public class DrawerFundingController {
   }
   @PostMapping("/api/v1/accounting/cash-closing/funding/{id}/reject")
   public Map<String,Object> reject(@AuthenticationPrincipal Identity actor,@PathVariable UUID id,@RequestBody Payment input) {
+    // [Cấp tiền két] Chuyển quyết định và lý do từ chối xử lý phiếu.
     return drawerFundingService.reject(actor,id,input);
   }
 }

@@ -51,6 +51,7 @@ function discountBasisPoints(input) {
   return points <= 10000 ? points : null;
 }
 export default function CheckoutPage() {
+  // [Trả phòng] Đọc ID từ router. URL của booking tải báo giá hoặc bill sẵn có, còn URL của bill tải chi tiết.
   const { bookingId, billId } = useParams();
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
@@ -91,18 +92,22 @@ export default function CheckoutPage() {
           return;
         }
         setUser(identity);
-        // Mở từ booking lấy báo giá hoặc bill sẵn có. Mở từ URL của bill thì tải chi tiết theo billId.
+        // [Trả phòng] Chọn yêu cầu theo ID có trong URL, rồi chờ JSON từ backend.
         const result = bookingId
+          // [Trả phòng] Mở từ màn phòng thì gửi ID booking để kiểm tra có bill hay chưa.
           ? await api.preview(bookingId)
           : billId
+            // [Trả phòng] Mở URL của bill thì gửi ID bill để đọc số phải thu và các khoản đã thanh toán.
             ? await api.bill(billId)
             : await api.list();
         if (!active) return;
         if (!bookingId && !billId) setRows(result);
+        // [Trả phòng] Nếu kết quả là bill đã lưu, dùng ID bill trong phản hồi để mở trang thu tiền.
         else if (bookingId && result.id)
           navigate(`/le-tan/bills/${result.id}`, {
             replace: true,
           });
+        // [Trả phòng] Đưa báo giá hoặc chi tiết bill vừa nhận vào state để React cập nhật form.
         else setData(result);
       })
       .catch((e) => {
@@ -171,7 +176,7 @@ export default function CheckoutPage() {
       setBusy(false);
     }
   }
-  // Lập hóa đơn kiểm tra dữ liệu phụ phí trước khi gửi kết quả kiểm tra phòng và số tiền lên API checkout.
+  // [Trả phòng] Chạy khi form báo giá được gửi. Kiểm tra phụ phí rồi mới gọi API lập bill.
   function issue(event) {
     event.preventDefault();
     if (discountError) return;
@@ -196,7 +201,7 @@ export default function CheckoutPage() {
     run(async () => {
       let result;
       try {
-        // Tiếp tục thanh toán gửi báo giá đã ký và các xác nhận để backend kiểm tra trước khi lập bill.
+        // [Trả phòng] Gửi kết quả kiểm tra phòng, mốc tính tiền và mã báo giá để backend kiểm tra trước khi lập bill.
         result = await api.issue(bookingId, {
           inspected,
           inspectionNote,
@@ -227,10 +232,11 @@ export default function CheckoutPage() {
         }
         throw failure;
       }
+      // [Trả phòng] Dùng ID do API trả về để mở bill vừa lập.
       navigate(`/le-tan/bills/${result.id}`);
     });
   }
-  // Chọn phương thức thanh toán gửi phân bổ tiền mặt và chuyển khoản của hóa đơn.
+  // [Trả phòng] Chạy khi form thanh toán được gửi. Chuẩn bị các khoản thu trước khi gọi API.
   function pay(event) {
     event.preventDefault();
     if (method !== 'BANK_TRANSFER' && !Number.isInteger(Number(cashTendered))) {
@@ -260,12 +266,14 @@ export default function CheckoutPage() {
               ? 'CASH'
               : 'MIXED'
           : method;
+      // [Trả phòng] Gửi phương thức thu tiền và phần tiền mặt dự kiến theo ID bill.
       const result = await api.plan(billId, {
         method: paymentMethod,
         cashAmount: paymentMethod === 'MIXED' ? cashDue : null,
         cashTendered: paymentMethod === 'BANK_TRANSFER' ? null : Number(cashTendered),
       });
       setData(result);
+      // [Trả phòng] Khi backend xác nhận đủ điều kiện, gọi API hoàn tất và vẽ lại theo bill đã tất toán.
       if (result.readyToComplete) setData(await api.complete(billId));
     });
   }

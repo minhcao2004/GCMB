@@ -40,9 +40,11 @@ export function PayrollBatchDialog({ month, branch, rows, version, onClose, onRe
   const [action, setAction] = useState('');
   const [error, setError] = useState('');
   const total = rows.reduce((sum, row) => sum + Number(row.net_amount), 0);
+  // [Ghi nhận kết quả trả lương cuối tháng] Dùng cùng cơ sở, phiên bản lương và danh sách ID cho xuất danh sách nhận tiền và ghi nhận lô.
   const selection = { version, branchId: branch.id, employeeIds: rows.map((row) => row.employee_id) };
   const path = `${payrollApiPath}/${month}/payment-batches`;
 
+  // [Xuất bảng lương tháng] Xuất riêng danh sách người được chọn trong lô, kèm tài khoản nhận, số tiền và nội dung chuyển khoản.
   async function exportRecipients() {
     setAction('export');
     setError('');
@@ -61,6 +63,7 @@ export function PayrollBatchDialog({ month, branch, rows, version, onClose, onRe
     }
   }
 
+  // [Ghi nhận kết quả trả lương cuối tháng] Chạy khi kế toán xác nhận đã chuyển khoản cho cả lô và có chứng từ.
   async function record(event) {
     event.preventDefault();
     if (action || !reviewed || !proof || !paymentDate) return;
@@ -70,7 +73,9 @@ export function PayrollBatchDialog({ month, branch, rows, version, onClose, onRe
       const form = new FormData();
       form.append('command', new Blob([JSON.stringify({ requestId, selection, paymentDate })], { type: 'application/json' }));
       form.append('proof', proof);
+      // [Ghi nhận kết quả trả lương cuối tháng] Gửi multipart gồm ngày thanh toán, mã yêu cầu, lựa chọn người nhận và tệp chứng từ.
       await api.post(path, form);
+      // [Ghi nhận kết quả trả lương cuối tháng] Sau khi API thành công, báo trang cha chuyển sang lịch sử và tải lại dữ liệu.
       onRecorded({ paymentDate, count: rows.length, amount: total });
     } catch (failure) {
       setError(payrollError(failure));
@@ -147,6 +152,7 @@ export function PayrollResultDialog({ entry, employees, month, version, onClose,
   useEffect(() => {
     if (!isAdvance || !payment.employeeId) return undefined;
     let active = true;
+    // [Ghi nhận trả tiền ứng lương] Lấy số lương còn có thể ứng của nhân viên đang chọn và hiển thị giới hạn nhập.
     api.get(`${payrollApiPath}/${month}/available/${payment.employeeId}`)
       .then((result) => { if (active) setAvailable(result); })
       .catch((failure) => { if (active) setError(payrollError(failure)); });
@@ -166,13 +172,16 @@ export function PayrollResultDialog({ entry, employees, month, version, onClose,
     setError('');
     try {
       const { amount, ...result } = payment;
+      // [Ghi nhận trả tiền ứng lương] Ở nhánh ứng lương, gửi số tiền đã ứng cùng kết quả và mã yêu cầu. Nhánh trả cuối tháng dùng phiên bản bảng lương.
       let body = isAdvance ? { ...result, amount: Number(amount) } : { version, payments: [result] };
+      // [Ghi nhận kết quả trả lương cuối tháng] Gắn chứng từ với ID nhân viên để Service biết tệp thuộc khoản chi nào.
       if (proof) {
         const form = new FormData();
         form.append('command', new Blob([JSON.stringify(body)], { type: 'application/json' }));
         form.append(`proof_${result.employeeId}`, proof);
         body = form;
       }
+      // [Ghi nhận kết quả trả lương cuối tháng] Chọn API ghi nhận ứng hoặc trả lương theo loại hộp thoại, rồi đọc thông báo trả về.
       const response = await api.post(`${payrollApiPath}/${month}/${isAdvance ? 'advance' : 'payments'}`, body);
       onRecorded(response?.outcomes?.[0]?.message || response?.message || (isAdvance ? 'Đã ghi nhận ứng lương.' : 'Đã ghi nhận kết quả trả lương.'));
     } catch (failure) {

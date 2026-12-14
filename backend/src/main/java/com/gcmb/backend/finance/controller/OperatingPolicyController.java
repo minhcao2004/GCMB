@@ -30,6 +30,7 @@ public class OperatingPolicyController {
     @PutMapping("/{key}")
     public List<Map<String,Object>> update(@AuthenticationPrincipal Identity actor, @PathVariable String key,
                                             @RequestBody Change body) {
+        // [Tính lương tháng] Chuyển mã chính sách và dữ liệu biểu mẫu sang Service. Cùng điểm này nhận chính sách phụ cấp ca đêm và thưởng theo giờ công.
         return service.update(actor, key, body.amount(), body.thresholdHours(), body.effectiveFrom(), body.reason(), body.expectedLatestId());
     }
 

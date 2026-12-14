@@ -55,6 +55,7 @@ public class AuthController {
 
     // Đặt token phiên vào cookie HttpOnly và chỉ trả danh tính trong JSON.
     @PostMapping("/login")
+    // [Đăng nhập] Nhận dữ liệu đăng nhập, gọi AuthService và trả danh tính cho FE cùng cookie phiên.
     public Identity login(
         @RequestBody LoginRequest body,
         HttpServletRequest request,
@@ -67,12 +68,14 @@ public class AuthController {
 
     // Phát challenge và gửi mã khôi phục qua email đã đăng ký.
     @PostMapping("/forgot-password")
+    // [Đặt lại mật khẩu] Gọi AuthService.sendCode để cấp thông tin xác minh cho bước tiếp theo.
     public Recovery forgot(@RequestBody EmailRequest body, HttpServletRequest request) {
         return authService.sendCode(body.email);
     }
 
     // Đổi mật khẩu thành công sẽ xóa cookie phiên hiện tại.
     @PostMapping("/reset-password")
+    // [Đặt lại mật khẩu] Nhận mã và mật khẩu mới, rồi chuyển sang AuthService.reset.
     public Map<String, String> reset(
         @RequestBody ResetRequest body,
         HttpServletRequest request,
@@ -90,6 +93,7 @@ public class AuthController {
     ) {}
 
     @PostMapping("/change-password")
+    // [Đổi mật khẩu] Lấy danh tính từ phiên đang đăng nhập và chuyển dữ liệu sang AuthService.
     public Map<String, String> changePassword(
         @AuthenticationPrincipal Identity identity,
         @RequestBody ChangePasswordRequest body

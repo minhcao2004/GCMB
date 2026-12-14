@@ -76,6 +76,7 @@ public class OperatingPolicyService {
         repository.lock(key);
         if (expectedLatestId == null || !expectedLatestId.equals(repository.latestId(key)))
             throw conflict("Chính sách đã thay đổi. Vui lòng tải lại trước khi lưu.");
+        // [Tính lương tháng] Lưu một mốc hiệu lực mới để tính lương theo chính sách áp dụng cho đúng ngày hoặc tháng.
         repository.insert(key, amount, hours, effectiveFrom, actor.id(), reason.trim());
         return repository.history();
     }

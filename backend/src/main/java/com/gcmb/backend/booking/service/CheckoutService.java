@@ -127,15 +127,20 @@ public class CheckoutService {
 
     // Xem trước checkout lấy các khoản phải thu và tình trạng cọc của booking trước khi lập hóa đơn.
     // Nếu booking đã có bill, FE dùng ID bill trong phản hồi để mở thẳng màn thanh toán.
+    // [Trả phòng] Điểm vào của GET xem checkout. Dùng giờ hiện tại làm mốc tính báo giá.
     public Map<String, Object> preview(Identity actor, UUID bookingId) {
+        // [Trả phòng] Gọi previewAt để tính hoặc đọc bill. Khi hàm con trả về, chuyển nguyên kết quả cho CheckoutController.
         return previewAt(actor,bookingId,Instant.now());
     }
     private Map<String,Object> previewAt(Identity actor,UUID bookingId,Instant checkoutAt) {
         UUID branchId = branch(actor);
         var booking = bookingRepository.booking(bookingId, branchId);
         if (booking == null) throw fail(404, "Không tìm thấy booking trong cơ sở của bạn.");
+        // [Trả phòng] Tìm theo ID booking và cơ sở để biết đã có bill lưu trong database hay chưa.
         var bills = checkoutRepository.findBillIdsByBooking(bookingId, branchId);
+        // [Trả phòng] Nếu tìm thấy bill, đọc theo ID bill rồi trả ngay. Ca chưa có bill tiếp tục tính báo giá.
         if (!bills.isEmpty()) return bill(actor, (UUID) bills.get(0).get("id"));
+        // [Trả phòng] Kiểm tra booking còn đang sử dụng phòng trước khi tính báo giá.
         requireInHouse(booking.status());
         var result = new LinkedHashMap<String, Object>();
         result.put("bookingId", bookingId);
@@ -149,7 +154,9 @@ public class CheckoutService {
             "room",
             allocation == null ? "—" : allocation.roomCode() + " · " + allocation.roomName()
         );
+        // [Trả phòng] BookingService so giờ dự kiến trả với mốc checkout và trả các đoạn quá giờ.
         var overtime = bookingService.checkoutOvertime(actor, bookingId, checkoutAt);
+        // [Trả phòng] Gộp khoản quá giờ vừa tính với tiền phòng, phụ phí và các món đã phục vụ.
         var lines = checkoutLines(actor, bookingId, checkoutAt, overtime);
         result.put("overtime", overtime);
         result.put(
@@ -165,12 +172,14 @@ public class CheckoutService {
         }
         result.put("vatRequired",vatPolicy.enabled);result.put("vatPolicy",vatPolicy.configuration());
         BigDecimal amount = total(lines);
+        // [Trả phòng] Đọc số dư cọc của booking để tính số phải thu sau khi trừ cọc.
         BigDecimal depositBalance = bookingRepository.depositBalance(bookingId);
         BigDecimal rawPayable = amount.subtract(depositBalance);
         BigDecimal roundingBase = rawPayable.max(BigDecimal.ZERO);
         BigDecimal payableAmount = roundToNearestThousand(roundingBase);
         result.put("amount", amount);
         result.put("roundingAdjustment", payableAmount.subtract(roundingBase));
+        // [Trả phòng] Lưu số phải thu sau khi trừ cọc và làm tròn vào dữ liệu báo giá.
         result.put("payableAmount", payableAmount);
         result.put("quoteToken", quoteToken(actor, bookingId, checkoutAt, amount));
         var unserved = pendingOrders(bookingId);
@@ -179,6 +188,7 @@ public class CheckoutService {
         result.put("depositBalance", depositBalance);
         result.put("hasPendingRefund", hasPendingRefund(bookingId));
         result.put("sepayReady", sePaySettings.ready());
+        // [Trả phòng] previewAt trả báo giá về preview. Controller trả cùng dữ liệu cho FE.
         return result;
     }
 
@@ -218,6 +228,7 @@ public class CheckoutService {
     // BR-01/13/20/21/22/23/24/141/142/158/160/164/182/185/218/232; UC-41 (BR-125 được theo dõi độc lập trong TaxInvoiceService).
     @Transactional
     // Lập hóa đơn khi checkout sau khi lễ tân xác nhận đã kiểm tra phòng. Nếu booking đã có bill thì dùng lại bill đó.
+    // [Trả phòng] Nhận xác nhận từ FE, kiểm tra phiên bản báo giá rồi lưu bill nếu booking chưa có bill.
     public Map<String, Object> issue(Identity actor, UUID bookingId, Issue input) {
         UUID branchId = branch(actor);
         lockBooking(bookingId, branchId);
@@ -284,6 +295,7 @@ public class CheckoutService {
             )
         ) throw fail(409, "Báo giá đã thay đổi. Vui lòng cập nhật tiền phòng và xác nhận lại.");
         // Chốt phí tại mốc đã xác nhận để các dòng bill và báo giá sử dụng cùng thời điểm tính tiền.
+        // [Trả phòng] Chốt các khoản thuê giờ và quá giờ theo mốc đã xác nhận trên FE.
         bookingService.settleCheckoutCharges(actor, bookingId, quotedAt, overtime);
         if (input.surcharges() != null) {
             if (input.surcharges().size() > 20) throw fail(400, "Tối đa 20 phụ phí.");
@@ -332,6 +344,7 @@ public class CheckoutService {
         UUID billId = UUID.randomUUID();
         String billNumber =
             "HD" + UUID.randomUUID().toString().replace("-", "").substring(0, 20).toUpperCase();
+        // [Trả phòng] Tạo đầu bill ISSUED, chọn cách lưu có hoặc không có thông tin VAT.
         if(vatSnapshot!=null) checkoutRepository.insertBillWithVat(billId,bookingId,branchId,billNumber,grossAmount,
             discountAmount,amount,roundingAdjustment,Timestamp.from(quotedAt),input.inspectionNote()==null?"":input.inspectionNote().trim(),
             actor.id(),addedVat,objectMapper.writeValueAsString(vatSnapshot));
@@ -349,7 +362,7 @@ public class CheckoutService {
             actor.id()
         );
         for (var line : lines) {
-            // Bill giữ tổng tiền, còn vòng lặp lưu từng khoản chi tiết với cùng ID bill.
+            // [Trả phòng] Lưu từng khoản tiền dưới cùng billId để tra lại chi tiết bill.
             checkoutRepository.insertBillLine(
                 billId,
                 line.get("chargeId"),
@@ -362,7 +375,7 @@ public class CheckoutService {
         }
         // Dùng bút toán APPLY; không sửa tiền cọc gốc và không tạo khoản thu lần hai.
         if (depositApplied.signum() > 0) {
-            // Áp cọc ghi khoản cọc đã dùng cho bill để số còn phải thu chỉ gồm phần khách chưa thanh toán.
+            // [Trả phòng] Ghi bút toán APPLY khi dùng cọc cho bill.
             checkoutRepository.insertDepositApplication(depositId, depositApplied, billId, actor.id(), "CHECKOUT-DEPOSIT-" + billId);
         }
         var auditDetails = new LinkedHashMap<String, Object>();
@@ -379,11 +392,14 @@ public class CheckoutService {
         auditDetails.put("unservedItemCount", unservedCount(unserved));
         auditDetails.put("cancelledOrderCount", cancelledOrderCount);
         audit(actor.id(), branchId, bookingId, "ISSUE_BILL", auditDetails);
+        // [Trả phòng] Đọc lại bill vừa lập để FE lấy ID và chuyển sang màn thanh toán.
         return bill(actor, billId);
     }
 
     // Chi tiết hóa đơn tải trạng thái thanh toán và số còn phải thu của cơ sở hiện tại.
+    // [Trả phòng] Đọc đầu bill, chi tiết các khoản, tiền đã thu và tính phần còn thiếu.
     public Map<String, Object> bill(Identity actor, UUID billId) {
+        // [Trả phòng] Dùng ID bill và cơ sở hiện tại để lấy đầu bill trước khi đọc các khoản.
         var rows = checkoutRepository.findBill(billId, branch(actor));
         if (rows.isEmpty()) throw fail(404, "Không tìm thấy bill trong cơ sở của bạn.");
         var result = new LinkedHashMap<>(rows.get(0));
@@ -394,6 +410,7 @@ public class CheckoutService {
             var depositBalance = bookingRepository.depositBalance((UUID) result.get("bookingId"));
             result.put("depositRefundAmount", depositBalance.max(BigDecimal.ZERO));
         }
+        // [Trả phòng] Đọc các dòng đã lưu để hiển thị tiền phòng, phụ phí và đồ ăn của bill này.
         var billLines = checkoutRepository.findBillLines(billId);
         result.put("lines", billLines);
         if (taxSnapshot != null) {
@@ -435,6 +452,7 @@ public class CheckoutService {
             );
             result.put("request", request);
         }
+        // [Trả phòng] Đính kèm các khoản đã thu để FE hiển thị tình trạng thanh toán.
         result.put("payments", checkoutRepository.findBillPayments(billId));
         return result;
     }
@@ -490,6 +508,7 @@ public class CheckoutService {
 
     // BR-25/26/144/145/160/161/162/167: tiền mặt đủ phần cần thu, QR đúng phần chuyển khoản và hạn 30 phút.
     @Transactional
+    // [Trả phòng] Lưu số tiền dự kiến thu và tạo yêu cầu chuyển khoản nếu có phần trả qua ngân hàng.
     public Map<String, Object> plan(Identity actor, UUID billId, PaymentPlan input) {
         var bill = lockBill(actor, billId);
         if ("SETTLED".equals(bill.get("status"))) return bill(actor, billId);
@@ -551,6 +570,7 @@ public class CheckoutService {
 
     @Transactional
     // Hoàn tất thanh toán và giải phóng phòng khi tiền đã thu, tiền mặt khai báo và cọc áp dụng khớp số phải trả.
+    // [Trả phòng] Đọc bill đã khóa và kiểm tra đã đủ tiền trước khi hoàn tất trả phòng.
     public Map<String, Object> complete(Identity actor, UUID billId) {
         var bill = lockBill(actor, billId);
         if ("SETTLED".equals(bill.get("status"))) return bill(actor, billId);
@@ -587,7 +607,7 @@ public class CheckoutService {
             );
         }
         received = received.add(plannedCash);
-        // Hoàn tất trả phòng chốt bill cùng lượt giữ phòng và booking trong một giao dịch.
+        // [Trả phòng] Đánh dấu bill SETTLED, sau đó kết thúc lượt sử dụng phòng và cập nhật booking.
         checkoutRepository.settleBill(billId);
         Timestamp checkoutAt = (Timestamp) bill.get("checkoutAt");
         checkoutRepository.finishAllocation(allocation.id(), checkoutAt);

@@ -185,6 +185,7 @@ public class StaffRepository {
         );
     }
 
+    // [Tạo hồ sơ nhân viên] Ghi hồ sơ nhân viên với ID do Service cấp.
     public void create(UUID id, StaffCommand command) {
         jdbcTemplate.update(
             """
@@ -204,6 +205,7 @@ public class StaffRepository {
         );
     }
 
+    // [Sửa hồ sơ nhân viên] Cập nhật thông tin của hồ sơ đang được chọn.
     public void update(UUID id, StaffCommand command) {
         jdbcTemplate.update(
             """
@@ -224,6 +226,7 @@ public class StaffRepository {
         );
     }
 
+    // [Đổi trạng thái hồ sơ nhân viên] Lưu trạng thái hồ sơ và ngày nghỉ nếu áp dụng.
     public void status(UUID id, String status, java.time.LocalDate resigned) {
         jdbcTemplate.update(
             "UPDATE gcmb.employee SET status=?,resigned_on=?,version=version+1 WHERE id=?",
@@ -233,6 +236,7 @@ public class StaffRepository {
         );
     }
 
+    // [Phân cơ sở và điều chuyển] Ghi phân công mới và giữ lịch sử phân công cũ của nhân viên.
     public void assignment(UUID employee, UUID branch, UUID actor, String reason) {
         // UC-81/82: close old interval and create new one atomically, preserving history.
         Instant at = jdbcTemplate.queryForObject(

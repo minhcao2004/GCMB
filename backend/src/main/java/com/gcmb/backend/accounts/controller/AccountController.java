@@ -27,6 +27,7 @@ public class AccountController {
     }
 
     @GetMapping
+    // [Xem tài khoản] Nhận bộ lọc và phân trang, rồi chuyển cùng danh tính quản lý sang AccountService.
     public AccountPage list(
         @RequestParam(defaultValue = "") String q,
         @RequestParam(defaultValue = "") String role,
@@ -46,6 +47,7 @@ public class AccountController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    // [Tạo tài khoản] Nhận dữ liệu tạo tài khoản rồi trả hồ sơ tài khoản do AccountService lưu.
     public AccountView create(
         @RequestBody CreateAccount input,
         @AuthenticationPrincipal Identity actor

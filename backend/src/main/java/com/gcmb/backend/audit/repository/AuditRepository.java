@@ -78,6 +78,7 @@ public class AuditRepository {
         );
     }
 
+    // [Xem nhật ký hoạt động] Đọc lịch sử theo bộ lọc, thứ tự và phân trang.
     public AuditPage list(
         String q,
         String action,

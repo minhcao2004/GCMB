@@ -22,6 +22,7 @@ const yesterday = () => dateKey(new Date(Date.now() - 86_400_000));
 export default function CashClosingPage({ user, accounting = false, readOnly = false }) {
   const location = useLocation();
   const initialQuery = new URLSearchParams(location.search);
+  // [Chốt quỹ cuối ngày] Quản lý cơ sở dùng đường dẫn branch-management để lập báo cáo. Kế toán dùng accounting để đối soát.
   const base = accounting ? '/accounting/cash-closing' : '/branch-management/cash-closing';
   const branch = accounting ? undefined : user.branchId;
   const [tab, setTab] = useState(accounting ? 'history' : 'create');
@@ -64,22 +65,27 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     const load = async () => {
       try {
         if (tab === 'remit') {
+          // [Nộp tiền khỏi két] Tải số có thể nộp theo ngày nguồn để giới hạn số tiền ở biểu mẫu.
           const data = await api.get(base + '/remittances/preview', { date: remittanceDate }, branch);
           if (active) setPreview(data);
         } else if (tab === 'create') {
+          // [Chốt quỹ cuối ngày] Gửi ngày nghiệp vụ của cơ sở để tải tiền đầu ngày, thu, chi và số tiền dự kiến còn trong két.
           const data = await api.get(base + '/preview', { date }, branch);
           if (!active) return;
           setPreview(data);
           if (data.existing.length) {
+            // [Chốt quỹ cuối ngày] Nếu ngày đó đã có báo cáo, lấy chi tiết theo ID để hiện số thực đếm và thông tin đã lưu.
             const report = await api.get(base + '/' + data.existing[0].id, {}, branch);
             if (!active) return;
             setSaved(report);
+            // [Chốt quỹ cuối ngày] Nạp số thực đếm và giải trình cũ vào form khi kế toán yêu cầu bổ sung.
             if (report.status === 'NEEDS_EXPLANATION') {
               setActual(String(report.actual_closing));
               setExplanation(report.explanation || '');
             }
           }
         } else {
+          // [Chốt quỹ cuối ngày] Tải danh sách báo cáo theo khoảng ngày và trạng thái. Backend kiểm tra cơ sở người dùng được xem.
           const result = await api.get(base, { from, to, status }, branch);
           if (active) setRows(result);
         }
@@ -106,6 +112,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     setError('');
     setConclusion('');
     setResolved(false);
+    // [Chốt quỹ cuối ngày] Mở chi tiết theo ID báo cáo trong lịch sử để xem giao dịch nguồn, giải trình và minh chứng.
     try { setDetail(await api.get(base + '/' + id, {}, branch)); }
     catch (e) { setError(message(e)); }
     finally { setBusy(false); }
@@ -122,6 +129,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
       .catch((e) => { if (active) setError(message(e)); });
     return () => { active = false; };
   }, [accounting, base, location.search]);
+  // [Chốt quỹ cuối ngày] Quay từ chi tiết sang form của đúng ngày cần bổ sung để tải lại số liệu và phiên bản mới.
   const edit = (report) => {
     setEvidence(null);
     setConfirm(false);
@@ -145,7 +153,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
   const availableAmount = Number(preview?.availableAmount || 0);
   const remittanceBlocked = preview?.currentPeriodClosed || availableAmount <= 0;
   const exceedsAvailable = Number(amount) > availableAmount;
-  // Chốt quỹ cuối ngày gửi số thực đếm và phiên bản báo cáo. Tab Nộp tiền gửi khoản nộp khỏi két qua API riêng.
+  // [Chốt quỹ cuối ngày] Xử lý nút xác nhận. Tab chốt quỹ gửi báo cáo tiền thực đếm, còn tab nộp tiền sử dụng API riêng.
   const submit = async (event) => {
     event.preventDefault();
     if (tab === 'remit' && (remittanceBlocked || remittanceDate >= today() || Number(amount) <= 0 || exceedsAvailable)) return;
@@ -155,6 +163,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     setNotice('');
     try {
       if (tab === 'remit') {
+        // [Nộp tiền khỏi két] Gửi ngày nguồn, số tiền thực nộp và mã yêu cầu rồi tải lại dữ liệu két.
         await api.post(base + '/remittances', { date: remittanceDate, amount: Number(amount), reason, reference, requestId }, branch);
         setNotice('Đã ghi khoản nộp tiền khỏi két và trừ vào số dư hiện tại.');
         setAmount('');
@@ -165,10 +174,11 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
         const body = new FormData();
         body.append('command', new Blob([JSON.stringify({
           date, actual: Number(actual), explanation,
-          // Gửi phiên bản giao dịch nguồn và phiên bản báo cáo để kiểm tra số liệu chưa đổi từ lúc mở form.
+          // [Chốt quỹ cuối ngày] Gửi cả mã phiên bản giao dịch nguồn và phiên bản báo cáo để phát hiện thay đổi trong lúc mở form.
           revision: preview.revision, reportVersion: saved?.report_version,
         })], { type: 'application/json' }));
         if (evidence) body.append('evidence', evidence);
+        // [Chốt quỹ cuối ngày] Gửi ngày, tiền thực đếm, giải trình và tệp minh chứng nếu có đến API chốt quỹ của cơ sở.
         await api.post(base, body, branch);
         setNotice('Đã gửi báo cáo cho kế toán đối soát. Gửi chốt không tự trừ tiền khỏi két.');
         setActual('');
@@ -177,6 +187,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
         setFrom(date);
         setTo(date);
         setStatus('');
+        // [Chốt quỹ cuối ngày] Khi gửi thành công, mở lịch sử và tải lại danh sách theo ngày của báo cáo.
         setTab('history');
       }
       setConfirm(false);
@@ -190,6 +201,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     setError('');
     setNotice('');
     try {
+      // [Chốt quỹ cuối ngày] Kế toán dùng nút yêu cầu bổ sung để mở lại form cho quản lý, hoặc xác nhận đã đối soát.
       await api.post(base + '/' + detail.id + (returned ? '/return' : '/reconcile'), { resolved, conclusion });
       setDetail(null);
       setNotice(returned ? 'Đã yêu cầu quản lý cơ sở bổ sung báo cáo.' : 'Đã hoàn tất đối soát. Không phát sinh thao tác nhận hoặc nộp tiền.');

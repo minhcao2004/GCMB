@@ -41,6 +41,7 @@ export default function PersonalWorkRecordsPage({ user }) {
     setSelected(null);
     setError('');
     attendanceApi
+      // [Xem công cá nhân] Gửi tháng đã chọn. Backend tự lấy nhân viên gắn với tài khoản đang đăng nhập.
       .personal(month)
       .then((result) => {
         if (active) setData(result);

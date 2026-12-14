@@ -68,6 +68,7 @@ export default function DrawerFundingPanel({ user, refreshKey = 0, onChange }) {
     setError('');
     setNotice('');
     try {
+      // [Yêu cầu cấp tiền két] Gửi số tiền và lý do. Giữ requestId để server nhận ra lần gửi lặp.
       await api.post(base, { amount: Number(amount), reason, requestId }, branch);
       setRequestId(crypto.randomUUID());
       setNotice('Đã gửi yêu cầu cấp két. Tiền chỉ được cộng khi kế toán xác nhận đã thanh toán.');
@@ -92,6 +93,7 @@ export default function DrawerFundingPanel({ user, refreshKey = 0, onChange }) {
         form.append('proof', proof);
         body = form;
       }
+      // [Cấp tiền két] Gửi ID phiếu cấp két và mã hoặc tệp chứng từ sau khi kế toán xác nhận.
       await api.post(base + '/' + selected.id + '/pay', body);
       setSelected(null);
       setNotice('Đã ghi nhận thanh toán cấp két cho quản lý cơ sở.');

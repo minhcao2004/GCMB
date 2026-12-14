@@ -29,6 +29,7 @@ public class AccountProfileController {
     }
 
     @PostMapping
+    // [Cập nhật thông tin tài khoản] Lấy ID từ phiên rồi gọi AccountProfileService.update để chỉ sửa hồ sơ của chính người dùng.
     public Profile update(
         @AuthenticationPrincipal Identity actor,
         @RequestBody UpdateProfile input

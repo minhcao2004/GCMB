@@ -32,6 +32,7 @@ public class CheckoutController {
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id
     ) {
+        // [Trả phòng] GET xem checkout chuyển ID booking sang preview và trả báo giá hoặc bill dưới dạng JSON.
         return checkoutService.preview(actor, id);
     }
 
@@ -46,6 +47,7 @@ public class CheckoutController {
         @PathVariable UUID id,
         @RequestBody Issue input
     ) {
+        // [Trả phòng] POST lập bill chuyển ID booking và dữ liệu xác nhận sang issue.
         return checkoutService.issue(actor, id, input);
     }
 
@@ -54,6 +56,7 @@ public class CheckoutController {
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id
     ) {
+        // [Trả phòng] GET chi tiết chuyển ID bill sang Service để đọc các khoản và trạng thái thu tiền.
         return checkoutService.bill(actor, id);
     }
 
@@ -63,6 +66,7 @@ public class CheckoutController {
         @PathVariable UUID id,
         @RequestBody PaymentPlan input
     ) {
+        // [Trả phòng] Chuyển ID bill và kế hoạch thu tiền sang Service.
         return checkoutService.plan(actor, id, input);
     }
 
@@ -71,6 +75,7 @@ public class CheckoutController {
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id
     ) {
+        // [Trả phòng] Nhận ID bill cần tất toán, rồi trả lại trạng thái cuối do Service ghi.
         return checkoutService.complete(actor, id);
     }
 

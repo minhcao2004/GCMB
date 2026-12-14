@@ -27,6 +27,7 @@ public class ShiftController {
         @AuthenticationPrincipal Identity actor,
         @RequestParam(required = false) LocalDate week
     ) {
+        // [Xem lịch ca] GET theo tuần, trả dữ liệu lịch của cơ sở.
         return shiftService.weekly(actor, week);
     }
 
@@ -35,6 +36,7 @@ public class ShiftController {
         @AuthenticationPrincipal Identity actor,
         @RequestBody Availability input
     ) {
+        // [Mở ca đăng ký] PUT các thay đổi do quản lý gửi, trả lịch sau khi lưu.
         return shiftService.publish(actor, input);
     }
 
@@ -44,6 +46,7 @@ public class ShiftController {
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id
     ) {
+        // [Đăng ký ca] Nhận ID ca và người đăng nhập để tự xếp ca nếu hợp lệ.
         return shiftService.register(actor, id);
     }
 
@@ -55,6 +58,7 @@ public class ShiftController {
         @PathVariable UUID id,
         @RequestBody EmptyAssignment input
     ) {
+        // [Cập nhật lịch ca] Nhận ID ca và người cần thêm.
         return shiftService.assignEmpty(actor, id, input.employeeId());
     }
 
@@ -64,6 +68,7 @@ public class ShiftController {
         @PathVariable UUID id,
         @RequestBody Replacement input
     ) {
+        // [Cập nhật lịch ca] Nhận ID phân công cũ để xác định đúng người cần thay.
         return shiftService.replace(actor, id, input);
     }
 }

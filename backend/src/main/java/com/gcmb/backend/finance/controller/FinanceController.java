@@ -30,6 +30,7 @@ public class FinanceController {
     @GetMapping("/head-office/finance/requests/pending")
     public List<Map<String,Object>> headOfficePending(@AuthenticationPrincipal Identity who) { return financeService.headOfficePendingRequests(who); }
     @PostMapping("/head-office/finance/fund-transfers")
+    // [Xác nhận tiền vào quỹ] Nhận khoản chuyển từ trụ sở và lưu vào hàng chờ xác nhận.
     public Map<String,Object> sendFund(@AuthenticationPrincipal Identity who,@RequestBody FundTransfer body) {
         return financeService.createFundTransfer(who,body.amount(),body.sentOn(),body.reference());
     }
@@ -42,8 +43,10 @@ public class FinanceController {
     }
 
     @GetMapping("/accounting/finance")
+    // [Xem quỹ kế toán] Trả số dư cùng các khoản chuyển quỹ để màn kế toán đối chiếu.
     public Map<String,Object> accounting(@AuthenticationPrincipal Identity who) { return financeService.summary(who); }
     @PostMapping("/accounting/finance/fund-transfers/{id}/confirm")
+    // [Xác nhận tiền vào quỹ] Nhận ID khoản chuyển để FinanceService ghi nhận đã nhận tiền.
     public Map<String,Object> confirmFund(@AuthenticationPrincipal Identity who,@PathVariable UUID id) { return financeService.confirmFundTransfer(who,id); }
     @GetMapping("/accounting/finance/categories")
     public Object categories(@AuthenticationPrincipal Identity who) { return financeService.accountantCategories(who); }

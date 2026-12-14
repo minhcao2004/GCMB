@@ -91,6 +91,7 @@ public class DrawerFundingRepository {
             "SELECT EXISTS(SELECT 1 FROM gcmb.financial_period WHERE month=? AND status='CLOSED')", Boolean.class, month));
     }
 
+    // [Cấp tiền két] Lưu trạng thái đã thanh toán và thông tin chứng từ của phiếu cấp két.
     public void markPaid(UUID fundingId, UUID processedBy, String reference, String note, String evidenceName,
                          String evidenceMimeType, String evidenceObjectKey) {
         jdbcTemplate.update("""

@@ -29,6 +29,7 @@ public class AttendanceController {
         @AuthenticationPrincipal Identity actor,
         @RequestParam(required = false) LocalDate date
     ) {
+        // [Xem chấm công] Lấy ngày từ query để trả bảng công ngày.
         return attendanceService.daily(actor, date);
     }
 
@@ -37,6 +38,7 @@ public class AttendanceController {
         @AuthenticationPrincipal Identity actor,
         @RequestParam(required = false) String month
     ) {
+        // [Xem chấm công] Lấy tháng từ query để trả bảng tổng hợp của cơ sở.
         return attendanceService.monthly(actor, month);
     }
 
@@ -46,6 +48,7 @@ public class AttendanceController {
         @PathVariable UUID assignmentId,
         @RequestBody RecordCommand input
     ) {
+        // [Ghi chấm công] Dùng assignmentId từ URL để lưu công cho đúng người trong ca.
         return attendanceService.record(actor, assignmentId, input);
     }
 
@@ -55,6 +58,7 @@ public class AttendanceController {
         @PathVariable String month,
         @RequestBody CloseCommand input
     ) {
+        // [Chốt công tháng] Chuyển tháng, phiên bản và người cần chốt sang Service.
         return attendanceService.close(actor, month, input);
     }
 }
