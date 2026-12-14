@@ -38,7 +38,6 @@ class InvoiceMailDeliveryTest {
     private static final String RECIPIENT = "buyer@example.org";
     private static final URI PORTAL = URI.create("https://invoice.example.org/lookup?ref=17&lang=vi");
     private static final byte[] PDF = "%PDF-1.7 test".getBytes(StandardCharsets.UTF_8);
-    private static final byte[] XML = "<invoice>17</invoice>".getBytes(StandardCharsets.UTF_8);
     private static final AuthSettings AUTH = new AuthSettings(false, "", "accounts@example.org");
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String SIMULATION = """
@@ -75,10 +74,10 @@ class InvoiceMailDeliveryTest {
     }
 
     @Test
-    void sendSePay_originalDocuments_attachesBothFilesAndEscapesLookupLink() throws Exception {
+    void sendSePay_originalPdf_attachesOneFileAndEscapesLookupLink() throws Exception {
         var message = prepareSender();
 
-        sePay.send(RECIPIENT, "17", PORTAL, PDF, XML);
+        sePay.send(RECIPIENT, "17", PORTAL, PDF);
 
         verify(sender).send(eq(message));
         message.saveChanges();
@@ -89,7 +88,7 @@ class InvoiceMailDeliveryTest {
         assertThat(alternatives.getBodyPart(0).getContent().toString()).contains(PORTAL.toASCIIString());
         assertThat(alternatives.getBodyPart(1).getContent().toString()).contains("ref=17&amp;lang=vi");
         assertAttachment(parts, 1, "hoa-don-17.pdf", PDF);
-        assertAttachment(parts, 2, "hoa-don-17.xml", XML);
+        assertThat(parts.getCount()).isEqualTo(2);
     }
 
     @ParameterizedTest
@@ -126,7 +125,7 @@ class InvoiceMailDeliveryTest {
         assertThat(missingAddress.ready()).isFalse();
         assertThat(missingAddressSePay.ready()).isFalse();
         assertThat(sePay.ready()).isFalse();
-        assertThatThrownBy(() -> sePay.send(RECIPIENT, "17", PORTAL, PDF, XML))
+        assertThatThrownBy(() -> sePay.send(RECIPIENT, "17", PORTAL, PDF))
             .isInstanceOfSatisfying(SePayInvoiceMailer.MailFailure.class, failure -> assertThat(failure.uncertain).isFalse());
         verifyNoInteractions(sender);
     }
@@ -134,7 +133,7 @@ class InvoiceMailDeliveryTest {
     @Test
     void sendSePay_invalidRecipient_failsBeforeTransport() {
         prepareSender();
-        assertThatThrownBy(() -> sePay.send("invalid-recipient", "17", PORTAL, PDF, XML))
+        assertThatThrownBy(() -> sePay.send("invalid-recipient", "17", PORTAL, PDF))
             .isInstanceOfSatisfying(SePayInvoiceMailer.MailFailure.class, failure -> assertThat(failure.uncertain).isFalse());
         verify(sender).createMimeMessage();
         org.mockito.Mockito.verifyNoMoreInteractions(sender);
@@ -150,7 +149,7 @@ class InvoiceMailDeliveryTest {
 
         assertThatThrownBy(() -> sample.send("Buyer", RECIPIENT, JSON.readTree(SIMULATION)))
             .isInstanceOfSatisfying(MeInvoiceSampleMailer.MailFailure.class, error -> assertThat(error.uncertain()).isEqualTo(uncertain));
-        assertThatThrownBy(() -> sePay.send(RECIPIENT, "17", PORTAL, PDF, XML))
+        assertThatThrownBy(() -> sePay.send(RECIPIENT, "17", PORTAL, PDF))
             .isInstanceOfSatisfying(SePayInvoiceMailer.MailFailure.class, error -> assertThat(error.uncertain).isEqualTo(uncertain));
     }
 

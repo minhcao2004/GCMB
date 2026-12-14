@@ -396,7 +396,7 @@ class SePayInvoiceWorkflowTest {
         remote.put("pdf_url", "https://invoice.example.invalid/123.pdf");
         when(client.sePayInvoice(BOOKING.toString())).thenReturn(JSON.valueToTree(remote));
         doThrow(new SePayInvoiceMailer.MailFailure(uncertain)).when(mailer)
-            .send(eq("sandbox-recipient@example.invalid"), eq("123"), any(), any(), any());
+            .send(eq("sandbox-recipient@example.invalid"), eq("123"), any(), any());
 
         workflow(sandbox).resendSePay(ACCOUNTANT, BOOKING,
             new MeInvoiceService.SePayResendCommand(1L, MeInvoiceService.SePayResendReason.SANDBOX_DEMO, true));
@@ -534,6 +534,8 @@ class SePayInvoiceWorkflowTest {
     @Test
     void recoversByBookingReferenceAndPreservesIssuanceWhenEmailStatusIsUnavailable() {
         stored.set(JSON.writeValueAsString(sentInvoice(BOOKING.toString())));
+        when(client.sePayStatus(BOOKING.toString()))
+            .thenThrow(new SePayEInvoiceClient.InvoiceLookupNotFound("Không tìm thấy mã theo dõi."));
         when(client.sePayInvoice(BOOKING.toString())).thenReturn(JSON.valueToTree(remoteInvoice("108000")));
         when(client.sePayEmailStatus(BOOKING.toString(), EMAIL)).thenThrow(new MeInvoiceClient.Failure(false));
         workflow(sandbox).synchronize(ACCOUNTANT, BOOKING);
@@ -541,7 +543,8 @@ class SePayInvoiceWorkflowTest {
         assertThat(result.path("state").asText()).isEqualTo("ISSUED");
         assertThat(result.path("emailLookupFailed").asBoolean()).isTrue();
         assertThat(result.has("transactionId")).isFalse();
-        verify(client, never()).sePayStatus(anyString());
+        verify(client).sePayStatus(BOOKING.toString());
+        verify(client).sePayInvoice(BOOKING.toString());
     }
 
     @Test
@@ -554,7 +557,7 @@ class SePayInvoiceWorkflowTest {
 
     @ParameterizedTest
     @CsvSource({"UNSETTLED,chỉ xuất hóa đơn", "MISSING_SNAPSHOT,chưa chốt VAT", "METHOD,không phù hợp",
-        "TOTAL,không khớp bill", "MISSING_LINE,Dòng bill không khớp", "LINE_AMOUNT,Nội dung dòng bill khác",
+        "TOTAL,không khớp bill", "MISSING_LINE,Nội dung dòng bill khác", "LINE_AMOUNT,Nội dung dòng bill khác",
         "QUANTITY,Nội dung dòng bill khác", "INCLUSIVE_TAX,thuế đã gồm", "EXCLUSIVE_TAX,tiền thuế trong snapshot",
         "INVOICE_DISCOUNT,chiết khấu", "COMPENSATION,chứng từ thu", "NON_INVOICE_AMOUNT,khoản thu riêng",
         "VAT_TOTAL,Tổng tiền VAT"})
@@ -627,7 +630,7 @@ class SePayInvoiceWorkflowTest {
     @ParameterizedTest
     @CsvSource({"sandbox,SANDBOX_DEMO,sandbox-recipient@example.invalid", "production,CUSTOMER_REQUEST,buyer@example.invalid",
         "production,SEPAY_FAILED,buyer@example.invalid"})
-    void resendsVerifiedDocumentsToTheRecipientPermittedForTheEnvironment(String environment,
+    void resendsVerifiedPdfToTheRecipientPermittedForTheEnvironment(String environment,
             MeInvoiceService.SePayResendReason reason, String recipient) {
         var issued = issuedState(environment);
         stored.set(JSON.writeValueAsString(issued));
@@ -640,15 +643,14 @@ class SePayInvoiceWorkflowTest {
         remote.put("xml_url", xmlLink);
         when(client.sePayInvoice(BOOKING.toString())).thenReturn(JSON.valueToTree(remote));
         byte[] pdf = {1, 2};
-        byte[] xml = {3, 4};
         boolean isSandbox = environment.equals("sandbox");
         when(client.sePayFile("track-1", "pdf", isSandbox ? pdfLink : "")).thenReturn(pdf);
-        when(client.sePayFile("track-1", "xml", isSandbox ? xmlLink : "")).thenReturn(xml);
 
         workflow(settings(true, "REAL", environment, MeInvoiceSettings.SEPAY, ACCOUNT, SERIES, true))
             .resendSePay(ACCOUNTANT, BOOKING, new MeInvoiceService.SePayResendCommand(1L, reason, true));
 
-        verify(mailer).send(recipient, "123", URI.create(pdfLink), pdf, xml);
+        verify(mailer).send(recipient, "123", URI.create(pdfLink), pdf);
+        verify(client, never()).sePayFile(anyString(), eq("xml"), anyString());
         var delivery = JSON.readTree(stored.get()).path("sePayResend");
         assertThat(delivery.path("status").asText()).isEqualTo("SMTP_ACCEPTED");
         assertThat(delivery.path("recipientEmail").asText()).isEqualTo(recipient);
@@ -672,7 +674,7 @@ class SePayInvoiceWorkflowTest {
         var delivery = JSON.readTree(stored.get()).path("sePayResend");
         assertThat(delivery.path("status").asText()).isEqualTo("FAILED");
         assertThat(delivery.path("message").asText()).contains(message);
-        verify(mailer, never()).send(anyString(), anyString(), any(), any(), any());
+        verify(mailer, never()).send(anyString(), anyString(), any(), any());
     }
 
     @Test
