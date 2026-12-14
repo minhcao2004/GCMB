@@ -126,7 +126,7 @@ public class ShiftService {
         result.put("templates", templates);
         result.put("shifts", shifts);
         // UC-85 mở rộng theo yêu cầu: quản lý chỉnh tuần hiện tại và tuần tới; dùng giờ server.
-        var editable = new ArrayList<String>();
+        var editable = new LinkedHashMap<String, String>();
         if (
             manager &&
             "ACTIVE".equals(branch.get("status")) &&
@@ -151,13 +151,14 @@ public class ShiftService {
                                 Boolean.TRUE.equals(s.get("hasAttendance"))
                         );
                     if (end.isAfter(now) && !closed.contains(date.withDayOfMonth(1)) && !attended) {
-                        editable.add(date + "/" + template.get("id"));
+                        editable.put(date + "/" + template.get("id"), end.toString());
                     }
                 }
             }
         }
         if (!manager) shifts.forEach(shift -> shift.remove("hasAttendance")); // BR-60: chỉ quản lý cần trạng thái khóa công của cả ca.
-        result.put("editableSlots", editable);
+        result.put("editableSlots", List.copyOf(editable.keySet()));
+        result.put("editableSlotEndsAt", editable);
         result.put("assignments", shiftRepository.assignments(actor.branchId(), week, employee));
         if(manager) result.put("employeeClosings",shiftRepository.employeeClosings(actor.branchId(),week));
         result.put("history", manager ? shiftRepository.history(actor.branchId(), week) : List.of());
@@ -224,7 +225,6 @@ public class ShiftService {
                     registered +
                     "."
             );
-            if (slot.capacity() != 3) throw bad("capacity", "Mỗi ca làm việc có sức chứa 3 nhân viên.");
             if (shiftRepository.closedPeriod(actor.branchId(), slot.date())) throw locked();
             var t = templates.get(slot.templateId());
             int start = ((Number) t.get("startMinute")).intValue(),
@@ -308,7 +308,7 @@ public class ShiftService {
         if (shiftRepository.employeeClosed(actor.branchId(),employee,date)) throw locked();
         long registered = shiftRepository.registered(shift);
         // BR-56 / MSG19: khóa ca trước khi kiểm tra chỗ; đăng ký đủ điều kiện tự xác nhận, không duyệt tay.
-        if (registered >= Math.min(3, ((Number) row.get("capacity")).longValue())) throw new AuthFailure(
+        if (registered >= ((Number) row.get("capacity")).longValue()) throw new AuthFailure(
             409,
             "form",
             "Ca " +
@@ -347,7 +347,7 @@ public class ShiftService {
         if (!end.isAfter(now) || shiftRepository.closedPeriod(actor.branchId(), date)) {
             throw locked();
         }
-        if (shiftRepository.registered(shift) >= Math.min(3,((Number)row.get("capacity")).longValue()))
+        if (shiftRepository.registered(shift) >= ((Number)row.get("capacity")).longValue())
             throw bad("form","Ca đã đủ người. Không thể phân công thêm.");
         if (employee == null || !shiftRepository.belongs(employee, actor.branchId(), start.isAfter(now) ? start : now, end)) {
             throw bad("employeeId", "Vui lòng chọn lễ tân đang hoạt động tại cơ sở của ca.");

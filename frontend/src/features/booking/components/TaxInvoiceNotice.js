@@ -12,15 +12,16 @@ export default function TaxInvoiceNotice() {
   const [count, setCount] = useState(null);
   useEffect(() => {
     let active = true;
-    const refresh = () =>
-      taxInvoiceApi
-        .unread()
-        .then((data) => {
-          if (active) setCount(data.count);
-        })
-        .catch(() => {
-          if (active) setCount(null);
-        });
+    let latestRequest = 0;
+    const refresh = async () => {
+      const request = ++latestRequest;
+      try {
+        const data = await taxInvoiceApi.unread();
+        if (active && request === latestRequest) setCount(data.count);
+      } catch {
+        if (active && request === latestRequest) setCount(null);
+      }
+    };
     refresh();
     const timer = setInterval(refresh, 30000);
     window.addEventListener('tax-invoice-read', refresh);

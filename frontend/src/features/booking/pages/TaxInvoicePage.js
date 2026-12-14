@@ -8,6 +8,7 @@ import { PaginatedTable, PaginatedList } from '../../../shared/components/Pagina
  */
 import CheckoutReceipt from '../components/CheckoutReceipt';
 import MeInvoicePanel from '../components/MeInvoicePanel';
+import TaxCodeLookupField, { businessTaxCode } from '../components/TaxCodeLookupField';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -121,6 +122,13 @@ export default function TaxInvoicePage({ accounting = false }) {
                 }
           );
           setResume({ id: bookingId, code: data.bookingCode });
+          if (accounting && data.request) {
+            taxInvoiceApi.read(bookingId)
+              .then(() => window.dispatchEvent(new Event('tax-invoice-read')))
+              .catch((e) => {
+                if (active) setError(errorText(e));
+              });
+          }
           if (draft && !canRestore) {
             drafts.current.delete(bookingId);
             setNotice(
@@ -143,17 +151,39 @@ export default function TaxInvoicePage({ accounting = false }) {
     setNotice('');
     navigate(`${accounting ? '/ke-toan' : '/le-tan'}/hoa-don-thue${id ? `?booking=${id}` : ''}`);
   };
-  const change = (key, value) => {
+  const saveDraft = (next, lookupFill) => {
     setReview(false);
+    drafts.current.set(bookingId, { form: next, lookupFill, version: detail?.request?.version ?? null });
+    setForm(next);
+  };
+  const change = (key, value) => {
     const next = { ...form, [key]: value };
+    let lookupFill = drafts.current.get(bookingId)?.lookupFill;
+    if (key === 'taxCode' && lookupFill && businessTaxCode(value) !== businessTaxCode(form.taxCode)) {
+      if (form.buyerName === lookupFill.buyerName) next.buyerName = detail?.customer || '';
+      if (form.buyerAddress === lookupFill.buyerAddress) next.buyerAddress = '';
+      lookupFill = undefined;
+    }
     if (key === 'handling') {
       const result = value.startsWith('RESULT:') ? value.slice(7) : '';
       next.status = deliveryStatus(result) || form.status;
       next.deliveryResult = result;
       delete next.handling;
     }
-    drafts.current.set(bookingId, { form: next, version: detail?.request?.version ?? null });
-    setForm(next);
+    saveDraft(next, lookupFill);
+  };
+  const applyTaxLookup = ({ taxCode, buyerName, buyerAddress }) => {
+    const latest = drafts.current.get(bookingId)?.form || form;
+    if (businessTaxCode(latest.taxCode) !== taxCode) return;
+    const next = { ...latest, taxCode };
+    const lookupFill = {};
+    for (const [key, value] of Object.entries({ buyerName, buyerAddress })) {
+      if (latest[key] === form[key]) {
+        next[key] = value;
+        lookupFill[key] = value;
+      }
+    }
+    saveDraft(next, lookupFill);
   };
   // Yêu cầu hóa đơn thuế gửi thông tin xuất hóa đơn. Khi kế toán cập nhật, hàm gửi tiến độ xử lý thay cho tạo yêu cầu.
   async function submit(e) {
@@ -196,20 +226,6 @@ export default function TaxInvoicePage({ accounting = false }) {
       setBusy(false);
     }
   }
-  // Đánh dấu đã đọc yêu cầu hóa đơn thuế khi kế toán xử lý thông báo.
-  async function markRead() {
-    setBusy(true);
-    setError('');
-    try {
-      await taxInvoiceApi.read(bookingId);
-      setNotice('Đã đánh dấu thông báo là đã đọc.');
-      window.dispatchEvent(new Event('tax-invoice-read'));
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
   if (!user) return <p role={error ? 'alert' : 'status'}>{error || 'Đang kiểm tra tài khoản…'}</p>;
   const handlingLabel = (request) => {
     if (request.deliveryResult) return deliveryLabel(request.deliveryResult);
@@ -223,6 +239,8 @@ export default function TaxInvoicePage({ accounting = false }) {
     && (['', 'REJECTED'].includes(detail?.request?.eInvoice?.state || '')
       || (detail?.request?.eInvoice?.mode === 'MOCK' && detail?.request?.eInvoice?.state === 'SIMULATED'));
   const showBuyerFields = !detail?.request || editingBuyer;
+  const canRecordDelivery = accounting && detail?.request?.eInvoice?.provider === 'SEPAY_EINVOICE'
+    && detail.request.eInvoice.state === 'ISSUED' && detail.request.eInvoice.environment === 'production';
   const visibleRows = rows.filter((row) =>
     matchesSearch(`${row.bookingCode} ${row.customer} ${row.branchName}`, search)
   );
@@ -259,6 +277,120 @@ export default function TaxInvoicePage({ accounting = false }) {
         />
       )}
     </label>
+  );
+  const renderRequestForm = () => (
+    <form className={showBuyerFields ? 'staff-card tax-processing-card' : 'tax-processing-card'} onSubmit={submit}>
+      {showBuyerFields && <h3>Thông tin yêu cầu</h3>}
+      <fieldset
+        disabled={busy || user.readOnly}
+        className="staff-form-grid"
+        style={{ border: 0, padding: 0 }}
+      >
+        {showBuyerFields ? (
+          <>
+            {detail.customer && <p className="staff-help full">Người đặt dịch vụ: {detail.customer}</p>}
+            {!accounting && <TaxCodeLookupField key={bookingId} bookingId={bookingId} value={form.taxCode}
+              disabled={busy || user.readOnly} onChange={(value) => change('taxCode', value)} onFound={applyTaxLookup} />}
+            {field('buyerName', 'Người mua / đơn vị', 200, true)}
+            {accounting && field('taxCode', 'Mã số thuế hoặc số định danh cá nhân', 14, true)}
+            {field('buyerAddress', 'Địa chỉ người mua', 2000, true)}
+            {field('contactEmail', 'Email nhận hóa đơn', 254, true)}
+          </>
+        ) : (
+          <label className="staff-field full">
+            <span>Trạng thái xử lý</span>
+            <select
+              required
+              value={handlingValue}
+              onChange={(e) => change('handling', e.target.value)}
+            >
+              <option value="" disabled>
+                Chọn trạng thái xử lý
+              </option>
+              <optgroup label="Đã giao thành công">
+                {['EMAIL', 'DIRECT', 'MESSAGE'].map((value) => (
+                  <option key={value} value={`RESULT:${value}`}>
+                    {deliveryResults[value]}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Chưa giao thành công">
+                {['INVALID_CONTACT', 'UNREACHABLE', 'SEND_FAILED'].map((value) => (
+                  <option key={value} value={`RESULT:${value}`}>
+                    {deliveryResults[value]}
+                  </option>
+                ))}
+              </optgroup>
+              {form.deliveryResult &&
+                ![
+                  'EMAIL',
+                  'DIRECT',
+                  'MESSAGE',
+                  'INVALID_CONTACT',
+                  'UNREACHABLE',
+                  'SEND_FAILED',
+                ].includes(form.deliveryResult) && (
+                  <option value={handlingValue}>
+                    Đã lưu trước đây: {deliveryLabel(form.deliveryResult)}
+                  </option>
+                )}
+            </select>
+          </label>
+        )}
+        {!detail.request &&
+          field(
+            'note',
+            'Yêu cầu bổ sung của khách (không bắt buộc)',
+            2000,
+            false,
+            true,
+            'Ví dụ: Khách muốn nhận hóa đơn qua email vào ngày mai.'
+          )}
+        {review && (
+          <div className="staff-banner full" role="status">
+            <strong>
+              Xác nhận {detail.request ? 'cập nhật' : 'tạo'} yêu cầu hóa đơn cho{' '}
+              {detail.bookingCode}?
+            </strong>
+            <p>
+              {showBuyerFields ? `${form.buyerName} · ${form.taxCode} · ${form.contactEmail}` : handlingLabel(form)}
+            </p>
+            <p>
+              {editingBuyer ? 'Lưu thông tin người mua trước khi kế toán phát hành.' : detail.request
+                ? 'Lưu tiến độ và kết quả xử lý bên ngoài. Tiền đặt phòng và khoản thanh toán vẫn giữ nguyên.'
+                : 'Ghi nhận yêu cầu và gửi thông báo trong hệ thống cho kế toán.'}
+            </p>
+          </div>
+        )}
+        <div className="staff-actions full">
+          {review && (
+            <button type="button" onClick={() => setReview(false)}>
+              Quay lại
+            </button>
+          )}
+          <button className="staff-primary" type="submit">
+            {busy
+              ? 'Đang lưu…'
+              : review
+                ? accounting
+                  ? 'Xác nhận cập nhật'
+                  : 'Xác nhận gửi kế toán'
+                : 'Kiểm tra thông tin'}
+          </button>
+          {editingBuyer && <button type="button" onClick={() => {
+            setForm({ ...empty, ...detail.request }); setEditingBuyer(false); setReview(false);
+          }}>Hủy sửa</button>}
+          {!accounting && (
+            <button
+              type="button"
+              onClick={() => navigate(`/le-tan/bookings/${bookingId}/checkout`)}
+            >
+              Về checkout
+            </button>
+          )}
+        </div>
+      </fieldset>
+    </form>
   );
   return (
     <AppShell
@@ -435,120 +567,8 @@ export default function TaxInvoicePage({ accounting = false }) {
                   {!accounting && !detail.request && detail.bill?.status !== 'SETTLED' && (
                     <p>Có thể gửi yêu cầu hóa đơn thuế sau khi thanh toán hoàn tất.</p>
                   )}
-                  {(editingBuyer || (accounting && detail.request && (!detail.request.eInvoice?.state
-                    || (detail.request.eInvoice.state === 'ISSUED' && detail.request.eInvoice.environment === 'production')))
-                    || (!accounting && !detail.request && detail.bill?.status === 'SETTLED')) && (
-                    <form className="staff-card tax-processing-card" onSubmit={submit}>
-                      <h3>{showBuyerFields ? 'Thông tin yêu cầu' : 'Cập nhật kết quả giao khách'}</h3>
-                      <fieldset
-                        disabled={busy || user.readOnly}
-                        className="staff-form-grid"
-                        style={{ border: 0, padding: 0 }}
-                      >
-                        {showBuyerFields ? (
-                          <>
-                            {detail.customer && <p className="staff-help full">Người đặt dịch vụ: {detail.customer}</p>}
-                            {field('buyerName', 'Người mua / đơn vị', 200, true)}
-                            {field('taxCode', 'Mã số thuế hoặc số định danh cá nhân', 14, true)}
-                            {field('buyerAddress', 'Địa chỉ người mua', 2000, true)}
-                            {field('contactEmail', 'Email nhận hóa đơn', 254, true)}
-                          </>
-                        ) : (
-                          <label className="staff-field full">
-                            <span>Trạng thái xử lý</span>
-                            <select
-                              required
-                              value={handlingValue}
-                              onChange={(e) => change('handling', e.target.value)}
-                            >
-                              <option value="" disabled>
-                                Chọn trạng thái xử lý
-                              </option>
-                              <optgroup label="Đã giao thành công">
-                                {['EMAIL', 'DIRECT', 'MESSAGE'].map((value) => (
-                                  <option key={value} value={`RESULT:${value}`}>
-                                    {deliveryResults[value]}
-                                  </option>
-                                ))}
-                              </optgroup>
-                              <optgroup label="Chưa giao thành công">
-                                {['INVALID_CONTACT', 'UNREACHABLE', 'SEND_FAILED'].map((value) => (
-                                  <option key={value} value={`RESULT:${value}`}>
-                                    {deliveryResults[value]}
-                                  </option>
-                                ))}
-                              </optgroup>
-                              {form.deliveryResult &&
-                                ![
-                                  'EMAIL',
-                                  'DIRECT',
-                                  'MESSAGE',
-                                  'INVALID_CONTACT',
-                                  'UNREACHABLE',
-                                  'SEND_FAILED',
-                                ].includes(form.deliveryResult) && (
-                                  <option value={handlingValue}>
-                                    Đã lưu trước đây: {deliveryLabel(form.deliveryResult)}
-                                  </option>
-                                )}
-                            </select>
-                          </label>
-                        )}
-                        {!detail.request &&
-                          field(
-                            'note',
-                            'Yêu cầu bổ sung của khách (không bắt buộc)',
-                            2000,
-                            false,
-                            true,
-                            'Ví dụ: Khách muốn nhận hóa đơn qua email vào ngày mai.'
-                          )}
-                        {review && (
-                          <div className="staff-banner full" role="status">
-                            <strong>
-                              Xác nhận {detail.request ? 'cập nhật' : 'tạo'} yêu cầu hóa đơn cho{' '}
-                              {detail.bookingCode}?
-                            </strong>
-                            <p>
-                              {showBuyerFields ? `${form.buyerName} · ${form.taxCode} · ${form.contactEmail}` : handlingLabel(form)}
-                            </p>
-                            <p>
-                              {editingBuyer ? 'Lưu thông tin người mua trước khi kế toán phát hành.' : detail.request
-                                ? 'Lưu tiến độ và kết quả xử lý bên ngoài. Tiền đặt phòng và khoản thanh toán vẫn giữ nguyên.'
-                                : 'Ghi nhận yêu cầu và gửi thông báo trong hệ thống cho kế toán.'}
-                            </p>
-                          </div>
-                        )}
-                        <div className="staff-actions full">
-                          {review && (
-                            <button type="button" onClick={() => setReview(false)}>
-                              Quay lại
-                            </button>
-                          )}
-                          <button className="staff-primary" type="submit">
-                            {busy
-                              ? 'Đang lưu…'
-                              : review
-                                ? accounting
-                                  ? 'Xác nhận cập nhật'
-                                  : 'Xác nhận gửi kế toán'
-                                : 'Kiểm tra thông tin'}
-                          </button>
-                          {editingBuyer && <button type="button" onClick={() => {
-                            setForm({ ...empty, ...detail.request }); setEditingBuyer(false); setReview(false);
-                          }}>Hủy sửa</button>}
-                          {!accounting && (
-                            <button
-                              type="button"
-                              onClick={() => navigate(`/le-tan/bookings/${bookingId}/checkout`)}
-                            >
-                              Về checkout
-                            </button>
-                          )}
-                        </div>
-                      </fieldset>
-                    </form>
-                  )}
+                  {(editingBuyer || (!accounting && !detail.request && detail.bill?.status === 'SETTLED'))
+                    && renderRequestForm()}
                   {!!detail.history?.length && (
                     <section className="staff-card tax-history-card" aria-labelledby="tax-history-heading">
                       <h3 id="tax-history-heading">Lịch sử xử lý</h3>
@@ -571,16 +591,10 @@ export default function TaxInvoicePage({ accounting = false }) {
                       ))}</PaginatedList>}
                     </section>
                   )}
-                  {accounting && detail.request && (
-                    <div className="staff-actions tax-invoice-read-actions">
-                      <button type="button" disabled={busy} onClick={markRead}>
-                        Đánh dấu đã đọc
-                      </button>
-                    </div>
-                  )}
                 </div>
                 {detail.request && !editingBuyer && <aside className="tax-detail-issuance" aria-label="Phát hành và gửi hóa đơn">
                 <MeInvoicePanel key={detail.bookingId} detail={detail} accounting={accounting}
+                  deliveryForm={canRecordDelivery ? renderRequestForm() : null}
                   readOnly={user.readOnly} onUpdated={(result) => { setDetail(result); setForm({ ...empty, ...result.request }); setReview(false); }} />
               </aside>}
               </div>

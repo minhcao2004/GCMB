@@ -8,23 +8,24 @@ import api from '../../../api/client';
 const base = (accounting) => `/${accounting ? 'accounting' : 'reception'}/tax-invoices`;
 const documentTypes = { pdf: 'application/pdf', xml: 'application/xml' };
 async function write(path, body, method = 'post', options = {}) {
-  const { data: csrf } = await api.get('/auth/csrf');
+  const { data: csrf } = await api.get('/auth/csrf', { signal: options.signal });
   return (await api[method](path, body, { ...options, headers: { [csrf.headerName]: csrf.token } })).data;
 }
 export const taxInvoiceApi = {
   list: async (accounting) => (await api.get(base(accounting))).data,
   detail: async (id, accounting) => (await api.get(`${base(accounting)}/${id}`)).data,
+  lookupTaxCode: (id, taxCode, signal) => write(`${base(false)}/${id}/tax-code-lookup`, { taxCode }, 'post', { timeout: 30000, signal }),
   create: (id, body) => write(`${base(false)}/${id}`, body),
   updateBuyer: (id, body) => write(`${base(true)}/${id}/buyer`, body, 'put'),
   update: (id, body) => write(`${base(true)}/${id}`, body, 'put'),
   unread: async () => (await api.get(`${base(true)}/unread`)).data,
   read: (id) => write(`${base(true)}/${id}/read`, {}),
-  meInvoiceConfig: async () => (await api.get(`${base(true)}/meinvoice/config`, { timeout: 40000 })).data,
-  meInvoiceTemplates: async (id) => (await api.get(`${base(true)}/${id}/meinvoice/templates`, { timeout: 40000 })).data,
-  meInvoicePreview: (id, body) => write(`${base(true)}/${id}/meinvoice/preview`, body),
+  meInvoiceConfig: async () => (await api.get(`${base(true)}/meinvoice/config`, { timeout: 50000 })).data,
+  meInvoiceTemplates: async (id) => (await api.get(`${base(true)}/${id}/meinvoice/templates`, { timeout: 50000 })).data,
+  meInvoicePreview: (id, body, signal) => write(`${base(true)}/${id}/meinvoice/preview`, body, 'post', { signal }),
   meInvoiceIssue: (id, body) => write(`${base(true)}/${id}/meinvoice/issue`, body, 'post', { timeout: 65000 }),
-  meInvoiceSync: (id) => write(`${base(true)}/${id}/meinvoice/sync`, {}, 'post', { timeout: 65000 }),
-  sePayResend: (id, body) => write(`${base(true)}/${id}/sepay/resend`, body, 'post', { timeout: 150000 }),
+  meInvoiceSync: (id, signal) => write(`${base(true)}/${id}/meinvoice/sync`, {}, 'post', { timeout: 65000, signal }),
+  sePayResend: (id, body) => write(`${base(true)}/${id}/sepay/resend`, body, 'post', { timeout: 190000 }),
   sePayDocument: async (id, accounting, type, signal) => {
     const mime = documentTypes[type];
     let data;

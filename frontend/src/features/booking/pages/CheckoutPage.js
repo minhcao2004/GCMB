@@ -8,7 +8,7 @@ import { PaginatedTable } from '../../../shared/components/Pagination';
  */
 import CheckoutReceipt, { Info, Lines, Summary } from '../components/CheckoutReceipt';
 import CheckoutPrintReceipt from '../components/CheckoutPrintReceipt';
-import CheckoutVatSelection, { VatProfileSelect } from '../components/CheckoutVatSelection';
+import CheckoutSurchargeVatSelection, { SurchargeVatSelect } from '../components/CheckoutVatSelection';
 import MoneyInput from '../../../shared/components/MoneyInput';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -64,7 +64,7 @@ export default function CheckoutPage() {
   const [inspectionNote, setInspectionNote] = useState('');
   const [fees, setFees] = useState([]);
   const [discountInput, setDiscountInput] = useState('');
-  const [vatProfiles, setVatProfiles] = useState({});
+  const [surchargeVatProfiles, setSurchargeVatProfiles] = useState({});
   const [vatQuote, setVatQuote] = useState(null);
   const [vatBusy, setVatBusy] = useState(false);
   const [vatError, setVatError] = useState('');
@@ -125,19 +125,20 @@ export default function CheckoutPage() {
     if (fees.some((fee) => !fee.reason.trim() || Number(fee.amount) <= 0 || !fee.taxProfile)) {
       setVatError('Hoàn tất số tiền, lý do và phân loại thuế cho phụ thu.'); return undefined;
     }
-    if (data.lines.some((line) => line.category !== 'ROOM' && !line.vatProfile && !vatProfiles[line.taxKey])) {
-      setVatError('Chọn phân loại thuế cho từng dòng F&B/phụ thu.'); return undefined;
+    if (data.lines.some((line) => line.category === 'SURCHARGE' && !line.vatProfile && !surchargeVatProfiles[line.taxKey])) {
+      setVatError('Chọn phân loại thuế cho từng dòng phụ thu.'); return undefined;
     }
     let active = true; setVatBusy(true);
     const timer = setTimeout(() => api.vatQuote(bookingId, {
       quotedAt: data.checkoutAt, quoteToken: data.quoteToken,
       discountPercent: discountBasisPoints(discountInput) / 100,
-      vatProfiles, surcharges: fees.map((fee) => ({ reason: fee.reason, amount: Number(fee.amount), taxProfile: fee.taxProfile })),
+      vatProfiles: surchargeVatProfiles,
+      surcharges: fees.map((fee) => ({ reason: fee.reason, amount: Number(fee.amount), taxProfile: fee.taxProfile })),
     }).then((result) => { if (active) setVatQuote(result); })
       .catch((failure) => { if (active) setVatError(errorText(failure)); })
       .finally(() => { if (active) setVatBusy(false); }), 300);
     return () => { active = false; clearTimeout(timer); };
-  }, [bookingId, data, discountInput, fees, vatProfiles]);
+  }, [bookingId, data, discountInput, fees, surchargeVatProfiles]);
 
   // Chỉ đọc trạng thái server, không tự xác nhận thanh toán dựa trên giao diện.
   useEffect(() => {
@@ -206,7 +207,7 @@ export default function CheckoutPage() {
           quotedAt: data.checkoutAt,
           quoteToken: data.quoteToken,
           payableAmount: paymentDue,
-          vatProfiles,
+          vatProfiles: surchargeVatProfiles,
           ...(discountPoints > 0 ? { discountPercent: discountPoints / 100 } : {}),
           surcharges: fees.map((fee) => ({
             reason: fee.reason,
@@ -431,8 +432,6 @@ export default function CheckoutPage() {
               <section className="co-card">
                 <h2>2 Order F&B</h2>
                 <Lines lines={data.lines.filter((line) => line.category === 'FNB')} />
-                <CheckoutVatSelection data={data} category="FNB" selected={vatProfiles}
-                  onChange={setVatProfiles} disabled={busy || user.readOnly} />
                 {data.pendingOrders?.length > 0 && (
                   <div className={`co-unserved${unservedConfirmed ? ' is-confirmed' : ''}`}>
                     <div className="co-unserved-heading">
@@ -530,13 +529,13 @@ export default function CheckoutPage() {
                     >
                       ×
                     </button>
-                    {data.vatRequired && <VatProfileSelect category="SURCHARGE" label={`Phân loại phụ thu ${index + 1}`}
+                    {data.vatRequired && <SurchargeVatSelect label={`Phân loại phụ thu ${index + 1}`}
                       value={fee.taxProfile} disabled={busy || user.readOnly}
                       onChange={(taxProfile) => setFees(fees.map((item, i) => i === index ? { ...item, taxProfile } : item))} />}
                   </div>
                 ))}
-                <CheckoutVatSelection data={data} category="SURCHARGE" selected={vatProfiles}
-                  onChange={setVatProfiles} disabled={busy || user.readOnly} />
+                <CheckoutSurchargeVatSelection data={data} selected={surchargeVatProfiles}
+                  onChange={setSurchargeVatProfiles} disabled={busy || user.readOnly} />
                 <small>Chỉ thêm phụ phí khi có lý do.</small>
               </section>
               <section className="co-card co-discount-field">
@@ -897,7 +896,7 @@ export default function CheckoutPage() {
                 )}
               </section>
               <div className="co-card co-summary">
-                <CheckoutReceipt data={data} className="co-receipt-body" />
+                <CheckoutReceipt data={data} className="co-receipt-body" hideZeroAddedVat />
                 {roundingAdjustment !== 0 && (
                   <dl className="co-totals">
                     <Info

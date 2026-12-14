@@ -5,12 +5,14 @@
 Trong **Lễ tân → Order & yêu cầu món**, khối **Nhân viên phục vụ trong ca** hiển thị từng người và trạng thái:
 
 - **Sẵn sàng (READY):** nhân viên đủ điều kiện trong ca, không có order `ACCEPTED` thuộc booking `IN_HOUSE` được giao cho mình.
-- **Đang phục vụ (BUSY):** còn ít nhất một order như trên. Hiển thị số order đang xử lý.
+- **Đang phục vụ (BUSY):** còn ít nhất một order như trên. Hiển thị số order đang xử lý và mã các phòng đang phục vụ.
 - Người không trong ca hoặc không đủ điều kiện không nằm trong danh sách phân công; không hiểu là sẵn sàng.
 
 Trạng thái được tính từ ca làm và order, không nhập tay và không phải trạng thái hồ sơ nhân sự `ACTIVE/INACTIVE`. Giữ quy tắc BR-123: người được phân công là lễ tân có tài khoản/hồ sơ hoạt động, phân công cơ sở còn hiệu lực và có lượt phân ca `CONFIRMED` trong ca `OPEN` đang diễn ra tại cơ sở của booking.
 
 Trạng thái cũng xuất hiện ở lựa chọn nhân viên trong cửa sổ nhận order QR tại **Tổng quan phòng**, cửa sổ gọi món tại phòng và cửa sổ **Ghi nhận order**. Có thể chọn bất kỳ nhân viên nào đủ điều kiện trong ca, kể cả người đang phục vụ một hoặc nhiều đơn. Nơi có chọn sẵn sẽ ưu tiên người sẵn sàng, rồi đến người có ít đơn đang xử lý theo thứ tự API trả về.
+
+Danh sách chọn hiển thị phòng ngay bên cạnh trạng thái. Khi đã chọn nhân viên, các phòng được hiển thị thêm dưới ô chọn để dễ đọc. Mỗi phòng chỉ hiện một lần dù có nhiều order. Sau khi khách đổi phòng, danh sách dùng phòng khách đang sử dụng của booking.
 
 Khi xác nhận order khách hoặc ghi nhận order mới, số đơn đang phục vụ tăng thêm. Khi **Đánh dấu đã phục vụ**, hủy order qua luồng hiện có hoặc booking kết thúc, khối lượng phục vụ giảm tương ứng. Hoàn tất một đơn chỉ đổi trạng thái của đơn đó. Nhân viên trở lại sẵn sàng khi số đơn đang phục vụ về 0.
 
@@ -25,11 +27,12 @@ Giao diện tải lại trạng thái mỗi 5 giây và ngay sau thao tác. Nế
   "id": "employee-uuid",
   "fullName": "Tên nhân viên",
   "serviceStatus": "READY",
-  "activeOrderCount": 0
+  "activeOrderCount": 0,
+  "servingRoomCodes": []
 }
 ```
 
-Kết quả chỉ trong cơ sở của lễ tân, ưu tiên người sẵn sàng. `activeOrderCount` không phụ thuộc bộ lọc ngày/phòng/trạng thái của danh sách order trên giao diện.
+Kết quả chỉ trong cơ sở của lễ tân, ưu tiên người sẵn sàng. `activeOrderCount` và `servingRoomCodes` được tính từ các order đang phục vụ tại cơ sở, kể cả khi danh sách order trên giao diện đang lọc theo ngày, phòng hoặc trạng thái.
 
 Hai API `POST /api/v1/reception/orders` và `POST /api/v1/reception/orders/{orderId}/confirm` kiểm tra nhân viên đang trong ca hợp lệ tại cơ sở của booking. Có thể phân công đồng thời hai đơn khác nhau cho cùng một người. Các bước khóa booking, xử lý xác nhận theo từng order và trừ tồn kho vẫn thực hiện trong transaction.
 

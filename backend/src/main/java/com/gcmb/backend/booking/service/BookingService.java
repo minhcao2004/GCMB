@@ -13,6 +13,7 @@ import com.gcmb.backend.booking.repository.BookingRepository.BranchScope;
 import com.gcmb.backend.booking.repository.BookingRepository.ChargeRow;
 import com.gcmb.backend.booking.repository.BookingRepository.ComboRow;
 import com.gcmb.backend.booking.repository.BookingRepository.RoomRow;
+import com.gcmb.backend.booking.repository.BookingRepository.RoomHold;
 import com.gcmb.backend.booking.repository.BookingRepository.RoomTypeRow;
 import com.gcmb.backend.booking.repository.BookingRepository.MeterRow;
 import com.gcmb.backend.booking.repository.BookingRepository.PricingRule;
@@ -24,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -296,7 +298,9 @@ public class BookingService {
         rejectRunningMeter(bookingId);
         AllocationRow current = bookingRepository.currentAllocation(bookingId);
         validateActiveAllocation(current);
-        return extensionQuote(branch, booking, current, request);
+        BookingDtos.ExtensionQuote extension = extensionQuote(branch, booking, current, request);
+        requireRoomHoldsAfterExtension(branch, current, extension);
+        return extension;
     }
 
     @Transactional
@@ -313,6 +317,8 @@ public class BookingService {
         rejectRunningMeter(bookingId);
         AllocationRow current = bookingRepository.currentAllocationForUpdate(bookingId);
         validateActiveAllocation(current);
+        // Serialize with booking creation and edits that reserve rooms of this type.
+        bookingRepository.lockRoomType(current.roomTypeId());
         BookingDtos.ExtensionQuote extension = extensionQuote(branch, booking, current, request);
         List<BookingDtos.ComboGiftItem> drinks = request.drinkItems() == null ? List.of() : request.drinkItems();
         List<BookingDtos.ComboGiftItem> food = request.foodItems() == null ? List.of() : request.foodItems();
@@ -338,6 +344,7 @@ public class BookingService {
             }
             throw new BookingFailure(409, "hours", "Không thể gia hạn vì không còn thời gian trống trước booking tiếp theo của phòng " + current.roomCode() + ".");
         }
+        requireRoomHoldsAfterExtension(branch, current, extension);
         if (bookingRepository.updateInHouseBookingEnd(bookingId, booking.plannedEnd(), extension.endsAt()) != 1
             || bookingRepository.updateOccupiedAllocationEnd(current.id(), current.endsAt(), extension.endsAt()) != 1)
             throw new BookingFailure(409, "form", "Chưa thể xác nhận kết quả gia hạn. Vui lòng kiểm tra lại trạng thái của booking trước khi thực hiện lại.");
@@ -382,11 +389,16 @@ public class BookingService {
             throw new BookingFailure(409, "form", "Chỉ có thể bật đồng hồ giờ lẻ sau khi hết thời lượng đã đặt");
         AllocationRow allocation = bookingRepository.currentAllocationForUpdate(bookingId);
         validateActiveAllocation(allocation);
+        bookingRepository.lockRoomType(allocation.roomTypeId());
         // BR-169/170: lưu mốc trả phòng gốc; quá hạn trên 5 phút thì tính toàn bộ giây quá hạn.
         Instant billedFrom = booking.plannedEnd();
         Instant reservedUntil = now.plus(Duration.ofHours(24));
         Instant nextBooking = bookingRepository.nextRoomBookingStart(allocation.roomId(), allocation.endsAt(), bookingId);
         if (nextBooking != null && nextBooking.isBefore(reservedUntil)) reservedUntil = nextBooking;
+        if (reservedUntil.isAfter(allocation.endsAt())) {
+            Instant holdConflict = roomHoldExtensionLimit(branch, allocation, allocation.endsAt(), reservedUntil);
+            if (holdConflict != null) reservedUntil = holdConflict;
+        }
         if (!reservedUntil.isAfter(now))
             throw new BookingFailure(409, "hours", "Không thể gia hạn vì không còn thời gian trống trước booking tiếp theo của phòng " + allocation.roomCode() + ".");
         if (bookingRepository.hasRoomOverlap(allocation.roomId(), allocation.endsAt(), reservedUntil, bookingId)) {
@@ -407,6 +419,45 @@ public class BookingService {
             "startedAt", now, "billedFrom", billedFrom, "reservedUntil", reservedUntil,
             "hourlyPrice", rule.hourlyPrice(), "roomId", allocation.roomId()));
         return detail(branch.id(), bookingRepository.booking(bookingId, branch.id()));
+    }
+
+    private void requireRoomHoldsAfterExtension(BranchScope branch, AllocationRow room, BookingDtos.ExtensionQuote extension) {
+        Instant limit = roomHoldExtensionLimit(branch, room, extension.startsAt(), extension.endsAt());
+        if (limit != null) {
+            throw new BookingFailure(409, "hours",
+                "Không thể gia hạn đến thời gian đã chọn vì booking đã xác nhận tiếp theo sẽ không còn phòng phù hợp cùng hạng.");
+        }
+    }
+
+    private Instant roomHoldExtensionLimit(BranchScope branch, AllocationRow room, Instant start, Instant end) {
+        List<RoomHold> holds = bookingRepository.roomHoldsAffectedByExtension(branch.id(), room.roomTypeId(), start, end);
+        if (holds.isEmpty() || canPlaceRoomHolds(holds, room.roomId(), start, end, 0, new HashMap<>())
+            || !canPlaceRoomHolds(holds, room.roomId(), start, start, 0, new HashMap<>())) return null;
+
+        // Only a held booking's start can take the extended room out of another set of options.
+        return holds.stream().filter(hold -> hold.endsAt().isAfter(start) && hold.startsAt().isBefore(end))
+            .filter(hold -> hold.rooms().contains(room.roomId()))
+            .map(hold -> hold.startsAt().isBefore(start) ? start : hold.startsAt()).distinct().sorted()
+            .filter(boundary -> !canPlaceRoomHolds(holds, room.roomId(), start, boundary.plusNanos(1), 0, new HashMap<>()))
+            .findFirst().orElse(start);
+    }
+
+    // Try complete placements in start-time order, without changing real room allocations.
+    private boolean canPlaceRoomHolds(List<RoomHold> holds, UUID extendedRoom, Instant start, Instant end,
+                                      int index, Map<UUID, Instant> occupiedUntil) {
+        if (index == holds.size()) return true;
+        RoomHold hold = holds.get(index);
+        boolean overlapsExtension = start.isBefore(end) && hold.startsAt().isBefore(end) && hold.endsAt().isAfter(start);
+        for (UUID roomId : hold.rooms()) {
+            if (overlapsExtension && roomId.equals(extendedRoom)) continue;
+            Instant previous = occupiedUntil.get(roomId);
+            if (previous != null && previous.isAfter(hold.startsAt())) continue;
+            occupiedUntil.put(roomId, hold.endsAt());
+            if (canPlaceRoomHolds(holds, extendedRoom, start, end, index + 1, occupiedUntil)) return true;
+            if (previous == null) occupiedUntil.remove(roomId);
+            else occupiedUntil.put(roomId, previous);
+        }
+        return false;
     }
 
     // BR-169/170/218: miễn phí tổng thời gian quá hạn tối đa 5 phút; sau đó tính giây thực tế và tách khung giá.

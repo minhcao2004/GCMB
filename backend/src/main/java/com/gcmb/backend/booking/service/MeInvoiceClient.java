@@ -68,7 +68,9 @@ public class MeInvoiceClient {
 
     Map<String,String> sePayEmailStatus(String reference, String recipient) { return sePay.emailStatus(reference, recipient); }
 
-    byte[] sePayFile(String tracking, String type) { return sePay.download(tracking, type); }
+    byte[] sePayFile(String tracking, String type, String downloadUrl) {
+        return sePay.download(tracking, type, downloadUrl);
+    }
 
     int sendEmail(String transaction, String recipientName, String recipientEmail) {
         var recipient = Map.of("TransactionID", transaction, "ReceiverName", recipientName, "ReceiverEmail", recipientEmail);

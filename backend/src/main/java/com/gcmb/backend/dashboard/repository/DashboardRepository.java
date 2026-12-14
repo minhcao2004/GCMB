@@ -179,11 +179,11 @@ public class DashboardRepository {
               AND (b.completed_at AT TIME ZONE br.timezone)::date < ?
             LEFT JOIN gcmb.bill_line bl ON bl.bill_id=b.id AND bl.order_line_id IS NULL
               AND EXISTS (SELECT 1 FROM gcmb.booking_charge bc WHERE bc.id=bl.booking_charge_id AND bc.allocation_id=a.id)
-            WHERE r.branch_id=? AND a.state='FINISHED'
+            WHERE (CAST(? AS uuid) IS NULL OR r.branch_id=?) AND a.state='FINISHED'
               AND (COALESCE(a.actual_end,a.ends_at) AT TIME ZONE br.timezone)::date >= ?
               AND (COALESCE(a.actual_end,a.ends_at) AT TIME ZONE br.timezone)::date < ?
             GROUP BY rt.id,rt.name ORDER BY revenue DESC,rt.name
-            """, start, endExclusive, branchId, start, endExclusive);
+            """, start, endExclusive, branchId, branchId, start, endExclusive);
     }
 
     public List<Map<String, Object>> hourlyOccupancy(LocalDate start, LocalDate endExclusive, UUID branchId) {
@@ -199,16 +199,17 @@ public class DashboardRepository {
               FROM generate_series(?::date, (?::date - 1), interval '1 day') d(local_day)
               CROSS JOIN generate_series(8,19) h(hour_slot)
             ) slots
-            JOIN gcmb.branch br ON br.id=?
-            -- Lọc trước theo khoảng ngày để không ghép mọi lượt phân phòng với từng khung giờ; điều kiện theo khung giờ vẫn quyết định kết quả.
-            JOIN (SELECT a.* FROM gcmb.room_allocation a JOIN gcmb.branch ab ON ab.id=a.branch_id
+            -- Lọc lượt phân phòng theo phạm vi cơ sở và khoảng ngày trước khi ghép từng khung giờ.
+            JOIN (SELECT a.starts_at, COALESCE(a.actual_end,a.ends_at) AS ends_at, ab.timezone
+              FROM gcmb.room_allocation a JOIN gcmb.branch ab ON ab.id=a.branch_id
               WHERE a.state IN ('OCCUPIED','FINISHED')
+                AND (CAST(? AS uuid) IS NULL OR a.branch_id=?)
                 AND a.starts_at < ((?::date - 1 + interval '20 hours') AT TIME ZONE ab.timezone)
-                AND COALESCE(a.actual_end,a.ends_at) > ((?::date + interval '8 hours') AT TIME ZONE ab.timezone)) a ON a.branch_id=br.id
-              AND a.starts_at < ((slots.local_day + slots.hour_slot * interval '1 hour' + interval '1 hour') AT TIME ZONE br.timezone)
-              AND COALESCE(a.actual_end,a.ends_at) > ((slots.local_day + slots.hour_slot * interval '1 hour') AT TIME ZONE br.timezone)
+                AND COALESCE(a.actual_end,a.ends_at) > ((?::date + interval '8 hours') AT TIME ZONE ab.timezone)) a
+              ON a.starts_at < ((slots.local_day + slots.hour_slot * interval '1 hour' + interval '1 hour') AT TIME ZONE a.timezone)
+              AND a.ends_at > ((slots.local_day + slots.hour_slot * interval '1 hour') AT TIME ZONE a.timezone)
             GROUP BY weekday,hour_slot ORDER BY weekday,hour_slot
-            """, start, endExclusive, branchId, endExclusive, start);
+            """, start, endExclusive, branchId, branchId, endExclusive, start);
     }
 
     public List<Map<String, Object>> openIncidents(UUID branchId) {

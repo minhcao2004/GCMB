@@ -1,0 +1,68 @@
+name: Deploy GCMB VPS
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: gcmb-vps
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      RELEASE_TAG: vps-auto
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Build backend and web images
+        run: |
+          set -euo pipefail
+          label="org.opencontainers.image.revision=$GITHUB_SHA"
+          docker build --label "$label" -t "gcmb-backend:$GITHUB_SHA" backend
+          docker build --label "$label" -t "gcmb-web:$GITHUB_SHA" \
+            --build-arg REACT_APP_PUBLIC_SITE_ORIGIN=https://gcmb.103.78.1.178.sslip.io frontend
+          docker save "gcmb-backend:$GITHUB_SHA" "gcmb-web:$GITHUB_SHA" \
+            | gzip -1 > "gcmb-$GITHUB_SHA.tar.gz"
+
+      - name: Attest VPS bundle
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: gcmb-${{ github.sha }}.tar.gz
+
+      - name: Publish VPS bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATTESTATION: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo 'A later main commit will publish its own bundle.'
+            exit 0
+          fi
+          asset="gcmb-$GITHUB_SHA.tar.gz"
+          proof="gcmb-$GITHUB_SHA.sigstore.json"
+          cp "$ATTESTATION" "$proof"
+          if gh release view "$RELEASE_TAG" --json tagName >/dev/null; then
+            gh release upload "$RELEASE_TAG" "$asset" "$proof" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$asset" "$proof" --target "$GITHUB_SHA" \
+              --prerelease --latest=false --title 'GCMB VPS deployment' \
+              --notes 'Docker images consumed by the GCMB VPS deploy service.'
+          fi
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | while read -r name; do
+            if [[ "$name" =~ ^gcmb-[a-f0-9]{40}\.(tar\.gz|sigstore\.json)$ && "$name" != "$asset" && "$name" != "$proof" ]]; then
+              gh release delete-asset "$RELEASE_TAG" "$name" --yes
+            fi
+          done

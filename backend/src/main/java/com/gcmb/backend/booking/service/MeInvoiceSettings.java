@@ -51,6 +51,7 @@ public class MeInvoiceSettings {
     boolean mock() { return "MOCK".equals(mode); }
     boolean sePay() { return SEPAY.equals(provider); }
     boolean sandbox() { return "sandbox".equals(environment); }
+    boolean localDemoAvailable() { return enabled && sePay() && sandbox(); }
 
     String problem() {
         if (!enabled) return "Tích hợp meInvoice chưa được bật.";

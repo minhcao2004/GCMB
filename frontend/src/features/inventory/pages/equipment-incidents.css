@@ -71,6 +71,8 @@
 .equipment-management :where(button, input, select, textarea):focus-visible { outline: 2px solid var(--gcmb-color-info); outline-offset: 2px; }
 .equipment-management .ei-transfer-actions { min-width: 174px; }
 .equipment-management .ei-receipt-action { display: grid; justify-items: start; gap: 7px; }
+.equipment-management form.ei-receipt-action label { display: grid; width: 100%; gap: 4px; }
+.equipment-management .ei-receipt-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .equipment-management .ei-transfer-actions button { min-height: 40px; padding: 8px 12px; border-color: var(--gcmb-color-primary); border-radius: var(--gcmb-radius-control); background: var(--gcmb-color-primary); color: var(--gcmb-color-on-primary); font-weight: 700; }
 .equipment-management .ei-transfer-actions button:hover:not(:disabled) { border-color: var(--gcmb-color-primary-hover); background: var(--gcmb-color-primary-hover); color: var(--gcmb-color-on-primary-hover); }
 .equipment-management .ei-transfer-actions button:disabled { opacity: .6; cursor: not-allowed; }

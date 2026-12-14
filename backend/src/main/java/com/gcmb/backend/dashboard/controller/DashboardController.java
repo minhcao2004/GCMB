@@ -40,6 +40,8 @@ public class DashboardController {
             Map.entry("changes",report.get("changes")),Map.entry("revenueGroups",report.get("revenueGroups")),
             Map.entry("expenseGroups",report.get("expenseGroups")),Map.entry("dailyRevenue",dailyRevenue(start,branchId)),
             Map.entry("revenueMix",revenueMix(start,branchId)),Map.entry("occupancyByBranch",rows),
+            Map.entry("hourlyOccupancy",dashboardRepository.hourlyOccupancy(start,start.plusMonths(1),branchId)),
+            Map.entry("roomTypePerformance",dashboardRepository.roomTypePerformance(start,start.plusMonths(1),branchId)),
             Map.entry("warnings",dashboardRepository.operationalWarnings(branchId)));
     }
 

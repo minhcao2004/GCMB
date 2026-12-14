@@ -28,7 +28,7 @@ Các nhóm màn hình sử dụng thành phần dùng chung gồm tài khoản/n
 - **Đối soát quỹ** của Kế toán dùng một bảng 10 dòng/trang cho cả chế độ ngày và khoảng ngày. Thông báo gửi báo cáo có 5 mục/trang. **Chi định kỳ** và **Cấp tiền két** hiển thị 5 dòng/trang sau khi lọc.
 - **Lương nhân viên** của Kế toán hiển thị 10 nhân viên/trang và 10 giao dịch/trang trong lịch sử. Chọn tất cả nhân viên đủ điều kiện áp dụng trên mọi trang của bộ lọc hiện tại. Các nhân viên được chọn vẫn được giữ khi chuyển trang.
 - Booking Lễ tân hiển thị tối đa 10 booking/trang. Trên desktop, bảng co theo số dòng và cuộn khi vượt chiều cao khả dụng. Sau khi hủy hoặc làm mới danh sách, trang đang xem được giữ nếu còn tồn tại. Khi số trang giảm, danh sách chuyển về trang cuối còn dữ liệu. Đổi bộ lọc đưa danh sách về trang đầu.
-- Tổng quan Quản lý cấp cao: **Thu nhập theo cơ sở** và **Tỷ lệ lấp đầy** hiển thị toàn bộ cơ sở thuộc phạm vi lọc trong vùng cuộn dọc riêng. Mỗi khối giữ thứ tự giảm dần theo chỉ số của mình. Có thể dùng Tab để chọn vùng cuộn rồi dùng các phím cuộn trang.
+- Tổng quan Quản lý cấp cao: **Top 5 cơ sở** hiển thị tối đa 5 dòng theo chỉ số được chọn. Bảng **So sánh hiệu quả các cơ sở** lọc và sắp xếp trước khi chia 5 cơ sở mỗi trang. **Ưu tiên điều hành** hiển thị 3 cảnh báo mỗi trang và đưa cảnh báo khẩn lên đầu. **Đề nghị chi chờ duyệt** hiển thị 5 đề nghị mỗi trang.
 
 ## Kiểm tra khi thay đổi
 

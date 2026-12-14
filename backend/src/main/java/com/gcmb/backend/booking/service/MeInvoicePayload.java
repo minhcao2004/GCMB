@@ -40,15 +40,18 @@ public class MeInvoicePayload {
             Objects.toString(request.get("taxCode"), null), Objects.toString(request.get("buyerAddress"), null),
             Objects.toString(request.get("contactEmail"), null));
         var frozen=(List<Map<String,Object>>)snapshot.get("lines");
-        if(frozen==null||frozen.size()!=lines.size())throw fail("Dòng bill không khớp snapshot VAT.");
+        if(frozen==null||frozen.size()>lines.size())throw fail("Dòng bill không khớp snapshot VAT.");
         var saved=new HashMap<String,Map<String,Object>>();
-        for(var row:frozen)if(saved.put(Objects.toString(row.get("sourceKey")),row)!=null)throw fail("Trùng dòng snapshot VAT.");
+        for (var row : frozen) {
+            if (saved.put(Objects.toString(row.get("sourceKey")), row) != null) throw fail("Trùng dòng snapshot VAT.");
+        }
+        var invoiceLines = withFoodTotal(lines, saved, frozen, snapshot);
         var details=new ArrayList<Map<String,Object>>();
         var taxGroups=new LinkedHashMap<String,BigDecimal[]>();
         BigDecimal sale=BigDecimal.ZERO,discount=BigDecimal.ZERO,base=BigDecimal.ZERO,vat=BigDecimal.ZERO;
         int position=0;
-        for(var line:lines) {
-            var row=saved.get(Objects.toString(line.get("taxKey")));
+        for(var line:invoiceLines) {
+            var row=saved.remove(Objects.toString(line.get("taxKey")));
             if(row==null||money(row.get("amount")).compareTo(money(line.get("amount")))!=0
                     ||decimal(row.get("quantity")).compareTo(decimal(line.get("quantity")))!=0)
                 throw fail("Nội dung dòng bill khác snapshot VAT đã thu.");
@@ -88,6 +91,7 @@ public class MeInvoicePayload {
             group[0]=group[0].add(rowBase);group[1]=group[1].add(rowTax);
             sale=sale.add(amount);discount=discount.add(cut);base=base.add(rowBase);vat=vat.add(rowTax);
         }
+        if (!saved.isEmpty()) throw fail("Dòng bill không khớp snapshot VAT.");
         if(details.isEmpty())throw fail("Khoản bồi thường bằng tiền dùng chứng từ thu, không xuất hóa đơn GTGT qua luồng này.");
         BigDecimal total=base.add(vat);
         if(total.add(money(snapshot.get("nonInvoiceAmount"))).compareTo(money(bill.get("amount")))!=0)
@@ -123,6 +127,49 @@ public class MeInvoicePayload {
             "AmountOCDecimalDigits","0","UnitPriceDecimalDigits","6","UnitPriceOCDecimalDigits","6",
             "QuantityDecimalDigits","6","CoefficientDecimalDigits","4","ExchangRateDecimalDigits","0"));
         return payload;
+    }
+
+    private static List<Map<String,Object>> withFoodTotal(List<Map<String,Object>> lines,
+            Map<String,Map<String,Object>> saved, List<Map<String,Object>> frozen, Map<String,Object> snapshot) {
+        var invoiceLines = new ArrayList<Map<String,Object>>();
+        BigDecimal foodAmount = BigDecimal.ZERO;
+        for (var line : lines) {
+            if ("FNB".equals(line.get("category")) && !saved.containsKey(Objects.toString(line.get("taxKey")))) {
+                foodAmount = foodAmount.add(money(line.get("amount")));
+            } else {
+                invoiceLines.add(line);
+            }
+        }
+        Object recordedFood = snapshot.get("fnb");
+        if (invoiceLines.size() == lines.size()) {
+            if (recordedFood != null) throw fail("Tổng tiền món F&B không khớp bill đã thu.");
+            return lines;
+        }
+
+        var savedDiscount = frozen.stream().map(row -> money(row.get("discount")))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var foodDiscount = money(snapshot.get("discount")).subtract(savedDiscount);
+        if (foodDiscount.signum() < 0 || foodDiscount.compareTo(foodAmount) > 0) {
+            throw fail("Tiền món F&B và chiết khấu không khớp bill đã thu.");
+        }
+
+        Map<String,Object> foodVat;
+        if (recordedFood == null) {
+            // Older bills kept the settled amount but omitted the F&B VAT breakdown.
+            foodVat = CheckoutVatPolicy.foodVat(foodAmount, foodDiscount);
+        } else if (recordedFood instanceof Map<?,?> row
+                && money(row.get("amount")).compareTo(foodAmount) == 0
+                && money(row.get("discount")).compareTo(foodDiscount) == 0) {
+            foodVat = (Map<String,Object>) row;
+        } else {
+            throw fail("Dữ liệu VAT của tiền món F&B không khớp bill đã thu.");
+        }
+
+        String foodKey = "FNB";
+        invoiceLines.add(Map.of("taxKey", foodKey, "description", "Tiền món F&B",
+            "quantity", BigDecimal.ONE, "amount", foodAmount));
+        saved.put(foodKey, foodVat);
+        return invoiceLines;
     }
 
     private static void putIfPresent(Map<String,Object> payload, String field, Map<String,Object> source, String key) {

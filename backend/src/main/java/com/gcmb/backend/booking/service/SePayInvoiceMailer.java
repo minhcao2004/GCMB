@@ -26,7 +26,7 @@ public class SePayInvoiceMailer {
         return availableSender() != null;
     }
 
-    void send(String recipient, String invoiceNumber, URI documentLink, byte[] pdf, byte[] xml) {
+    void send(String recipient, String invoiceNumber, URI documentLink, byte[] pdf) {
         var sender = availableSender();
         if (sender == null) throw new MailFailure(false);
         MimeMessage message;
@@ -38,17 +38,15 @@ public class SePayInvoiceMailer {
             helper.setTo(recipient);
             String greeting = "Kính gửi Quý khách,";
             String introduction = "GCMB gửi đến Quý khách hóa đơn điện tử số " + invoiceNumber + ".";
-            String files = "Quý khách có thể xem tệp PDF và XML gốc đính kèm hoặc mở liên kết tra cứu bên dưới.";
+            String document = "Quý khách có thể xem tệp PDF gốc đính kèm hoặc mở liên kết tra cứu bên dưới.";
             String linkText = "Tra cứu hóa đơn";
             String url = documentLink.toASCIIString();
             helper.setSubject("[GCMB] Hóa đơn điện tử " + invoiceNumber);
             helper.setText(
-                greeting + "\n\n" + introduction + " " + files + "\n\n" + linkText + "\n" + url + "\n\nTrân trọng,\nGCMB",
-                "<p>" + greeting + "</p><p>" + HtmlUtils.htmlEscape(introduction) + " " + files
+                greeting + "\n\n" + introduction + " " + document + "\n\n" + linkText + "\n" + url + "\n\nTrân trọng,\nGCMB",
+                "<p>" + greeting + "</p><p>" + HtmlUtils.htmlEscape(introduction) + " " + document
                     + "</p><p><a href=\"" + HtmlUtils.htmlEscape(url) + "\">" + linkText + "</a></p><p>Trân trọng,<br>GCMB</p>");
-            String filename = "hoa-don-" + invoiceNumber;
-            helper.addAttachment(filename + ".pdf", new ByteArrayResource(pdf), "application/pdf");
-            helper.addAttachment(filename + ".xml", new ByteArrayResource(xml), "application/xml");
+            helper.addAttachment("hoa-don-" + invoiceNumber + ".pdf", new ByteArrayResource(pdf), "application/pdf");
         } catch (MessagingException | RuntimeException failure) {
             throw new MailFailure(false);
         }
