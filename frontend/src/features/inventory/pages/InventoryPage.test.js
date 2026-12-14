@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import inventoryApi from '../services/inventoryApi';
@@ -10,6 +10,8 @@ jest.mock('../services/inventoryApi', () => ({
   metadata: jest.fn(),
   createItem: jest.fn(),
   receive: jest.fn(),
+  item: jest.fn(),
+  adjust: jest.fn(),
 }));
 jest.mock('../services/menuItemApi', () => ({ list: jest.fn() }));
 
@@ -159,4 +161,80 @@ test('requires expiry before creating a food item inside an unfinished receipt',
   fireEvent.click(screen.getByRole('button', { name: 'Tạo và chọn mặt hàng' }));
   expect(await screen.findByLabelText('Hạn sử dụng *')).toHaveValue('2099-01-01');
   expect(inventoryApi.createItem).toHaveBeenCalledWith(expect.objectContaining({ initialExpiryDate: '2099-01-01' }));
+});
+
+test('requires review of refreshed inventory before retrying a stale adjustment', async () => {
+  const item = {
+    id: 'item-1', sku: 'NUOC-01', name: 'Nước', category: 'Đồ uống', active: true,
+    unitName: 'Chai', quantity: 10, stockVersion: 3, stockStatus: 'IN_STOCK',
+  };
+  inventoryApi.items.mockResolvedValue([item]);
+  inventoryApi.item.mockResolvedValueOnce(item).mockResolvedValueOnce({ ...item, quantity: 12, stockVersion: 4 });
+  inventoryApi.adjust.mockRejectedValueOnce({ response: { status: 409, data: { message: 'Tồn kho đã thay đổi' } } })
+    .mockResolvedValueOnce({});
+  render(<InventoryPage user={{ branchName: 'Cơ sở 1' }} />);
+  const action = screen.getByRole('button', { name: 'Kiểm kê & điều chỉnh' });
+  await waitFor(() => expect(action).toBeEnabled());
+  fireEvent.click(action);
+  const actual = screen.getByLabelText(/Tồn thực tế/);
+  const reason = screen.getByLabelText('Lý do *');
+  const submit = screen.getByRole('button', { name: 'Xác nhận điều chỉnh' });
+  expect(submit).toBeDisabled();
+  await waitFor(() => expect(screen.getByLabelText('Tồn hệ thống')).toHaveValue('10'));
+  fireEvent.change(reason, { target: { value: 'Kiểm đếm cuối ca' } });
+  fireEvent.change(actual, { target: { value: '-1' } });
+  expect(screen.getByRole('alert')).toHaveTextContent('Tồn thực tế phải lớn hơn hoặc bằng 0.');
+  fireEvent.change(actual, { target: { value: '10' } });
+  expect(submit).toBeDisabled();
+  fireEvent.change(actual, { target: { value: '8' } });
+  fireEvent.click(submit);
+  expect(await screen.findByText(/Tồn kho đã thay đổi từ 10 thành 12/)).toBeInTheDocument();
+  expect(submit).toBeDisabled();
+  expect(actual).toHaveValue(8);
+  fireEvent.click(screen.getByRole('button', { name: 'Đã kiểm tra tồn mới' }));
+  expect(submit).toBeEnabled();
+  fireEvent.click(submit);
+
+  expect(await screen.findByText('Đã điều chỉnh tồn Nước.')).toBeInTheDocument();
+  expect(inventoryApi.adjust).toHaveBeenNthCalledWith(1, expect.objectContaining({
+    inventoryItemId: 'item-1', expectedStockVersion: 3, expectedQuantity: 10, actualQuantity: 8, reason: 'Kiểm đếm cuối ca',
+  }), null);
+  expect(inventoryApi.adjust).toHaveBeenNthCalledWith(2, expect.objectContaining({
+    expectedStockVersion: 4, expectedQuantity: 12, actualQuantity: 8,
+  }), null);
+});
+
+test('reports each incomplete receipt field before sending any stock movement', async () => {
+  inventoryApi.items.mockResolvedValue([{ id: 'food', sku: 'BANH', name: 'Bánh', category: 'Đồ ăn', unitName: 'Hộp', active: true }]);
+  inventoryApi.metadata.mockResolvedValue({ units: [], categories: ['Đồ ăn'] });
+  await openReceipt();
+  const name = screen.getByLabelText('Tên phiếu nhập *');
+  const submit = () => fireEvent.submit(name.form);
+  submit();
+  expect(screen.getByText('Vui lòng bổ sung tên phiếu nhập.')).toBeInTheDocument();
+  fireEvent.change(name, { target: { value: 'Nhập bánh' } });
+  submit();
+  expect(screen.getByText('Vui lòng bổ sung nhà cung cấp.')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Nhà cung cấp *'), { target: { value: 'Nhà giao' } });
+  submit();
+  expect(screen.getByText('Dòng 1: Vui lòng chọn mặt hàng.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Chọn mặt hàng' }));
+  const picker = within(screen.getByRole('dialog', { name: 'Chọn mặt hàng kho' }));
+  fireEvent.change(picker.getByRole('searchbox'), { target: { value: 'khong co' } });
+  expect(picker.queryByRole('button', { name: /BANH · Bánh/ })).not.toBeInTheDocument();
+  fireEvent.change(picker.getByRole('searchbox'), { target: { value: 'banh' } });
+  fireEvent.click(picker.getByRole('button', { name: /BANH · Bánh/ }));
+  submit();
+  expect(screen.getByText(/Dòng 1: Số lượng nhận phải lớn hơn 0/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Số lượng nhận *'), { target: { value: '2' } });
+  submit();
+  expect(screen.getByText(/Dòng 1: Đơn giá/)).toBeInTheDocument();
+  fireEvent.input(screen.getByLabelText('Đơn giá / Hộp *'), { target: { value: '9000' } });
+  fireEvent.change(screen.getByLabelText('Hạn sử dụng (không bắt buộc)'), { target: { value: '2000-01-01' } });
+  submit();
+  expect(screen.getByText(/Dòng 1: Hạn sử dụng không được trước ngày nhận hàng/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Hạn sử dụng (không bắt buộc)'), { target: { value: '' } });
+  submit();
+  expect(screen.getByText('Vui lòng bổ sung chứng từ nhập hàng.')).toBeInTheDocument();
+  expect(inventoryApi.receive).not.toHaveBeenCalled();
 });

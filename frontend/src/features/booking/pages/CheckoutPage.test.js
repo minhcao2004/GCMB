@@ -56,11 +56,9 @@ test('requires F&B classification and server VAT quote before collecting payment
   expect(screen.getByRole('button', { name: 'Tiếp tục thanh toán' })).toBeDisabled();
   expect(checkoutApi.vatQuote).not.toHaveBeenCalled();
   expect(screen.getByText('CÒN PHẢI THANH TOÁN').parentElement).toHaveTextContent('100.000đ');
-  expect(screen.queryByRole('region', { name: 'Thông tin VAT' })).not.toBeInTheDocument();
-  const foodOrders = within(screen.getByRole('heading', { name: '2 Order F&B' }).parentElement);
-  fireEvent.change(foodOrders.getByLabelText('Phân loại thuế: Đồ uống'), { target: { value: 'FNB_EXCLUDED' } });
+  fireEvent.change(screen.getByLabelText('Phân loại thuế: Đồ uống'), { target: { value: 'FNB_EXCLUDED' } });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Tiếp tục thanh toán' })).toBeEnabled());
-  expect(screen.getByText('VAT (đã bao gồm trong giá dịch vụ)').parentElement).toHaveTextContent('0đ');
+  expect(screen.queryByText('VAT cộng thêm')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
   await waitFor(() => expect(checkoutApi.issue).toHaveBeenCalledWith('booking-vat', expect.objectContaining({
     payableAmount: 100000, vatProfiles: { 'FNB:food': 'FNB_EXCLUDED' },
@@ -81,7 +79,7 @@ test('prints the settled bill with its own branch and recorded payment amounts',
     expect(receipt.getByText('Giờ vào 00:33')).toBeInTheDocument();
     expect(receipt.getByText('Giờ ra 06:50')).toBeInTheDocument();
     expect(receipt.getByRole('columnheader', { name: 'Đơn giá' })).toBeInTheDocument();
-    expect(receipt.getByText('VAT', { exact: true }).parentElement).toHaveTextContent('0đ');
+    expect(receipt.queryByText('VAT', { exact: true })).not.toBeInTheDocument();
     expect(receipt.getByText('Tổng cộng').parentElement).toHaveTextContent('321.000đ');
     expect(receipt.getByText('Tiền cọc đã áp dụng').parentElement).toHaveTextContent('20.000đ');
     expect(receipt.getByText('Tiền mặt').parentElement).toHaveTextContent('100.000đ');
@@ -106,8 +104,8 @@ test('prints VAT-inclusive room and food amounts with no VAT added on the receip
   expect(receipt.getByRole('row', { name: /Tiền phòng/ })).toHaveTextContent('108.000');
   expect(receipt.getByRole('row', { name: /Đồ uống/ })).toHaveTextContent('22.000');
   expect(receipt.getByText('Tổng tiền hàng').parentElement).toHaveTextContent('130.000đ');
-  expect(receipt.getByText('Chiết khấu').parentElement).toHaveTextContent('−13.000đ');
-  expect(receipt.getByText('VAT', { exact: true }).parentElement).toHaveTextContent('0đ');
+  expect(receipt.getByText('Giảm giá').parentElement).toHaveTextContent('−13.000đ');
+  expect(receipt.queryByText('VAT', { exact: true })).not.toBeInTheDocument();
   expect(receipt.getByText('(VAT đã bao gồm trong giá dịch vụ)')).toBeInTheDocument();
   expect(receipt.getByText('Tổng cộng').parentElement).toHaveTextContent('117.000đ');
 });

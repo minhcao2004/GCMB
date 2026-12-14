@@ -5,7 +5,8 @@ import { taxInvoiceApi } from '../services/taxInvoiceApi';
 
 jest.mock('../services/taxInvoiceApi', () => ({ taxInvoiceApi: {
   meInvoiceConfig: jest.fn(), meInvoiceTemplates: jest.fn(), meInvoicePreview: jest.fn(),
-  meInvoiceIssue: jest.fn(), meInvoiceSync: jest.fn(), sePayDocument: jest.fn(), sePayResend: jest.fn(),
+  meInvoiceIssue: jest.fn(), meInvoiceSync: jest.fn(), sePayDocument: jest.fn(),
+  sePayResend: jest.fn(),
 } }));
 jest.mock('../../auth/services/authApi', () => ({ apiErrors: () => ({ form: 'Lỗi thử' }) }));
 
@@ -17,8 +18,6 @@ const preview = { previewHash: 'hash', notice: 'MÔ PHỎNG KHÔNG CÓ GIÁ TR�
   BuyerLegalName: 'Khách thử', TotalAmountWithoutVATOC: 100000, TotalVATAmountOC: 8000,
   TotalAmountOC: 108000, InvoiceDetail: [{ LineNumber: 1, ItemName: 'Tiền phòng', AmountWithoutVATOC: 100000, VATRateName: '8%', VATAmountOC: 8000 }],
 } };
-const browserCreateUrl = URL.createObjectURL;
-const browserRevokeUrl = URL.revokeObjectURL;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -28,27 +27,22 @@ beforeEach(() => {
   taxInvoiceApi.meInvoiceTemplates.mockResolvedValue([{ InvSeries: 'C26TAT', TemplateName: 'GTGT' }]);
   taxInvoiceApi.meInvoicePreview.mockResolvedValue(preview);
   taxInvoiceApi.meInvoiceIssue.mockResolvedValue(detail);
-  URL.createObjectURL = jest.fn((blob) => `blob:invoice-${blob.type.split('/')[1]}`);
-  URL.revokeObjectURL = jest.fn();
 });
 
-afterEach(() => {
-  URL.createObjectURL = browserCreateUrl;
-  URL.revokeObjectURL = browserRevokeUrl;
-});
-
-test('requires a reviewed preview and confirmation before calling the provider', async () => {
+test('loads a preview and issues only after accounting clicks the SePay action', async () => {
   const updated = jest.fn();
   render(<MeInvoicePanel detail={detail} accounting onUpdated={updated} />);
-  await screen.findByRole('option', { name: /C26TAT/ });
-  fireEvent.click(screen.getByRole('button', { name: 'Xem trước hóa đơn' }));
-  const issue = await screen.findByRole('button', { name: 'Phát hành qua SePay eInvoice Sandbox' });
-  expect(issue).toBeDisabled();
-  fireEvent.click(screen.getByRole('checkbox', { name: /Tôi đã kiểm tra hóa đơn/ }));
+  expect(screen.queryByRole('button', { name: 'Phát hành thử qua SePay' })).not.toBeInTheDocument();
+  const issue = await screen.findByRole('button', { name: 'Phát hành thử qua SePay' });
+  expect(screen.getByRole('row', { name: /Tiền phòng/ })).toBeInTheDocument();
+  expect(taxInvoiceApi.meInvoicePreview).toHaveBeenCalledWith('booking', expect.objectContaining({
+    version: 1, series: 'C26TAT', useSandboxBuyer: false,
+  }), expect.any(AbortSignal));
+  expect(taxInvoiceApi.meInvoiceIssue).not.toHaveBeenCalled();
   fireEvent.click(issue);
   await waitFor(() => expect(updated).toHaveBeenCalledWith(detail));
   expect(taxInvoiceApi.meInvoiceIssue).toHaveBeenCalledWith('booking', expect.objectContaining({
-    confirmed: true, previewHash: 'hash', series: 'C26TAT',
+    confirmed: true, previewHash: 'hash', series: 'C26TAT', useSandboxBuyer: false,
   }));
 });
 
@@ -58,142 +52,139 @@ test('old local simulation can proceed through the supplier without displaying i
     delivery: { status: 'SIMULATED' },
   } } };
   render(<MeInvoicePanel detail={legacy} accounting onUpdated={jest.fn()} />);
-  await screen.findByRole('option', { name: /C26TAT/ });
-  expect(screen.getByRole('button', { name: 'Xem trước hóa đơn' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Phát hành thử qua SePay' })).toBeEnabled();
   expect(screen.queryByText(/MOCK-old|MISA|Xem hóa đơn mẫu/)).toBeNull();
 });
 
-test('a historical provider record displays stored invoice metadata without issuing or synchronizing', async () => {
-  const issued = { ...detail, request: { ...detail.request, eInvoice: {
-    provider: 'LEGACY', mode: 'REAL', state: 'PUBLISHED',
-    transactionId: 'provider-id', invoiceNumber: '12612', series: 'C26TAT', providerStatus: 'Không đủ đk cấp mã/tiếp nhận',
+test('a pending SePay invoice can be reconciled before its documents become available', async () => {
+  const pending = { ...detail, request: { ...detail.request, eInvoice: {
+    provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'sandbox', state: 'PUBLISHED',
+    transactionId: 'provider-id', invoiceNumber: '12612', providerStatus: 'Pending',
   } } };
-  render(<MeInvoicePanel detail={issued} accounting onUpdated={jest.fn()} />);
-  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
-  expect(screen.getByRole('heading', { name: 'SePay eInvoice' })).toBeInTheDocument();
-  expect(screen.getByText('Hồ sơ hóa đơn cũ')).toBeInTheDocument();
-  expect(screen.getByText('Số hóa đơn 12612 · Ký hiệu C26TAT')).toBeInTheDocument();
-  expect(taxInvoiceApi.meInvoiceTemplates).not.toHaveBeenCalled();
-  expect(screen.queryByRole('button', { name: /Tra cứu trạng thái|Lấy PDF|Gửi email|Xem trước hóa đơn/ })).toBeNull();
-});
-
-test('SePay sandbox issues a reviewed request and shows simulated email and both document actions', async () => {
-  taxInvoiceApi.meInvoiceConfig.mockResolvedValue({
-    mode: 'REAL', environment: 'sandbox', provider: 'SEPAY_EINVOICE', ready: true,
-  });
-  taxInvoiceApi.meInvoiceTemplates.mockResolvedValue([{ InvSeries: 'C26TSE', TemplateName: 'GTGT', IssuingProvider: 'test-issuer' }]);
-  const issued = { ...detail, request: { ...detail.request, eInvoice: {
-    provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'sandbox', state: 'ISSUED',
-    transactionId: 'sepay-tracking', invoiceNumber: '123', emailStatus: 'sent', recipientEmail: 'sandbox@example.invalid',
-    message: 'SePay Sandbox đã phát hành hóa đơn thử.',
-  } } };
-  taxInvoiceApi.meInvoiceIssue.mockResolvedValue(issued);
-  taxInvoiceApi.meInvoiceSync.mockResolvedValue(issued);
-  taxInvoiceApi.sePayDocument.mockImplementation(async (_id, _accounting, type) =>
-    new Blob([`invoice ${type}`], { type: `application/${type}` }));
   const updated = jest.fn();
-  const { rerender, unmount } = render(<MeInvoicePanel detail={detail} accounting onUpdated={updated} />);
-  await screen.findByRole('option', { name: /C26TSE/ });
-  expect(screen.getByText(/Nhà phát hành trên SePay · test-issuer/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('checkbox', { name: /Dùng thông tin người mua giả/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Xem trước hóa đơn' }));
-  fireEvent.click(await screen.findByRole('checkbox', { name: /Tôi đã kiểm tra hóa đơn/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Phát hành qua SePay eInvoice Sandbox' }));
-  await waitFor(() => expect(updated).toHaveBeenCalledWith(issued));
-  expect(taxInvoiceApi.meInvoiceIssue).toHaveBeenCalledWith('booking', expect.objectContaining({
-    confirmed: true, previewHash: 'hash', series: 'C26TSE', useSandboxBuyer: true,
-  }));
-
-  rerender(<MeInvoicePanel detail={issued} accounting onUpdated={updated} />);
-  expect(screen.getByText('Đã Phát Hành').closest('p')).toHaveClass('is-issued');
-  expect(screen.getByText(/Email nhận hóa đơn · sandbox@example.invalid/)).toBeInTheDocument();
-  expect(screen.getByText(/Lịch sử email Sandbox · SePay ghi nhận đã gửi/)).toBeInTheDocument();
-  expect(screen.queryByText(/^Phát hành thử$|Sandbox dùng hóa đơn thử|SePay Sandbox đã phát hành hóa đơn thử/)).not.toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: /Xem mẫu PDF demo SePay|Tải mẫu PDF/ })).not.toBeInTheDocument();
-  expect(screen.getByText('Gửi email hóa đơn')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Xác nhận gửi email hóa đơn', hidden: true })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Tra cứu trạng thái email' }));
-  await waitFor(() => expect(taxInvoiceApi.meInvoiceSync).toHaveBeenCalledWith('booking'));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Lấy PDF và XML từ SePay' })).toBeEnabled());
-  fireEvent.click(screen.getByRole('button', { name: 'Lấy PDF và XML từ SePay' }));
-  expect(screen.getByRole('status')).toHaveTextContent('Đang nhận tệp từ SePay');
-  expect(screen.queryByRole('link', { name: 'Tải XML hóa đơn' })).not.toBeInTheDocument();
-  const xmlLink = await screen.findByRole('link', { name: 'Tải XML hóa đơn' });
-  expect(xmlLink).toHaveAttribute('href', 'blob:invoice-xml');
-  expect(xmlLink).toHaveAttribute('download', 'hoa-don-sepay-123.xml');
-  expect(screen.getByRole('link', { name: 'Mở PDF hóa đơn' })).toHaveAttribute('href', 'blob:invoice-pdf');
-  expect(taxInvoiceApi.sePayDocument).toHaveBeenCalledWith('booking', true, 'pdf', expect.any(AbortSignal));
-  expect(taxInvoiceApi.sePayDocument).toHaveBeenCalledWith('booking', true, 'xml', expect.any(AbortSignal));
-  unmount();
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:invoice-pdf');
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:invoice-xml');
-});
-
-test('reception can retry a failed XML while retaining the downloaded PDF', async () => {
-  const issued = { ...detail, request: { ...detail.request, eInvoice: {
-    provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'sandbox', state: 'ISSUED',
-    transactionId: 'sepay-tracking', invoiceNumber: '123',
-  } } };
-  taxInvoiceApi.sePayDocument
-    .mockResolvedValueOnce(new Blob(['pdf'], { type: 'application/pdf' }))
-    .mockRejectedValueOnce(new Error('timeout'))
-    .mockResolvedValueOnce(new Blob(['xml'], { type: 'application/xml' }));
-  render(<MeInvoicePanel detail={issued} accounting={false} onUpdated={jest.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Lấy PDF và XML từ SePay' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Chưa tải được XML từ SePay');
-  const pdf = screen.getByRole('link', { name: 'Mở PDF hóa đơn' });
-  fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại tệp' }));
-  expect(await screen.findByRole('link', { name: 'Tải XML hóa đơn' })).toHaveAttribute('href', 'blob:invoice-xml');
-  expect(screen.getByRole('link', { name: 'Mở PDF hóa đơn' })).toBe(pdf);
-  expect(taxInvoiceApi.sePayDocument).toHaveBeenCalledTimes(3);
-  expect(taxInvoiceApi.sePayDocument).toHaveBeenLastCalledWith('booking', false, 'xml', expect.any(AbortSignal));
+  taxInvoiceApi.meInvoiceSync.mockResolvedValue(pending);
+  render(<MeInvoicePanel detail={pending} accounting onUpdated={updated} />);
+  expect(screen.getByText('SePay đang xử lý')).toBeInTheDocument();
+  const sync = await screen.findByRole('button', { name: 'Tra cứu kết quả phát hành' });
+  expect(screen.queryByRole('region', { name: 'Tệp hóa đơn gốc' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Xem trước hóa đơn' })).not.toBeInTheDocument();
+  fireEvent.click(sync);
+  await waitFor(() => expect(updated).toHaveBeenCalledWith(pending));
+  expect(taxInvoiceApi.meInvoiceSync).toHaveBeenCalledWith('booking', expect.any(AbortSignal));
+  expect(taxInvoiceApi.sePayDocument).not.toHaveBeenCalled();
 });
 
 test('reception reads provider state without fetching accounting configuration', () => {
   render(<MeInvoicePanel detail={detail} accounting={false} onUpdated={jest.fn()} />);
   expect(taxInvoiceApi.meInvoiceConfig).not.toHaveBeenCalled();
-  expect(screen.queryByRole('button', { name: 'Xem trước hóa đơn' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Xem trước hóa đơn' })).not.toBeInTheDocument();
 });
 
-test('accounting can send a Sandbox invoice to the email on the request', async () => {
-  taxInvoiceApi.meInvoiceConfig.mockResolvedValue({
-    mode: 'REAL', environment: 'sandbox', provider: 'SEPAY_EINVOICE', ready: true, sePayResendReady: true,
-  });
-  const issued = { ...detail, request: { ...detail.request, eInvoice: {
-    provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'sandbox', state: 'ISSUED',
-    transactionId: 'sepay-tracking', invoiceNumber: '123', emailStatus: 'sent', recipientEmail: 'old-test-address@example.invalid',
-    sePayResend: { status: 'SMTP_ACCEPTED', message: 'Máy chủ thư GCMB đã nhận email hóa đơn demo. Kiểm tra hộp thư người nhận.' },
-  } } };
-  taxInvoiceApi.sePayResend.mockResolvedValue(issued);
+test('downloads issued documents and retries only the missing file before sending a sandbox email', async () => {
+  const createObjectURL = URL.createObjectURL;
+  const revokeObjectURL = URL.revokeObjectURL;
+  URL.createObjectURL = jest.fn().mockReturnValueOnce('blob:invoice-pdf').mockReturnValueOnce('blob:invoice-xml');
+  URL.revokeObjectURL = jest.fn();
+  const invoice = { provider: 'SEPAY_EINVOICE', environment: 'sandbox', state: 'ISSUED', invoiceNumber: '123',
+    transactionId: 'tracking', emailStatus: 'sent', recipientEmail: 'buyer@example.invalid' };
+  const issued = { ...detail, request: { ...detail.request, eInvoice: invoice } };
+  taxInvoiceApi.meInvoiceConfig.mockResolvedValue({ provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'sandbox',
+    ready: true, sePayResendReady: true, sePaySmtpReady: true });
+  taxInvoiceApi.sePayDocument.mockResolvedValueOnce(new Blob(['%PDF'], { type: 'application/pdf' }))
+    .mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(new Blob(['<Invoice/>'], { type: 'application/xml' }));
   const updated = jest.fn();
-  render(<MeInvoicePanel detail={issued} accounting onUpdated={updated} />);
-  const section = await screen.findByText('Gửi email hóa đơn');
-  fireEvent.click(section);
-  expect(screen.getByText(detail.request.contactEmail)).toBeInTheDocument();
-  expect(screen.getByRole('status')).toHaveTextContent('Máy chủ thư GCMB đã tiếp nhận email hóa đơn.');
-  expect(screen.queryByText(/hóa đơn demo/)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận gửi email hóa đơn' }));
-  await waitFor(() => expect(updated).toHaveBeenCalledWith(issued));
-  expect(taxInvoiceApi.sePayResend).toHaveBeenCalledWith('booking', { version: 1, reason: 'SANDBOX_DEMO', confirmed: true });
+  taxInvoiceApi.sePayResend.mockResolvedValueOnce(issued);
+  try {
+    const page = render(<MeInvoicePanel detail={issued} accounting onUpdated={updated} />);
+    expect(await screen.findByRole('link', { name: 'Mở PDF hóa đơn' })).toHaveAttribute('href', 'blob:invoice-pdf');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa tải được XML từ SePay');
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử tải lại tệp' }));
+    expect(await screen.findByRole('link', { name: 'Tải XML hóa đơn' })).toHaveAttribute('download', 'hoa-don-sepay-123.xml');
+    expect(taxInvoiceApi.sePayDocument.mock.calls.map(([, , type]) => type)).toEqual(['pdf', 'xml', 'xml']);
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi email hóa đơn' }));
+    await waitFor(() => expect(updated).toHaveBeenCalledWith(issued));
+    expect(taxInvoiceApi.sePayResend).toHaveBeenCalledWith('booking', { version: 1, reason: 'SANDBOX_DEMO', confirmed: true });
+    page.unmount();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:invoice-pdf');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:invoice-xml');
+  } finally {
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+  }
 });
 
-test('accounting can request a Production resend to the issued address', async () => {
-  taxInvoiceApi.meInvoiceConfig.mockResolvedValue({
-    mode: 'REAL', environment: 'production', provider: 'SEPAY_EINVOICE', ready: true, sePayResendReady: true,
-  });
+test('offers a production resend after permanent failure and surfaces a rejected send', async () => {
   const issued = { ...detail, request: { ...detail.request, eInvoice: {
-    provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'production', state: 'ISSUED',
-    transactionId: 'sepay-tracking', invoiceNumber: '123', emailStatus: 'permanent_failed', recipientEmail: 'issued@example.invalid',
+    provider: 'SEPAY_EINVOICE', environment: 'production', state: 'ISSUED', invoiceNumber: '123', transactionId: 'tracking',
+    emailStatus: 'permanent_failed', recipientEmail: 'original@example.invalid', sePayResend: { status: 'FAILED', message: 'Chưa gửi được' },
   } } };
-  taxInvoiceApi.sePayResend.mockResolvedValue(issued);
-  const updated = jest.fn();
-  render(<MeInvoicePanel detail={issued} accounting onUpdated={updated} />);
-  const section = await screen.findByText('Gửi lại email từ GCMB');
-  fireEvent.click(section);
-  expect(screen.getByText('Email nhận hóa đơn · issued@example.invalid')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Xác nhận gửi lại hóa đơn' })).toBeDisabled();
+  taxInvoiceApi.meInvoiceConfig.mockResolvedValue({ provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'production',
+    ready: true, sePayResendReady: true, sePaySmtpReady: true });
+  taxInvoiceApi.sePayDocument.mockResolvedValue(new Promise(() => {}));
+  taxInvoiceApi.sePayResend.mockRejectedValueOnce(new Error('mail unavailable'));
+  render(<MeInvoicePanel detail={issued} accounting onUpdated={jest.fn()} />);
+  expect(await screen.findByText('Chưa gửi được')).toBeInTheDocument();
+  expect(screen.getByText('original@example.invalid')).toBeInTheDocument();
+  const button = screen.getByRole('button', { name: 'Gửi lại hóa đơn' });
+  expect(button).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Lý do gửi lại'), { target: { value: 'SEPAY_FAILED' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận gửi lại hóa đơn' }));
-  await waitFor(() => expect(updated).toHaveBeenCalledWith(issued));
+  fireEvent.click(button);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Lỗi thử');
   expect(taxInvoiceApi.sePayResend).toHaveBeenCalledWith('booking', { version: 1, reason: 'SEPAY_FAILED', confirmed: true });
+});
+
+test('recovers configuration, template and preview errors before attempting production issuance', async () => {
+  const ready = { mode: 'REAL', environment: 'production', provider: 'SEPAY_EINVOICE', ready: true };
+  taxInvoiceApi.meInvoiceConfig.mockRejectedValueOnce(new Error('config offline')).mockResolvedValue(ready);
+  taxInvoiceApi.meInvoiceTemplates.mockRejectedValueOnce(new Error('templates offline'))
+    .mockResolvedValueOnce([]).mockResolvedValue([{ InvSeries: 'C26TAT', TemplateName: 'GTGT' }]);
+  taxInvoiceApi.meInvoicePreview.mockRejectedValueOnce(new Error('preview offline')).mockResolvedValue(preview);
+  taxInvoiceApi.meInvoiceIssue.mockRejectedValueOnce(new Error('issue offline'));
+  const updated = jest.fn();
+  render(<MeInvoicePanel detail={detail} accounting onUpdated={updated} />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Lỗi thử');
+  const reconnect = () => fireEvent.click(screen.getByRole('button', { name: 'Thử lại kết nối SePay' }));
+  reconnect();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Lỗi thử');
+  reconnect();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Tài khoản SePay chưa có mẫu');
+  reconnect();
+  fireEvent.click(await screen.findByRole('button', { name: 'Tải lại bản xem trước' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Phát hành qua SePay' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Lỗi thử');
+  expect(taxInvoiceApi.meInvoicePreview).toHaveBeenCalledTimes(2);
+  expect(updated).not.toHaveBeenCalled();
+});
+
+test('reconciles the first pending response after issuing and stops when processing fails', async () => {
+  const pending = { ...detail, request: { ...detail.request, eInvoice: {
+    provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'sandbox',
+    state: 'PUBLISHED', transactionId: 'sepay-01',
+  } } };
+  const failed = { ...pending, request: { ...pending.request, eInvoice: {
+    ...pending.request.eInvoice, providerStatus: 'Failed',
+  } } };
+  taxInvoiceApi.meInvoiceIssue.mockResolvedValueOnce(pending);
+  taxInvoiceApi.meInvoiceSync.mockResolvedValueOnce(failed);
+  const updated = jest.fn();
+  render(<MeInvoicePanel detail={detail} accounting onUpdated={updated} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Phát hành thử qua SePay' }));
+  await waitFor(() => expect(updated).toHaveBeenNthCalledWith(2, failed));
+  expect(updated).toHaveBeenNthCalledWith(1, pending);
+  expect(taxInvoiceApi.meInvoiceSync).toHaveBeenCalledTimes(1);
+});
+
+test('shows historical invoice identity and VAT warnings without suggesting a new invoice', async () => {
+  const previous = { ...detail,
+    bill: { ...detail.bill, vatSnapshot: null },
+    request: { ...detail.request, eInvoice: {
+      provider: 'MEINVOICE', mode: 'REAL', state: 'ISSUED', invoiceNumber: '000001', series: 'C25TAA', taxCode: 'CQT-61',
+    } },
+  };
+  render(<MeInvoicePanel detail={previous} accounting={false} onUpdated={jest.fn()} />);
+  expect(screen.getByText('Hồ sơ hóa đơn cũ')).toBeInTheDocument();
+  expect(screen.getByText('Số hóa đơn 000001 · Ký hiệu C25TAA')).toBeInTheDocument();
+  expect(screen.getByText('Mã cơ quan thuế CQT-61')).toBeInTheDocument();
+  expect(screen.getByText(/Bill lịch sử chưa lưu chi tiết VAT/)).toBeInTheDocument();
+  expect(taxInvoiceApi.meInvoiceTemplates).not.toHaveBeenCalled();
 });

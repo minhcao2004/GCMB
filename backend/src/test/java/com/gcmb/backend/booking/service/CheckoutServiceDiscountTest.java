@@ -3,6 +3,7 @@ package com.gcmb.backend.booking.service;
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.booking.dto.CheckoutDtos.Issue;
 import com.gcmb.backend.booking.dto.CheckoutDtos.Surcharge;
+import com.gcmb.backend.booking.dto.CheckoutDtos.VatQuote;
 import com.gcmb.backend.booking.exception.BookingFailure;
 import com.gcmb.backend.booking.repository.BookingRepository;
 import com.gcmb.backend.booking.repository.BookingRepository.AllocationRow;
@@ -20,9 +21,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.ObjectMapper;
@@ -36,6 +40,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -190,6 +196,129 @@ class CheckoutServiceDiscountTest {
     void rejectsPayableAmountCalculatedWithoutTheEnteredDiscount() {
         var failure = assertIssueRejected(issue(previewWithDeposit(0), "10", 151000, List.of()), 409);
         assertTrue(failure.getMessage().contains("Báo giá đã thay đổi"));
+    }
+
+    @Test
+    void vatQuote_currentConfirmedQuote_appliesDiscountAndDepositToVatInclusivePrices() {
+        var vatService = vatService();
+        var now = Instant.parse("2026-10-31T12:00:00Z");
+        when(bookingRepository.depositBalance(bookingId)).thenReturn(BigDecimal.valueOf(50000));
+        try (var clock = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
+            clock.when(Instant::now).thenReturn(now);
+            var preview = vatService.preview(actor, bookingId);
+            var quote = vatService.vatQuote(actor, bookingId, new VatQuote(now, preview.get("quoteToken").toString(),
+                new BigDecimal("12.50"), List.of(new Surcharge("Bù hư hỏng", BigDecimal.valueOf(20000), "FEE_COMPENSATION")),
+                Map.of("FNB:1", "FNB_STANDARD")));
+
+            assertEquals(BigDecimal.valueOf(170500), quote.get("grossAmount"));
+            assertEquals(BigDecimal.valueOf(21313), quote.get("discountAmount"));
+            assertEquals(BigDecimal.valueOf(149187), quote.get("amount"));
+            assertEquals(BigDecimal.valueOf(99000), quote.get("payableAmount"));
+            assertEquals(BigDecimal.valueOf(-187), quote.get("roundingAdjustment"));
+            assertEquals(ZERO, quote.get("vatAmount"));
+            var tax = (Map<?, ?>) quote.get("vatSnapshot");
+            assertEquals(BigDecimal.valueOf(17500), tax.get("nonInvoiceAmount"));
+        }
+        verify(checkoutRepository, never()).insertBillWithVat(any(), any(), any(), any(), any(), any(),
+            any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void vatQuote_disabledVat_returnsExistingPreviewAfterTokenValidation() {
+        var quote = previewWithDeposit(0);
+        var input = new VatQuote((Instant) quote.get("checkoutAt"), quote.get("quoteToken").toString(),
+            ZERO, null, null);
+        assertEquals(quote, service.vatQuote(actor, bookingId, input));
+    }
+
+    @Test
+    void vatQuote_existingBill_returnsTheBillWithoutRecalculatingCharges() {
+        stubBillPersistence();
+        var issued = service.issue(actor, bookingId, issue(previewWithDeposit(0), "0", 151000, List.of()));
+        when(checkoutRepository.findBillIdsByBooking(bookingId, branchId))
+            .thenReturn(List.of(Map.of("id", issued.get("id"))));
+
+        assertEquals(issued, service.vatQuote(actor, bookingId, new VatQuote(Instant.now(), "unused", ZERO, null, null)));
+    }
+
+    @Test
+    void vatQuote_staleFutureOrMissingQuote_isRejectedBeforeUse() {
+        var future = Instant.now().plusSeconds(3600);
+        var past = Instant.now().minusSeconds(3600);
+        for (var quote : java.util.Arrays.asList(null, new VatQuote(null, "token", ZERO, null, null),
+                new VatQuote(future, "token", ZERO, null, null), new VatQuote(past, "token", ZERO, null, null))) {
+            var failure = assertThrows(BookingFailure.class, () -> service.vatQuote(actor, bookingId, quote));
+            assertTrue(failure.getMessage().contains("hết hiệu lực"));
+        }
+        var preview = previewWithDeposit(0);
+        var tampered = new VatQuote((Instant) preview.get("checkoutAt"), "wrong-token", ZERO, null, null);
+        assertTrue(assertThrows(BookingFailure.class, () -> service.vatQuote(actor, bookingId, tampered))
+            .getMessage().contains("đã thay đổi"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidFees")
+    void vatQuote_invalidSurcharge_returnsBadRequest(List<Surcharge> fees) {
+        var vatService = vatService();
+        when(bookingRepository.depositBalance(bookingId)).thenReturn(ZERO);
+        var preview = vatService.preview(actor, bookingId);
+        var input = new VatQuote((Instant) preview.get("checkoutAt"), preview.get("quoteToken").toString(),
+            ZERO, fees, Map.of("FNB:1", "FNB_STANDARD"));
+        assertEquals(400, assertThrows(BookingFailure.class, () -> vatService.vatQuote(actor, bookingId, input)).status());
+    }
+
+    static Stream<Arguments> invalidFees() {
+        return Stream.of(
+            Arguments.of(java.util.Collections.singletonList(null)),
+            Arguments.of(List.of(new Surcharge(null, BigDecimal.ONE))),
+            Arguments.of(List.of(new Surcharge(" ", BigDecimal.ONE))),
+            Arguments.of(List.of(new Surcharge("x".repeat(181), BigDecimal.ONE))),
+            Arguments.of(List.of(new Surcharge("Fee", ZERO))),
+            Arguments.of(java.util.Collections.nCopies(21, new Surcharge("Fee", BigDecimal.ONE))));
+    }
+
+    @Test
+    void paymentReceipt_legacyExclusiveAndCurrentInclusiveLines_keepsGrossAmountsAndDiscount() {
+        var lines = List.of(
+            Map.<String, Object>of("taxKey", "room", "amount", BigDecimal.valueOf(100000), "unitPrice", BigDecimal.valueOf(50000)),
+            Map.<String, Object>of("taxKey", "food", "amount", BigDecimal.valueOf(22000)));
+        var snapshot = Map.of("lines", List.of(
+            Map.of("sourceKey", "food", "amount", 22000, "total", 20000, "rate", 10, "priceBasis", "INCLUSIVE"),
+            Map.of("sourceKey", "room", "amount", 100000, "total", 106000, "rate", 8)));
+
+        var receipt = CheckoutService.paymentReceipt(lines, snapshot, BigDecimal.valueOf(126000));
+
+        assertEquals(BigDecimal.valueOf(130000), receipt.get("grossAmount"));
+        assertEquals(BigDecimal.valueOf(4000), receipt.get("discountAmount"));
+        assertEquals(ZERO, receipt.get("vatAddedAmount"));
+        var room = (Map<?, ?>)((List<?>)receipt.get("lines")).get(0);
+        assertEquals(BigDecimal.valueOf(108000), room.get("amount"));
+        assertEquals(0, BigDecimal.valueOf(54000).compareTo((BigDecimal)room.get("unitPrice")));
+        assertEquals(BigDecimal.valueOf(100000), lines.get(0).get("amount"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("inconsistentTaxSnapshots")
+    void paymentReceipt_inconsistentSnapshot_doesNotPublishDerivedReceipt(Object taxLines, long billAmount) {
+        var lines = List.of(Map.<String, Object>of("taxKey", "room", "amount", BigDecimal.valueOf(100000)));
+        assertNull(CheckoutService.paymentReceipt(lines, Map.of("lines", taxLines), BigDecimal.valueOf(billAmount)));
+    }
+
+    static Stream<Arguments> inconsistentTaxSnapshots() {
+        return Stream.of(
+            Arguments.of("not a list", 100000), Arguments.of(List.of(), 100000),
+            Arguments.of(List.of("not a line"), 100000), Arguments.of(List.of(Map.of("rate", 8)), 100000),
+            Arguments.of(List.of(Map.of("sourceKey", "other", "rate", 8)), 100000),
+            Arguments.of(List.of(Map.of("sourceKey", "room", "rate", "8")), 100000),
+            Arguments.of(List.of(Map.of("sourceKey", "room", "rate", 8, "amount", 4000, "total", 4320)), 4320),
+            Arguments.of(List.of(Map.of("sourceKey", "room", "rate", 8, "amount", 100000, "total", 90000)), 92000),
+            Arguments.of(List.of(Map.of("sourceKey", "room", "rate", 8, "amount", 100000, "total", 109000)), 109000));
+    }
+
+    private CheckoutService vatService() {
+        return new CheckoutService(checkoutRepository, bookingRepository, mock(BookingService.class),
+            new SePaySettings("", "", "", ""), objectMapper, mock(FoodOrderService.class),
+            mock(FinancialPeriodService.class), new CheckoutVatPolicy(true));
     }
 
     private Map<String, Object> previewWithDeposit(long amount) {

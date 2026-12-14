@@ -227,7 +227,7 @@
 }
 
 @media (max-width: 900px) {
-  .gcmb-ui-app-shell__backdrop {
+  .gcmb-ui-app-shell .gcmb-ui-app-shell__backdrop {
     position: fixed;
     z-index: 1190;
     inset: 0;
@@ -236,6 +236,8 @@
     width: 100%;
     height: var(--gcmb-visual-height, 100dvh);
     border: 0;
+    padding: 0;
+    border-radius: 0;
     background: rgb(20 28 44 / 48%);
     cursor: pointer;
   }

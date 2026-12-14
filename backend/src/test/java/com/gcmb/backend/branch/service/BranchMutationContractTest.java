@@ -1,0 +1,29 @@
+package com.gcmb.backend.branch.service;
+import com.gcmb.backend.branch.dto.BranchDtos.BranchCommand;
+import com.gcmb.backend.branch.repository.BranchRepository;
+import java.util.*;import org.junit.jupiter.params.ParameterizedTest;import org.junit.jupiter.params.provider.*;
+import org.springframework.web.server.ResponseStatusException;
+import static org.junit.jupiter.api.Assertions.*;import static org.mockito.ArgumentMatchers.*;import static org.mockito.Mockito.*;
+class BranchMutationContractTest{
+ static final UUID BRANCH=UUID.fromString("1385e7ae-97e4-47a8-a84c-fc4f22f1bb4e"),OTHER=UUID.fromString("8f8d0321-f9e8-4b9b-a739-43c479926a8b"),ACTOR=UUID.fromString("47570000-0000-4000-8000-000000000005"),MANAGER=UUID.fromString("47570000-0000-4000-8000-000000000003"),TIEN_ANH=UUID.fromString("1c5dfa2c-ad1e-19a7-68b1-e4d2800d6a53");
+ @ParameterizedTest(name="{0}")@ValueSource(strings={"BRM-057","BRM-060"})void savesBranchWithExactFields(String id){
+  boolean update=id.equals("BRM-060");var repo=mock(BranchRepository.class);var service=new BranchAdministrationService(repo);
+  var input=new BranchCommand(update?"HN_HOA_BANG":"HN_HOA_BANG_2","GCMB Hoa Bằng 2","86 phố Hoa Bằng, Hà Nội",update?"0969153633":"0919545274","Cụm phòng chiếu và Music Box");Map<String,Object> saved=new HashMap<>();
+  if(update){when(repo.lockById(BRANCH)).thenReturn(true);doAnswer(c->{String[]keys={"id","code","branchName","address","phone","notes"};for(int i=0;i<keys.length;i++)saved.put(keys[i],c.getArgument(i));saved.put("status","ACTIVE");return null;}).when(repo).update(eq(BRANCH),any(),any(),any(),any(),any());}
+  else doAnswer(c->{String[]keys={"id","code","branchName","address","phone","notes"};for(int i=0;i<keys.length;i++)saved.put(keys[i],c.getArgument(i));saved.put("status","ACTIVE");return null;}).when(repo).insert(any(),any(),any(),any(),any(),any());
+  when(repo.findById(any())).thenAnswer(c->List.of(saved));var result=update?service.update(BRANCH,input):service.create(input);
+  assertEquals(input.code(),result.get("code"));assertEquals(input.name(),result.get("branchName"));assertEquals(input.address(),result.get("address"));assertEquals(input.phone(),result.get("phone"));assertEquals(input.notes(),result.get("notes"));assertEquals("ACTIVE",result.get("status"));assertNotNull(result.get("id"));
+  verify(repo).codeExists(input.code(),update?BRANCH:null);if(update){assertEquals(BRANCH,result.get("id"));verify(repo).lockById(BRANCH);verify(repo).update(BRANCH,input.code(),input.name(),input.address(),input.phone(),input.notes());verify(repo,never()).insert(any(),any(),any(),any(),any(),any());}else{verify(repo).insert((UUID)result.get("id"),input.code(),input.name(),input.address(),input.phone(),input.notes());verify(repo,never()).update(any(),any(),any(),any(),any(),any());}
+ }
+ @ParameterizedTest(name="BRM-058 eligible={0}")@ValueSource(booleans={true,false})void replacesAllManagerBranches(boolean eligible){
+  var repo=mock(BranchRepository.class);var service=new BranchAdministrationService(repo);when(repo.findRoleCode(ACTOR)).thenReturn("HEAD_OFFICE_MANAGER");when(repo.lockActiveManagerAccount(TIEN_ANH)).thenReturn(eligible);when(repo.lockById(BRANCH)).thenReturn(true);when(repo.findById(BRANCH)).thenReturn(List.of(Map.of("id",BRANCH,"branchName","Hoa Bằng","status","ACTIVE")));var assigned=new LinkedHashSet<>(List.of(OTHER));when(repo.findManagedBranchIds(TIEN_ANH)).thenAnswer(c->new ArrayList<>(assigned));doAnswer(c->{assigned.add(c.getArgument(0));return null;}).when(repo).insertManagerAssignment(BRANCH,TIEN_ANH,ACTOR);doAnswer(c->{assigned.remove(c.getArgument(1));return null;}).when(repo).deleteManagerAssignment(TIEN_ANH,OTHER);
+  if(!eligible){var fail=assertThrows(ResponseStatusException.class,()->service.replaceAccountManagers(TIEN_ANH,List.of(BRANCH),ACTOR));assertEquals(409,fail.getStatusCode().value());assertEquals("Tài khoản được chọn không đủ điều kiện làm Quản lý cơ sở. Vui lòng chọn tài khoản Quản lý cơ sở khả dụng.",fail.getReason());verify(repo,never()).insertManagerAssignment(any(),any(),any());verify(repo,never()).deleteManagerAssignment(any(),any());return;}
+  service.replaceAccountManagers(TIEN_ANH,List.of(BRANCH),ACTOR);assertEquals(Set.of(BRANCH),assigned);verify(repo).insertManagerAssignment(BRANCH,TIEN_ANH,ACTOR);verify(repo).setDefaultBranchIfMissing(TIEN_ANH,BRANCH);verify(repo).auditAssignManager(ACTOR,TIEN_ANH,"HEAD_OFFICE_MANAGER",BRANCH);verify(repo).auditUnassignManager(ACTOR,TIEN_ANH,"HEAD_OFFICE_MANAGER",OTHER);verify(repo).deleteManagerAssignment(TIEN_ANH,OTHER);verify(repo).touch(OTHER);
+ }
+ @ParameterizedTest(name="BRM-059 remainsManager={0}")@ValueSource(booleans={true,false})void synchronizesAccountManager(boolean remainsManager){
+  var repo=mock(BranchRepository.class);var service=new BranchAdministrationService(repo);when(repo.findAccountRole(MANAGER)).thenReturn(Map.of("code",remainsManager?"BRANCH_MANAGER":"ACCOUNTANT","status","ACTIVE","branch_id",BRANCH));when(repo.findRoleCode(ACTOR)).thenReturn("HEAD_OFFICE_MANAGER");when(repo.lockActiveManagerAccount(MANAGER)).thenReturn(true);when(repo.lockById(BRANCH)).thenReturn(true);when(repo.findById(BRANCH)).thenReturn(List.of(Map.of("id",BRANCH,"branchName","Hoa Bằng","status","ACTIVE")));
+  service.syncAccountManager(MANAGER,ACTOR);verify(repo).findAccountRole(MANAGER);
+  if(remainsManager){verify(repo).insertManagerAssignment(BRANCH,MANAGER,ACTOR);verify(repo).setDefaultBranchIfMissing(MANAGER,BRANCH);verify(repo).auditAssignManager(ACTOR,MANAGER,"HEAD_OFFICE_MANAGER",BRANCH);verify(repo,never()).removeAllManagerAssignments(any(),any());}
+  else{verify(repo).removeAllManagerAssignments(ACTOR,MANAGER);verify(repo,never()).insertManagerAssignment(any(),any(),any());verify(repo,never()).auditAssignManager(any(),any(),any(),any());}
+ }
+}

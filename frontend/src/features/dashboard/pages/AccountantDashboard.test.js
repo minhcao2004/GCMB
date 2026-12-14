@@ -10,8 +10,10 @@ const mockNavigate = jest.fn();
 const mockUseSearchParams = jest.fn();
 jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useSearchParams: () => mockUseSearchParams(), Link: ({ to, children }) => <a href={to}>{children}</a> }));
 jest.mock('../../../api/client', () => ({ get: jest.fn(), post: jest.fn() }));
-jest.mock('../../auth/services/authApi', () => ({ authApi: { me: jest.fn() } }));
-jest.mock('../../booking/pages/BookingManagementPage', () => ({ AppShell: ({ children }) => children }));
+jest.mock('../../auth/services/authApi', () => ({ authApi: { me: jest.fn(), logout: jest.fn() } }));
+jest.mock('../../booking/pages/BookingManagementPage', () => ({
+  AppShell: ({ children, onLogout }) => <>{onLogout && <button onClick={onLogout}>Đăng xuất</button>}{children}</>,
+}));
 
 const cashFlow = {
   current: { income: 1200, expense: 400, net: 800 }, previous: { income: 1000, expense: 500, net: 500 },
@@ -63,6 +65,71 @@ test('keeps the previous cash figures visible when a background refresh fails', 
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Một số số liệu đang hiển thị từ lần tải trước');
   expect(screen.getByText('+20%')).toBeInTheDocument();
+});
+
+test('scopes refund work and the reconciliation link to the chosen report dates and branch', async () => {
+  const dates = ['2026-11-12', '2026-11-14', '2026-11-16', '2026-11-18', '2026-11-20', '2026-11-22'];
+  const rows = dates.map((cashDate, index) => ({
+    id: `transaction-${index}`, cashDate, occurredAt: cashDate + 'T07:00:00Z', branchId: 'a', branchName: 'Cơ sở A',
+    kind: index < 4 ? 'PAYMENT' : 'UNKNOWN', amount: index < 4 ? 200 : -250, method: index < 2 ? 'CASH' : null,
+    sourceSystem: ['SYNTHETIC_DEMO', 'OPERATIONAL', 'IMPORTED', null][index % 4],
+  }));
+  api.get.mockImplementation(async (path) => ({ data: path.endsWith('/cash-flow')
+    ? { ...cashFlow, current: { income: 800, expense: 900, net: -100 }, rows }
+    : path.endsWith('/unreconciled-count') ? { count: 3 } : { items: [
+      { status: 'REQUESTED', branchId: 'a', requestedAt: '2026-11-16', amount: 500 },
+      { status: 'PROCESSING', branchName: 'Cơ sở A', requestedAt: '2026-11-17', refundAmount: 200 },
+      { status: 'APPROVED', branchId: 'b', requestedAt: '2026-11-17', amount: 999 },
+      { status: 'REJECTED', branchId: 'a', requestedAt: '2026-11-18', amount: 100 },
+    ] } }));
+  render(<AccountantDashboard />);
+  fireEvent.change(screen.getByLabelText('Loại kỳ tổng quan tài chính'), { target: { value: 'YEAR' } });
+  fireEvent.change(screen.getByLabelText('Năm tổng quan tài chính'), { target: { value: '2026' } });
+  const branch = screen.getByLabelText('Cơ sở');
+  await within(branch).findByRole('option', { name: 'Cơ sở A' });
+  fireEvent.change(branch, { target: { value: 'a' } });
+  fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-11-10' } });
+  fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-11-25' } });
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/accounting/reports/cash-flow', {
+    params: { from: '2026-11-10', to: '2026-11-25', branchId: 'a', compare: 'previous-year' },
+  }));
+  expect(await screen.findByText('2 yêu cầu')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Đối soát chốt quỹ/ })).toHaveAttribute('href',
+    '/ke-toan/chot-quy?from=2026-11-10&to=2026-11-25&status=UNRECONCILED&branchId=a');
+  expect(await screen.findByRole('img', { name: /Biểu đồ tiền thực thu/ })).toHaveTextContent('11/2026');
+  expect(screen.getByText('Chi khác')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Phân trang giao dịch gần đây: trang sau/ }));
+  expect(screen.getByText('Dữ liệu mô phỏng')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Ngày giao dịch'), { target: { value: '2026-11-19' } });
+  expect(screen.getByText('Không có giao dịch trong ngày và kỳ đã chọn.')).toBeInTheDocument();
+});
+
+test('shows independent reconciliation and refund errors and retries logout', async () => {
+  api.get.mockImplementation(async (path) => {
+    if (path.endsWith('/cash-flow')) return reports(path);
+    throw new Error('Unavailable');
+  });
+  authApi.logout.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({});
+  render(<AccountantDashboard />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được số phiếu chốt quỹ');
+  expect(screen.getByText('Chưa tải được yêu cầu')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+  await waitFor(() => expect(api.get.mock.calls.filter(([path]) => path.endsWith('/cash-flow'))).toHaveLength(2));
+  fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+  await waitFor(() => expect(authApi.logout).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/dang-nhap', { replace: true }));
+});
+
+test.each([
+  [{ role: 'RECEPTIONIST', destination: '/le-tan' }, '/le-tan'],
+  [null, '/dang-nhap'],
+])('redirects users who cannot load an accounting identity', async (identity, destination) => {
+  if (identity) authApi.me.mockResolvedValueOnce(identity);
+  else authApi.me.mockRejectedValueOnce(new Error('session expired'));
+  render(<AccountantDashboard />);
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(destination, { replace: true }));
+  expect(api.get).not.toHaveBeenCalled();
 });
 
 test('reopens a locked month from the period list and opens transactions for that month', async () => {
