@@ -17,6 +17,7 @@ export default function MonthlyPayrollDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmed, setConfirmed] = useState(false);
+  // [Điều chỉnh bảng lương tháng] Ưu tiên thưởng/phạt đang sửa. Khi mở lại, dùng dữ liệu hiện có của phần lương cơ sở.
   const adjustments = draft || {
     bonus: String(financial?.bonus ?? 0),
     penalty: String(financial?.penalty ?? 0),
@@ -25,6 +26,7 @@ export default function MonthlyPayrollDialog({
   const rows = data.rows
     .filter((row) => row.employeeId === employee.employeeId)
     .sort((left, right) => Number(Boolean(left.attendanceId)) - Number(Boolean(right.attendanceId)));
+  // [Điều chỉnh bảng lương tháng] Cho sửa thưởng/phạt khi có quyền và bảng lương của người này chưa sẵn sàng cho kế toán.
   const editable = !readOnly && !financial?.ready;
   const body = {
     employeeId: employee.employeeId,
@@ -46,6 +48,7 @@ export default function MonthlyPayrollDialog({
     };
   }, []);
 
+  // [Điều chỉnh bảng lương tháng] Gửi thay đổi lên state bản nháp của trang cha. Backend chỉ ghi khi quản lý chốt và gửi lương.
   const change = (field, value) => {
     onDraft({ ...adjustments, [field]: value });
     setError('');
@@ -70,19 +73,21 @@ export default function MonthlyPayrollDialog({
     }
   }
 
-  // Xem trước lương cơ sở lấy tổng và phiên bản, sau đó gửi đúng số liệu đã đối chiếu khi chốt.
+  // [Xác nhận bảng lương tháng] Bấm chốt và gửi sẽ xem trước số tiền, sau đó xác nhận gửi đúng số liệu vừa nhận.
   async function submitPayroll() {
     if (sending.current || !editable || !employee.closed) return;
     sending.current = true;
     setBusy(true);
     setError('');
     try {
-      // HuyDV: lấy số liệu/revision mới trước khi gửi, giữ kiểm tra chống chốt dữ liệu đã thay đổi ở API.
+      // [Tính lương tháng] Gửi ID nhân viên và thưởng/phạt để Service tính lại tiền thực nhận và mã phiên bản.
       const preview = await financeApi.post(`${base}/${data.month}/preview`, body, scope);
+      // [Xác nhận bảng lương tháng] Gửi kèm số thực nhận và phiên bản vừa xem để backend phát hiện dữ liệu thay đổi giữa hai lần gọi.
       const result = await financeApi.post(`${base}/${data.month}/submit`, {
         ...body,
         reviewedTotal: preview.net, reviewedRevision: preview.revision,
       }, scope);
+      // [Xác nhận bảng lương tháng] Nhận thông báo đã gửi kế toán hoặc còn chờ cơ sở khác, rồi chuyển kết quả về trang cha.
       onSubmitted(result.message || 'Đã chốt lương và gửi kế toán.');
     } catch (failure) {
       setError(Object.values(apiErrors(failure)).join(' '));

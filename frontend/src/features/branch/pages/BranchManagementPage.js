@@ -48,7 +48,7 @@ export default function BranchManagementPage({ onAccounts, initialBranchId = '',
   async function refresh() {
     setLoading(true);
     try {
-      // Xem danh sách cơ sở từ backend. Màn dùng dữ liệu này để lọc và chọn cơ sở cần xem.
+      // [Xem chi nhánh] Nạp danh sách chi nhánh để lọc và chọn bản ghi cần xem.
       setBranches(await api.list());
       setError('');
     } catch (e) {
@@ -152,10 +152,13 @@ export default function BranchManagementPage({ onAccounts, initialBranchId = '',
     setModalError('');
     try {
       let result;
-      // Loại form đang mở quyết định API được gọi khi bấm Lưu.
+      // [Tạo chi nhánh] Gửi form để tạo bản ghi mới và nhận chi nhánh vừa lưu.
       if (modal === 'create') result = await api.create(form);
+      // [Sửa chi nhánh] Gửi ID đang chọn để cập nhật đúng chi nhánh.
       else if (modal === 'edit') result = await api.update(selectedId, form);
+      // [Gán quản lý chi nhánh] Gửi chi nhánh đang chọn và tài khoản quản lý đã chọn.
       else if (modal === 'manager') result = await api.assign(selectedId, managerId);
+      // [Đổi trạng thái chi nhánh] Mở lại chi nhánh hoặc gửi trạng thái ngừng cùng lý do theo hộp thoại đang mở.
       else if (modal === 'ACTIVE') result = await api.reactivate(selectedId);
       else result = await api.deactivate(selectedId, { status: modal, reason });
       setSelectedId(result.branchId);

@@ -70,6 +70,7 @@ public class CheckoutRepository {
 
     // ---- Bill ----
 
+    // [Trả phòng] Tra ID bill từ bảng bill theo booking và cơ sở.
     public List<Map<String, Object>> findBillIdsByBooking(UUID bookingId, UUID branchId) {
         return jdbcTemplate.queryForList("SELECT id FROM gcmb.bill WHERE booking_id=? AND branch_id=?", bookingId, branchId);
     }
@@ -152,6 +153,7 @@ public class CheckoutRepository {
             """, bookingId, reason, amount, amount, reason,taxProfile);
     }
 
+    // [Trả phòng] Lưu một đầu bill mang trạng thái ISSUED, sau đó Service dùng chính ID này để lưu từng khoản.
     public void insertBill(UUID billId, UUID bookingId, UUID branchId, String number, BigDecimal grossAmount,
                            BigDecimal discountAmount, BigDecimal netAmount, BigDecimal roundingAdjustment,
                            Timestamp checkoutAt, String inspectionNote, UUID issuedBy) {
@@ -163,6 +165,7 @@ public class CheckoutRepository {
             checkoutAt, inspectionNote, issuedBy, discountAmount.signum() > 0 ? issuedBy : null);
     }
 
+    // [Trả phòng] Gắn tiền phòng, đồ ăn hoặc khoản phí vào bill_id tương ứng.
     public void insertBillLine(UUID billId, Object chargeId, Object orderLineId, Object description,
                                Object quantity, Object unitPrice, Object amount) {
         jdbcTemplate.update("""
@@ -182,6 +185,7 @@ public class CheckoutRepository {
             discount.signum()>0?actor:null,vat,snapshot);
     }
 
+    // [Trả phòng] Ghi số cọc đã dùng vào deposit_entry để tính lại số phải thu.
     public void insertDepositApplication(UUID depositId, BigDecimal amount, UUID billId, UUID actorId, String idempotencyKey) {
         jdbcTemplate.update("""
             INSERT INTO gcmb.deposit_entry(deposit_id,kind,amount,bill_id,actor_id,reason,idempotency_key)
@@ -219,6 +223,7 @@ public class CheckoutRepository {
             """, branchId, bookingId, billId, amount, cashTendered, cashChange, receivedBy, idempotencyKey);
     }
 
+    // [Trả phòng] Chốt trạng thái bill và xóa tiền mặt dự kiến sau khi đã ghi nhận thanh toán.
     public void settleBill(UUID billId) {
         jdbcTemplate.update("UPDATE gcmb.bill SET status='SETTLED',completed_at=CURRENT_TIMESTAMP,planned_cash=0,planned_cash_tendered=0 WHERE id=?", billId);
     }

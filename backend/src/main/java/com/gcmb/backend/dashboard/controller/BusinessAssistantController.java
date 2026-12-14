@@ -23,6 +23,7 @@ public class BusinessAssistantController {
 
   // POST của frontend đi vào đây. Spring lấy actor từ phiên và chuyển JSON câu hỏi thành record Question.
   @PostMapping("/chat")
+  // [Hỏi trợ lý AI] Nhận câu hỏi cùng danh tính trong phiên rồi chuyển sang BusinessAssistantService.
   public ResponseEntity<Map<String, Object>> chat(@AuthenticationPrincipal Identity actor,
       @RequestBody BusinessAssistantService.Question input) {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.chat(actor, input));

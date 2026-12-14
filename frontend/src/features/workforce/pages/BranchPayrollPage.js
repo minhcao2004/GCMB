@@ -108,6 +108,7 @@ export default function BranchPayrollPage({ branchScope, readOnly }) {
           setError('Vui lòng chọn tháng đã kết thúc và ngày hiệu lực trong tháng công cũ đã chọn.');
           return;
         }
+        // [Thiết lập đơn giá giờ] Gửi ID nhân viên, ngày bắt đầu áp dụng và đơn giá giờ đã nhập.
         save('/hourly-rates', { employeeId, effectiveFrom, amount: Number(amount) }, 'Đã lưu đơn giá giờ.');
       }}>
         <fieldset disabled={busy || readOnly || !employeeId}>

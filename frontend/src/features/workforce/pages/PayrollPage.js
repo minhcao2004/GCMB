@@ -20,6 +20,7 @@ const componentNames = {
 };
 
 const canPay = (row) => !row.paid && Number(row.net_amount) > 0;
+// [Ghi nhận kết quả trả lương cuối tháng] Lô chuyển khoản chỉ chọn người còn lương phải trả và có đủ thông tin tài khoản nhận.
 const canBatch = (row) => canPay(row) && hasBankDetails(row);
 const belongsToBranch = (row, branchId) => !branchId ||
   row.submitted_branch_id === branchId || row.components?.some((component) => component.branch_id === branchId);
@@ -52,6 +53,7 @@ export default function PayrollPage() {
     setData(null);
     setSelectedIds([]);
     setDialog(null);
+    // [Xem bảng lương tháng] Tải bảng lương của tháng đang xem và danh sách lựa chọn. Hai phản hồi được lưu riêng vào state.
     Promise.all([api.get(`${payrollApiPath}/${month}`), api.get(`${payrollApiPath}/options`)])
       .then(([result, choices]) => {
         if (active) { setData(result); setOptions(choices); }
@@ -63,9 +65,11 @@ export default function PayrollPage() {
 
   const branches = options?.branches || [];
   const branch = branches.find((item) => item.id === branchId);
+  // [Xem bảng lương tháng] Chỉ đưa phần lương đã được xác nhận hoặc đã tổng hợp từ cơ sở vào bảng của kế toán.
   const readyRows = (data?.rows || []).filter((row) => data.status === 'CONFIRMED' || row.submitted_branch_id);
   const branchRows = readyRows.filter((row) => belongsToBranch(row, branchId));
   const query = normalizeSearch(search);
+  // [Xem bảng lương tháng] Lọc theo cơ sở, tên, mã nhân viên và tình trạng trả lương trước khi phân trang.
   const rows = branchRows.filter((row) => normalizeSearch(`${row.code} ${row.name}`).includes(query) &&
     (!status || (status === 'paid' ? row.paid : canPay(row))));
   const pagination = usePagination(rows, 10, JSON.stringify([month, branchId, status, search]));
@@ -86,6 +90,7 @@ export default function PayrollPage() {
     setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   }
 
+  // [Ghi nhận kết quả trả lương cuối tháng] Chọn hoặc bỏ chọn mọi người đủ điều kiện theo bộ lọc, kể cả những người nằm ở trang khác.
   function toggleAll() {
     const eligibleIds = new Set(eligible.map((row) => row.employee_id));
     setSelectedIds((current) => allEligibleSelected ? current.filter((id) => !eligibleIds.has(id))
@@ -109,7 +114,7 @@ export default function PayrollPage() {
     setRevision((value) => value + 1);
   }
 
-  // Xuất bảng lương tải tệp Excel của tháng và cơ sở đang chọn.
+  // [Xuất bảng lương tháng] Tải Excel bảng lương theo tháng và cơ sở đang chọn, nếu có.
   async function exportPayroll() {
     setExporting(true);
     setError('');
@@ -230,6 +235,7 @@ export default function PayrollPage() {
     </>}
     {dialog?.type === 'batch' && <PayrollBatchDialog month={month} branch={branch} rows={dialog.rows} version={data.version}
       onClose={() => setDialog(null)} onRecorded={({ paymentDate, count, amount }) => {
+        // [Ghi nhận kết quả trả lương cuối tháng] Sau khi ghi nhận một lô, mở lịch sử theo tháng thanh toán thực tế của lô.
         setHistoryMonth(paymentDate.slice(0, 7));
         setHistoryBranch(branchId);
         setView('history');

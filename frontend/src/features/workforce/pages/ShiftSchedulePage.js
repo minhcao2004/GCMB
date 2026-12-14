@@ -60,7 +60,7 @@ export default function ShiftSchedulePage({ user, branchScope, readOnly = false 
         setError('');
       }
       try {
-        // Xem lịch theo ngày thứ Hai của tuần. Kết quả gồm khung giờ, các ca đã tạo và người được phân công.
+        // [Xem lịch ca] Gửi tuần đang chọn rồi dùng response để hiển thị ca và số chỗ đã đăng ký.
         const result = await shiftApi.weekly(week, branchScope);
         if (active) {
           setData(result);
@@ -85,6 +85,7 @@ export default function ShiftSchedulePage({ user, branchScope, readOnly = false 
       window.removeEventListener('focus', refresh);
     };
   }, [week, branchScope, revision]);
+  // [Mở ca đăng ký] Tải lại lịch và phiên bản ca trước khi mở hộp thoại chỉnh ca.
   async function publish(targetWeek, focusSlot = null) {
     setNotice('');
     setPreparing(true);
@@ -474,6 +475,7 @@ export default function ShiftSchedulePage({ user, branchScope, readOnly = false 
           }}
           onSaved={(next, message) => {
             // ShiftDialog chuyển lịch từ response này về trang cha. Bảng dùng state mới để vẽ lại số người và nhãn đăng ký.
+            // [Cập nhật lịch ca] Vẽ lại số chỗ và tên người được phân công từ lịch do backend trả về.
             setData(next);
             setWeek(next.week);
             if (dialog.type === 'detail') {

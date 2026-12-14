@@ -205,7 +205,7 @@ function FinanceWorkspace({ user, onPolicies }) {
   const [selectedReceiptIds,setSelectedReceiptIds]=useState([]);
   const [requestFiles,setRequestFiles]=useState({}); const [fund,setFund]=useState({amount:'50000000',sentOn:today(),reference:'',proof:null});
   const [fundFiles,setFundFiles]=useState({}); const [paymentForms,setPaymentForms]=useState({});
-  // Tải quỹ, hạng mục và đề nghị chi theo vai trò. Mỗi lần lưu thành công sẽ tải lại số liệu từ BE.
+  // [Xem quỹ kế toán] Tải số dư, giao dịch và các danh sách theo vai trò. Những thao tác ghi thành công gọi lại hàm này.
   const reload=useCallback(async()=>{setLoading(true);setError('');try{const next=await financeApi.load(role);setData(next);setSelectedReceiptIds((current)=>current.filter((id)=>next.stockReceipts?.some((receipt)=>receipt.id===id)));}catch(e){setError(message(e));}finally{setLoading(false);}},[role]);
   useEffect(()=>{reload();},[reload]);
   useEffect(()=>{
@@ -267,11 +267,11 @@ function FinanceWorkspace({ user, onPolicies }) {
   async function saveRecurringExpense(id,command){const saved=await act(()=>id?financeApi.updateRecurringExpense(id,command):financeApi.createRecurringExpense(command),id?'Đã cập nhật khoản chi định kỳ.':'Đã tạo khoản chi định kỳ.');if(saved)setRecurringRevision((value)=>value+1);return saved;}
   async function terminateRecurringExpense(id){const saved=await act(()=>financeApi.terminateRecurringExpense(id),'Đã chấm dứt khoản chi định kỳ; lịch sử các kỳ được giữ lại.');if(saved)setRecurringRevision((value)=>value+1);return saved;}
   async function skipRecurringPeriod(id,reason){const saved=await act(()=>financeApi.skipRecurringPeriod(id,reason),'Đã bỏ qua kỳ chi và lưu lý do.');if(saved)setRecurringRevision((value)=>value+1);return saved;}
-// Trụ sở chính gửi khoản chuyển để kế toán đối chiếu. Chứng từ có thể tải sau khi tạo thành công.
+// [Xác nhận tiền vào quỹ] Tạo giao dịch chờ xác nhận và dùng ID mới để tải chứng từ nếu có.
 async function createFund(event){event.preventDefault();const formElement=event.currentTarget;setBusy(true);setError('');setNotice('');try{const created=await financeApi.sendFund({amount:fund.amount,sentOn:fund.sentOn,reference:fund.reference});let proofError='';if(fund.proof){try{await financeApi.uploadFundProof(created.id,fund.proof);}catch(e){proofError=message(e);}}formElement.reset();setFund({amount:'50000000',sentOn:today(),reference:'',proof:null});setFundDialogOpen(false);await reload();if(proofError){setError(`Yêu cầu đã gửi, nhưng chứng từ chưa tải lên được. Có thể thử tải lại trong danh sách cấp quỹ. ${proofError}`);}else{setNotice('Đã gửi yêu cầu cấp quỹ cho kế toán xác nhận. Số dư tăng sau khi kế toán xác nhận đã nhận tiền.');}}catch(e){setError(message(e));}finally{setBusy(false);}}
 async function uploadFundProof(event,id){event.preventDefault();const proof=fundFiles[id]?.proof;if(!proof){setError('Chọn chứng từ chuyển khoản trước khi tải lên.');return;}await act(()=>financeApi.uploadFundProof(id,proof),'Đã lưu chứng từ trên hệ thống.');setFundFiles({...fundFiles,[id]:{proof:null}});}
   function requestFundReceiptConfirmation(item){setError('');setNotice('');setFundReceiptConfirmation(item);}
-  // Số dư quỹ chung được tải lại sau khi kế toán xác nhận đã nhận khoản chuyển.
+  // [Xác nhận tiền vào quỹ] Khi kế toán xác nhận đã nhận, gửi ID giao dịch và tải lại số dư.
   async function closeFundReceiptConfirmation(event){const item=fundReceiptConfirmation;setFundReceiptConfirmation(null);if(event.currentTarget.returnValue!=='confirm'||!item)return;/* BR-82/83: chỉ ghi nhận quỹ nội bộ và cập nhật số dư sau khi Kế toán xác nhận đã nhận tiền. */await act(()=>financeApi.confirmFund(item.id),'Đã xác nhận nhận tiền; số dư quỹ đã cập nhật.');}
   // Tạo đề nghị thanh toán hoặc hoàn ứng trước, rồi tải chứng từ lên theo mã đề nghị vừa nhận.
   async function createRequest(event) {

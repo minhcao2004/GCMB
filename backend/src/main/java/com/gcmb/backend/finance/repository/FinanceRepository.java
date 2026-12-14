@@ -38,6 +38,7 @@ public class FinanceRepository {
         AccountantFund.lock(jdbcTemplate);
     }
 
+    // [Xem quỹ kế toán] Tính số dư quỹ chung từ các giao dịch đã được ghi nhận.
     public BigDecimal accountantFundBalance() {
         return AccountantFund.balance(jdbcTemplate);
     }
@@ -86,6 +87,7 @@ public class FinanceRepository {
         return !jdbcTemplate.queryForList("SELECT id FROM gcmb.finance_attachment WHERE owner_type='FUND_TRANSFER' AND owner_id=?", UUID.class, transferId).isEmpty();
     }
 
+    // [Xác nhận tiền vào quỹ] Chỉ cập nhật giao dịch vẫn đang chờ xác nhận để tránh tính tiền hai lần.
     public int confirmFundTransfer(UUID transferId, UUID receivedBy) {
         return jdbcTemplate.update("UPDATE gcmb.finance_fund_transfer SET status='RECEIVED',received_by=?,received_at=CURRENT_TIMESTAMP WHERE id=? AND status='WAITING_CONFIRMATION'",
             receivedBy, transferId);

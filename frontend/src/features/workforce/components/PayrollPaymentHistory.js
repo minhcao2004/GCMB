@@ -20,6 +20,7 @@ export default function PayrollPaymentHistory({ month, onMonthChange, branchId, 
     setLoading(true);
     setError('');
     setRecords([]);
+    // [Ghi nhận kết quả trả lương cuối tháng] Tải lịch sử theo tháng thanh toán và cơ sở. Tháng này có thể khác tháng tính lương.
     api.get(`${payrollApiPath}/payment-history`, { month, ...(branchId && { branchId }) })
       .then((response) => { if (active) setRecords(response); })
       .catch((failure) => { if (active) setError(payrollError(failure)); })
@@ -41,6 +42,7 @@ export default function PayrollPaymentHistory({ month, onMonthChange, branchId, 
   ].some((value) => normalizeSearch(value).includes(needle)));
   const totalPaid = visible.reduce((sum, group) => group.status === 'PAID' ? sum + group.total : sum, 0);
 
+  // [Ghi nhận kết quả trả lương cuối tháng] Tải chứng từ theo ID khoản trả hoặc ID lô từ đường dẫn kế toán được phép đọc.
   async function downloadProof(path, filename) {
     setDownloadError('');
     try {

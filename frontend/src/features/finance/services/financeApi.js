@@ -22,13 +22,14 @@ const legacyFinanceApi = {
       await api.post(path, body, {
         headers: {
           [csrf.headerName]: csrf.token,
-          // HuyDV: để trình duyệt tạo multipart boundary khi gửi minh chứng chốt quỹ.
+          // [Chốt quỹ cuối ngày] Để trình duyệt tự tạo tiêu đề multipart phù hợp với phần JSON và tệp minh chứng gửi kèm.
           ...(body instanceof FormData ? { 'Content-Type': null } : {}),
           ...(branch ? { 'X-GCMB-Branch-Id': branch } : {}),
         },
       })
     ).data;
   },
+  // [Xuất bảng lương tháng] Đọc phản hồi tải tệp dưới dạng blob và lưu Excel với tên do màn hình truyền.
   async download(path, name, branch) {
     const response = await api.get(path, {
       responseType: 'blob',
@@ -36,6 +37,7 @@ const legacyFinanceApi = {
     });
     saveDownload(response.data, name);
   },
+  // [Xuất bảng lương tháng] Gửi danh sách người nhận bằng POST có CSRF rồi tải phản hồi XLSX về máy.
   async downloadPost(path, body, name) {
     const { data: csrf } = await api.get('/auth/csrf');
     const { data } = await api.post(path, body, {
@@ -73,6 +75,7 @@ async function mutate(method, url, body, multipart=false) {
 }
 export const financeApi = {
   ...legacyFinanceApi,
+  // [Xem quỹ kế toán] GET màn tài chính theo vai trò hiện tại để làm mới số dư và danh sách.
   load: (role) => apiClient.get(route[role]).then(({ data }) => data),
   sendFund: (values) => mutate('post','/head-office/finance/fund-transfers',values),
   uploadFundProof: (id, proof) => mutate('post',`/head-office/finance/fund-transfers/${id}/proof`,form({proof}),true),
@@ -82,6 +85,7 @@ export const financeApi = {
   exportFinancialOverview: (params) => apiClient.get('/accounting/reports/financial-overview/export', {
     params, paramsSerializer: { indexes: null }, responseType: 'blob',
   }).then(({ data }) => data),
+  // [Xác nhận tiền vào quỹ] POST xác nhận đã nhận khoản chuyển theo ID.
   confirmFund: (id) => mutate('post',`/accounting/finance/fund-transfers/${id}/confirm`),
   createCategory: (value) => mutate('post','/accounting/finance/categories',value),
   updateCategory: (id, value) => mutate('put',`/accounting/finance/categories/${id}`,value),

@@ -168,10 +168,13 @@ export default function StaffDialog({
       const command = { ...form, resignedOn: form.resignedOn || null, version: current?.version };
       const result =
         mode === 'create'
+          // [Tạo hồ sơ nhân viên] Gửi form để tạo hồ sơ và nhận mã nhân viên do backend cấp.
           ? await staffApi.create(command, branchScope)
           : mode === 'edit'
+            // [Sửa hồ sơ nhân viên] Gửi ID hồ sơ và phiên bản để phát hiện thao tác ghi đồng thời.
             ? await staffApi.update(current.id, command, branchScope)
             : isStatus
+              // [Đổi trạng thái hồ sơ nhân viên] Gửi trạng thái mới cho hồ sơ đã chọn và chờ backend kiểm tra quyền.
               ? await staffApi.status(
                   current.id,
                   {
@@ -182,6 +185,7 @@ export default function StaffDialog({
                   },
                   branchScope
                 )
+              // [Phân cơ sở và điều chuyển] Dùng chế độ của form để chọn phân cơ sở lần đầu hoặc chuyển sang cơ sở khác.
               : await staffApi[mode](
                   current.id,
                   { branchId: form.branchId, reason: form.reason, version: current.version },

@@ -46,6 +46,7 @@ public class AccountProfileService {
 
     // BR-111/113/119/134; dữ liệu cá nhân không đổi phạm vi truy cập.
     @Transactional
+    // [Cập nhật thông tin tài khoản] Khóa tài khoản đang sửa và xác minh dữ liệu theo hồ sơ hiện tại.
     public Profile update(UUID actor, UpdateProfile input) {
         String email = AuthValidation.email(input.email());
         boolean bankProvided = input.bankName() != null || input.bankAccount() != null || input.bankHolder() != null;
@@ -129,11 +130,13 @@ public class AccountProfileService {
             return before;
         }
         try {
+            // [Cập nhật thông tin tài khoản] Ghi thông tin liên hệ. Dòng bên dưới ghi thông tin ngân hàng nếu có thay đổi.
             accountProfileRepository.update(actor, fullName, phone, email, emailChanged);
             if (bankChanged) accountProfileRepository.updateBank(actor, bankName, bankAccount, bankHolder);
         } catch (DuplicateKeyException exception) {
             throw new AuthFailure(409, "email", "Email này đã được sử dụng cho tài khoản khác. Vui lòng nhập email khác.");
         }
+        // [Cập nhật thông tin tài khoản] Đọc lại hồ sơ đã lưu để ghi nhật ký và trả cho FE.
         Profile after = accountProfileRepository.find(actor);
         accountProfileRepository.audit(before, after);
         return after;

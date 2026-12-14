@@ -13,6 +13,7 @@ const nextMonthStart = () => {
 const money = (amount) => `${Number(amount).toLocaleString('vi-VN')} ₫`;
 const dateLabel = (value) => value ? value.split('-').reverse().join('/') : '—';
 const policies = [
+  // [Tính lương tháng] Khai báo hai chính sách ảnh hưởng đến phép tính lương, phụ cấp ca đêm theo giờ và thưởng theo giờ công của tháng.
   { key: 'NIGHT_SHIFT_PREMIUM', title: 'Phụ cấp ca đêm', unit: '₫/giờ', minDate: tomorrow },
   { key: 'ATTENDANCE_REWARD', title: 'Thưởng theo giờ công', unit: '₫', minDate: nextMonthStart, monthly: true },
   { key: 'PAYMENT_APPROVAL_LIMIT', title: 'Ngưỡng duyệt đề nghị chi', unit: '₫', minDate: today },
@@ -48,6 +49,7 @@ function PolicyCard({ policy, rows, onSaved }) {
     setSaving(true);
     try {
       const { data: csrf } = await apiClient.get('/auth/csrf');
+      // [Tính lương tháng] Quản lý cấp cao gửi chính sách theo mã, ngày hiệu lực và phiên bản đang xem. Các thay đổi được lấy theo ngày làm hoặc tháng lương.
       const { data } = await apiClient.put(`/head-office/operating-policies/${policy.key}`, {
         amount, effectiveFrom, reason: reason.trim(), expectedLatestId: latest.id,
         ...(policy.monthly && { thresholdHours: Number(thresholdHours) }),

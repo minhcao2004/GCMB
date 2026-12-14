@@ -25,6 +25,7 @@ public class CashClosingController {
     @AuthenticationPrincipal Identity actor,
     @RequestParam(required = false) LocalDate date
   ) {
+    // [Chốt quỹ cuối ngày] Nhận ngày trên FE và dùng danh tính quản lý để lấy số liệu xem trước của đúng cơ sở.
     return cashClosingService.preview(actor, date);
   }
 
@@ -37,6 +38,7 @@ public class CashClosingController {
     @RequestPart Submit command,
     @RequestPart(required = false) MultipartFile evidence
   ) {
+    // [Chốt quỹ cuối ngày] Nhận JSON của báo cáo và tệp minh chứng từ form, rồi trả chi tiết đã lưu.
     return cashClosingService.submit(actor, command, evidence);
   }
 
@@ -49,6 +51,7 @@ public class CashClosingController {
     @RequestParam(required = false) String status,
     @RequestParam(defaultValue = "false") boolean alerts
   ) {
+    // [Chốt quỹ cuối ngày] Trả lịch sử theo khoảng ngày và trạng thái. Service xác định phạm vi cơ sở theo tài khoản.
     return cashClosingService.list(actor, from, to, branchId, status, alerts);
   }
 
@@ -77,23 +80,27 @@ public class CashClosingController {
     @AuthenticationPrincipal Identity actor,
     @PathVariable UUID id
   ) {
+    // [Chốt quỹ cuối ngày] Nhận ID và trả bản báo cáo kèm giải trình, chứng từ và thông tin đối soát.
     return cashClosingService.detail(actor, id);
   }
 
   @GetMapping("/api/v1/branch-management/cash-closing/remittances/preview")
   public Map<String,Object> remittancePreview(@AuthenticationPrincipal Identity actor,
     @RequestParam(required = false) LocalDate date) {
+    // [Nộp tiền khỏi két] Trả số có thể nộp theo ngày nguồn mà quản lý chọn.
     return cashClosingService.remittancePreview(actor,date);
   }
 
   @PostMapping("/api/v1/branch-management/cash-closing/remittances")
   public Map<String,Object> remit(@AuthenticationPrincipal Identity actor, @RequestBody Remittance body) {
+    // [Nộp tiền khỏi két] Gửi lệnh nộp sang Service để kiểm tra và ghi dòng tiền ra.
     return cashClosingService.remit(actor, body);
   }
 
   @PostMapping("/api/v1/accounting/cash-closing/{id}/return")
   public Map<String,Object> returnReport(@AuthenticationPrincipal Identity actor, @PathVariable UUID id,
     @RequestBody Review body) {
+    // [Chốt quỹ cuối ngày] Chuyển yêu cầu bổ sung của kế toán sang Service để quản lý có thể gửi lại báo cáo.
     return cashClosingService.returnReport(actor, id, body);
   }
 

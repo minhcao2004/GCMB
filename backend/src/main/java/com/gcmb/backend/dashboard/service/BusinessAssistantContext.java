@@ -33,6 +33,7 @@ public class BusinessAssistantContext {
 
   public Map<String, Object> staffHeadcount(Identity actor, UUID branchId) {
     authorize(actor);
+    // [Hỏi trợ lý AI] Đọc số lượng nhân viên theo cơ sở để cung cấp dữ liệu cho câu trả lời.
     return staffService.headcount(actor, branchId);
   }
 

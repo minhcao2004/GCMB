@@ -87,6 +87,7 @@ export default function ShiftCashHandoverPanel({ user, manager = false, readOnly
     setError('');
     setNotice('');
     try {
+      // [Bàn giao tiền ca] Gửi số tiền thực đếm cho đầu giao hoặc đầu nhận và hiển thị kết quả so khớp.
       const result = await api.post(selected.dispatching ? `${base}/dispatch` : base, { date, shift: selected.shift, actual: Number(actual),
         note, confirmed, revision: selected.revision }, branch);
       setNotice(result.status === 'MATCHED' ? selected.dispatching
@@ -102,6 +103,7 @@ export default function ShiftCashHandoverPanel({ user, manager = false, readOnly
     setBusy(true);
     setError('');
     try {
+      // [Xử lý chênh lệch tiền ca] Gửi ID phiếu và nội dung xử lý chênh lệch của quản lý.
       await api.post(`${base}/${pendingId}/resolve`, { note: resolution }, branch);
       setNotice('Đã lưu kết quả xử lý chênh lệch bàn giao.');
       setRefresh((value) => value + 1);

@@ -26,6 +26,7 @@ public class PersonalWorkRecordsController {
         @AuthenticationPrincipal Identity actor,
         @RequestParam(required = false) String month
     ) {
+        // [Xem công cá nhân] Chuyển tài khoản trong phiên và tháng cần xem sang AttendanceService.
         return attendanceService.personal(actor, month);
     }
 }

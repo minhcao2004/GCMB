@@ -1120,7 +1120,7 @@ export default function RoomOverviewPage() {
                       type="button"
                       className="room-checkout"
                       disabled={selected.status !== 'occupied' || !currentBooking?.id}
-                      onClick={() => navigate(`/le-tan/bookings/${currentBooking.id}/checkout`)}
+                      onClick={/* [Trả phòng] Đưa ID booking đang sử dụng phòng vào URL để CheckoutPage đọc. */ () => navigate(`/le-tan/bookings/${currentBooking.id}/checkout`)}
                     >
                       Checkout &amp; lập bill
                     </button>

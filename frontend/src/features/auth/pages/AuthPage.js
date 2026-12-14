@@ -75,19 +75,21 @@ export default function AuthPage({ mode, recovery, onRecovery }) {
     setBusy('submit');
     try {
       if (login) {
-        // Khi đăng nhập, phản hồi cho biết vai trò và trang đích để chuyển người dùng vào đúng màn hình.
+        // [Đăng nhập] Gửi tên đăng nhập và mật khẩu, rồi đợi server trả danh tính và trang được phép mở.
         const user = await authApi.login({
           username: values.username.trim(),
           password: values.password,
           remember: values.remember,
         });
+        // [Đăng nhập] Dùng trang đích trong phản hồi để vào đúng màn theo vai trò.
         navigate(user.destination, { replace: true });
       } else if (forgot) {
-        // Quên mật khẩu bắt đầu bằng lấy mã và thông tin xác minh để dùng khi gửi mật khẩu mới.
+        // [Đặt lại mật khẩu] Gửi yêu cầu cấp mã và giữ thông tin xác minh để dùng ở bước đặt mật khẩu mới.
         const result = await authApi.sendCode(values.email.trim());
         onRecovery(result);
         navigate('/dat-lai-mat-khau');
       } else {
+        // [Đặt lại mật khẩu] Gửi mã đã nhận cùng mật khẩu mới để server xác minh và lưu.
         await authApi.reset({
           email: recovery.email,
           challenge: recovery.challenge,

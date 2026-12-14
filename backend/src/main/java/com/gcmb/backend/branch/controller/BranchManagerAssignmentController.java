@@ -35,6 +35,7 @@ public class BranchManagerAssignmentController {
     }
 
     @GetMapping
+    // [Xem chi nhánh] Gọi BranchAdministrationService.list để trả danh sách chi nhánh.
     public List<Map<String, Object>> branches() {
         return branchAdministrationService.list();
     }
@@ -45,6 +46,7 @@ public class BranchManagerAssignmentController {
     }
 
     @PostMapping
+    // [Tạo chi nhánh] Nhận form và gọi Service tạo bản ghi trong giao dịch có nhật ký.
     public Map<String, Object> create(@RequestBody BranchCommand body) {
         return mutationAudit.record(
             "CREATE_BRANCH",
@@ -56,6 +58,7 @@ public class BranchManagerAssignmentController {
     }
 
     @PutMapping("/{id}")
+    // [Sửa chi nhánh] Chuyển ID và nội dung form sang Service cập nhật.
     public Map<String, Object> update(@PathVariable UUID id, @RequestBody BranchCommand body) {
         return mutationAudit.record(
             "UPDATE_BRANCH",
@@ -72,6 +75,7 @@ public class BranchManagerAssignmentController {
     }
 
     @PostMapping("/{id}/deactivate")
+    // [Đổi trạng thái chi nhánh] Chuyển lý do và trạng thái đích sang Service để kiểm tra nghiệp vụ đang mở.
     public Map<String, Object> deactivate(@PathVariable UUID id, @RequestBody StatusCommand body) {
         return mutationAudit.record(
             "DEACTIVATE_BRANCH",
@@ -83,6 +87,7 @@ public class BranchManagerAssignmentController {
     }
 
     @PostMapping("/{id}/reactivate")
+    // [Đổi trạng thái chi nhánh] Gọi Service mở lại chi nhánh theo ID.
     public Map<String, Object> reactivate(@PathVariable UUID id) {
         return mutationAudit.record(
             "REACTIVATE_BRANCH",
@@ -99,6 +104,7 @@ public class BranchManagerAssignmentController {
     }
 
     @PutMapping("/{branchId}/manager")
+    // [Gán quản lý chi nhánh] Chuyển ID cơ sở, ID quản lý và người thực hiện sang Service.
     public Map<String, Object> assign(
         @PathVariable UUID branchId,
         @RequestBody BranchManagerAssignmentCommand body,

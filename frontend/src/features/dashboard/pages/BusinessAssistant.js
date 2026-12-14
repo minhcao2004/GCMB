@@ -171,6 +171,7 @@ export default function BusinessAssistant({ user }) {
     try {
       // Lấy CSRF trước khi POST câu hỏi tới backend GCMB. Backend mới dùng khóa API để gọi Gemini.
       const { data: csrf } = await api.get('/auth/csrf');
+      // [Hỏi trợ lý AI] Gửi câu hỏi, tháng và lịch sử cần dùng để backend tạo câu trả lời trong đúng phạm vi.
       const { data } = await api.post(`${base}/chat`, { month, branchId: null, message: question, history }, {
         headers: { [csrf.headerName]: csrf.token }, timeout: 60000,
       });
@@ -179,6 +180,7 @@ export default function BusinessAssistant({ user }) {
         setContext(data.context);
         const completed = savedMessages([...pending, { role: 'assistant', content: data.answer, displayAnswer: data.displayAnswer }]);
         const id = threadId || window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        // [Hỏi trợ lý AI] Đưa câu trả lời vào cuộc trò chuyện đang mở và cập nhật khung chat.
         setThreadId(id); setMessages(completed);
         saveThreads([{ id, updatedAt: new Date().toISOString(), messages: savedMessages(completed) }, ...threads.filter((thread) => thread.id !== id)]);
       }

@@ -136,18 +136,22 @@ export default function ShiftDialog({ dialog, manager, scope, onClose, onSaved, 
       // Loại hộp thoại chọn API tương ứng. Tự đăng ký gửi ID ca, còn Làm thay gửi ID của phân công cũ.
       const result =
         type === 'publish'
+          // [Mở ca đăng ký] Gửi trạng thái mở hoặc đóng, sức chứa và phiên bản của các ca cần lưu.
           ? await shiftApi.publish(
               editableChanges.map((change) => ({ ...change, capacity: Number(change.capacity) })),
               scope
             )
           : type === 'replace'
+            // [Cập nhật lịch ca] Gửi ID phân công cũ, người thay, lý do và phiên bản ca.
             ? await shiftApi.replace(
                 assignment.id,
                 { employeeId, reason, version: shift.version },
                 scope
               )
             : type === 'detail'
+              // [Cập nhật lịch ca] Gửi ID ca còn chỗ và ID nhân viên cần thêm.
               ? await shiftApi.assign(shift.id, employeeId, scope)
+              // [Đăng ký ca] Gửi ID ca. Backend lấy nhân viên từ phiên đăng nhập.
               : await shiftApi.register(shift.id);
       setEmployeeId('');
       // Chuyển lịch từ response về trang cha để cập nhật ô ca vừa thao tác.

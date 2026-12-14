@@ -102,6 +102,7 @@ public class FinanceService {
 
     @Transactional
     // Chuyển quỹ từ quản lý cấp cao tạo khoản chờ kế toán xác nhận.
+    // [Xác nhận tiền vào quỹ] Lưu giao dịch chờ xác nhận. Số tiền được tính vào quỹ khi kế toán xác nhận.
     public Map<String,Object> createFundTransfer(Identity actor, BigDecimal amount, LocalDate sentOn,
             String reference) {
         requireRole(actor,"HEAD_OFFICE_MANAGER");
@@ -135,6 +136,7 @@ public class FinanceService {
         if(transfers.isEmpty()) conflict("Khoản chuyển không còn chờ xác nhận hoặc không tồn tại.");
         financialPeriodService.requireOpen(toLocalDate(transfers.get(0).get("sent_on")), "xác nhận giao dịch cấp quỹ");
         financeRepository.lockAccountantFund();
+        // [Xác nhận tiền vào quỹ] Cập nhật khoản chờ nhận sang RECEIVED dưới khóa của quỹ.
         int updatedCount=financeRepository.confirmFundTransfer(transferId,actor.id());
         if(updatedCount==0) conflict("Khoản chuyển không còn chờ xác nhận hoặc không tồn tại.");
         return financeRepository.getFundTransfer(transferId);
@@ -591,6 +593,7 @@ public class FinanceService {
     }
 
     // Xem số dư quỹ lấy từ các giao dịch đã ghi nhận. Khoản chuyển đang chờ xác nhận chưa được cộng.
+    // [Xem quỹ kế toán] Đọc số dư quỹ hiện có từ Repository để hiển thị và kiểm tra trước khi chi.
     private BigDecimal balance() {
         return financeRepository.accountantFundBalance();
     }

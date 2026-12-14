@@ -461,12 +461,14 @@ public class BookingService {
     }
 
     // BR-169/170/218: miễn phí tổng thời gian quá hạn tối đa 5 phút; sau đó tính giây thực tế và tách khung giá.
+    // [Trả phòng] Lấy mốc dự kiến trả phòng và mốc kết thúc để tính các đoạn quá giờ.
     public List<CheckoutDtos.Overtime> checkoutOvertime(Identity actor, UUID bookingId, Instant at) {
         BranchScope scope = branch(actor);
         BookingRow booking = requireInHouseBooking(bookingId, scope.id());
         AllocationRow allocation = bookingRepository.currentAllocation(bookingId);
         validateActiveAllocation(allocation);
         MeterRow meter = bookingRepository.meter(bookingId);
+        // [Trả phòng] Dùng giờ dừng đã lưu nếu đồng hồ đã dừng, còn lại dùng mốc checkout do bên gọi truyền.
         Instant end = meter != null && "STOPPED".equals(meter.status()) ? meter.stoppedAt() : at;
         // BR-13: phiên giờ lẻ đã chốt bằng quy tắc mới giữ nguyên snapshot giá.
         var saved = bookingRepository.charges(bookingId).stream().filter(c -> "ACTIVE".equals(c.status()) && "OVERTIME".equals(c.kind())).toList();
@@ -479,6 +481,7 @@ public class BookingService {
                 return new CheckoutDtos.Overtime(from, to, Duration.between(from,to).getSeconds(), c.unitPrice(), c.amount(), c.priceRuleId());
             }).toList();
         }
+        // [Trả phòng] Chuyển khoảng quá giờ sang BookingPricingService, rồi đổi kết quả thành từng dòng Overtime để trả CheckoutService.
         return bookingPricingService.overstay(allocation.roomTypeId(), scope.id(), scope.timezone(), booking.plannedEnd(), end).stream()
             .map(c -> {
                 Instant from = snapshotInstant(c.pricingSnapshot(), booking.plannedEnd(), "from");
@@ -526,6 +529,7 @@ public class BookingService {
     }
 
     // BR-164/170/215: chỉ gọi trong giao dịch lập bill đã khóa booking; bản gốc giữ SUPERSEDED.
+    // [Trả phòng] Khi lập bill, lưu các khoản theo giờ vào database và chốt khoản quá giờ.
     public void settleCheckoutCharges(Identity actor, UUID bookingId, Instant at, List<CheckoutDtos.Overtime> overtime) {
         var savedCharges = bookingRepository.charges(bookingId);
         for (var entry : checkoutHourlyCharges(actor,bookingId,at).entrySet()) {

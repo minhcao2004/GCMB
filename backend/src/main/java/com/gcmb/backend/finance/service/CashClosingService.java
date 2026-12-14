@@ -86,6 +86,7 @@ public class CashClosingService {
   }
 
   // Xem trước chốt quỹ tải số đầu ngày, thu chi tiền mặt và số dư kỳ vọng.
+  // [Chốt quỹ cuối ngày] Xác định cơ sở và ngày cần chốt, rồi trả số dự kiến, báo cáo hiện có và cảnh báo bàn giao.
   public Map<String,Object> preview(Identity actor, LocalDate value) {
     UUID branchId = financeAccess.branch(actor, false);
     LocalDate businessDate = businessDate(value);
@@ -99,22 +100,25 @@ public class CashClosingService {
     return result;
   }
 
+  // [Chốt quỹ cuối ngày] Chốt mốc truy vấn ở đầu ngày kế tiếp theo múi giờ cơ sở để lấy đủ giao dịch của ngày đang xem.
   private Map<String,Object> source(UUID branchId, LocalDate businessDate) {
     return sourceAt(branchId,businessDate,businessDate.plusDays(1).atStartOfDay(zone(branchId)).toInstant());
   }
 
-  // HuyDV: bàn giao ca dùng cùng nguồn tiền với chốt ngày, chỉ thay mốc kết thúc.
+  // [Chốt quỹ cuối ngày] Tính tiền đầu ngày và tổng thu chi tiền mặt trước mốc được truyền. Bàn giao ca dùng cùng phép tính với mốc riêng.
   Map<String,Object> sourceAt(UUID branchId, LocalDate businessDate, Instant cutoff) {
     UUID accountId = drawer(branchId);
     ZoneId zone = zone(branchId);
     // BR-95: cash receipts not yet posted to the ledger are included exactly once.
     // V44 receipt movements remain historical; no new report creates a handover.
+    // [Chốt quỹ cuối ngày] Đọc giao dịch của két trước mốc tính. Khoản tiền mặt từ booking đã có bút toán được giữ một lần.
     var allMovements = cashClosingRepository.findCashMovementsBefore(accountId, branchId, Timestamp.from(cutoff));
     BigDecimal opening=BigDecimal.ZERO, incoming=BigDecimal.ZERO, outgoing=BigDecimal.ZERO;
     var movements = new ArrayList<Map<String,Object>>();
     for (var movement : allMovements) {
       BigDecimal amount = decimal(movement.get("amount"));
       LocalDate movementDate = ((Timestamp)movement.get("time")).toInstant().atZone(zone).toLocalDate();
+      // [Chốt quỹ cuối ngày] Tách giao dịch trước ngày vào số dư đầu ngày, còn giao dịch trong ngày được cộng vào thu hoặc chi.
       if (movementDate.isBefore(businessDate)) opening=opening.add(amount);
       else {
         movements.add(movement);
@@ -128,6 +132,7 @@ public class CashClosingService {
     result.put("opening",opening);
     result.put("cashIn",incoming);
     result.put("cashOut",outgoing);
+    // [Chốt quỹ cuối ngày] Số tiền dự kiến cuối ngày bằng số đầu ngày cộng tiền thu và trừ tiền chi.
     result.put("expected",opening.add(incoming).subtract(outgoing));
     result.put("movements",movements);
     result.put("remitted",movements.stream().filter(movement->"REMITTANCE".equals(movement.get("kind")))
@@ -143,6 +148,7 @@ public class CashClosingService {
       && !Set.of("COUNT_VARIANCE","DRAWER_FUNDING").contains(String.valueOf(movement.get("kind"))))
       .map(movement->decimal(movement.get("amount"))).reduce(BigDecimal.ZERO,BigDecimal::add));
     result.put("scope","CASH_ONLY");
+    // [Chốt quỹ cuối ngày] Tạo mã từ đúng danh sách giao dịch nguồn để so lại lúc quản lý gửi báo cáo.
     result.put("revision",UUID.nameUUIDFromBytes(objectMapper.writeValueAsBytes(allMovements)).toString());
     result.put("existing",cashClosingRepository.findClosingsOn(accountId,businessDate));
     return result;
@@ -182,7 +188,7 @@ public class CashClosingService {
   }
 
   @SuppressWarnings("unchecked")
-  // Chốt quỹ cuối ngày đối chiếu phiên bản đã xem trước, rồi lưu tiền thực đếm và giải trình nếu có chênh lệch.
+  // [Chốt quỹ cuối ngày] Kiểm tra quyền ghi và kỳ mở, rồi đối chiếu tiền thực đếm với số dự kiến trước khi lưu.
   public Map<String,Object> submit(Identity actor, Submit input, MultipartFile evidence) {
     financeAccess.lock();
     UUID branchId=financeAccess.branch(actor,true);
@@ -190,11 +196,13 @@ public class CashClosingService {
     requireOpenPeriod(businessDate);
     var preview=source(branchId,businessDate);
     // Đối chiếu phiên bản giao dịch nguồn để báo cáo chốt quỹ khớp với số liệu quản lý vừa xem.
+    // [Chốt quỹ cuối ngày] Dừng nếu giao dịch nguồn khác phiên bản FE đã xem. Quản lý cần tải lại số dự kiến.
     if(!Objects.equals(input.revision(),preview.get("revision")))
       throw conflict("Giao dịch nguồn đã thay đổi. Vui lòng tải lại và kiểm tra trước khi gửi báo cáo.");
     var existing=(List<Map<String,Object>>)preview.get("existing");
     UUID closingId=existing.isEmpty()?UUID.randomUUID():(UUID)existing.get(0).get("id");
     int reportVersion=existing.isEmpty()?0:((Number)existing.get(0).get("report_version")).intValue();
+    // [Chốt quỹ cuối ngày] Báo cáo đã gửi chỉ được bổ sung khi kế toán chuyển sang Cần giải trình.
     if(!existing.isEmpty() && !"NEEDS_EXPLANATION".equals(existing.get(0).get("status")))
       throw conflict("Ngày này đã gửi báo cáo. Chỉ được bổ sung khi kế toán yêu cầu.");
     if(!existing.isEmpty() && !Objects.equals(input.reportVersion(),reportVersion))
@@ -202,11 +210,13 @@ public class CashClosingService {
     if(existing.isEmpty()) checkDate((UUID)preview.get("accountId"),businessDate);
     BigDecimal actualClosing=money(input.actual(),"Tiền mặt thực đếm",false);
     BigDecimal expectedClosing=decimal(preview.get("expected"));
+    // [Chốt quỹ cuối ngày] Tính chênh lệch bằng thực đếm trừ dự kiến. Chênh lệch khác 0 cần có giải trình.
     BigDecimal variance=actualClosing.subtract(expectedClosing);
     String explanation=text(input.explanation(),"Giải trình chênh lệch",
       variance.signum()!=0);
     if(decimal(preview.get("opening")).signum()<0 || expectedClosing.signum()<0)
       throw conflict("Số dư tiền mặt âm. Cần kiểm tra giao dịch nguồn trước khi chốt quỹ.");
+    // [Chốt quỹ cuối ngày] Lần đầu tạo đầu báo cáo theo ngày và két. Lần bổ sung giữ ID báo cáo đang có.
     if(existing.isEmpty()) cashClosingRepository.insertClosing(closingId,branchId,preview.get("accountId"),businessDate,
       preview.get("opening"),preview.get("cashIn"),preview.get("cashOut"),expectedClosing,actualClosing,variance,explanation,
       actor.id(),objectMapper.writeValueAsString(preview));
@@ -221,11 +231,13 @@ public class CashClosingService {
     payload.put("scope","CASH_ONLY");
     payload.put("explanation",explanation);
     payload.put("source",preview);
+    // [Chốt quỹ cuối ngày] Lưu phiên bản mới, cập nhật bản hiện hành thành đã gửi và giữ phiên bản cũ để đối chiếu.
     cashClosingRepository.insertReportRevision(closingId,nextVersion,objectMapper.writeValueAsString(payload),actor.id());
     if(reportVersion==0) cashClosingRepository.insertReport(closingId,nextVersion);
     else cashClosingRepository.updateReportRevision(closingId,nextVersion);
     if(evidence!=null && !evidence.isEmpty()) storeEvidence(closingId,nextVersion,evidence);
     financeAccess.audit(actor,branchId,closingId,reportVersion==0?"SUBMIT_DAILY_TILL_REPORT":"RESUBMIT_DAILY_TILL_REPORT",null,payload);
+    // [Chốt quỹ cuối ngày] Đọc lại chi tiết đã lưu để Controller trả báo cáo cho FE.
     return detail(actor,closingId);
   }
 
@@ -263,6 +275,7 @@ public class CashClosingService {
       }).toList());
   }
 
+  // [Chốt quỹ cuối ngày] Người quản lý xem lịch sử trong cơ sở của mình. Mỗi dòng đọc phiên bản báo cáo hiện hành.
   public List<Map<String,Object>> list(Identity actor,LocalDate from,LocalDate to,UUID branchId,String status,boolean alerts) {
     if("BRANCH_MANAGER".equals(actor.role())) branchId=financeAccess.branch(actor,false);
     else financeAccess.accountant(actor);
@@ -297,6 +310,7 @@ public class CashClosingService {
     return cashClosingRepository.countUnreconciled(from, to, branchId);
   }
 
+  // [Chốt quỹ cuối ngày] Đọc theo ID và kiểm tra quyền cơ sở, rồi ghép giao dịch nguồn, kết quả duyệt và chứng từ.
   public Map<String,Object> detail(Identity actor,UUID closingId) {
     var rows=cashClosingRepository.findClosing(closingId);
     if(rows.isEmpty()) throw bad("Không tìm thấy báo cáo chốt quỹ.");
@@ -367,6 +381,7 @@ public class CashClosingService {
       cashClosingRepository.insertLegacyFirstRevision(closingId,objectMapper.writeValueAsString(payload),current.get("submitted_by"));
       cashClosingRepository.insertReport(closingId,1);
     }
+    // [Chốt quỹ cuối ngày] Chuyển báo cáo sang Cần giải trình và lưu nhận xét để quản lý bổ sung trên cùng ID.
     cashClosingRepository.updateReportState(closingId,"NEEDS_EXPLANATION");
     cashClosingRepository.insertReconciliation(closingId,actor.id(),"NEEDS_EXPLANATION",note);
     financeAccess.audit(actor,(UUID)current.get("branch_id"),closingId,"RETURN_DAILY_TILL_REPORT",current,Map.of("note",note));
@@ -374,6 +389,7 @@ public class CashClosingService {
   }
 
   // BR-241: khoản nộp rời két được ghi là dòng tiền ra, giảm số dư két.
+  // [Nộp tiền khỏi két] Kiểm tra kỳ tài chính và số tiền được phép nộp trước khi ghi.
   public Map<String,Object> remit(Identity actor,Remittance input) {
     financeAccess.lock();
     UUID branchId=financeAccess.branch(actor,true);
@@ -411,6 +427,7 @@ public class CashClosingService {
     if(reference.length()>200) throw bad("Mã chứng từ tối đa 200 ký tự.");
     UUID remittanceId=UUID.randomUUID();
     Timestamp occurredAt=Timestamp.from(now);
+    // [Nộp tiền khỏi két] Ghi khoản nộp theo thời điểm tiền rời két và lưu riêng ngày nguồn dùng để đối chiếu.
     cashClosingRepository.insertRemittance(remittanceId,accountId,branchId,sourceDate,occurredAt,amount,reason,reference,actor.id(),
       input.requestId(),balance,amount.compareTo(balance)==0);
     financeAccess.audit(actor,branchId,remittanceId,"RECORD_DRAWER_REMITTANCE",null,
