@@ -56,6 +56,10 @@ public class AuthService {
         );
     }
 
+    private static boolean canRecover(Account account) {
+        return account != null && "ACTIVE".equals(account.status());
+    }
+
     @Transactional(noRollbackFor = AuthFailure.class)
     // Xác thực username và mật khẩu, tạo phiên lưu bằng hash token.
     // Đăng nhập tạo phiên cho tài khoản hợp lệ. Controller đặt cookie phiên để FE dùng ở các request sau.
@@ -104,23 +108,34 @@ public class AuthService {
     @Transactional(noRollbackFor = AuthFailure.class)
     // Vô hiệu mã cũ và gửi mã mới; lỗi SMTP sẽ hoàn tác cả giao dịch.
     public Recovery sendCode(String email) {
-        email = AuthValidation.email(email);
-        Account account = authRepository.findByEmail(email);
-        if (account == null) throw new AuthFailure(
-            404,
-            "email",
-            "Email không tồn tại trong hệ thống"
-        );
-        active(account);
+        Recovery response = recoveryResponse(email);
+        Account account = authRepository.findByEmail(response.email());
+        if (!canRecover(account)) return response;
         Instant now = Instant.now();
-        String challenge = authCrypto.token();
         String code = authCrypto.code();
-        String codeHash = authCrypto.encode(email + ":" + code);
+        String codeHash = authCrypto.encode(response.email() + ":" + code);
         authRepository.revokePendingResets(account.id(), now);
-        authRepository.createReset(account.id(), AuthCrypto.hash(challenge), codeHash, now);
+        authRepository.createReset(account.id(), AuthCrypto.hash(response.challenge()), codeHash, now);
         // SMTP lỗi sẽ hoàn tác cả mã mới lẫn thao tác vô hiệu mã cũ.
         recoveryMailer.send(account.email(), code);
-        return new Recovery(challenge, email);
+        return response;
+    }
+
+    public Recovery recoveryResponse(String email) {
+        String normalizedEmail = AuthValidation.email(email);
+        return new Recovery(
+            authCrypto.token(),
+            normalizedEmail,
+            "Nếu email đủ điều kiện khôi phục, bạn sẽ nhận được mã xác minh. Vui lòng kiểm tra hộp thư và thư rác."
+        );
+    }
+
+    private static AuthFailure invalidRecoveryCode() {
+        return new AuthFailure(
+            400,
+            "code",
+            "Mã xác minh không đúng. Vui lòng kiểm tra mã được gửi đến email của bạn."
+        );
     }
 
     @Transactional(noRollbackFor = AuthFailure.class)
@@ -141,18 +156,9 @@ public class AuthService {
             "Yêu cầu khôi phục không hợp lệ. Vui lòng gửi lại mã"
         );
         Account account = authRepository.findByEmail(email);
-        if (account == null) throw new AuthFailure(
-            400,
-            "code",
-            "Mã xác minh không đúng. Vui lòng kiểm tra mã được gửi đến email của bạn."
-        );
-        active(account);
+        if (!canRecover(account)) throw invalidRecoveryCode();
         Reset reset = authRepository.findReset(account.id(), AuthCrypto.hash(challenge));
-        if (reset == null) throw new AuthFailure(
-            400,
-            "code",
-            "Mã xác minh không đúng. Vui lòng kiểm tra mã được gửi đến email của bạn."
-        );
+        if (reset == null) throw invalidRecoveryCode();
         // BR-126; MSG32. Kiểm tra hạn tại server, không dựa vào đồng hồ trình duyệt.
         if (
             reset.usedAt() != null ||
@@ -165,11 +171,7 @@ public class AuthService {
         );
         Instant now = Instant.now();
         if (!authCrypto.matches(email + ":" + code, reset.hash())) {
-            throw new AuthFailure(
-                400,
-                "code",
-                "Mã xác minh không đúng. Vui lòng kiểm tra mã được gửi đến email của bạn."
-            );
+            throw invalidRecoveryCode();
         }
         authRepository.changePassword(account.id(), authCrypto.encode(password), now);
         // Đặt lại mật khẩu dùng mã xác minh một lần và buộc các phiên trước đó đăng nhập lại.
