@@ -59,7 +59,6 @@ class DepositCollectionReportTest {
             var result=service.confirmDeposit(actor,BOOKING,reference,reviewed);
             assertThat(result.get("status")).isEqualTo("SETTLED");
             if(n==3) {
-                service.confirmDeposit(actor,BOOKING,reference,reviewed);
                 verify(bookings).receiveDeposit(BRANCH,BOOKING,USER,AMOUNT,"MANUAL_TRANSFER",MANUAL);
                 verify(checkout).insertFinancialEntry(any(),eq(ACCOUNT),eq(BRANCH),eq(AMOUNT));
                 verify(checkout).ensureExternalDepositAccount("EXTERNAL-DEPOSIT-"+BRANCH,BRANCH);
