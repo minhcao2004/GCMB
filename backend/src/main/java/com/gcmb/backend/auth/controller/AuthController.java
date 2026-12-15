@@ -16,11 +16,14 @@ import com.gcmb.backend.auth.dto.Recovery;
 import com.gcmb.backend.auth.dto.LoginResult;
 
 import com.gcmb.backend.auth.service.AuthService;
+import com.gcmb.backend.auth.service.RecoveryMailer;
 import com.gcmb.backend.auth.security.SessionFilter;
 import com.gcmb.backend.auth.security.AuthSettings;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,6 +35,7 @@ import java.util.Map;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
     private final AuthService authService;
     private final AuthSettings authSettings;
 
@@ -65,10 +69,15 @@ public class AuthController {
         return result.user();
     }
 
-    // Phát challenge và gửi mã khôi phục qua email đã đăng ký.
+    // Giữ phản hồi công khai giống nhau sau khi giao dịch gửi mã hoàn tất hoặc hoàn tác.
     @PostMapping("/forgot-password")
     public Recovery forgot(@RequestBody EmailRequest body, HttpServletRequest request) {
-        return authService.sendCode(body.email);
+        try {
+            return authService.sendCode(body.email);
+        } catch (RecoveryMailer.MailUnavailable e) {
+            log.warn("Không gửi được mã khôi phục mật khẩu qua SMTP.");
+            return authService.recoveryResponse(body.email);
+        }
     }
 
     // Đổi mật khẩu thành công sẽ xóa cookie phiên hiện tại.

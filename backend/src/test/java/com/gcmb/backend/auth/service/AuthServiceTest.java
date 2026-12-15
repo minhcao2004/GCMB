@@ -345,25 +345,31 @@ class AuthServiceTest {
     }
 
     @Test
-    void sendCodeRejectsUnknownEmailWithoutSendingMail() {
+    void sendCodeAcknowledgesUnknownEmailWithoutSendingMail() {
         when(repository.findByEmail(EMAIL)).thenReturn(null);
+        when(crypto.token()).thenReturn(CHALLENGE);
 
-        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.sendCode(EMAIL));
+        Recovery result = service.sendCode(EMAIL);
 
-        assertEquals(404, failure.status());
-        verify(repository, never()).createReset(any(), any(), any(), any());
+        assertEquals(CHALLENGE, result.challenge());
+        assertEquals(EMAIL, result.email());
+        verify(repository).findByEmail(EMAIL);
+        verifyNoMoreInteractions(repository);
         verifyNoInteractions(mailer);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"LOCKED", "REVOKED", "INACTIVE"})
-    void sendCodeRejectsAccountThatIsNotActive(String status) {
+    void sendCodeAcknowledgesAccountThatIsNotActive(String status) {
         when(repository.findByEmail(EMAIL)).thenReturn(account(status, "RECEPTIONIST"));
+        when(crypto.token()).thenReturn(CHALLENGE);
 
-        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.sendCode(EMAIL));
+        Recovery result = service.sendCode(EMAIL);
 
-        assertEquals(403, failure.status());
-        verify(repository, never()).createReset(any(), any(), any(), any());
+        assertEquals(CHALLENGE, result.challenge());
+        assertEquals(EMAIL, result.email());
+        verify(repository).findByEmail(EMAIL);
+        verifyNoMoreInteractions(repository);
         verifyNoInteractions(mailer);
     }
 
@@ -478,7 +484,8 @@ class AuthServiceTest {
         AuthFailure failure = assertThrows(AuthFailure.class,
             () -> service.reset(EMAIL, CHALLENGE, CODE, NEW_PASSWORD, NEW_PASSWORD));
 
-        assertEquals(403, failure.status());
+        assertEquals(400, failure.status());
+        assertEquals("Mã xác minh không đúng. Vui lòng kiểm tra mã được gửi đến email của bạn.", failure.getMessage());
         verify(repository, never()).findReset(any(), any());
         verify(repository, never()).changePassword(any(), any(), any());
     }
