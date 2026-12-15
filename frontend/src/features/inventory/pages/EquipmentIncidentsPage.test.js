@@ -30,7 +30,8 @@ async function openReport(role) {
   return asset;
 }
 
-test('reception can submit an incident without planning fields', async () => {
+test('reception selects the incident severity before submitting without planning fields', async () => {
+  equipmentIncidentApi.create.mockClear();
   equipmentIncidentApi.create.mockResolvedValue('incident-1');
   const asset = await openReport('RECEPTIONIST');
   expect(screen.queryByLabelText(/Ngày dự kiến hoàn thành/)).not.toBeInTheDocument();
@@ -42,11 +43,21 @@ test('reception can submit an incident without planning fields', async () => {
 
   fireEvent.change(asset, { target: { value: 'asset-1' } });
   fireEvent.change(screen.getByLabelText(/Mô tả sự cố/), { target: { value: 'Máy chiếu mất tín hiệu' } });
+  const severity = screen.getByLabelText('Mức độ nghiêm trọng *');
+  expect(severity).toHaveDisplayValue('Chọn mức độ');
+  expect(severity).toBeRequired();
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi báo cáo' }));
+  expect(severity).toHaveAccessibleDescription('Vui lòng chọn mức độ nghiêm trọng.');
+  expect(severity).toBeInvalid();
+  expect(equipmentIncidentApi.create).not.toHaveBeenCalled();
+
+  fireEvent.change(severity, { target: { value: 'HIGH' } });
+  expect(screen.queryByText('Vui lòng chọn mức độ nghiêm trọng.')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Gửi báo cáo' }));
 
   await waitFor(() => expect(equipmentIncidentApi.create).toHaveBeenCalledWith({
     assetId: 'asset-1', description: 'Máy chiếu mất tín hiệu', roomUnusable: false,
-    severity: 'MEDIUM', priority: 'NORMAL',
+    severity: 'HIGH', priority: 'NORMAL',
   }, undefined, 'RECEPTIONIST'));
 });
 
@@ -176,9 +187,10 @@ test('manager date entry uses day/month/year and sends an ISO date', async () =>
   fireEvent.change(provider, { target: { value: 'Đơn vị sửa chữa A' } });
   fireEvent.change(asset, { target: { value: 'asset-1' } });
   fireEvent.change(screen.getByLabelText(/Mô tả sự cố/), { target: { value: 'Máy chiếu mất tín hiệu' } });
+  fireEvent.change(screen.getByLabelText('Mức độ nghiêm trọng *'), { target: { value: 'MEDIUM' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi báo cáo' }));
 
   await waitFor(() => expect(equipmentIncidentApi.create).toHaveBeenCalledWith(expect.objectContaining({
-    expectedCompletionOn: dueOn(), serviceProvider: 'Đơn vị sửa chữa A', handlingPlan: 'REPAIR',
+    expectedCompletionOn: dueOn(), serviceProvider: 'Đơn vị sửa chữa A', handlingPlan: 'REPAIR', severity: 'MEDIUM',
   }), undefined, 'BRANCH_MANAGER'));
 });

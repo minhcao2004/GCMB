@@ -8,8 +8,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -26,6 +28,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionSynchronizationUtils;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -174,11 +180,79 @@ class FinanceServiceRequestTest {
         assertEquals("PAID", service.pay(accountant, requestId, "", paymentProof(), "CASH", null, null, null, null).get("status"));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void recurringExpenseWithRequiredInvoiceIsRejectedBeforeAnyWrites(boolean emptyFile) {
+        when(repository.lockCategoryForUse(categoryId)).thenReturn(List.of(Map.of("active", true, "invoice_required", true)));
+        MockMultipartFile invoice = emptyFile ? new MockMultipartFile("invoice", new byte[0]) : null;
+
+        var failure = assertThrows(ResponseStatusException.class, () -> payRecurring(paymentProof(), invoice));
+
+        assertEquals(400, failure.getStatusCode().value());
+        assertEquals("Hạng mục này bắt buộc có hóa đơn. Vui lòng tải hóa đơn trước khi thanh toán.", failure.getReason());
+        verify(repository).lockCategoryForUse(categoryId);
+        verifyNoMoreInteractions(repository);
+        verifyNoInteractions(storage);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void recurringExpenseCanBePaidWhenItsCategoryInvoiceRuleIsMet(boolean invoiceRequired) {
+        Map<String,Object> request = recurringRequest(invoiceRequired, new BigDecimal("1000000"));
+        when(repository.markRequestPaid(any(), eq(accountant.id()), eq(""), eq("BANK"), eq("0001234"), eq("MB"), isNull(), isNull()))
+            .thenAnswer(call -> {
+                request.put("status", "PAID");
+                return 1;
+            });
+        MockMultipartFile invoice = invoiceRequired ? attachment("invoice", "hoa-don.pdf") : null;
+
+        assertEquals("PAID", payRecurring(paymentProof(), invoice).get("status"));
+        verify(storage, times(invoiceRequired ? 2 : 1)).store(any(), eq("thu-chi"));
+    }
+
+    @Test
+    void recurringExpenseDeletesUploadedInvoiceWhenPaymentRollsBack() {
+        recurringRequest(true, new BigDecimal("999999"));
+        MockMultipartFile invoice = attachment("invoice", "hoa-don.pdf");
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            var failure = assertThrows(ResponseStatusException.class, () -> payRecurring(paymentProof(), invoice));
+            assertEquals(409, failure.getStatusCode().value());
+            TransactionSynchronizationUtils.triggerAfterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
+            verify(storage).deleteQuietly("hoa-don.pdf");
+            verify(repository, never()).markRequestPaid(any(), any(), any(), any(), any(), any(), any(), any());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    private Map<String,Object> recurringRequest(boolean invoiceRequired, BigDecimal balance) {
+        when(repository.lockCategoryForUse(categoryId)).thenReturn(List.of(Map.of(
+            "active", true, "invoice_required", invoiceRequired, "cost_type", "OPEX", "name", "Tiền thuê")));
+        Map<String,Object> request = new HashMap<>(Map.of(
+            "status", "APPROVED_TO_PAY", "expense_on", expenseDate, "amount", new BigDecimal("1000000"),
+            "invoice_required", invoiceRequired, "origin", "ACCOUNTANT", "bank_account", "0001234", "bank_name", "MB"));
+        when(repository.findRequest(any())).thenReturn(Optional.of(request));
+        when(repository.findRequestAttachments(any())).thenReturn(invoiceRequired ? List.of(Map.of("kind", "INVOICE")) : List.of());
+        when(repository.accountantFundBalance()).thenReturn(balance);
+        return request;
+    }
+
+    private Map<String,Object> payRecurring(MockMultipartFile proof, MockMultipartFile invoice) {
+        var amount = new BigDecimal("1000000");
+        return service.recordRecurringExpensePayment(accountant, UUID.randomUUID(), branchId, categoryId,
+            expenseDate, expenseDate.withDayOfMonth(1), amount, amount, "Nhà cung cấp", "0001234", "MB", "", proof, invoice);
+    }
+
     private MockMultipartFile paymentProof() {
+        return attachment("proof", "chung-tu.pdf");
+    }
+
+    private MockMultipartFile attachment(String field, String filename) {
         byte[] bytes = "%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
-        var file = new MockMultipartFile("proof", "chung-tu.pdf", "application/pdf", bytes);
+        var file = new MockMultipartFile(field, filename, "application/pdf", bytes);
         when(storage.store(file, "thu-chi")).thenReturn(
-            new StoredFile(UUID.randomUUID(), "proof.pdf", file.getOriginalFilename(), file.getContentType(), bytes.length, "checksum", bytes));
+            new StoredFile(UUID.randomUUID(), filename, file.getOriginalFilename(), file.getContentType(), bytes.length, "checksum", bytes));
         return file;
     }
 

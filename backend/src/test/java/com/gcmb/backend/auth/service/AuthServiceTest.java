@@ -8,10 +8,9 @@
 
 package com.gcmb.backend.auth.service;
 
-import com.gcmb.backend.auth.dto.LoginResult;
-
+import com.gcmb.backend.auth.controller.AuthController;
 import com.gcmb.backend.auth.dto.Identity;
-import com.gcmb.backend.auth.dto.Recovery;
+import com.gcmb.backend.auth.dto.LoginResult;
 import com.gcmb.backend.auth.repository.model.Account;
 import com.gcmb.backend.auth.repository.model.Reset;
 import com.gcmb.backend.auth.exception.AuthFailure;
@@ -20,6 +19,8 @@ import com.gcmb.backend.auth.security.AuthCrypto;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,10 +34,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -84,7 +90,6 @@ class AuthServiceTest {
 
     private void arrangeSuccessfulRecovery() {
         when(repository.findByEmail(EMAIL)).thenReturn(account("ACTIVE", "RECEPTIONIST"));
-        when(crypto.token()).thenReturn(CHALLENGE);
         when(crypto.code()).thenReturn(CODE);
         when(crypto.encode(EMAIL + ":" + CODE)).thenReturn(CODE_HASH);
     }
@@ -139,7 +144,7 @@ class AuthServiceTest {
         AuthFailure failure = assertThrows(AuthFailure.class, () -> service.login(USERNAME, PASSWORD, false));
 
         assertEquals(401, failure.status());
-        assertEquals("Tên đăng nhập hoặc mật khẩu không đúng", failure.getMessage());
+        assertEquals("Tên đăng nhập hoặc mật khẩu không đúng. Vui lòng kiểm tra và thử lại.", failure.getMessage());
         verify(crypto).matches(PASSWORD, DUMMY_HASH);
         verify(repository, never()).recordLogin(any(), any());
         verify(repository, never()).createSession(any(), any());
@@ -183,52 +188,75 @@ class AuthServiceTest {
     }
 
     @Test
-    void sendCodeNormalizesEmailRevokesOldResetAndSendsRawCode() {
+    void requestCodeNormalizesEmailRevokesOldResetAndSendsRawCode() throws Exception {
         arrangeSuccessfulRecovery();
+        when(crypto.token()).thenReturn(CHALLENGE);
+        CountDownLatch responsesReceived = new CountDownLatch(1);
+        doAnswer(call -> {
+            assertTrue(responsesReceived.await(5, TimeUnit.SECONDS), "HTTP response must not wait for SMTP");
+            return null;
+        }).when(mailer).send(EMAIL, CODE);
+        PasswordRecoveryRequests requests = new PasswordRecoveryRequests(service, crypto);
+        try {
+            var mvc = MockMvcBuilders.standaloneSetup(new AuthController(service, requests, null)).build();
+            mvc.perform(post("/api/v1/auth/forgot-password")
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"  STAFF@EXAMPLE.COM  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(EMAIL))
+                .andExpect(jsonPath("$.challenge").value(CHALLENGE));
 
-        Recovery result = service.sendCode("  STAFF@EXAMPLE.COM  ");
+            mvc.perform(post("/api/v1/auth/forgot-password")
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"unknown@example.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("unknown@example.com"))
+                .andExpect(jsonPath("$.challenge").value(CHALLENGE));
+            responsesReceived.countDown();
+            verify(repository, timeout(3000)).findByEmail("unknown@example.com");
+        } finally {
+            responsesReceived.countDown();
+            requests.stop();
+        }
 
-        assertEquals(CHALLENGE, result.challenge());
-        assertEquals(EMAIL, result.email());
-        verify(repository).findByEmail(EMAIL);
-        verify(repository).revokePendingResets(eq(USER_ID), any(Instant.class));
-        verify(repository).createReset(eq(USER_ID), eq(AuthCrypto.hash(CHALLENGE)), eq(CODE_HASH), any(Instant.class));
-        verify(mailer).send(EMAIL, CODE);
         InOrder order = inOrder(repository, mailer);
+        order.verify(repository).findByEmail(EMAIL);
         order.verify(repository).revokePendingResets(eq(USER_ID), any(Instant.class));
         order.verify(repository).createReset(eq(USER_ID), eq(AuthCrypto.hash(CHALLENGE)), eq(CODE_HASH), any(Instant.class));
         order.verify(mailer).send(EMAIL, CODE);
+        order.verify(repository).findByEmail("unknown@example.com");
+        verifyNoMoreInteractions(mailer);
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "not-an-email", ".user@example.com", "a..b@example.com"})
-    void sendCodeRejectsInvalidEmail(String email) {
-        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.sendCode(email));
-
-        assertEquals(400, failure.status());
+    void requestCodeRejectsInvalidEmail(String email) {
+        PasswordRecoveryRequests requests = new PasswordRecoveryRequests(service, crypto);
+        try {
+            AuthFailure failure = assertThrows(AuthFailure.class, () -> requests.requestCode(email));
+            assertEquals(400, failure.status());
+        } finally {
+            requests.stop();
+        }
         verifyNoInteractions(repository, mailer);
     }
 
     @Test
-    void sendCodeRejectsUnknownEmailWithoutSendingMail() {
+    void sendCodeSkipsUnknownEmailWithoutSendingMail() {
         when(repository.findByEmail(EMAIL)).thenReturn(null);
 
-        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.sendCode(EMAIL));
+        service.sendCode(EMAIL, CHALLENGE);
 
-        assertEquals(404, failure.status());
         verify(repository, never()).createReset(any(), any(), any(), any());
         verifyNoInteractions(mailer);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"LOCKED", "REVOKED", "INACTIVE"})
-    void sendCodeRejectsAccountThatIsNotActive(String status) {
+    void sendCodeSkipsAccountThatIsNotActive(String status) {
         when(repository.findByEmail(EMAIL)).thenReturn(account(status, "RECEPTIONIST"));
 
-        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.sendCode(EMAIL));
+        service.sendCode(EMAIL, CHALLENGE);
 
-        assertEquals(403, failure.status());
         verify(repository, never()).createReset(any(), any(), any(), any());
         verifyNoInteractions(mailer);
     }
@@ -238,7 +266,7 @@ class AuthServiceTest {
         arrangeSuccessfulRecovery();
         doThrow(new RecoveryMailer.MailUnavailable()).when(mailer).send(EMAIL, CODE);
 
-        assertThrows(RecoveryMailer.MailUnavailable.class, () -> service.sendCode(EMAIL));
+        assertThrows(RecoveryMailer.MailUnavailable.class, () -> service.sendCode(EMAIL, CHALLENGE));
 
         verify(repository).revokePendingResets(eq(USER_ID), any(Instant.class));
         verify(repository).createReset(eq(USER_ID), eq(AuthCrypto.hash(CHALLENGE)), eq(CODE_HASH), any(Instant.class));
@@ -332,7 +360,7 @@ class AuthServiceTest {
             () -> service.reset(EMAIL, CHALLENGE, CODE, NEW_PASSWORD, NEW_PASSWORD));
 
         assertEquals(400, failure.status());
-        assertEquals("Mã xác nhận không đúng", failure.getMessage());
+        assertEquals("Mã xác minh không đúng. Vui lòng kiểm tra mã được gửi đến email của bạn.", failure.getMessage());
         verify(repository, never()).changePassword(any(), any(), any());
     }
 
@@ -357,7 +385,7 @@ class AuthServiceTest {
             () -> service.reset(EMAIL, CHALLENGE, CODE, NEW_PASSWORD, NEW_PASSWORD));
 
         assertEquals(400, failure.status());
-        assertEquals("Mã xác nhận không đúng", failure.getMessage());
+        assertEquals("Mã xác minh không đúng. Vui lòng kiểm tra mã được gửi đến email của bạn.", failure.getMessage());
         verify(repository, never()).changePassword(any(), any(), any());
     }
 
@@ -369,7 +397,7 @@ class AuthServiceTest {
             () -> service.reset(EMAIL, CHALLENGE, CODE, NEW_PASSWORD, NEW_PASSWORD));
 
         assertEquals(400, failure.status());
-        assertTrue(failure.getMessage().contains("đã được sử dụng"));
+        assertTrue(failure.getMessage().contains("hết hiệu lực"));
         verify(crypto, never()).matches(any(), any());
         verify(repository, never()).changePassword(any(), any(), any());
     }
@@ -396,7 +424,7 @@ class AuthServiceTest {
             () -> service.reset(EMAIL, CHALLENGE, CODE, NEW_PASSWORD, NEW_PASSWORD));
 
         assertEquals(400, failure.status());
-        assertEquals("Mã xác nhận không đúng", failure.getMessage());
+        assertEquals("Mã xác minh không đúng. Vui lòng kiểm tra mã được gửi đến email của bạn.", failure.getMessage());
         verify(repository, never()).changePassword(any(), any(), any());
         verify(repository, never()).consumeReset(any(), any());
         verify(repository, never()).revokeTokens(any(), any());

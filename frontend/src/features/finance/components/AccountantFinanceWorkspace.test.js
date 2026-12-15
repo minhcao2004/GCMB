@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import '@testing-library/jest-dom';
 import CashClosingRegister from './CashClosingRegister';
 import DrawerFundingPanel from './DrawerFundingPanel';
+import DirectExpenseDialog from './DirectExpenseDialog';
 import RecurringExpensesTab from './RecurringExpensesTab';
 import { financeApi } from '../services/financeApi';
 
@@ -84,4 +85,31 @@ test('drawer funding shows a payment-only form and submits the existing payment 
   await waitFor(() => expect(financeApi.post).toHaveBeenCalledWith('/accounting/cash-closing/funding/funding-a/pay', {
     confirmed: true, reference: 'REF-123', note: '',
   }));
+});
+
+test.each([true, false])('recurring payment requires an invoice only when the category flag is %s', async (invoiceRequired) => {
+  const onSubmit = jest.fn().mockResolvedValue(true);
+  const onClose = jest.fn();
+  render(<DirectExpenseDialog branches={branches} categories={[{ id: 'rent', name: 'Tiền thuê', active: true }]}
+    recurringPeriod={{ branch_id: 'a', category_id: 'rent', period_month: '2026-11-01', suggested_amount: 1000000, invoice_required: invoiceRequired }}
+    onSubmit={onSubmit} onClose={onClose} />);
+
+  const proof = new File(['proof'], 'chung-tu.pdf', { type: 'application/pdf' });
+  fireEvent.change(screen.getByLabelText(/Chứng từ chuyển khoản/), { target: { files: [proof] } });
+  const submit = screen.getByRole('button', { name: 'Thanh toán kỳ này' });
+  let invoice = null;
+  if (invoiceRequired) {
+    expect(submit).toBeDisabled();
+    const input = screen.getByLabelText(/Hóa đơn/);
+    expect(input).toBeRequired();
+    invoice = new File(['invoice'], 'hoa-don.pdf', { type: 'application/pdf' });
+    fireEvent.change(input, { target: { files: [invoice] } });
+  } else {
+    expect(screen.queryByLabelText(/Hóa đơn/)).not.toBeInTheDocument();
+  }
+
+  expect(submit).toBeEnabled();
+  fireEvent.click(submit);
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ amount: '1000000', reason: '' }, proof, invoice));
+  expect(onClose).toHaveBeenCalled();
 });

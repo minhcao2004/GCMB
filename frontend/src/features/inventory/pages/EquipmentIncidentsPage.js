@@ -7,7 +7,7 @@ import { PaginatedTable } from '../../../shared/components/Pagination';
  * Created: 28/10
  * Description: Màn hình báo cáo, theo dõi, đánh giá và ghi kết quả sửa chữa thiết bị UC70–UC73.
  */
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import { ToastStack } from '../../../shared/components/Feedback';
 import { Button } from '../../../shared/components/Controls';
 import { Drawer } from '../../../shared/components/Overlays';
@@ -20,7 +20,7 @@ import IncidentDateInput, { incidentDateIso, incidentToday } from '../components
 import {equipmentIncidentApi} from '../services/equipmentIncidentApi';
 import './equipment-incidents.css';
 import './equipment-harmony.css';
-const blank={assetId:'',description:'',roomUnusable:false,severity:'MEDIUM',priority:'NORMAL'};
+const blank={assetId:'',description:'',roomUnusable:false,severity:'',priority:'NORMAL'};
 const severityLabels={LOW:'Thấp',MEDIUM:'Trung bình',HIGH:'Cao',CRITICAL:'Nghiêm trọng'};
 const priorityLabels={LOW:'Thấp',NORMAL:'Bình thường',HIGH:'Cao',URGENT:'Khẩn cấp'};
 const labels={REPORTED:'Chờ duyệt',WAITING_APPROVAL:'Chờ duyệt',REJECTED:'Bị từ chối',ASSESSED:'Đã duyệt',IN_PROGRESS:'Đang xử lý',VERIFIED:'Đã lưu kết quả',CLOSED:'Đã hoàn tất'};
@@ -45,6 +45,8 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
  const [assessmentNotice, setAssessmentNotice] = useState('');
  const [editingAssessment, setEditingAssessment] = useState(false);
  const [repairOpen, setRepairOpen] = useState(false);
+ const [severityMissing, setSeverityMissing] = useState(false);
+ const severityErrorId = useId();
  const listRequest = useRef(0);
  const searchRef = useRef(null);
  const role=headOffice?'HEAD_OFFICE_MANAGER':user?.role;
@@ -81,6 +83,7 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
  const openCreate = () => {
    setMode('create');
    setSelected(null);
+   setSeverityMissing(false);
    setForm(isReceptionist ? { ...blank } : {
      ...blank, handlingPlan: 'REPAIR', replacementDetails: '', proposedSolution: '',
      expectedCompletionOn: '', serviceProvider: '', estimatedCost: '',
@@ -93,6 +96,10 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
  // UC-70/BR-115/BR-116: Gửi báo cáo và chứng cứ tùy chọn để máy chủ xác minh loại file/dung lượng.
  const submit = async (event) => {
    event.preventDefault();
+   if (!form.severity) {
+     setSeverityMissing(true);
+     return;
+   }
    setBusy(true);
    setError('');
    try {
@@ -237,11 +244,21 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
    <label className="wide">Mô tả sự cố *
      <textarea required rows="4" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
    </label>
-   <label>Mức độ nghiêm trọng *
-     <select value={form.severity} onChange={e => setForm({ ...form, severity: e.target.value })}>
-       {Object.entries(severityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-     </select>
-   </label>
+   <div>
+     <label>Mức độ nghiêm trọng *
+       <select required value={form.severity} aria-invalid={severityMissing || undefined}
+         aria-describedby={severityMissing ? severityErrorId : undefined}
+         onInvalid={() => setSeverityMissing(true)}
+         onChange={event => {
+           setForm({ ...form, severity: event.target.value });
+           setSeverityMissing(false);
+         }}>
+         <option value="" disabled>Chọn mức độ</option>
+         {Object.entries(severityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+       </select>
+     </label>
+     {severityMissing && <p id={severityErrorId} className="ei-error" role="alert">Vui lòng chọn mức độ nghiêm trọng.</p>}
+   </div>
    <label>Mức độ khẩn cấp *
      <select value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })}>
        {Object.entries(priorityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

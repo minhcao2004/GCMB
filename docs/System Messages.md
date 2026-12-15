@@ -62,6 +62,7 @@ Các test case còn dựa trên quy tắc cũ cần được rà soát riêng; c
 - **Tạo và mở phiếu nhập** điền sẵn ngày cho dòng lô đầu. Người dùng cần xác nhận phiếu để lưu hạn sử dụng và ghi nhận số lượng nhập. Hạn sử dụng trên dòng phải từ ngày nhận hàng trở đi. Khi chọn một mặt hàng có sẵn trên phiếu nhập mới, hạn sử dụng của lô tiếp tục là tùy chọn.
 - Màn **Ghi nhận nhập hàng** yêu cầu đính kèm **Chứng từ \*** trước khi tạo phiếu. API trả HTTP 400 nếu thiếu tệp hoặc tệp rỗng. Hỗ trợ JPG, PNG hoặc PDF tối đa 20 MB.
 - Màn nhập hàng đã bỏ ô **Tham chiếu mua hàng**. API tiếp tục chấp nhận trường tùy chọn `supplierInvoice` cho các ứng dụng gọi trực tiếp. Trên màn điều chỉnh tồn kho, chứng từ là tùy chọn.
+- Trên màn **Điều chỉnh tồn kho** (UC-59), nếu ô **Lý do** chỉ có khoảng trắng, giao diện hiển thị lời nhắc nhập lý do ngay dưới ô đó. Nút xác nhận khả dụng khi lý do và các trường còn lại hợp lệ.
 
 ## Gọi lặp lệnh xuất kho quà combo
 

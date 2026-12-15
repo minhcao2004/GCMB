@@ -99,8 +99,8 @@ export const financeApi = {
   updateRecurringExpense: (id, command) => mutate('put',`/accounting/finance/recurring-expenses/${id}`,command),
   terminateRecurringExpense: (id) => mutate('post',`/accounting/finance/recurring-expenses/${id}/terminate`),
   skipRecurringPeriod: (id, reason) => mutate('post',`/accounting/finance/recurring-expenses/periods/${id}/skip`,{reason}),
-  payRecurringPeriod: (id, command, proof) => mutate('post',`/accounting/finance/recurring-expenses/periods/${id}/pay`,form({
-    command: new Blob([JSON.stringify(command)], { type: 'application/json' }), proof,
+  payRecurringPeriod: (id, command, proof, invoice) => mutate('post',`/accounting/finance/recurring-expenses/periods/${id}/pay`,form({
+    command: new Blob([JSON.stringify(command)], { type: 'application/json' }), proof, invoice,
   }),true),
   recurringReminderCount: () => apiClient.get('/accounting/finance/recurring-expenses/reminder-count').then(({ data }) => data.count),
   createRequest: (values) => mutate('post','/branch-management/finance/requests',values),

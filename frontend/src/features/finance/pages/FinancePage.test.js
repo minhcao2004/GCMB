@@ -9,7 +9,32 @@ jest.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
 }));
 jest.mock('../../../api/client', () => ({}));
-jest.mock('../services/financeApi', () => ({ financeApi: { load: jest.fn(), createRequest: jest.fn() } }));
+jest.mock('../services/financeApi', () => ({
+  ...jest.requireActual('../services/financeApi'),
+  financeApi: { load: jest.fn(), createRequest: jest.fn(), listRecurringExpenses: jest.fn() },
+}));
+
+test('shows available funds before recurring payment without changing the submit rules', async () => {
+  financeApi.load.mockResolvedValue({
+    balance: 999999,
+    branches: [{ id: 'branch-a', name: 'Cơ sở A' }],
+    categories: [{ id: 'rent', name: 'Tiền thuê', active: true, invoice_required: false }],
+  });
+  financeApi.listRecurringExpenses.mockResolvedValue({ periods: [{
+    id: 'period-a', period_month: '2026-12-01', due_date: '2026-12-15', branch_id: 'branch-a', branch_name: 'Cơ sở A',
+    category_id: 'rent', category_name: 'Tiền thuê', status: 'PENDING', suggested_amount: 1000000, invoice_required: false,
+  }] });
+
+  render(<FinancePage user={{ role: 'ACCOUNTANT' }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Chi định kỳ' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Chi kỳ này' }));
+  const dialog = within(screen.getByRole('dialog', { name: /Chi định kỳ · kỳ/ }));
+  expect(dialog.getByText(/Số dư quỹ khả dụng/)).toHaveTextContent('999.999đ');
+  fireEvent.change(dialog.getByLabelText(/Chứng từ chuyển khoản/), {
+    target: { files: [new File(['proof'], 'chung-tu.pdf', { type: 'application/pdf' })] },
+  });
+  expect(dialog.getByRole('button', { name: 'Thanh toán kỳ này' })).toBeEnabled();
+});
 
 test('filters pending expenses by their expense date, branch and status', async () => {
   const rows = [
