@@ -118,9 +118,7 @@ export default function AuthPage({ mode, recovery, onRecovery }) {
       const result = await authApi.sendCode(recovery.email);
       onRecovery(result);
       setValues((old) => ({ ...old, code: '' }));
-      setNotice(
-        `Đã gửi mã xác minh đến ${recovery.email}. Mã có hiệu lực trong 10 phút kể từ khi được gửi.`
-      );
+      setNotice('Đã nhận yêu cầu gửi lại mã. Mã có hiệu lực trong 10 phút kể từ khi được gửi.');
     } catch (error) {
       setErrors(apiErrors(error));
     } finally {
@@ -136,8 +134,8 @@ export default function AuthPage({ mode, recovery, onRecovery }) {
         <div className="auth-form-body">
           {mode === 'reset' && (
             <p className="auth-intro">
-              Mã xác nhận đã được gửi đến <strong>{recovery.email}</strong>. Vui lòng kiểm tra cả
-              thư rác.
+              Nếu <strong>{recovery.email}</strong> thuộc tài khoản đang hoạt động, bạn sẽ nhận mã
+              xác nhận qua email. Vui lòng kiểm tra cả thư rác.
             </p>
           )}
           {login && (

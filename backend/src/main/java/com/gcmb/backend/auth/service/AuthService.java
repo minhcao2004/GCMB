@@ -15,7 +15,6 @@ import com.gcmb.backend.auth.dto.LoginResult;
 import com.gcmb.backend.auth.repository.model.Account;
 import com.gcmb.backend.auth.repository.model.Reset;
 import com.gcmb.backend.auth.dto.Identity;
-import com.gcmb.backend.auth.dto.Recovery;
 import com.gcmb.backend.auth.repository.AuthRepository;
 import com.gcmb.backend.auth.repository.AuthMapper;
 
@@ -104,20 +103,13 @@ public class AuthService {
         );
     }
 
-    @Transactional(noRollbackFor = AuthFailure.class)
-    // Vô hiệu mã cũ và gửi mã mới; lỗi SMTP sẽ hoàn tác cả giao dịch.
+    @Transactional
+    // Vô hiệu mã cũ và gửi mã mới trong giao dịch riêng của tác vụ gửi email.
     // [Đặt lại mật khẩu] Tạo mã xác minh và thông tin tra cứu gắn với tài khoản theo email.
-    public Recovery sendCode(String email) {
-        email = AuthValidation.email(email);
+    public void sendCode(String email, String challenge) {
         Account account = authRepository.findByEmail(email);
-        if (account == null) throw new AuthFailure(
-            404,
-            "email",
-            "Email không tồn tại trong hệ thống"
-        );
-        active(account);
+        if (account == null || !"ACTIVE".equals(account.status())) return;
         Instant now = Instant.now();
-        String challenge = authCrypto.token();
         String code = authCrypto.code();
         String codeHash = authCrypto.encode(email + ":" + code);
         authRepository.revokePendingResets(account.id(), now);
@@ -125,7 +117,6 @@ public class AuthService {
         // SMTP lỗi sẽ hoàn tác cả mã mới lẫn thao tác vô hiệu mã cũ.
         // [Đặt lại mật khẩu] Gửi mã qua email. FE nhận thông tin tra cứu để gửi kèm mã ở bước đặt lại.
         recoveryMailer.send(account.email(), code);
-        return new Recovery(challenge, email);
     }
 
     @Transactional(noRollbackFor = AuthFailure.class)

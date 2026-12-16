@@ -36,13 +36,14 @@ public class EquipmentCategoryService {
         if (command == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng bổ sung thông tin nhóm thiết bị.");
         if (command.code() == null || command.code().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng bổ sung mã nhóm thiết bị.");
         if (command.name() == null || command.name().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng bổ sung tên nhóm thiết bị.");
-        if (!command.code().trim().matches("[A-Z0-9]+(?:-[A-Z0-9]+)*"))
+        String code = command.code().trim();
+        if (code.length() > 60) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mã nhóm thiết bị chỉ được chứa tối đa 60 ký tự.");
+        if (!code.matches("[A-Z0-9]+(?:-[A-Z0-9]+)*"))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mã nhóm chỉ gồm chữ in hoa, số và dấu gạch ngang; ví dụ EQ-AUDIO");
-        if (command.code().trim().length() > 60) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mã nhóm thiết bị chỉ được chứa tối đa 60 ký tự.");
         if (command.name().trim().length() > 200) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tên nhóm thiết bị chỉ được chứa tối đa 200 ký tự.");
         if (command.description() != null && command.description().trim().length() > 500)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mô tả chỉ được chứa tối đa 500 ký tự.");
-        command = new Command(command.code().trim(), command.name().trim(), command.description() == null ? "" : command.description().trim());
+        command = new Command(code, command.name().trim(), command.description() == null ? "" : command.description().trim());
         return command;
     }
 

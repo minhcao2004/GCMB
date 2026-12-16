@@ -4,6 +4,7 @@
 
 - UC70: Lễ tân hoặc quản lý cơ sở báo sự cố cho thiết bị đang hoạt động tại cơ sở được phân quyền.
 - Lễ tân chọn thiết bị, mô tả sự cố, mức độ nghiêm trọng và mức độ khẩn cấp. Có thể đánh dấu phòng không phục vụ được và đính kèm **Ảnh sự cố**. Việc chọn phương án xử lý được thực hiện ở bước đánh giá của quản lý cơ sở.
+- Biểu mẫu báo sự cố của lễ tân và quản lý cơ sở mở với ô **Mức độ nghiêm trọng** ở giá trị **Chọn mức độ**. Khi gửi mà chưa chọn, biểu mẫu hiển thị lời nhắc tại ô này và chờ người dùng bổ sung.
 - UC71: Quản lý cơ sở ghi kết quả, đơn vị sửa, chi phí thực tế, ngày hoàn tất và tình trạng thiết bị sau sửa chữa.
 - UC72: Tìm kiếm, lọc, xem tiến độ và chi tiết sự cố theo cơ sở.
 - UC73: Quản lý cơ sở chọn sửa chữa, thay thế hoặc không cần xử lý; nhập ghi chú đánh giá. Sự cố ảnh hưởng khả dụng phòng ghi nhận trạng thái phòng bảo trì theo BR-43.

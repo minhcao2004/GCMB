@@ -131,7 +131,10 @@ export default function EquipmentAssetsPage({ user, headOffice = false }) {
   // UC-68: Xác nhận trạng thái hoạt động riêng, không thay đổi tình trạng hỏng/sửa/chuyển.
   const toggleActive = async (item) => {
     const next = !item.active;
-    if (!window.confirm(`${next ? 'Kích hoạt' : 'Ngừng sử dụng'} thiết bị ${item.code}?`)) return;
+    const message = next
+      ? `Kích hoạt thiết bị ${item.code}?`
+      : `Ngừng sử dụng thiết bị ${item.code}?\n\nThiết bị sẽ chuyển sang trạng thái Ngừng sử dụng. Bạn có thể tra cứu hồ sơ và kích hoạt lại thiết bị bằng bộ lọc Ngừng sử dụng.`;
+    if (!window.confirm(message)) return;
     setBusy(true); setError('');
     try {
       const updated = await equipmentAssetApi.setActive(scopedHeadOffice, branchId, item.id, next);

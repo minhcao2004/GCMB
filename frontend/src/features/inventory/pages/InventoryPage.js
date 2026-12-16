@@ -204,9 +204,13 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
   const validActualQuantity = adjustActual !== null && Number.isFinite(adjustActual) && adjustActual >= 0;
   const actualQuantityError = actualQuantityInput !== '' && !validActualQuantity
     ? 'Tồn thực tế phải lớn hơn hoặc bằng 0.' : '';
+  const adjustmentReasonInput = adjustDraft?.reason ?? '';
+  const adjustmentReason = adjustmentReasonInput.trim();
+  const adjustmentReasonError = adjustmentReasonInput && !adjustmentReason
+    ? 'Vui lòng nhập lý do điều chỉnh tồn kho.' : '';
   const adjustDelta = adjustItem && validActualQuantity ? adjustActual - Number(adjustItem.quantity) : null;
   const canSubmitAdjustment = !busy && !adjustLoading && adjustItem?.id === adjustmentItemId
-    && validActualQuantity && Boolean(adjustDraft?.reason.trim()) && adjustDelta !== null && adjustDelta !== 0
+    && validActualQuantity && Boolean(adjustmentReason) && adjustDelta !== null && adjustDelta !== 0
     && !Boolean(staleStock && !staleStock.reviewed);
   const setToastMessage = (message) => { setToast(message); setError(''); };
 
@@ -845,7 +849,14 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
             {!adjustLoading && !adjustItem && adjustmentItemId && <button type="button" className="inv-text-button" disabled={busy} onClick={() => setAdjustLoadAttempt((attempt) => attempt + 1)}>Thử tải lại tồn hệ thống</button>}
           </div>
           <label className="inv-field"><span>Tồn thực tế *</span><input required type="number" min="0" step="0.001" aria-invalid={Boolean(actualQuantityError)} aria-describedby={actualQuantityError ? 'inventory-actual-quantity-error' : undefined} value={adjustDraft?.actualQuantity ?? ''} onChange={(event) => setAdjustDraft({ ...adjustDraft, actualQuantity: event.target.value })} /></label>
-          <label className="inv-field"><span>Lý do *</span><textarea required maxLength="1000" rows="3" value={adjustDraft?.reason || ''} onChange={(event) => setAdjustDraft({ ...adjustDraft, reason: event.target.value })} placeholder="Giải thích chênh lệch tồn kho" /></label>
+          <div className="inv-field">
+            <label htmlFor="inventory-adjustment-reason">Lý do *</label>
+            <textarea id="inventory-adjustment-reason" required maxLength="1000" rows="3"
+              aria-invalid={Boolean(adjustmentReasonError)} aria-describedby={adjustmentReasonError ? 'inventory-adjustment-reason-error' : undefined}
+              value={adjustmentReasonInput} onChange={(event) => setAdjustDraft({ ...adjustDraft, reason: event.target.value })}
+              placeholder="Giải thích chênh lệch tồn kho" />
+            {adjustmentReasonError && <small id="inventory-adjustment-reason-error" className="inv-negative" role="alert">{adjustmentReasonError}</small>}
+          </div>
           {attachmentField}
         </div>
         {staleStock?.latest != null && <div className={`inv-alert ${staleStock.reviewed ? 'inv-alert-info' : 'inv-alert-warning'}`} role="status">
@@ -857,7 +868,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
         <p>{adjustItem?.name || 'Chọn mặt hàng'} · Đơn vị {adjustItem?.unitName || '—'}</p>
         <dl className="inv-adjust-summary" aria-live="polite"><div><dt>Hệ thống</dt><dd>{adjustLoading ? 'Đang tải…' : adjustItem ? formatQuantity(adjustItem.quantity) : '—'}</dd></div><div><dt>Thực tế</dt><dd>{validActualQuantity ? formatQuantity(adjustActual) : actualQuantityInput ? 'Không hợp lệ' : 'Chưa nhập'}</dd></div>
           <div><dt>Điều chỉnh</dt><dd className={adjustDelta === null ? undefined : adjustDelta >= 0 ? 'inv-positive' : 'inv-negative'}>{adjustDelta === null ? '—' : `${adjustDelta > 0 ? '+' : ''}${formatQuantity(adjustDelta)} ${adjustItem.unitName}`}</dd></div>
-          <div><dt>Tồn mới</dt><dd>{adjustDelta === null ? '—' : `${formatQuantity(adjustActual)} ${adjustItem.unitName}`}</dd></div><div><dt>Lý do</dt><dd>{adjustDraft?.reason || 'Chưa nhập'}</dd></div></dl>
+          <div><dt>Tồn mới</dt><dd>{adjustDelta === null ? '—' : `${formatQuantity(adjustActual)} ${adjustItem.unitName}`}</dd></div><div><dt>Lý do</dt><dd>{adjustmentReason || 'Chưa nhập'}</dd></div></dl>
         {actualQuantityError && <div id="inventory-actual-quantity-error" className="inv-alert inv-alert-error" role="alert">{actualQuantityError}</div>}
         <div className="inv-summary-actions"><button type="submit" form="inventory-adjustment-form" className="inv-button inv-button-primary" disabled={!canSubmitAdjustment}>{busy ? 'Đang xác nhận…' : 'Xác nhận điều chỉnh'}</button>
           <button type="button" className="inv-button inv-button-quiet" disabled={busy} onClick={() => { setEvidence(null); setScreen('stock'); }}>Quay lại danh sách</button></div>

@@ -7,7 +7,9 @@ import InventoryPage from './InventoryPage';
 
 jest.mock('../services/inventoryApi', () => ({
   items: jest.fn(),
+  item: jest.fn(),
   metadata: jest.fn(),
+  adjust: jest.fn(),
   createItem: jest.fn(),
   receive: jest.fn(),
   item: jest.fn(),
@@ -47,6 +49,36 @@ async function openReceipt(onReceiptConfirmed = jest.fn()) {
   await waitFor(() => expect(open).toBeEnabled());
   fireEvent.click(open);
 }
+
+test('explains why a whitespace-only adjustment reason cannot be submitted', async () => {
+  const item = { id: 'item-1', sku: 'SKU-01', name: 'Nước', unitName: 'Chai', active: true, quantity: 12, stockVersion: 7 };
+  inventoryApi.items.mockResolvedValue([item]);
+  inventoryApi.item.mockResolvedValue(item);
+  inventoryApi.adjust.mockResolvedValue({});
+  render(<InventoryPage user={{ branchName: 'Cơ sở 1' }} />);
+  const open = screen.getByRole('button', { name: 'Kiểm kê & điều chỉnh' });
+  await waitFor(() => expect(open).toBeEnabled());
+  fireEvent.click(open);
+  await screen.findByDisplayValue('12');
+
+  const reason = screen.getByLabelText('Lý do *');
+  const confirm = screen.getByRole('button', { name: 'Xác nhận điều chỉnh' });
+  fireEvent.change(screen.getByLabelText('Tồn thực tế *'), { target: { value: '13' } });
+  fireEvent.change(reason, { target: { value: '   ' } });
+  expect(confirm).toBeDisabled();
+  expect(reason).toHaveAccessibleDescription('Vui lòng nhập lý do điều chỉnh tồn kho.');
+  fireEvent.submit(reason.form);
+  expect(inventoryApi.adjust).not.toHaveBeenCalled();
+
+  fireEvent.change(reason, { target: { value: 'Kiểm đếm lại' } });
+  expect(reason).not.toHaveAttribute('aria-describedby');
+  expect(confirm).toBeEnabled();
+  fireEvent.submit(reason.form);
+  await screen.findByText('Đã điều chỉnh tồn Nước.');
+  expect(inventoryApi.adjust).toHaveBeenCalledWith(expect.objectContaining({
+    inventoryItemId: 'item-1', expectedStockVersion: 7, expectedQuantity: 12, actualQuantity: 13, reason: 'Kiểm đếm lại',
+  }), null);
+});
 
 test('marks receipt evidence as required and keeps the selected file until removed', async () => {
   inventoryApi.items.mockResolvedValue([{ id: 'item-1', sku: 'SKU-01', name: 'Nước', active: true }]);

@@ -36,12 +36,39 @@ function readHistory(id) {
       .slice(0, 20).map((item) => ({ id: item.id, updatedAt: item.updatedAt, messages: savedMessages(item.messages) }));
   } catch { return []; }
 }
+function stripColumnLabels(text) {
+  const parts = [];
+  let cursor = 0;
+  for (const match of text.matchAll(/\(\s*`?(?:occupied_hours|room_line_amount)`?\s*\)/gi)) {
+    parts.push(text.slice(cursor, match.index).trimEnd());
+    cursor = match.index + match[0].length;
+  }
+  parts.push(text.slice(cursor));
+  return parts.join('');
+}
+
+function stripSourceMarkers(text) {
+  const parts = [];
+  let cursor = 0;
+  for (const match of text.matchAll(/\[\s*S\d+\s*\]/gi)) {
+    const gap = text.slice(cursor, match.index);
+    // Discard a comma or semicolon only when it separates two source markers.
+    if (cursor === 0 || !/^[ \t]*(?:[,;][ \t]*)?$/.test(gap)) {
+      let end = gap.length;
+      while (end > 0 && (gap[end - 1] === ' ' || gap[end - 1] === '\t')) end--;
+      parts.push(gap.slice(0, end));
+    }
+    cursor = match.index + match[0].length;
+  }
+  parts.push(text.slice(cursor));
+  return parts.join('');
+}
+
 function Answer({ text }) {
-  const content = text.replace(/\s*\(\s*`?(?:occupied_hours|room_line_amount)`?\s*\)/gi, '')
+  const content = stripSourceMarkers(stripColumnLabels(text)
     .replace(/\boccupied_hours\b/gi, 'số giờ sử dụng phòng')
     .replace(/\broom_line_amount\b/gi, 'tiền phòng đã tất toán')
-    .replace(/`/g, '')
-    .replace(/(?:[ \t]*\[\s*S\d+\s*\])(?:[ \t]*[,;]?[ \t]*\[\s*S\d+\s*\])*/gi, '');
+    .replace(/`/g, ''));
   const inline = (value) => value.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
     part.startsWith('**') && part.endsWith('**') ? <strong key={index}>{part.slice(2, -2)}</strong> : part);
   return <div className="business-assistant-answer">{content.split(/\n\s*\n/).filter(Boolean).map((block, index) => {

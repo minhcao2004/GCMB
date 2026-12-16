@@ -16,6 +16,7 @@ import com.gcmb.backend.auth.dto.Recovery;
 import com.gcmb.backend.auth.dto.LoginResult;
 
 import com.gcmb.backend.auth.service.AuthService;
+import com.gcmb.backend.auth.service.PasswordRecoveryRequests;
 import com.gcmb.backend.auth.security.SessionFilter;
 import com.gcmb.backend.auth.security.AuthSettings;
 
@@ -33,11 +34,13 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordRecoveryRequests passwordRecoveryRequests;
     private final AuthSettings authSettings;
 
     // Tách nghiệp vụ xác thực và chính sách cookie khỏi lớp điều khiển HTTP.
-    public AuthController(AuthService authService, AuthSettings authSettings) {
+    public AuthController(AuthService authService, PasswordRecoveryRequests passwordRecoveryRequests, AuthSettings authSettings) {
         this.authService = authService;
+        this.passwordRecoveryRequests = passwordRecoveryRequests;
         this.authSettings = authSettings;
     }
 
@@ -66,11 +69,10 @@ public class AuthController {
         return result.user();
     }
 
-    // Phát challenge và gửi mã khôi phục qua email đã đăng ký.
     @PostMapping("/forgot-password")
-    // [Đặt lại mật khẩu] Gọi AuthService.sendCode để cấp thông tin xác minh cho bước tiếp theo.
-    public Recovery forgot(@RequestBody EmailRequest body, HttpServletRequest request) {
-        return authService.sendCode(body.email);
+    // [Đặt lại mật khẩu] Gọi PasswordRecoveryRequests.requestCode để cấp challenge và xếp hàng gửi mã qua email.
+    public Recovery forgot(@RequestBody EmailRequest body) {
+        return passwordRecoveryRequests.requestCode(body.email);
     }
 
     // Đổi mật khẩu thành công sẽ xóa cookie phiên hiện tại.

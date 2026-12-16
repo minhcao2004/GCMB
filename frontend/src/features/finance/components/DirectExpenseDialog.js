@@ -2,7 +2,7 @@ import AttachmentInput from '../../../shared/components/AttachmentInput';
 import { useMemo, useState } from 'react';
 import BankNameInput from '../../../shared/components/BankNameInput';
 import MoneyInput from '../../../shared/components/MoneyInput';
-import { today } from '../services/financeApi';
+import { today, vnd } from '../services/financeApi';
 import ExpenseAllocationFields from './ExpenseAllocationFields';
 import { calculateExpenseAllocation } from '../utils/expenseAllocation';
 
@@ -19,7 +19,7 @@ const blankDraft = () => ({
   reason: '', proof: null, invoice: null,
 });
 
-export default function DirectExpenseDialog({ branches, categories, busy, onClose, onSubmit, recurringPeriod = null }) {
+export default function DirectExpenseDialog({ branches, categories, busy, onClose, onSubmit, recurringPeriod = null, fundBalance }) {
   const [draft, setDraft] = useState(() => {
     if (!recurringPeriod) return blankDraft();
     return {
@@ -31,6 +31,8 @@ export default function DirectExpenseDialog({ branches, categories, busy, onClos
   });
   const [allocationStartEdited, setAllocationStartEdited] = useState(false);
   const selectedCategory = categories.find((item) => String(item.id) === String(draft.categoryId));
+  const invoiceRequired = Boolean(recurringPeriod?.invoice_required ?? selectedCategory?.invoice_required);
+  const missingInvoice = invoiceRequired && !draft.invoice;
   const allocated = !recurringPeriod && selectedCategory?.recognition_mode === 'ALLOCATED';
   const fixedAmountChanged = recurringPeriod?.default_amount != null
     && Number(draft.amount) !== Number(recurringPeriod.default_amount);
@@ -40,10 +42,10 @@ export default function DirectExpenseDialog({ branches, categories, busy, onClos
 
   async function submit(event) {
     event.preventDefault();
-    if (!draft.proof || (!recurringPeriod && selectedCategory?.invoice_required && !draft.invoice)) return;
+    if (!draft.proof || missingInvoice) return;
     if (recurringPeriod) {
       if (fixedAmountChanged && !draft.reason.trim()) return;
-      if (await onSubmit({ amount: draft.amount, reason: draft.reason }, draft.proof)) onClose();
+      if (await onSubmit({ amount: draft.amount, reason: draft.reason }, draft.proof, draft.invoice)) onClose();
       return;
     }
     if (allocated && preview.error) return;
@@ -85,6 +87,7 @@ export default function DirectExpenseDialog({ branches, categories, busy, onClos
       {recurringPeriod ? <p>Kiểm tra số tiền thực tế và tải chứng từ trước khi thanh toán kỳ này.</p>
         : <p>Một khoản chi được gắn với đúng một cơ sở và tự ghi nhận các bước gửi, duyệt, thanh toán. Khoản lặp lại hằng tháng được khai báo ở tab Chi định kỳ.</p>}
       <form className="finance-form finance-direct-expense-form" onSubmit={submit}>
+        {recurringPeriod && <p className="finance-info wide">Số dư quỹ khả dụng {fundBalance == null ? 'chưa có số liệu' : <strong>{vnd(fundBalance)}</strong>}</p>}
         <label>Cơ sở *<select required disabled={Boolean(recurringPeriod)} value={draft.branchId} onChange={(event) => setDraft({ ...draft, branchId: event.target.value })}><option value="">Chọn cơ sở</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
         <label>Hạng mục *<select required disabled={Boolean(recurringPeriod)} value={draft.categoryId} onChange={chooseCategory}><option value="">Chọn hạng mục đang dùng</option>{categories.filter((item) => item.active || String(item.id) === String(recurringPeriod?.category_id)).map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>
         <label>Số tiền (VND) *<MoneyInput required min="1" value={draft.amount} onValueChange={(amount) => setDraft({ ...draft, amount })} />
@@ -100,11 +103,11 @@ export default function DirectExpenseDialog({ branches, categories, busy, onClos
         {!recurringPeriod && <label className="wide">Nội dung chi *<textarea required maxLength="1000" rows="3" value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>}
         {recurringPeriod && <label className="wide">Lý do chênh lệch{fixedAmountChanged ? ' *' : ' (tùy chọn)'}<textarea required={fixedAmountChanged} maxLength="1000" rows="2" value={draft.reason} onChange={(event) => setDraft({ ...draft, reason: event.target.value })} placeholder="Bắt buộc khi số tiền khác mức cố định" /></label>}
         <label className={recurringPeriod ? 'wide' : undefined}>{recurringPeriod || draft.paymentMethod === 'BANK' ? 'Chứng từ chuyển khoản' : 'Chứng từ chi tiền mặt'} *<AttachmentInput file={draft.proof ?? null} required accept="image/jpeg,.jpg,.jpeg,image/png,.png,image/webp,.webp,image/heic,.heic,image/heif,.heif,application/pdf,.pdf" onChange={(event) => setDraft({ ...draft, proof: event.target.files?.[0] || null })} /><small>Ảnh hoặc PDF · tối đa 20 MB</small></label>
-        {!recurringPeriod && <label>Hóa đơn{selectedCategory?.invoice_required ? ' *' : ''}<AttachmentInput file={draft.invoice ?? null} required={Boolean(selectedCategory?.invoice_required)} accept="image/jpeg,.jpg,.jpeg,image/png,.png,image/webp,.webp,image/heic,.heic,image/heif,.heif,application/pdf,.pdf" onChange={(event) => setDraft({ ...draft, invoice: event.target.files?.[0] || null })} /><small>{selectedCategory?.invoice_required ? 'Hạng mục này bắt buộc hóa đơn.' : 'Có thể đính kèm nếu có.'}</small></label>}
+        {(!recurringPeriod || invoiceRequired) && <label className={recurringPeriod ? 'wide' : undefined}>Hóa đơn{invoiceRequired ? ' *' : ''}<AttachmentInput file={draft.invoice ?? null} required={invoiceRequired} accept="image/jpeg,.jpg,.jpeg,image/png,.png,image/webp,.webp,image/heic,.heic,image/heif,.heif,application/pdf,.pdf" onChange={(event) => setDraft({ ...draft, invoice: event.target.files?.[0] || null })} /><small>{invoiceRequired ? 'Hạng mục này bắt buộc hóa đơn.' : 'Có thể đính kèm nếu có.'}</small></label>}
         {allocated && <div className="wide"><p className="finance-category-hint">Hạng mục này phân bổ chi phí. Kế toán có thể sửa số tháng và tháng bắt đầu ngay khi thanh toán.</p>
           <ExpenseAllocationFields amount={draft.amount} months={draft.allocationMonths || selectedCategory.default_allocation_months} startMonth={draft.allocationStart} onMonthsChange={(value) => setDraft({ ...draft, allocationMonths: value })} onStartMonthChange={(value) => { setAllocationStartEdited(true); setDraft({ ...draft, allocationStart: value }); }} disabled={busy} />
         </div>}
-        <div className="finance-confirm-actions wide"><button type="button" disabled={busy} onClick={onClose}>Hủy</button><button type="submit" className="confirm-approve" disabled={busy || !draft.proof || (!recurringPeriod && selectedCategory?.invoice_required && !draft.invoice) || (allocated && Boolean(preview.error)) || (fixedAmountChanged && !draft.reason.trim())}>{busy ? 'Đang ghi nhận…' : recurringPeriod ? 'Thanh toán kỳ này' : 'Ghi nhận chi'}</button></div>
+        <div className="finance-confirm-actions wide"><button type="button" disabled={busy} onClick={onClose}>Hủy</button><button type="submit" className="confirm-approve" disabled={busy || !draft.proof || missingInvoice || (allocated && Boolean(preview.error)) || (fixedAmountChanged && !draft.reason.trim())}>{busy ? 'Đang ghi nhận…' : recurringPeriod ? 'Thanh toán kỳ này' : 'Ghi nhận chi'}</button></div>
       </form>
     </section>
   </div>;
