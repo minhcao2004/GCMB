@@ -57,6 +57,8 @@ export default function IncomingRoomOrderDialog({
     setQuantities((current) => ({ ...current, [item.menuItemId]: quantity }));
   };
 
+  // GCMB-FLOW: ORDER-QR [FE chọn lượng] — callback gửi 3 đối số: order, nhân viên phụ trách, các lượng món đã chọn.
+  // Component cha ghép payload và gọi foodOrderApi.confirmRoomOrder; không tự chuyển trạng thái chỉ bằng cách mở dialog.
   const submitConfirmation = () => onConfirm(
     order,
     assignedEmployeeId,

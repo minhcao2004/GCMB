@@ -15,6 +15,8 @@ async function post(path, data) {
   ).data;
 }
 
+// GCMB-FLOW: BOOKING-CHECKOUT [HTTP] — mỗi phương thức dưới đây nối tới CheckoutController cùng tên.
+// GET lấy báo giá/chi tiết; POST có CSRF thực hiện các bước lập bill, kế hoạch thu và hoàn tất.
 export const checkoutApi = {
   list: async () => (await api.get('/reception/bills')).data,
   // CheckoutController dùng GET để xem báo giá và POST cùng đường dẫn để lập bill sau khi lễ tân xác nhận.

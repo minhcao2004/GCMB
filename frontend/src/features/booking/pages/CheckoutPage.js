@@ -50,6 +50,9 @@ function discountBasisPoints(input) {
   const points = Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
   return points <= 10000 ? points : null;
 }
+// GCMB-FLOW: BOOKING-CHECKOUT [FE] — lần theo checkoutApi: preview -> issue -> plan -> complete.
+// preview xem báo giá, issue lập bill, plan chọn cách thu; complete xác nhận đủ tiền và kết thúc booking.
+// BookingId và billId thuộc hai đối tượng khác nhau; dùng đúng ID theo từng phương thức API.
 export default function CheckoutPage() {
   // [Trả phòng] Đọc ID từ router. URL của booking tải báo giá hoặc bill sẵn có, còn URL của bill tải chi tiết.
   const { bookingId, billId } = useParams();
@@ -164,6 +167,7 @@ export default function CheckoutPage() {
       window.clearInterval(timer);
     };
   }, [billId, data?.request?.id, data?.status]);
+  // BOOKING-CHECKOUT [thao tác]: các nút truyền hàm API vào run; hàm quản lý trạng thái chờ và hiển thị lỗi/kết quả.
   async function run(action) {
     if (busy) return;
     setBusy(true);

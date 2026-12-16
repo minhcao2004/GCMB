@@ -94,6 +94,7 @@ public class InventoryRepository {
         return id;
     }
 
+    // INVENTORY-RECEIPT / INVENTORY-ADJUST [DB] — FOR UPDATE OF i,s khóa mặt hàng và số tồn trong transaction.
     public LockedItem lockItem(UUID branchId, UUID id) {
         List<LockedItem> rows = jdbcTemplate.query("""
             SELECT i.id,i.unit_id,i.active,s.quantity,s.version
@@ -147,6 +148,7 @@ public class InventoryRepository {
         return String.format(Locale.ROOT, "NK-%04d", next == null ? 1L : next);
     }
 
+    // GCMB-FLOW: INVENTORY-RECEIPT [DB 1] — stock_receipt lưu đầu phiếu, nhà cung cấp và khóa/tên tệp chứng từ.
     public UUID insertReceipt(UUID branchId, String code, String receiptName, String supplierName, String invoice,
                               Instant receivedAt, String evidenceKey,
                               String evidenceName, String evidenceMimeType) {
@@ -158,6 +160,7 @@ public class InventoryRepository {
             evidenceKey, evidenceName, evidenceMimeType);
     }
 
+    // INVENTORY-RECEIPT [DB 2] — stock_receipt_line lưu mặt hàng, lượng theo đơn vị tồn, đơn giá và hạn sử dụng.
     public UUID insertReceiptLine(UUID receiptId, UUID branchId, ReceiptLineCommand line) {
         return jdbcTemplate.queryForObject("""
             INSERT INTO gcmb.stock_receipt_line(receipt_id,branch_id,inventory_item_id,quantity,unit_cost,expiry_date)
@@ -165,6 +168,7 @@ public class InventoryRepository {
             """, UUID.class, receiptId, branchId, line.inventoryItemId(), line.quantity(), line.unitCost(), line.expiryDate());
     }
 
+    // INVENTORY-RECEIPT [DB 3] — đổi DRAFT -> POSTED; số tồn được cập nhật khi thêm stock_movement phía sau.
     public void postReceipt(UUID receiptId, UUID actorId) {
         jdbcTemplate.update("""
             UPDATE gcmb.stock_receipt SET status='POSTED',posted_by=?,posted_at=CURRENT_TIMESTAMP
@@ -172,6 +176,8 @@ public class InventoryRepository {
             """, actorId, receiptId);
     }
 
+    // GCMB-FLOW: INVENTORY-RECEIPT [DB 4] — ghi RECEIPT với tồn trước/sau và nguồn receipt_line.
+    // Trigger post_stock_movement trong migration SQL kiểm tra nguồn, cập nhật stock_balance và tăng version.
     public void insertReceiptMovement(UUID itemId, UUID lineId, BigDecimal quantity, BigDecimal before,
                                       BigDecimal unitCost, UUID actorId, String reason) {
         jdbcTemplate.update("""
@@ -182,6 +188,7 @@ public class InventoryRepository {
             "RECEIPT-" + lineId);
     }
 
+    // GCMB-FLOW: INVENTORY-ADJUST [DB] — ghi stock_movement loại ADJUSTMENT; dùng cùng trigger cập nhật tồn/version.
     public UUID insertAdjustment(UUID itemId, BigDecimal delta, BigDecimal before, Instant occurredAt, UUID actorId,
                                  String reason, String evidenceKey, String evidenceName, String evidenceMimeType) {
         return jdbcTemplate.queryForObject("""

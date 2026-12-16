@@ -39,6 +39,7 @@ public class PublicRoomOrderController {
     }
 
     @PostMapping("/orders")
+    // GCMB-FLOW: ORDER-QR [BE 1] — mã MR + header phiên QR + body món -> FoodOrderService.submitRoomRequest.
     public GuestOrderView submit(@PathVariable String mrCode,
             @RequestHeader(name = "X-GCMB-QR-SESSION", required = false) String token,
             @RequestBody RoomRequest request) {

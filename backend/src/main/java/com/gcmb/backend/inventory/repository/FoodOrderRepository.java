@@ -227,6 +227,8 @@ public class FoodOrderRepository {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    // GCMB-FLOW: ORDER-QR / ORDER-STAFF [DB] — fb_order giữ booking, allocation, kênh và idempotency_key.
+    // PENDING hay ACCEPTED do service truyền vào; khóa gửi trùng giúp service tìm lại order thay vì ghi thêm.
     public UUID createOrder(UUID branchId, UUID bookingId, UUID allocationId, String channel,
                             UUID createdBy, UUID qrSessionId, String status, UUID acceptedBy,
                             UUID assignedEmployeeId, String idempotencyKey) {
@@ -251,6 +253,7 @@ public class FoodOrderRepository {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    // ORDER-QR / ORDER-STAFF [DB] — order_line chụp tên, lượng và giá món tại lúc ghi để dùng cho order/checkout.
     public UUID insertLine(UUID orderId, UUID branchId, UUID bookingId, UUID menuItemId, UUID comboItemId,
                            String name, BigDecimal quantity, BigDecimal unitPrice) {
         UUID id = UUID.randomUUID();
@@ -320,6 +323,7 @@ public class FoodOrderRepository {
         return rows.isEmpty() ? BigDecimal.ZERO : rows.get(0);
     }
 
+    // GCMB-FLOW: ORDER-STOCK [DB] — ghi stock_movement SALE gắn order_line; trigger cập nhật số tồn/version.
     public void insertSale(UUID inventoryItemId, UUID orderLineId, BigDecimal before,
                            BigDecimal quantity, UUID actorId, String reason) {
         BigDecimal after = before.subtract(quantity);

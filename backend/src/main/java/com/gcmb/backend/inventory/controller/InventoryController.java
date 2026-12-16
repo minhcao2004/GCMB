@@ -96,6 +96,7 @@ public class InventoryController {
         return inventoryService.history(actor, itemId, from, to, kind, q);
     }
 
+    // GCMB-FLOW: INVENTORY-RECEIPT [BE 1] — nhận command JSON + evidence multipart, chuyển cho service.receive.
     @PostMapping(value = "/receipts", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public StockReceiptResult receive(@AuthenticationPrincipal Identity actor,
             @RequestPart("command") StockReceiptCommand command,
@@ -103,6 +104,7 @@ public class InventoryController {
         return inventoryService.receive(actor, command, evidence);
     }
 
+    // GCMB-FLOW: INVENTORY-ADJUST [BE 1] — nhận số kiểm đếm và phiên bản tồn đã xem; service quyết định có được ghi.
     @PostMapping(value = "/adjustments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public StockMovementView adjust(@AuthenticationPrincipal Identity actor,
             @RequestPart("command") StockAdjustmentCommand command,

@@ -84,6 +84,7 @@ public class InventoryService {
     }
 
     @Transactional
+    // GCMB-FLOW: INVENTORY-ITEM [BE] — sinh mã hàng trong cơ sở và tạo mặt hàng kèm stock_balance ban đầu bằng 0.
     public InventoryItemView create(Identity actor, InventoryItemCommand input) {
         UUID branchId = writableBranch(actor, "tạo", "mặt hàng kho");
         if (input == null) throw bad("Vui lòng bổ sung thông tin mặt hàng.");
@@ -154,6 +155,7 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     // Lịch sử xuất nhập tồn lọc biến động của từng mặt hàng theo khoảng thời gian và loại giao dịch.
+    // GCMB-FLOW: INVENTORY-HISTORY [BE] — xác minh mặt hàng trong cơ sở rồi lọc biến động theo thời gian/loại/từ khóa.
     public List<StockMovementView> history(Identity actor, UUID itemId, java.time.Instant from,
                                           java.time.Instant to, String requestedKind, String search) {
         UUID branchId = branch(actor);
@@ -173,6 +175,9 @@ public class InventoryService {
 
     @Transactional
     // BR-31, BR-32, BR-33, BR-40, BR-197: xác nhận phiếu nhập cộng kho theo số lượng nhận, không ghi nhận thanh toán nhà cung cấp.
+    // GCMB-FLOW: INVENTORY-RECEIPT [BE 2] — transaction kiểm tra quản lý/cơ sở, dữ liệu và chứng từ.
+    // Tạo phiếu DRAFT và các dòng, khóa hàng, chuyển POSTED rồi ghi biến động RECEIPT; trả kết quả cho FE.
+    // Luồng nhập kho chưa thanh toán nhà cung cấp; đề nghị chi/hoàn ứng thuộc luồng REIMBURSEMENT riêng.
     public StockReceiptResult receive(Identity actor, StockReceiptCommand input, MultipartFile evidence) {
         UUID branchId = writableBranch(actor, "tạo", "phiếu nhập kho");
         StockReceiptCommand command = validateReceipt(input, branchId);
@@ -220,6 +225,8 @@ public class InventoryService {
 
     @Transactional
     // BR-34, BR-35, BR-40, BR-189, BR-190: lưu lý do và chênh lệch kiểm kê; yêu cầu rà soát khi số tồn đã đổi.
+    // GCMB-FLOW: INVENTORY-ADJUST [BE 2] — khóa tồn và đối chiếu version lẫn quantity với dữ liệu FE đã xem.
+    // Hợp lệ thì delta = tồn thực đếm - tồn hiện tại; ghi ADJUSTMENT và lý do, trigger cập nhật số tồn.
     public StockMovementView adjust(Identity actor, StockAdjustmentCommand input, MultipartFile evidence) {
         UUID branchId = writableBranch(actor, "điều chỉnh", "tồn kho");
         if (input == null || input.inventoryItemId() == null) throw bad("Vui lòng chọn mặt hàng cần kiểm kê.");

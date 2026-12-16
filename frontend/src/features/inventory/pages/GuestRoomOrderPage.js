@@ -74,6 +74,8 @@ export default function GuestRoomOrderPage() {
     }
   }, [normalizedCode]);
 
+  // GCMB-FLOW: ORDER-QR [FE 1] — mã MR trên URL -> mở/khôi phục phiên QR -> tải menu của phòng đang có khách.
+  // Phiên QR tách với tài khoản nhân viên; token được gửi bằng X-GCMB-QR-SESSION trong foodOrderApi.
   const load = useCallback(async (forceNew = false) => {
     setLoading(true);
     setError('');
@@ -133,6 +135,9 @@ export default function GuestRoomOrderPage() {
   });
 
   // Gửi yêu cầu gọi món qua QR kèm phiên của khách và số lượng từng món.
+  // GCMB-FLOW: ORDER-QR [FE 2] — nút gửi món lấy giỏ hàng trong state, gọi submitRoomOrder với mã MR và phiên QR.
+  // Giữ pendingKey khi thất bại để chống tạo trùng khi thử lại; chỉ đổi khóa và xóa giỏ sau khi API thành công.
+  // Khách mới gửi yêu cầu PENDING; lễ tân xác nhận bằng confirmRoomOrder thì mới chuyển ACCEPTED và trừ kho.
   const submit = async () => {
     if (!token.current || cartLines.length === 0 || sending) return;
     setSending(true);

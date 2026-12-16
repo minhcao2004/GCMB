@@ -203,6 +203,9 @@ public class FinanceService {
     }
 
     @Transactional
+    // GCMB-FLOW: REIMBURSEMENT [BE 2] — hoàn ứng là tiền quản lý cơ sở đã chi cá nhân, khác hoàn cọc booking.
+    // Lấy người nhận từ hồ sơ tài khoản; nếu chọn phiếu nhập thì khóa phiếu, tính lại tổng và chặn yêu cầu trùng.
+    // Kiểm tra hạng mục/kỳ tài chính, lưu đề nghị và lịch sử SUBMITTED; chưa ghi nhận đã thanh toán.
     public Map<String,Object> createRequest(Identity actor, String kind, UUID categoryId, BigDecimal amount,
             LocalDate expenseOn, String description, String beneficiaryName, String bankAccount, String bankName, List<UUID> receiptIds) {
         UUID branchId=branch(actor);
@@ -257,6 +260,8 @@ public class FinanceService {
         if(!reimbursement&&clean(description,1000).isBlank()) bad("Vui lòng nhập nội dung chi.");
         if(clean(beneficiaryName,160).isBlank()) bad("Vui lòng nhập người nhận tiền.");
         // Chốt ngưỡng tại lúc gửi, sau khi tính lại tổng tiền phiếu nhập.
+        // REIMBURSEMENT [phân luồng]: hoàn ứng trên 3.000.000đ chờ HEAD_OFFICE, còn lại chờ ACCOUNTANT.
+        // Ngưỡng được chốt lúc gửi; trạng thái do BE tính, FE không tự chọn trạng thái duyệt.
         BigDecimal approvalLimit = reimbursement ? REIMBURSEMENT_APPROVAL_LIMIT : operatingPolicyService.paymentLimitForNewRequest();
         String status=amount.compareTo(approvalLimit)>0
             ?"WAITING_HEAD_OFFICE":"WAITING_ACCOUNTANT";
@@ -310,6 +315,8 @@ public class FinanceService {
 
     @Transactional
     // Phê duyệt chi xử lý cả duyệt và từ chối. Đề nghị được duyệt chuyển sang chờ kế toán thanh toán.
+    // GCMB-FLOW: REIMBURSEMENT [BE duyệt] — đúng vai trò/hàng chờ mới đổi APPROVED_TO_PAY hoặc REJECTED.
+    // Từ chối giải phóng liên kết phiếu nhập; phê duyệt chưa đồng nghĩa quỹ đã chi tiền.
     public Map<String,Object> review(Identity actor, UUID requestId, boolean approve, String note) {
         if(!approve&&clean(note,1000).isBlank()) bad("Vui lòng nhập lý do từ chối.");
         Map<String,Object> expenseRequest=request(requestId);
@@ -343,6 +350,7 @@ public class FinanceService {
 
     @Transactional
     // Kế toán duyệt và ghi khoản chi trong một giao dịch. Khoản hoàn ứng vượt ngưỡng cần Quản lý cấp cao duyệt trước.
+    // REIMBURSEMENT [BE duyệt và chi] — kế toán xử lý hàng chờ của mình trong một transaction; vẫn kiểm tra ngưỡng cấp cao.
     public Map<String,Object> approveAndPay(Identity actor, UUID requestId, String note, String reference, MultipartFile proof,
             String paymentMethod, String bankAccount, String bankName,
             Integer allocationMonths, LocalDate allocationStart) {
@@ -366,6 +374,8 @@ public class FinanceService {
         }
     }
 
+    // GCMB-FLOW: REIMBURSEMENT [BE thanh toán] — kiểm tra APPROVED_TO_PAY, quyền duyệt, chứng từ và kỳ tài chính.
+    // Khóa quỹ kế toán, kiểm tra đủ số dư, markRequestPaid có điều kiện để tránh ghi nhận chi trùng; lưu minh chứng/lịch sử.
     private Map<String,Object> recordApprovedPayment(Identity actor, UUID requestId, String reference, MultipartFile proof,
             String paidPaymentMethod, String bankAccount, String bankName,
             Integer requestedMonths, LocalDate requestedStart) {

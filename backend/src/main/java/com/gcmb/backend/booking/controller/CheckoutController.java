@@ -42,6 +42,7 @@ public class CheckoutController {
     }
 
     @PostMapping("/api/v1/reception/bookings/{id}/checkout")
+    // GCMB-FLOW: BOOKING-CHECKOUT [BE vào] — nhận xác nhận lập bill theo bookingId, chuyển CheckoutService.issue.
     public Map<String, Object> issue(
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id,
@@ -71,6 +72,7 @@ public class CheckoutController {
     }
 
     @PostMapping("/api/v1/reception/bills/{id}/complete")
+    // BOOKING-CHECKOUT [BE hoàn tất] — nhận billId; service.complete kiểm tra đủ tiền trước khi kết thúc lượt sử dụng.
     public Map<String, Object> complete(
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id

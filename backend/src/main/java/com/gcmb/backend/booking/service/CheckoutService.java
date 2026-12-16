@@ -229,6 +229,8 @@ public class CheckoutService {
     @Transactional
     // Lập hóa đơn khi checkout sau khi lễ tân xác nhận đã kiểm tra phòng. Nếu booking đã có bill thì dùng lại bill đó.
     // [Trả phòng] Nhận xác nhận từ FE, kiểm tra phiên bản báo giá rồi lưu bill nếu booking chưa có bill.
+    // GCMB-FLOW: BOOKING-CHECKOUT [BE lập bill] — kiểm tra booking đang dùng, báo giá và xác nhận của lễ tân.
+    // Tổng hợp phí/order, áp dụng cọc và lưu bill cùng các dòng; chưa coi lập bill là đã thu đủ tiền.
     public Map<String, Object> issue(Identity actor, UUID bookingId, Issue input) {
         UUID branchId = branch(actor);
         lockBooking(bookingId, branchId);
@@ -509,6 +511,7 @@ public class CheckoutService {
     // BR-25/26/144/145/160/161/162/167: tiền mặt đủ phần cần thu, QR đúng phần chuyển khoản và hạn 30 phút.
     @Transactional
     // [Trả phòng] Lưu số tiền dự kiến thu và tạo yêu cầu chuyển khoản nếu có phần trả qua ngân hàng.
+    // BOOKING-CHECKOUT [BE cách thu] — chuẩn bị phần tiền mặt/chuyển khoản; vẫn cần bước complete để tất toán.
     public Map<String, Object> plan(Identity actor, UUID billId, PaymentPlan input) {
         var bill = lockBill(actor, billId);
         if ("SETTLED".equals(bill.get("status"))) return bill(actor, billId);
@@ -571,6 +574,8 @@ public class CheckoutService {
     @Transactional
     // Hoàn tất thanh toán và giải phóng phòng khi tiền đã thu, tiền mặt khai báo và cọc áp dụng khớp số phải trả.
     // [Trả phòng] Đọc bill đã khóa và kiểm tra đã đủ tiền trước khi hoàn tất trả phòng.
+    // GCMB-FLOW: BOOKING-CHECKOUT [BE tất toán] — khóa bill, kiểm tra tổng đã thu + tiền mặt chờ ghi + cọc.
+    // Đủ tiền mới ghi khoản thu tiền mặt chính thức, tất toán bill, kết thúc allocation và booking trong transaction.
     public Map<String, Object> complete(Identity actor, UUID billId) {
         var bill = lockBill(actor, billId);
         if ("SETTLED".equals(bill.get("status"))) return bill(actor, billId);

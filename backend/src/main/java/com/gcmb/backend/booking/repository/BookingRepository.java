@@ -385,6 +385,7 @@ public class BookingRepository {
     }
 
     // Ghi booking và trả ID do database tạo.
+    // GCMB-FLOW: BOOKING-CREATE [DB] — INSERT gcmb.booking với trạng thái CONFIRMED và trả ID mới.
     public UUID insertBooking(UUID branchId, UUID roomTypeId, String code, String contactName, String contactPhone, int guestCount, String channel,
                               Instant start, Instant end, int refundCutoffMinutes, UUID createdBy, String note) {
         return jdbcTemplate.queryForObject("""
@@ -415,6 +416,7 @@ public class BookingRepository {
     }
 
     // Tạo chặng phòng ban đầu khi phòng cụ thể được gán cho booking.
+    // GCMB-FLOW: BOOKING-CHECKIN [DB] — tạo room_allocation khi gán phòng cụ thể; ban đầu RESERVED.
     public UUID insertAllocation(UUID branchId, UUID bookingId, UUID roomId, Instant start, Instant end, UUID actorId) {
         return jdbcTemplate.queryForObject("""
             INSERT INTO gcmb.room_allocation(branch_id,booking_id,room_id,starts_at,ends_at,state,created_by)
@@ -457,6 +459,7 @@ public class BookingRepository {
     }
 
     // Lưu khung sử dụng thực tế; giờ hẹn gốc được đọc lại từ sự kiện check-in.
+    // GCMB-FLOW: BOOKING-CHECKIN [DB] — UPDATE booking sang IN_HOUSE, ghi giờ nhận thực tế và giờ trả mới.
     public int checkInBooking(UUID bookingId, Instant now, Instant plannedEnd) {
         return jdbcTemplate.update("UPDATE gcmb.booking SET status='IN_HOUSE',actual_checkin=?,planned_start=LEAST(planned_start,?),planned_end=? WHERE id=? AND status='CONFIRMED'",
             ts(now), ts(now), ts(plannedEnd), bookingId);
@@ -585,6 +588,8 @@ public class BookingRepository {
     }
 
     // BR-177: khóa chia sẻ tới cuối transaction, tránh ghi đồng thời lúc cơ sở vừa bị tạm ngừng.
+    // GCMB-FLOW: BOOKING-CREATE / BOOKING-CHECKIN [DB] — chỉ cho ghi ở cơ sở ACTIVE.
+    // FOR SHARE giữ khóa dòng cơ sở đến cuối transaction, phối hợp với thao tác tạm ngừng cơ sở.
     public void requireActiveBranch(UUID branchId) {
         if (jdbcTemplate.queryForList("SELECT id FROM gcmb.branch WHERE id=? AND status='ACTIVE' FOR SHARE", UUID.class, branchId).isEmpty())
             throw new com.gcmb.backend.booking.exception.BookingFailure(403,"form","Cơ sở đang tạm ngừng hoạt động. Bạn có thể xem dữ liệu nhưng không thể thực hiện thay đổi.");
@@ -629,6 +634,7 @@ public class BookingRepository {
     }
 
     // Ghi dòng phí với snapshot giá để đối soát về sau.
+    // GCMB-FLOW: BOOKING-CREATE [DB] — INSERT booking_charge gồm số lượng, đơn giá, thành tiền và snapshot giá.
     public void insertCharge(UUID bookingId, UUID allocationId, BookingDtos.ChargeLine line) {
         jdbcTemplate.update("""
             INSERT INTO gcmb.booking_charge(booking_id,allocation_id,price_rule_id,combo_id,kind,description,
@@ -678,6 +684,7 @@ public class BookingRepository {
     }
 
     // Tạo tài khoản cọc cho booking mới.
+    // GCMB-FLOW: BOOKING-CREATE [DB] — tạo deposit gắn booking; có tài khoản cọc chưa có nghĩa đã nhận tiền.
     public void createDepositAccount(UUID bookingId) {
         jdbcTemplate.update("INSERT INTO gcmb.deposit(booking_id) VALUES (?) ON CONFLICT (booking_id) DO NOTHING", bookingId);
     }
@@ -691,6 +698,8 @@ public class BookingRepository {
     }
 
     // Ghi thanh toán và bút toán nhận cọc trong cùng giao dịch.
+    // GCMB-FLOW: BOOKING-CREATE [DB] — ghi payment rồi deposit_entry loại RECEIVE trong cùng giao dịch.
+    // actorId được lưu ở payment.received_by và deposit_entry.actor_id để truy vết người ghi nhận thu.
     public void receiveDeposit(UUID branchId, UUID bookingId, UUID actorId, BigDecimal amount,
             String method, String reference) {
         BigDecimal cashTendered = "CASH".equals(method) ? amount : null;
@@ -824,6 +833,8 @@ public class BookingRepository {
     }
 
     // Lưu sự kiện và chi tiết JSON để đối soát lịch sử booking.
+    // GCMB-FLOW: BOOKING-CREATE / BOOKING-CHECKIN [DB] — ghi booking_event và details JSON.
+    // Đây là lịch sử nghiệp vụ của booking; audit_event được lớp MutationAudit ghi riêng.
     public void event(UUID bookingId, UUID actorId, String type, String reason, Map<String, Object> details) {
         jdbcTemplate.update("INSERT INTO gcmb.booking_event(booking_id,actor_id,event_type,reason,details) VALUES (?,?,?, ?,CAST(? AS jsonb))",
             bookingId, actorId, type, reason, toJson(details));

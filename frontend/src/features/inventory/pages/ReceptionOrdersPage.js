@@ -199,6 +199,8 @@ export default function ReceptionOrdersPage() {
     [orderId]: { ...(current[orderId] || {}), [itemId]: amount },
   }));
 
+  // GCMB-FLOW: ORDER-QR [FE tiếp nhận] — các nút xác nhận/từ chối/phục vụ truyền hàm API vào withAction.
+  // Hàm bao quản lý busy/lỗi, chạy action rồi tải lại order và trạng thái nhân viên; xem foodOrderApi.confirmRoomOrder.
   const withAction = async (action, successMessage) => {
     setBusy(true);
     setError('');
@@ -212,6 +214,8 @@ export default function ReceptionOrdersPage() {
   };
 
   // Thêm món từ lễ tân gửi booking đang sử dụng, danh sách món và người phụ trách.
+  // GCMB-FLOW: ORDER-STAFF [FE 1] — form ghi nhận món gửi bookingId, người phụ trách, món/số lượng/giá và idempotencyKey.
+  // Gọi foodOrderApi.addStaffOrder -> ReceptionOrderController.addItems; thành công mới đóng form và tải lại danh sách.
   const addOrder = async (event) => {
     event.preventDefault();
     if (!bookingId || !canAssignEmployee(employees, employeeId) || draftLines.length === 0 || busy) return;

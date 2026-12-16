@@ -89,6 +89,7 @@ public class FinanceController {
             @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate allocationStart) {
         return financeService.approveAndPay(who,id,note,reference,proof,paymentMethod,bankAccount,bankName,allocationMonths,allocationStart);
     }
+    // GCMB-FLOW: REIMBURSEMENT [BE thanh toán] — nhận minh chứng và phương thức chi, giao service kiểm tra trạng thái/quỹ.
     @PostMapping(value="/accounting/finance/requests/{id}/pay",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String,Object> pay(@AuthenticationPrincipal Identity who,@PathVariable UUID id,
             @RequestParam(required=false) String reference,@RequestPart(value="proof",required=false) MultipartFile proof,
@@ -111,6 +112,7 @@ public class FinanceController {
 
     @GetMapping("/branch-management/finance")
     public Map<String,Object> branch(@AuthenticationPrincipal Identity who) { return financeService.branchSummary(who); }
+    // GCMB-FLOW: REIMBURSEMENT [BE 1] — nhận đề nghị JSON; danh tính quản lý lấy từ phiên, chuyển createRequest.
     @PostMapping("/branch-management/finance/requests")
     public Map<String,Object> createRequest(@AuthenticationPrincipal Identity who,@RequestBody ExpenseRequest body) {
         return financeService.createRequest(who,body.kind(),body.categoryId(),body.amount(),body.expenseOn(),body.description(),

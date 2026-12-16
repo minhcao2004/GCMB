@@ -573,6 +573,8 @@ public class BookingService {
 
     @Transactional
     // BR-01, BR-02, BR-127, BR-234: tạo booking chỉ khi hạng phòng còn đủ phòng phù hợp trong cả khoảng đặt.
+    // GCMB-FLOW: BOOKING-CREATE [BE 2] — kiểm tra quyền/cơ sở, lịch, sức chứa, khả dụng và tính lại giá.
+    // Các lệnh ghi dùng chung transaction: booking, tài khoản cọc, khoản thu nếu có, dòng phí và lịch sử.
     public BookingDtos.BookingDetail create(Identity identity, BookingDtos.CreateBookingRequest request) {
         requireReceptionist(identity, "truy cập");
         if (request == null) throw new BookingFailure(400, "form", "Dữ liệu booking không hợp lệ");
@@ -628,18 +630,24 @@ public class BookingService {
         }
         String code = "BK-" + java.time.LocalDate.now(branch.timezone()).toString().replace("-", "") + "-" +
             UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
+        // BOOKING-CREATE [lưu]: insertBooking tạo CONFIRMED theo hạng phòng; createDepositAccount tạo sổ cọc kể cả chưa thu tiền.
         UUID bookingId = bookingRepository.insertBooking(branch.id(), roomType.id(), code, contactName, contactPhone, guestCount, channel,
             request.plannedStart(), request.plannedEnd(), REFUND_CUTOFF_MINUTES, actorId, note);
         bookingRepository.setComboGiftQuantities(bookingId, selectedCombo == null ? 0 : selectedCombo.includedFnbQuantity(),
             selectedCombo == null ? 0 : selectedCombo.includedFoodQuantity());
         bookingRepository.createDepositAccount(bookingId);
         // Chỉ ghi sổ khi thực sự có tiền đã thu; yêu cầu cọc của combo không tự tạo khoản thu.
+        // BOOKING-CREATE [thu cọc]: chỉ ghi ngay khi cọc > 0 và phương thức khác BANK_TRANSFER.
+        // receiveDeposit lưu payment + deposit_entry; đọc lại số dư để phát hiện dữ liệu lệch, lỗi sẽ rollback.
+        // actorId là ID tài khoản đang thao tác. Nhánh BANK_TRANSFER được controller xác nhận riêng.
         if (depositAmount.signum() > 0 && !"BANK_TRANSFER".equals(paymentMethod)) {
             bookingRepository.receiveDeposit(branch.id(), bookingId, actorId, depositAmount,
                 paymentMethod, paymentReference);
             if (bookingRepository.depositBalance(bookingId).compareTo(depositAmount) != 0)
                 throw new IllegalStateException("Received booking deposit does not match its ledger balance");
         }
+        // BOOKING-CREATE [giá]: lưu từng dòng báo giá và snapshot; null là allocationId vì chưa gán chặng phòng.
+        // Sau đó event BOOKING_CREATED giữ dữ liệu lúc tạo; detail(...) ghép dữ liệu đã lưu để trả controller.
         for (BookingDtos.ChargeLine charge : quote.charges()) bookingRepository.insertCharge(bookingId, null, charge);
         bookingRepository.event(bookingId, actorId, "BOOKING_CREATED", null, detailsMap(
             "branchId", branch.id(), "roomTypeId", roomType.id(), "roomId", null, "startsAt", request.plannedStart(),
@@ -679,6 +687,8 @@ public class BookingService {
 
     @Transactional
     // BR-01, BR-03, BR-05, BR-07, BR-128, BR-155: chọn lại phòng đã giữ ngay trước check-in và kiểm tra toàn bộ thời lượng.
+    // GCMB-FLOW: BOOKING-CHECKIN [BE 2] — khóa booking trong cơ sở, kiểm tra trạng thái và phòng sẵn sàng.
+    // Lần gọi lại khi đã IN_HOUSE trả chi tiết hiện có để không lặp các bước nhận phòng/quà phía sau.
     public BookingDtos.BookingDetail checkIn(Identity identity, UUID bookingId, BookingDtos.CheckInRequest request) {
         BranchScope branch = branch(identity);
         UUID actorId = identity.id();
@@ -696,6 +706,8 @@ public class BookingService {
         if (!booking.plannedEnd().isAfter(now))
             throw new BookingFailure(409, "form", "Đã quá khung giờ booking; không thể check-in");
         // BR-03, BR-07: giữ nguyên thời lượng khi check-in lệch giờ hẹn và kiểm tra lại lịch phòng đã dời.
+        // BOOKING-CHECKIN [thời gian]: giờ thực tế do server lấy; giờ trả = now + thời lượng đã đặt.
+        // Ví dụ đặt 18:00-20:00, nhận 18:20 thì kiểm tra phòng đến 20:20; phải còn trước hạn check-in hợp lệ.
         Instant effectiveStart = now;
         Instant effectiveEnd = now.plus(Duration.between(booking.plannedStart(), booking.plannedEnd()));
         AllocationRow allocation = bookingRepository.currentAllocationForUpdate(bookingId);
@@ -744,6 +756,8 @@ public class BookingService {
         // Giữ plannedStart làm giờ hẹn gốc; dời chặng phòng và plannedEnd theo giờ nhận phòng thực tế.
         boolean earlyCheckIn = now.isBefore(booking.plannedStart());
 
+        // BOOKING-CHECKIN [lưu]: booking -> IN_HOUSE; allocation -> OCCUPIED, lưu giờ sử dụng thực tế.
+        // Kiểm tra số dòng cập nhật, ghi BOOKING_CHECKED_IN rồi trả BookingDetail để FE tải lại màn hình.
         int bookingUpdated = bookingRepository.checkInBooking(bookingId, now, effectiveEnd);
         int allocationUpdated = !now.equals(booking.plannedStart())
             ? shiftAndOccupyAllocation(allocation.id(), now, effectiveStart, effectiveEnd, allocation.roomCode())
@@ -987,6 +1001,8 @@ public class BookingService {
 
     @Transactional
     // BR-01, BR-12, BR-14, BR-15, BR-16, BR-183, BR-186, BR-187: hủy booking, giải phóng phòng nếu đã gán và xử lý cọc.
+    // GCMB-FLOW: BOOKING-CANCEL [BE] — khóa booking, kiểm tra trạng thái và điều kiện hoàn/giữ cọc.
+    // Nếu đủ điều kiện hoàn thì tạo yêu cầu chờ kế toán; ghi lịch sử và giải phóng phòng đã giữ trong transaction.
     public BookingDtos.CancellationResult cancel(Identity identity, UUID bookingId, BookingDtos.CancelBookingRequest request) {
         requireReceptionist(identity, "truy cập");
         BranchScope branch = branch(identity);
@@ -1363,12 +1379,15 @@ public class BookingService {
             charge.unitPrice(), charge.amount(), charge.status(), charge.priceRuleId(), charge.comboId(), snapshot, charge.createdAt());
     }
 
+    // BOOKING-CREATE [quyền]: kiểm tra object Identity có vai trò RECEPTIONIST và có branchId; chưa truy vấn DB.
     private static void requireReceptionist(Identity identity, String action) {
         if (identity == null || !"RECEPTIONIST".equals(identity.role()) || identity.branchId() == null)
             throw new BookingFailure(403, "form", "Bạn không có quyền " + action + " đối với booking.");
     }
 
     // Lấy phạm vi chi nhánh từ tài khoản, từ chối tài khoản chưa được phân công.
+    // BOOKING-CREATE / BOOKING-CHECKIN [phạm vi]: truy vấn cơ sở thực tế cùng tên/múi giờ từ tài khoản.
+    // Khác kiểm tra vai trò: bước này xác định dữ liệu cơ sở nào được dùng; lệnh ghi còn kiểm tra ACTIVE.
     private BranchScope branch(Identity identity) {
         BranchScope scope = bookingRepository.branchScope(identity.id());
         if (scope == null) throw new BookingFailure(403, "form", "Bạn không có quyền truy cập đối với booking.");

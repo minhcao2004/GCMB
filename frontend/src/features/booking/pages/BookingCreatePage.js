@@ -23,6 +23,8 @@ function Field({ label, children, className = '' }) {
 }
 
 // Thu thông tin khách, hạng phòng, giá và xác nhận thu cọc trước khi tạo booking.
+// GCMB-FLOW: BOOKING-CREATE [FE 1] — form con nhận onCreate={createBooking} từ BookingManagementPage.
+// State form giữ dữ liệu đang nhập; cập nhật state làm React hiển thị lại form và tóm tắt, chưa ghi database.
 export default function BookingCreatePage({ user, options, optionsLoading, optionsError, onBack, onCreate }) {
   const now = new Date();
   now.setMinutes(Math.ceil((now.getMinutes() + 30) / 15) * 15, 0, 0);
@@ -188,6 +190,7 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
   const markTouched = (field) => setTouched((current) => current[field] ? current : { ...current, [field]: true });
 
   // Cập nhật thông tin booking; tiền cọc luôn lấy từ báo giá backend.
+  // BOOKING-CREATE: input gọi onChange={change}; name xác định trường cần sửa, value/checked là giá trị mới.
   const change = (event) => {
     const { name, value, checked, type } = event.target;
     if (name === 'depositEnabled') markTouched(name);
@@ -196,6 +199,9 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
   };
 
   // Kiểm tra lựa chọn và gửi dữ liệu chuẩn hóa cho callback tạo booking.
+  // GCMB-FLOW: BOOKING-CREATE [FE 2] — nút type=submit gọi hàm này qua form onSubmit={submit}.
+  // preventDefault chặn gửi form mặc định; sau kiểm tra, onCreate(payload) gọi createBooking(payload) ở cha.
+  // Payload gửi hạng phòng và thời gian, chưa gán phòng cụ thể; giờ được đổi sang ISO trước khi gửi.
   const submit = async (event) => {
     event.preventDefault();
     setFormError('');

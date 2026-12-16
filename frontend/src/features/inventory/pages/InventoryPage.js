@@ -66,6 +66,8 @@ function InventoryItemPicker({ items, categories, unavailableIds = [], onSelect,
   </dialog>;
 }
 
+// GCMB-FLOW: INVENTORY-ITEM / INVENTORY-RECEIPT / INVENTORY-ADJUST / INVENTORY-HISTORY [FE] — Kho hàng của quản lý cơ sở.
+// screen đổi nội dung trong cùng component: stock, item-form, receipt, adjustment, history; chưa tự ghi DB.
 export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed, onAddToMenu }) {
   const pageRef = useRef(null);
   const itemPriceRef = useRef(null);
@@ -117,6 +119,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
   const itemNeedsExpiry = itemMode === 'create' && showsReceiptExpiry(itemDraft?.category);
   const quickItemNeedsExpiry = showsReceiptExpiry(receiptItemDraft?.category);
 
+  // INVENTORY-ITEM [đọc]: tải song song items và metadata, setItems/setMetadata để React hiển thị tồn mới từ BE.
   const reload = async () => {
     setError('');
     setLoading(true);
@@ -214,6 +217,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
     && !Boolean(staleStock && !staleStock.reviewed);
   const setToastMessage = (message) => { setToast(message); setError(''); };
 
+  // GCMB-FLOW: INVENTORY-HISTORY [FE] — chọn item và screen=history; effect gọi inventoryApi.history với bộ lọc.
   const openHistory = (item) => {
     setSelectedId(item.id);
     setMovements([]);
@@ -245,6 +249,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
     setScreen('item-form');
   };
 
+  // GCMB-FLOW: INVENTORY-RECEIPT [FE 1] — nút Ghi nhận nhập hàng chuẩn bị receiptDraft và mở screen=receipt.
   const openReceipt = (inventoryItemId = '', expiryDate = '') => {
     setPickerTarget(null);
     setReceiptDraft({
@@ -279,6 +284,8 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
   };
 
   // Thêm hoặc sửa mặt hàng gửi thông tin danh mục, đơn vị và ngưỡng tồn theo biểu mẫu.
+  // GCMB-FLOW: INVENTORY-ITEM [FE] — form danh mục gọi createItem/updateItem; lượng hàng tăng qua nhập kho.
+  // Tạo kèm món dùng createItemWithMenu; tồn kho và thực đơn là hai dữ liệu liên kết, có giá nhập/giá bán riêng.
   const saveItem = async (event) => {
     event.preventDefault();
     const initialExpiryDate = itemNeedsExpiry ? itemExpiryDate : '';
@@ -408,6 +415,7 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
     }
   };
 
+  // INVENTORY-RECEIPT [state]: cập nhật đúng dòng hàng theo id; đổi mặt hàng phải nhập lại quy cách/giá.
   const updateReceiptLine = (id, key, value) => {
     setReceiptDraft((draft) => ({ ...draft, items: draft.items.map((line) => {
       if (line.id !== id) return line;
@@ -427,6 +435,9 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
   }));
 
   // Nhập kho gửi các dòng hàng của phiếu và chứng từ đính kèm.
+  // GCMB-FLOW: INVENTORY-RECEIPT [FE 2] — nút Xác nhận nhập kho submit form inventory-receipt-form.
+  // Kiểm tra dữ liệu và chứng từ, đổi thùng/lốc về đơn vị tồn rồi gọi inventoryApi.receive(command, evidence).
+  // Ví dụ 2 thùng x 24 chai gửi quantity=48; unitCost là giá mỗi chai, không phải giá mỗi thùng.
   const submitReceipt = async (event) => {
     event.preventDefault();
     const receiptName = receiptDraft.receiptName.trim();
@@ -479,6 +490,8 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
           inventoryItemId: line.inventoryItemId, quantity: receiptQuantity(line).value, unitCost: line.unitCost, expiryDate: line.expiryDate || null,
         })),
       };
+      // INVENTORY-RECEIPT [kết quả]: reload lấy tồn thật từ BE; onReceiptConfirmed báo phiếu mới cho dashboard cha.
+      // Callback này chạy sau khi lưu; setScreen(stock) đưa người dùng về danh sách và hiện thông báo.
       const receipt = await inventoryApi.receive(command, evidence);
       await reload();
       const menuItems = await menuItemApi.list().catch(() => null);
@@ -505,6 +518,8 @@ export default function InventoryPage({ user, recentReceipt, onReceiptConfirmed,
   const acknowledgeLatestStock = () => setStaleStock((current) => current ? { ...current, reviewed: true } : null);
 
   // Điều chỉnh kiểm kê gửi tồn thực đếm cùng phiên bản tồn đã xem.
+  // GCMB-FLOW: INVENTORY-ADJUST [FE] — gửi số kiểm đếm thực tế cùng expectedStockVersion/expectedQuantity đã xem.
+  // Nếu BE trả 409 vì tồn đổi, tải lại mặt hàng và yêu cầu rà soát; không tự gửi lại với số tồn cũ.
   const submitAdjustment = async (event) => {
     event.preventDefault();
     if (!canSubmitAdjustment) return;

@@ -103,13 +103,17 @@ export const financeApi = {
     command: new Blob([JSON.stringify(command)], { type: 'application/json' }), proof, invoice,
   }),true),
   recurringReminderCount: () => apiClient.get('/accounting/finance/recurring-expenses/reminder-count').then(({ data }) => data.count),
+  // GCMB-FLOW: REIMBURSEMENT [FE 2] — POST /branch-management/finance/requests -> FinanceController.createRequest.
   createRequest: (values) => mutate('post','/branch-management/finance/requests',values),
   fillRequestRecipient: (id, values) => mutate('put',`/branch-management/finance/requests/${id}/recipient`,values),
+  // REIMBURSEMENT [chứng từ] — request đã có ID mới tải tệp; lỗi upload không có nghĩa đề nghị chưa được tạo.
   uploadRequestAttachment: (id, kind, file) => mutate('post',`/branch-management/finance/requests/${id}/attachments?kind=${kind}`,form({file}),true),
   review: (role, id, approve, note='') => mutate('post',`${route[role]}/requests/${id}/review`,{ approve, note }),
+  // REIMBURSEMENT [duyệt và chi] — multipart gồm minh chứng thanh toán -> FinanceService.approveAndPay.
   approveAndPay: (id, note, reference, proof, paymentMethod, bankAccount, bankName, allocationMonths, allocationStart) => mutate('post',`/accounting/finance/requests/${id}/approve-and-pay`,form({
     note, reference, proof, paymentMethod, bankAccount, bankName, allocationMonths, allocationStart,
   }),true),
+  // REIMBURSEMENT [chi] — multipart -> /accounting/finance/requests/{id}/pay -> FinanceService.pay.
   pay: (id, reference, proof, paymentMethod, bankAccount, bankName, allocationMonths, allocationStart) => mutate('post',`/accounting/finance/requests/${id}/pay`,form({
     reference, proof, paymentMethod, bankAccount, bankName, allocationMonths, allocationStart,
   }),true),
