@@ -80,37 +80,58 @@ test('reception reads provider state without fetching accounting configuration',
   expect(screen.queryByRole('heading', { name: 'Xem trước hóa đơn' })).not.toBeInTheDocument();
 });
 
-test('downloads issued documents and retries only the missing file before sending a sandbox email', async () => {
+describe('issued SePay documents', () => {
   const createObjectURL = URL.createObjectURL;
   const revokeObjectURL = URL.revokeObjectURL;
-  URL.createObjectURL = jest.fn().mockReturnValueOnce('blob:invoice-pdf').mockReturnValueOnce('blob:invoice-xml');
-  URL.revokeObjectURL = jest.fn();
   const invoice = { provider: 'SEPAY_EINVOICE', environment: 'sandbox', state: 'ISSUED', invoiceNumber: '123',
     transactionId: 'tracking', emailStatus: 'sent', recipientEmail: 'buyer@example.invalid' };
   const issued = { ...detail, request: { ...detail.request, eInvoice: invoice } };
-  taxInvoiceApi.meInvoiceConfig.mockResolvedValue({ provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'sandbox',
-    ready: true, sePayResendReady: true, sePaySmtpReady: true });
-  taxInvoiceApi.sePayDocument.mockResolvedValueOnce(new Blob(['%PDF'], { type: 'application/pdf' }))
-    .mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(new Blob(['<Invoice/>'], { type: 'application/xml' }));
-  const updated = jest.fn();
-  taxInvoiceApi.sePayResend.mockResolvedValueOnce(issued);
-  try {
-    const page = render(<MeInvoicePanel detail={issued} accounting onUpdated={updated} />);
+
+  beforeEach(() => {
+    URL.createObjectURL = jest.fn().mockReturnValueOnce('blob:invoice-pdf').mockReturnValueOnce('blob:invoice-xml');
+    URL.revokeObjectURL = jest.fn();
+    taxInvoiceApi.sePayDocument.mockResolvedValueOnce(new Blob(['%PDF'], { type: 'application/pdf' }));
+  });
+
+  afterEach(() => {
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+  });
+
+  test('accounting automatically loads only the PDF and can send a sandbox email', async () => {
+    taxInvoiceApi.meInvoiceConfig.mockResolvedValue({ provider: 'SEPAY_EINVOICE', mode: 'REAL', environment: 'sandbox',
+      ready: true, sePayResendReady: true, sePaySmtpReady: true });
+    const updated = jest.fn();
+    taxInvoiceApi.sePayResend.mockResolvedValueOnce(issued);
+    const { unmount } = render(<MeInvoicePanel detail={issued} accounting onUpdated={updated} />);
     expect(await screen.findByRole('link', { name: 'Mở PDF hóa đơn' })).toHaveAttribute('href', 'blob:invoice-pdf');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa tải được XML từ SePay');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thử tải lại tệp' }));
-    expect(await screen.findByRole('link', { name: 'Tải XML hóa đơn' })).toHaveAttribute('download', 'hoa-don-sepay-123.xml');
-    expect(taxInvoiceApi.sePayDocument.mock.calls.map(([, , type]) => type)).toEqual(['pdf', 'xml', 'xml']);
+    expect(taxInvoiceApi.sePayDocument).toHaveBeenCalledTimes(1);
+    expect(taxInvoiceApi.sePayDocument).toHaveBeenCalledWith('booking', true, 'pdf', expect.any(AbortSignal));
+    expect(screen.queryByRole('link', { name: 'Tải XML hóa đơn' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Gửi email hóa đơn' }));
     await waitFor(() => expect(updated).toHaveBeenCalledWith(issued));
     expect(taxInvoiceApi.sePayResend).toHaveBeenCalledWith('booking', { version: 1, reason: 'SANDBOX_DEMO', confirmed: true });
-    page.unmount();
+    unmount();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:invoice-pdf');
+  });
+
+  test('reception can retry a failed XML download while keeping the original PDF', async () => {
+    taxInvoiceApi.sePayDocument.mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(new Blob(['<Invoice/>'], { type: 'application/xml' }));
+    const { unmount } = render(<MeInvoicePanel detail={issued} accounting={false} onUpdated={jest.fn()} />);
+    expect(taxInvoiceApi.sePayDocument).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Lấy PDF và XML từ SePay' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa tải được XML từ SePay');
+    expect(screen.getByRole('link', { name: 'Mở PDF hóa đơn' })).toHaveAttribute('href', 'blob:invoice-pdf');
+    fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại tệp' }));
+    expect(await screen.findByRole('link', { name: 'Tải XML hóa đơn' })).toHaveAttribute('download', 'hoa-don-sepay-123.xml');
+    expect(taxInvoiceApi.sePayDocument.mock.calls.map(([, accounting, type]) => [accounting, type]))
+      .toEqual([[false, 'pdf'], [false, 'xml'], [false, 'xml']]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    unmount();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:invoice-pdf');
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:invoice-xml');
-  } finally {
-    URL.createObjectURL = createObjectURL;
-    URL.revokeObjectURL = revokeObjectURL;
-  }
+  });
 });
 
 test('offers a production resend after permanent failure and surfaces a rejected send', async () => {
