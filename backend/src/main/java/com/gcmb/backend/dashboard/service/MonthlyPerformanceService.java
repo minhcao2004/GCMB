@@ -182,7 +182,7 @@ public class MonthlyPerformanceService {
     BigDecimal income = bill.add(forfeited);
     BigDecimal expense = decimal(row.get("operatingExpense")).add(decimal(row.get("salary")));
     // Chi phí vận hành gồm các khoản chi vận hành được ghi nhận và lương/ứng lương đã ghi sổ. Nguồn khoản chi xem overviewCtes().
-    // BR-104, BR-107: lợi nhuận = doanh thu vận hành - chi phí vận hành; không trừ CAPEX.
+    // BR-104, BR-107 tính lợi nhuận = doanh thu vận hành - chi phí vận hành. Không trừ chi phí đầu tư.
     BigDecimal profit = income.subtract(expense);
     row.put("revenue", income); row.put("expenses", expense); row.put("profit", profit);
     // BR-105: biên lợi nhuận (%) = lợi nhuận / doanh thu vận hành * 100; doanh thu <= 0 trả null.

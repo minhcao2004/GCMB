@@ -56,7 +56,7 @@ public class MonthlyPerformanceRepository {
   }
 
   private List<Map<String, Object>> overviewBranchRowsQuery(LocalDate from, LocalDate to, List<UUID> branchIds) {
-    // Tổng từng cơ sở cộng các phát sinh trong overviewCtes(), gồm hóa đơn, cọc FORFEIT, chi phí vận hành, lương và CAPEX.
+    // Tổng từng cơ sở cộng các phát sinh trong overviewCtes(), gồm hóa đơn, cọc FORFEIT, chi phí vận hành, lương và chi phí đầu tư.
     // Không có phát sinh thì COALESCE về 0; lợi nhuận và biên được tính tiếp tại decorateOverviewBranch().
     List<Object> args = new ArrayList<>();
     String ctes = overviewCtes(from, to, branchIds, args);
@@ -103,7 +103,7 @@ public class MonthlyPerformanceRepository {
   private List<Map<String, Object>> overviewSeriesQuery(LocalDate from, LocalDate to, List<UUID> branchIds, String granularity) {
     // Sinh đủ ngày từ from đến to, ngày trống có giá trị 0; date_trunc gom theo ngày/tuần/tháng.
     // Mỗi nhóm tính doanh thu = SUM(hóa đơn + cọc FORFEIT), chi phí = SUM(chi phí vận hành + lương),
-    // lợi nhuận = SUM(hóa đơn + cọc FORFEIT - chi phí vận hành - lương). CAPEX trình bày riêng (BR-104, BR-107).
+    // lợi nhuận = SUM(hóa đơn + cọc FORFEIT - chi phí vận hành - lương). Chi phí đầu tư trình bày riêng (BR-104, BR-107).
     List<Object> args = new ArrayList<>();
     String ctes = overviewCtes(from, to, branchIds, args);
     args.add(from); args.add(to); args.add(granularity);
@@ -256,7 +256,7 @@ public class MonthlyPerformanceRepository {
    * Truy vấn tháng tổng hợp từng nhóm theo cơ sở trước khi nối để tránh nhân số tiền giữa các nhóm.
    *
    * <p>bill_lines và revenue gom dòng hàng về từng hóa đơn SETTLED, sau đó cộng tiền và đếm hóa đơn theo cơ sở.
-   * expense_rows gộp khoản đã trả và chi phí ghi nhận theo kỳ. cost tách chi phí vận hành và đầu tư CAPEX.
+   * expense_rows gộp khoản đã trả và chi phí ghi nhận theo kỳ. cost tách chi phí vận hành và chi phí đầu tư.
    * bookings xếp lượt đặt theo ngày nhận phòng dự kiến. Lượt hoàn tất cần có hóa đơn đã tất toán.
    *
    * <p>occupied lấy phần thời gian giao giữa mỗi lượt sử dụng và khung 08:00–20:00 của từng ngày, đổi giây ra giờ.
@@ -268,7 +268,7 @@ public class MonthlyPerformanceRepository {
    * forfeiture cộng cọc tịch thu theo ngày ghi nhận. Doanh thu gồm tiền ròng hóa đơn và khoản cọc này.
    *
    * <p>SELECT cuối lấy cơ sở làm gốc để vẫn có dòng khi tháng không phát sinh. Lợi nhuận bằng doanh thu trừ chi phí vận hành và lương.
-   * CAPEX được trả riêng. Biên lợi nhuận và công suất chỉ có giá trị khi mẫu số tương ứng dương.
+   * Chi phí đầu tư được trả về riêng. Biên lợi nhuận và công suất chỉ có giá trị khi mẫu số tương ứng dương.
    * Các cặp ngày truyền vào theo thứ tự dấu hỏi. Riêng điều kiện lọc lượt phân phòng nhận mốc cuối trước mốc đầu.
    */
   private List<Map<String, Object>> monthlyRowsQuery(LocalDate start, UUID selected) {
@@ -486,7 +486,7 @@ public class MonthlyPerformanceRepository {
         -- Nguồn chi = expense_payment PAID theo ngày paid_at + v_expense_recognition theo period_month.
         -- View gồm chi ghi nhận ngay, chi định kỳ và các kỳ phân bổ; chỉ cộng ngày ghi nhận nằm trong bộ lọc.
         -- Khoản phân bổ tháng nằm tại ngày đầu kỳ, không tự chia đều cho từng ngày (khác cơ sở thực chi BR-103).
-        -- BR-107 tách chi phí vận hành và đầu tư CAPEX. Chỉ chi phí vận hành được trừ khi tính lợi nhuận.
+        -- BR-107 tách chi phí vận hành và chi phí đầu tư. Chỉ chi phí vận hành được trừ khi tính lợi nhuận.
         SELECT e.branch_id,(p.paid_at AT TIME ZONE br.timezone)::date report_date,e.class_snapshot cost_type,
           e.category_id::text category_id,c.name category_name,p.amount
         FROM gcmb.expense_payment p JOIN gcmb.expense e ON e.id=p.expense_id
