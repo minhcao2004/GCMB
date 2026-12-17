@@ -1,3 +1,4 @@
+/* Cho nhãn kỳ so sánh xuống dòng khi thẻ KPI quá hẹp để chứa cả tỷ lệ và nhãn. */
 .kpi-comparison {
   display: flex;
   flex-wrap: wrap;
@@ -5,6 +6,7 @@
   gap: 4px 6px;
 }
 
+/* Kiểu trung tính dùng cho mức không đổi và trường hợp thiếu giá trị gốc. Giữ mũi tên và tỷ lệ trên một dòng. */
 .kpi-comparison .kpi-comparison__badge {
   display: inline-flex;
   align-items: center;
@@ -20,6 +22,7 @@
   white-space: nowrap;
 }
 
+/* KpiComparison chọn màu theo ý nghĩa tốt hoặc xấu của thay đổi, mũi tên cho biết hướng tăng hay giảm. */
 .kpi-comparison .kpi-comparison__badge--positive {
   background: var(--gcmb-color-success-soft, #e7f6ef);
   color: #156044;
@@ -42,6 +45,7 @@
   line-height: 1.25;
 }
 
+/* Ẩn phần diễn giải khỏi bố cục trực quan nhưng vẫn cho phép trình đọc màn hình đọc tỷ lệ và ngày đối chiếu. */
 .kpi-comparison__accessible {
   position: absolute;
   width: 1px;

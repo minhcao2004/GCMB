@@ -1,3 +1,4 @@
+/* Cho phép khối Nguồn khách thu nhỏ trong lưới của trang mà không đẩy rộng cột kế bên. */
 .customer-sources-chart {
   min-width: 0;
 }
@@ -9,6 +10,7 @@
   line-height: 1.4;
 }
 
+/* Ghi chú, thông báo tải hoặc lỗi và tổng lượt đặt dùng chung cỡ chữ và khoảng cách. */
 .customer-sources-chart__heading p,
 .customer-sources-chart__message,
 .customer-sources-chart__total {
@@ -17,6 +19,7 @@
   font-size: var(--gcmb-font-size-base);
 }
 
+/* Bộ chọn loại kỳ và giá trị kỳ chia đều một hàng. Bộ chọn cơ sở của cấp cao nằm ở hàng riêng. */
 .customer-sources-chart__filters {
   display: grid;
   gap: var(--gcmb-space-2);
@@ -38,6 +41,7 @@
   font-weight: 600;
 }
 
+/* Ô chọn và ô ngày cùng chiều cao tối thiểu, co theo cột và có viền khi nhận tiêu điểm bàn phím. */
 .customer-sources-chart__field :is(select, input) {
   box-sizing: border-box;
   width: 100%;
@@ -56,6 +60,7 @@
   outline-offset: 2px;
 }
 
+/* Dành sẵn chỗ cho kết quả để hạn chế thay đổi chiều cao của khối trong lúc tải. */
 .customer-sources-chart__result {
   min-height: 140px;
 }
@@ -68,6 +73,7 @@
   list-style: none;
 }
 
+/* Cố định phần tên kênh, dành phần giữa cho thanh so sánh và căn số lượt về bên phải. */
 .customer-sources-chart__bars li {
   display: grid;
   grid-template-columns: 9ch minmax(0, 1fr) minmax(3ch, auto);
@@ -82,6 +88,7 @@
   text-align: right;
 }
 
+/* Thanh nền biểu diễn mức cao nhất. Phần tử con nhận độ rộng tương đối và màu từng kênh từ React. */
 .customer-sources-chart__track {
   height: 8px;
   border-radius: var(--gcmb-radius-control);
