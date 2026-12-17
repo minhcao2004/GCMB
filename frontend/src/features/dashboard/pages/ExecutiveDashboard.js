@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api from '../../../api/client';
 import { PaginatedList, PaginatedTable } from '../../../shared/components/Pagination';
 import { formatDateLabel } from '../../../shared/utils/dateLabel';
@@ -11,6 +10,7 @@ import PeriodControls, { initialPeriodValue, periodRange, vietnamToday } from '.
 import KpiComparison from '../components/KpiComparison';
 import OperationalAlerts from '../components/OperationalAlerts';
 import ExecutiveOperations from '../components/ExecutiveOperations';
+import ExecutiveBusinessChart from '../components/ExecutiveBusinessChart';
 import '../styles/executive-dashboard.css';
 
 const counts = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
@@ -20,17 +20,9 @@ const decimals = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 const money = (value) => value == null ? '—' : `${counts.format(value)} ₫`;
 const compactMoney = (value) => Math.abs(value) >= 1_000_000 ? `${decimals.format(value / 1_000_000)} tr ₫` : money(value);
 const percent = (value) => value == null ? '—' : `${decimals.format(value)}%`;
-const axisMoney = (value) => decimals.format(value / 1_000_000);
 const formatCount = (value) => value == null ? '—' : counts.format(value);
 const emptyRows = [];
 const pendingStatuses = ['WAITING_HEAD_OFFICE', 'WAITING_APPROVAL', 'WAITING_MANAGER'];
-const trendSeries = [
-  { key: 'revenue', label: 'Doanh thu', color: '#176b68' },
-  { key: 'expenses', label: 'Chi phí', color: '#a16620' },
-  { key: 'profit', label: 'Lợi nhuận', color: '#6a3ee8' },
-  { key: 'comparisonRevenue', label: 'Doanh thu kỳ trước', color: '#8bb7b3', dashed: true },
-  { key: 'comparisonProfit', label: 'Lợi nhuận kỳ trước', color: '#b7a7e2', dashed: true },
-];
 const rankOptions = { revenue: 'Doanh thu', profit: 'Lợi nhuận', occupancy: 'Lấp đầy' };
 const mixColors = ['#176b68', '#6a3ee8', '#cf8d25'];
 
@@ -71,13 +63,6 @@ function sortBranches(rows, metric, direction = -1) {
   });
 }
 
-function ChartTooltip({ active, payload, label }) {
-  if (!active || !payload?.length) return null;
-  return <div className="executive-tooltip"><strong>{label}</strong>{payload.map((item) => <div key={item.dataKey}>
-    <span><i style={{ background: item.color }} />{item.name}</span><b>{money(item.value)}</b>
-  </div>)}</div>;
-}
-
 function PanelHeading({ title, description, children }) {
   return <header className="executive-panel-heading"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{children}</header>;
 }
@@ -88,37 +73,6 @@ function Metric({ label, value, exactValue, footnote, comparison, negative = fal
     <strong title={exactValue}>{value}</strong>
     {comparison && <KpiComparison {...comparison} />}
     {footnote && <p>{footnote}</p>}
-  </article>;
-}
-
-function TrendPanel({ rows, emptyMessage }) {
-  const [showComparison, setShowComparison] = useState(false);
-  const visibleSeries = showComparison ? trendSeries : trendSeries.slice(0, 3);
-  return <article className="executive-panel executive-panel--trend">
-    <PanelHeading title="Xu hướng kinh doanh" description="Doanh thu, chi phí và lợi nhuận · triệu ₫">
-      {rows.length > 0 && <label className="executive-comparison-toggle">
-        <input type="checkbox" checked={showComparison} onChange={(event) => setShowComparison(event.target.checked)} />
-        So sánh kỳ trước
-      </label>}
-    </PanelHeading>
-    {rows.length ? <>
-      <ul className="executive-legend" aria-label="Chú giải biểu đồ">
-        {visibleSeries.map(({ key, label, color, dashed }) => <li key={key}><i style={{ '--series-color': color }} className={dashed ? 'is-dashed' : ''} aria-hidden="true" />{label}</li>)}
-      </ul>
-      <div className="executive-trend-chart" role="group" aria-label="Biểu đồ xu hướng kinh doanh">
-        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <LineChart data={rows} margin={{ top: 10, right: 14, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="#e8eaf1" strokeDasharray="3 5" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={18} tick={{ fill: '#758096', fontSize: 11 }} />
-            <YAxis tickFormatter={axisMoney} tickLine={false} axisLine={false} width={48} tick={{ fill: '#758096', fontSize: 11 }} />
-            <Tooltip content={<ChartTooltip />} />
-            {visibleSeries.map(({ key, label, color, dashed }) => <Line key={key} type="monotone" dataKey={key}
-              name={label} stroke={color} strokeWidth={dashed ? 1.7 : 2.6} strokeDasharray={dashed ? '5 4' : undefined}
-              dot={dashed ? false : { r: 2.5, fill: color, strokeWidth: 0 }} activeDot={{ r: 5 }} isAnimationActive={false} />)}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </> : <p className="executive-empty">{emptyMessage}</p>}
   </article>;
 }
 
@@ -225,7 +179,7 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
   const [mixState, setMixState] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
-  const queryKey = staleKey('executive', periodType, periodValue, branchId);
+  const queryKey = staleKey('executive-business-columns', periodType, periodValue, branchId);
   const overview = reportState?.key === queryKey ? reportState.data : null;
   const loading = reportState?.key !== queryKey;
   const mix = mixState?.key === queryKey ? mixState : null;
@@ -272,14 +226,15 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
         ...finance, scopeLabel, rows, warnings, approvals,
         approvalsAvailable: financeResult.status === 'fulfilled',
         occupancy: report.totals?.occupancyRate, bookings: report.totals?.bookingCount,
+        periodTotals: report.periodTotals, comparisonPeriodTotals: report.comparisonPeriodTotals,
         hourlyOccupancy: report.hourlyOccupancy, roomTypePerformance: report.roomTypePerformance,
       } });
     };
     const cached = readStale(queryKey);
     if (cached) apply(cached);
-    // Hai nguồn báo cáo giữ nguyên cách tính tài chính và số liệu vận hành theo tháng.
+    // Biểu đồ nhận số liệu vận hành đúng kỳ; các bảng vận hành vẫn dùng tháng đang xem.
     Promise.allSettled([
-      api.get('/head-office/dashboard', { params: { month: operationsMonth, ...scope } }),
+      api.get('/head-office/dashboard', { params: { month: operationsMonth, period: periodType, from: params.from, to: params.to, ...scope } }),
       api.get('/head-office/finance/requests/pending'),
       financeApi.financialOverview(params),
     ]).then((results) => {
@@ -379,7 +334,7 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
     </div>
 
     <div className="executive-panel-grid">
-      <TrendPanel rows={overview?.series || emptyRows} emptyMessage={noReportMessage} />
+      <ExecutiveBusinessChart overview={overview} emptyMessage={noReportMessage} />
       <PrioritiesPanel warnings={warnings} emptyMessage={overview ? 'Không có cảnh báo cần xử lý.' : noReportMessage} onAlertNavigate={onAlertNavigate} />
       <TopBranches rows={rows} metric={rankMetric} onMetricChange={setRankMetric} onSelect={drillDown} branchId={branchId}
         scopeLabel={rankMetric === 'occupancy' ? `${scopeLabel} · ${operationsLabel}` : scopeLabel}
