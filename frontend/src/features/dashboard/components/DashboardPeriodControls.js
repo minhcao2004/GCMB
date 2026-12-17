@@ -14,6 +14,9 @@ export function initialPeriodValue(type) {
 }
 
 export function periodRange(type, value) {
+  // Kỳ tài chính tính cả hai đầu: ngày = chính ngày đó; năm = 01/01..31/12 (năm nay dừng ở hôm nay).
+  // Tháng = ngày 01..cuối tháng, chặn ngày cuối ở hôm nay; cuối tháng tính bằng UTC để tránh lệch múi giờ máy.
+  // Biểu đồ Nguồn khách gửi period/date riêng và để backend tự xác định cả kỳ, không gọi hàm này.
   const today = vietnamToday();
   if (type === 'DAY') return { from: value, to: value };
   if (type === 'YEAR') return { from: `${value}-01-01`, to: value === today.slice(0, 4) ? today : `${value}-12-31` };

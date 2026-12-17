@@ -54,6 +54,8 @@ public class MonthlyPerformanceRepository {
   }
 
   private List<Map<String, Object>> overviewBranchRowsQuery(LocalDate from, LocalDate to, List<UUID> branchIds) {
+    // Tổng từng cơ sở = SUM các phát sinh trong overviewCtes(): hóa đơn, cọc FORFEIT, OPEX, lương và CAPEX.
+    // Không có phát sinh thì COALESCE về 0; lợi nhuận và biên được tính tiếp tại decorateOverviewBranch().
     List<Object> args = new ArrayList<>();
     String ctes = overviewCtes(from, to, branchIds, args);
     return jdbcTemplate.queryForList(ctes + """
@@ -97,6 +99,9 @@ public class MonthlyPerformanceRepository {
   }
 
   private List<Map<String, Object>> overviewSeriesQuery(LocalDate from, LocalDate to, List<UUID> branchIds, String granularity) {
+    // Sinh đủ ngày từ from đến to, ngày trống có giá trị 0; date_trunc gom theo ngày/tuần/tháng.
+    // Mỗi nhóm: doanh thu = SUM(hóa đơn + cọc FORFEIT), chi phí = SUM(OPEX + lương),
+    // lợi nhuận = SUM(hóa đơn + cọc FORFEIT - OPEX - lương); CAPEX trình bày riêng (BR-104, BR-107).
     List<Object> args = new ArrayList<>();
     String ctes = overviewCtes(from, to, branchIds, args);
     args.add(from); args.add(to); args.add(granularity);
@@ -263,6 +268,8 @@ public class MonthlyPerformanceRepository {
         SELECT branch_id,sum(amount) FILTER (WHERE class='OPEX') opex,sum(amount) FILTER (WHERE class='CAPEX') capex,count(*) payments
         FROM expense_rows GROUP BY branch_id
       ), bookings AS (
+        -- Lượt đặt không hủy = COUNT booking có status <> CANCELLED theo planned_start trong tháng địa phương.
+        -- NO_SHOW vẫn thuộc lượt không hủy; đây là số booking, không phải số khách hay số hóa đơn.
         SELECT b.branch_id,count(*) FILTER (WHERE b.status<>'CANCELLED') booking_count,
           count(*) FILTER (WHERE b.status<>'CANCELLED' AND EXISTS (SELECT 1 FROM gcmb.bill x WHERE x.booking_id=b.id AND x.status='SETTLED')) completed,
           count(*) FILTER (WHERE b.status IN ('CANCELLED','NO_SHOW')) cancelled_no_show
@@ -270,6 +277,9 @@ public class MonthlyPerformanceRepository {
         WHERE (b.planned_start AT TIME ZONE br.timezone)::date>=? AND (b.planned_start AT TIME ZONE br.timezone)::date<?
         GROUP BY b.branch_id
       ), occupied AS (
+        -- Mỗi lượt phòng/ngày: giờ dùng = MAX(0, MIN(kết thúc, 20h) - MAX(starts_at, 08h)) / 3600 giây.
+        -- Kết thúc dùng actual_end nếu có, nếu không dùng ends_at; chỉ tính OCCUPIED/FINISHED.
+        -- Chỉ cộng lượt thuộc phòng hiện không INACTIVE/UNDER_MAINTENANCE; cộng mọi ngày trong tháng.
         SELECT br.id branch_id,COALESCE(sum(greatest(0,extract(epoch FROM
           (least(COALESCE(a.actual_end,a.ends_at),((d.day::date+time '20:00') AT TIME ZONE br.timezone))-
            greatest(a.starts_at,((d.day::date+time '08:00') AT TIME ZONE br.timezone))))/3600)),0) occupied_hours
@@ -284,6 +294,8 @@ public class MonthlyPerformanceRepository {
           AND EXISTS (SELECT 1 FROM gcmb.room r WHERE r.id=a.room_id AND r.operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE'))
         GROUP BY br.id
       ), room_capacity AS (
+        -- Sức chứa tháng = số phòng hiện không INACTIVE/UNDER_MAINTENANCE * số ngày trong tháng * 12 giờ.
+        -- Lấp đầy cơ sở (%) = tổng giờ dùng / sức chứa tháng * 100; không có phòng thì trả NULL.
         SELECT branch_id,count(*) FILTER (WHERE operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE')) rooms
         FROM gcmb.room GROUP BY branch_id
       ), salary AS (
@@ -415,20 +427,25 @@ public class MonthlyPerformanceRepository {
     for (int i = 0; i < 5; i++) { args.add(from); args.add(end); }
     return """
       WITH selected_branches AS (SELECT id,code,name,status,timezone FROM gcmb.branch%s),
-      -- BR-102/108/211: completed bill net amounts and forfeited deposits form operating income; held deposits are excluded.
+      -- BR-102: doanh thu hóa đơn = SUM(net_amount) của bill SETTLED, theo ngày completed_at tại múi giờ cơ sở.
       bill_daily AS (
         SELECT b.branch_id,(b.completed_at AT TIME ZONE br.timezone)::date report_date,sum(b.net_amount) amount
         FROM gcmb.bill b JOIN selected_branches br ON br.id=b.branch_id
         WHERE b.status='SETTLED' AND (b.completed_at AT TIME ZONE br.timezone)::date>=?
           AND (b.completed_at AT TIME ZONE br.timezone)::date<? GROUP BY b.branch_id,report_date
       ), forfeiture_daily AS (
+        -- BR-108: cọc tịch thu = SUM(deposit_entry.amount) với kind FORFEIT, theo ngày created_at địa phương.
+        -- Cọc đang giữ không nằm trong nguồn này; service hiện cộng khoản FORFEIT vào doanh thu vận hành.
         SELECT bk.branch_id,(de.created_at AT TIME ZONE br.timezone)::date report_date,sum(de.amount) amount
         FROM gcmb.deposit_entry de JOIN gcmb.deposit d ON d.id=de.deposit_id
         JOIN gcmb.booking bk ON bk.id=d.booking_id JOIN selected_branches br ON br.id=bk.branch_id
         WHERE de.kind='FORFEIT' AND (de.created_at AT TIME ZONE br.timezone)::date>=?
           AND (de.created_at AT TIME ZONE br.timezone)::date<? GROUP BY bk.branch_id,report_date
       ), paid_expenses AS (
-        -- BR-103/107: use allocated recognition for business performance; CAPEX remains separate from OPEX.
+        -- Nguồn chi = expense_payment PAID theo ngày paid_at + v_expense_recognition theo period_month.
+        -- View gồm chi ghi nhận ngay, chi định kỳ và các kỳ phân bổ; chỉ cộng ngày ghi nhận nằm trong bộ lọc.
+        -- Khoản phân bổ tháng nằm tại ngày đầu kỳ, không tự chia đều cho từng ngày (khác cơ sở thực chi BR-103).
+        -- BR-107: tách cost_type OPEX và CAPEX; chỉ OPEX được trừ khi tính lợi nhuận.
         SELECT e.branch_id,(p.paid_at AT TIME ZONE br.timezone)::date report_date,e.class_snapshot cost_type,
           e.category_id::text category_id,c.name category_name,p.amount
         FROM gcmb.expense_payment p JOIN gcmb.expense e ON e.id=p.expense_id
@@ -441,6 +458,8 @@ public class MonthlyPerformanceRepository {
         JOIN selected_branches br ON br.id=v.branch_id
         WHERE v.period_month>=? AND v.period_month<?
       ), salary_daily AS (
+        -- Lương/ứng lương = SUM(-amount_signed) của bút toán âm thuộc SALARY/ADVANCE,
+        -- theo ngày occurred_at tại múi giờ cơ sở; không tính lại lương từ chấm công ở dashboard.
         SELECT fe.branch_id,(ft.occurred_at AT TIME ZONE br.timezone)::date report_date,sum(-fe.amount_signed) amount
         FROM gcmb.financial_transaction ft JOIN gcmb.financial_entry fe ON fe.transaction_id=ft.id
         JOIN selected_branches br ON br.id=fe.branch_id

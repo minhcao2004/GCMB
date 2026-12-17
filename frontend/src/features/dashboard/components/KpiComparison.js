@@ -16,6 +16,9 @@ export function percentChange(current, previous) {
 }
 
 export default function KpiComparison({ change, periodType, from, to, lowerIsBetter = false }) {
+  // Ở Tổng quan cấp cao, change được backend tính sẵn = (hiện tại - kỳ trước) / |kỳ trước| * 100.
+  // Chỉ đổi cách hiển thị: tối đa 1 số lẻ, 0 < |change| < 0,05 hiện <0,1%; thiếu tỷ lệ hiện dấu —.
+  // Chi phí dùng lowerIsBetter=true: giảm là tích cực; doanh thu/lợi nhuận tăng là tích cực.
   const period = `${periodNames[periodType]?.toLowerCase() || 'kỳ'} trước`;
   const hasChange = Number.isFinite(change);
   let direction = 'flat';
