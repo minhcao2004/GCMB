@@ -349,6 +349,7 @@ public class FoodOrderService {
     public OrderView rejectRequest(Identity actor, UUID orderId) {
         UUID branchId = branch(actor);
         OrderLock order = lockOrder(orderId, branchId);
+
         if (order == null) throw notFound("Không tìm thấy yêu cầu món tại cơ sở này.");
         if (!"ROOM_QR".equals(order.channel())) throw conflict("Chỉ từ chối yêu cầu món gửi từ mã MR.");
         if ("REJECTED".equals(order.status())) return requiredOrder(orderId, branchId);

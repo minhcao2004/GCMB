@@ -701,7 +701,7 @@ public class BookingService {
             throw new BookingFailure(409, "form", "Booking đã bị hủy nên không thể nhận phòng. Vui lòng kiểm tra lại booking của khách.");
         if (!"CONFIRMED".equals(booking.status()))
             throw new BookingFailure(409, "form", "Chỉ có thể check-in booking đang chờ nhận phòng");
-
+//tính giờ sử dụng thực tế
         Instant now = Instant.now();
         if (!booking.plannedEnd().isAfter(now))
             throw new BookingFailure(409, "form", "Đã quá khung giờ booking; không thể check-in");
