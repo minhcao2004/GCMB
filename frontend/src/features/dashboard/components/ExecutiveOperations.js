@@ -7,6 +7,8 @@ const hourLabel = (hour) => String(hour).padStart(2, '0');
 function OccupancyHeatmap({ hourly, operationsLabel, emptyMessage }) {
   const slots = new Map();
   for (const row of hourly || []) {
+    // Gom giờ thành khung 3 giờ: giờ đầu = 8 + floor((giờ - 8) / 3) * 3 (08, 11, 14, 17).
+    // Giá trị ô = tổng occupied_room_hours của cùng thứ và khung, cộng qua mọi tuần trong tháng.
     const start = 8 + Math.floor((row.hour - 8) / 3) * 3;
     const key = `${row.weekday}-${start}`;
     slots.set(key, (slots.get(key) || 0) + Number(row.occupied_room_hours));
@@ -22,6 +24,7 @@ function OccupancyHeatmap({ hourly, operationsLabel, emptyMessage }) {
           <tbody>{hours.map((hour) => <tr key={hour}><th scope="row">{hourLabel(hour)}–{hour + 3}h</th>
             {days.map((day, dayIndex) => {
               const value = slots.get(`${dayIndex + 1}-${hour}`) || 0;
+              // Mức màu = ceil(giá trị ô / MAX(1, giá trị ô lớn nhất) * 4), nhận mức 0..4.
               const intensity = Math.ceil(value / max * 4);
               return <td key={day} data-level={intensity}>{count.format(value)}</td>;
             })}
@@ -34,6 +37,8 @@ function OccupancyHeatmap({ hourly, operationsLabel, emptyMessage }) {
 }
 
 function RoomPerformance({ roomTypes, operationsLabel, emptyMessage }) {
+  // Tiền/lượt lấy từ roomTypePerformanceQuery(); chiều dài thanh (%) = MAX(0, tiền loại phòng)
+  // / MAX(1, doanh thu cao nhất của các loại phòng) * 100, không phải tỷ trọng trên tổng tiền phòng.
   const max = Math.max(1, ...(roomTypes || []).map((row) => Number(row.revenue)));
   return <article className="executive-panel">
     <header className="executive-panel-heading"><div><h2>Hiệu quả theo loại phòng</h2>
