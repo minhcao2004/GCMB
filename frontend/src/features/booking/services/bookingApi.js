@@ -2,6 +2,8 @@ import api from '../../../api/client';
 import { foodOrderApi } from '../../inventory/services/foodOrderApi';
 
 // Lấy CSRF mới trước mỗi yêu cầu ghi và gửi cookie phiên kèm theo.
+// GCMB-FLOW: BOOKING-CREATE / BOOKING-CHECKIN [HTTP] — lấy CSRF rồi gửi lệnh ghi bằng Axios.
+// baseURL ở api/client.js mặc định là /api/v1; return response.data trả JSON BookingDetail về hàm gọi.
 async function mutate(method, path, body, markPreflightFailure = false) {
   let csrf;
   try { ({ data: csrf } = await api.get('/auth/csrf')); }
@@ -47,11 +49,13 @@ export const bookingApi = {
   availability: async (params) => (await api.get('/reception/availability', { params })).data,
   editOptions: async (id, params) => (await api.get(`/reception/bookings/${id}/edit-options`, { params })).data,
   // Mọi lệnh ghi đều đi qua mutate để gắn token CSRF mới.
+  // GCMB-FLOW: BOOKING-CREATE [FE 4] — createBooking -> create(body) -> POST -> BookingController.create.
   create: (body) => mutate('post', '/reception/bookings', body),
   openWalkIn: (body) => mutate('post', '/reception/bookings/walk-in', body, true),
   planDeposit: (id) => mutate('post', `/reception/bookings/${id}/deposit-payment`, {}),
   depositPayment: async (id) => (await api.get(`/reception/bookings/${id}/deposit-payment`)).data,
   update: (id, body) => mutate('patch', `/reception/bookings/${id}`, body),
+  // GCMB-FLOW: BOOKING-CHECKIN [FE 4] — confirmCheckIn -> checkIn(id, body) -> BookingController.checkIn.
   checkIn: (id, body = {}) => mutate('post', `/reception/bookings/${id}/check-in`, body),
   changeRoom: (id, body) => mutate('post', `/reception/bookings/${id}/change-room`, body),
   extendStay: (id, body) => mutate('post', `/reception/bookings/${id}/extend`, body),

@@ -14,8 +14,6 @@
 
 package com.gcmb.backend.auth.exception;
 
-import com.gcmb.backend.auth.service.RecoveryMailer;
-
 import java.sql.SQLException;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -39,9 +37,6 @@ public class AuthErrors {
     @ExceptionHandler(AuthFailure.class)
     // Chuyển lỗi nghiệp vụ thành mã HTTP và lỗi theo trường.
     ResponseEntity<?> failure(AuthFailure e) { return ResponseEntity.status(e.status).body(Map.of("message", e.getMessage(), "errors", e.errors)); }
-    @ExceptionHandler(RecoveryMailer.MailUnavailable.class)
-    // Trả lỗi dịch vụ khi không gửi được email khôi phục.
-    ResponseEntity<?> mail() { return error(503, "Gửi email thất bại. Vui lòng thử lại sau"); }
     @ExceptionHandler(HttpMessageNotReadableException.class)
     // Trả lỗi dữ liệu JSON không đọc được.
     ResponseEntity<?> badRequest() { return error(400, "Dữ liệu gửi lên không hợp lệ"); }

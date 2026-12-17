@@ -15,7 +15,6 @@ import com.gcmb.backend.auth.dto.LoginResult;
 import com.gcmb.backend.auth.repository.model.Account;
 import com.gcmb.backend.auth.repository.model.Reset;
 import com.gcmb.backend.auth.dto.Identity;
-import com.gcmb.backend.auth.dto.Recovery;
 import com.gcmb.backend.auth.repository.AuthRepository;
 import com.gcmb.backend.auth.repository.AuthMapper;
 
@@ -58,6 +57,8 @@ public class AuthService {
 
     @Transactional(noRollbackFor = AuthFailure.class)
     // Xác thực username và mật khẩu, tạo phiên lưu bằng hash token.
+    // Đăng nhập tạo phiên cho tài khoản hợp lệ. Controller đặt cookie phiên để FE dùng ở các request sau.
+    // [Đăng nhập] Tra tài khoản và kiểm tra quyền đăng nhập trước khi tạo phiên.
     public LoginResult login(String username, String password, boolean remember) {
         username = AuthValidation.required(username, "username", "tên đăng nhập", 100, true);
         AuthValidation.required(password, "password", "mật khẩu", Integer.MAX_VALUE, false);
@@ -75,6 +76,7 @@ public class AuthService {
             );
         }
         Instant now = Instant.now();
+        // [Đăng nhập] Đối chiếu mật khẩu nhập với giá trị băm đã lưu.
         if (!authCrypto.matches(password, account.hash())) {
             throw new AuthFailure(401, "form", "Tên đăng nhập hoặc mật khẩu không đúng. Vui lòng kiểm tra và thử lại.");
         }
@@ -85,6 +87,7 @@ public class AuthService {
         // thu hồi tài khoản hoặc đến giới hạn lưu cookie của trình duyệt.
         long seconds = remember ? Integer.MAX_VALUE : -1;
         String token = authCrypto.token();
+        // [Đăng nhập] Lưu bản băm của mã phiên. Controller nhận mã gốc để đặt cookie.
         authRepository.createSession(account.id(), AuthCrypto.hash(token));
         return new LoginResult(
             new Identity(
@@ -100,30 +103,25 @@ public class AuthService {
         );
     }
 
-    @Transactional(noRollbackFor = AuthFailure.class)
-    // Vô hiệu mã cũ và gửi mã mới; lỗi SMTP sẽ hoàn tác cả giao dịch.
-    public Recovery sendCode(String email) {
-        email = AuthValidation.email(email);
+    @Transactional
+    // Vô hiệu mã cũ và gửi mã mới trong giao dịch riêng của tác vụ gửi email.
+    // [Đặt lại mật khẩu] Tạo mã xác minh và thông tin tra cứu gắn với tài khoản theo email.
+    public void sendCode(String email, String challenge) {
         Account account = authRepository.findByEmail(email);
-        if (account == null) throw new AuthFailure(
-            404,
-            "email",
-            "Email không tồn tại trong hệ thống"
-        );
-        active(account);
+        if (account == null || !"ACTIVE".equals(account.status())) return;
         Instant now = Instant.now();
-        String challenge = authCrypto.token();
         String code = authCrypto.code();
         String codeHash = authCrypto.encode(email + ":" + code);
         authRepository.revokePendingResets(account.id(), now);
         authRepository.createReset(account.id(), AuthCrypto.hash(challenge), codeHash, now);
         // SMTP lỗi sẽ hoàn tác cả mã mới lẫn thao tác vô hiệu mã cũ.
+        // [Đặt lại mật khẩu] Gửi mã qua email. FE nhận thông tin tra cứu để gửi kèm mã ở bước đặt lại.
         recoveryMailer.send(account.email(), code);
-        return new Recovery(challenge, email);
     }
 
     @Transactional(noRollbackFor = AuthFailure.class)
     // Đổi mật khẩu, tiêu thụ mã và thu hồi mọi phiên trong cùng giao dịch.
+    // [Đặt lại mật khẩu] Kiểm tra mã thuộc đúng tài khoản, còn hạn và dùng được trước khi đổi mật khẩu.
     public void reset(
         String email,
         String challenge,
@@ -171,12 +169,15 @@ public class AuthService {
             );
         }
         authRepository.changePassword(account.id(), authCrypto.encode(password), now);
+        // Đặt lại mật khẩu dùng mã xác minh một lần và buộc các phiên trước đó đăng nhập lại.
+        // [Đặt lại mật khẩu] Đánh dấu mã đã dùng, sau đó thu hồi các phiên cũ.
         authRepository.consumeReset(reset.id(), now);
         authRepository.revokeTokens(account.id(), now);
     }
 
     // BR-114/120/121/130; MSG06/28/29/30.
     @Transactional
+    // [Đổi mật khẩu] Đối chiếu tài khoản trong phiên và mật khẩu hiện tại trước khi lưu mật khẩu mới.
     public void changePassword(
         Identity identity,
         String currentPassword,
@@ -198,6 +199,8 @@ public class AuthService {
             "Vui lòng đăng nhập lại"
         );
         active(account);
+        // Đổi mật khẩu từ trang cá nhân xác minh bằng mật khẩu hiện tại của tài khoản trong phiên.
+        // [Đổi mật khẩu] Chặn ngay nếu mật khẩu hiện tại nhập sai.
         if (!authCrypto.matches(current, account.hash())) throw new AuthFailure(
             400,
             "currentPassword",

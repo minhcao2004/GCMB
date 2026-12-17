@@ -100,6 +100,7 @@ public class BookingPricingService {
     }
 
     // BR-169/170: miễn phí nếu tổng thời gian quá hạn không quá 5 phút; sau đó tính theo số giây thực tế.
+    // [Trả phòng] Miễn tối đa 5 phút. Nếu vượt ngưỡng, tính toàn bộ khoảng quá giờ theo các khung giá áp dụng.
     public List<BookingDtos.ChargeLine> overstay(UUID roomTypeId, UUID branchId, ZoneId timezone, Instant start, Instant end) {
         if (!end.isAfter(start) || Duration.between(start, end).compareTo(Duration.ofMinutes(5)) <= 0) return List.of();
         return hourlyQuote(roomTypeId, branchId, timezone, start, end, true).charges();

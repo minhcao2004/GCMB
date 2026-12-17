@@ -32,6 +32,7 @@ public class AccountAccessController {
     }
 
     @PostMapping("/{id}/role")
+    // [Gán vai trò tài khoản] Lấy ID tài khoản đích từ URL và chuyển vai trò, cơ sở sang AccountAccessService.
     public AccountView setRole(
         @PathVariable UUID id,
         @RequestBody SetRole input,
@@ -41,6 +42,7 @@ public class AccountAccessController {
     }
 
     @PostMapping("/{id}/deactivate")
+    // [Đổi trạng thái tài khoản] Chuyển ID và lý do ngừng sử dụng sang AccountAccessService.
     public AccountView deactivate(
         @PathVariable UUID id,
         @RequestBody Deactivate input,
@@ -50,6 +52,7 @@ public class AccountAccessController {
     }
 
     @PostMapping("/{id}/reactivate")
+    // [Đổi trạng thái tài khoản] Chuyển ID sang cùng Service với yêu cầu kích hoạt lại.
     public AccountView reactivate(@PathVariable UUID id, @AuthenticationPrincipal Identity actor) {
         return accountAccessService.changeStatus(id, null, actor, true);
     }

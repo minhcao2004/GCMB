@@ -1,0 +1,11 @@
+[Unit]
+Description=Update GCMB from the GitHub main branch
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/gcmb
+UMask=0077
+ExecStart=/bin/bash /usr/local/lib/gcmb/deploy-vps.sh

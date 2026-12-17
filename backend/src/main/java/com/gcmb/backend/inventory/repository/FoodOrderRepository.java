@@ -24,6 +24,12 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class FoodOrderRepository {
+    private static final String ACTIVE_SERVICE_ORDER = """
+        o.status='ACCEPTED' AND EXISTS (
+            SELECT 1 FROM gcmb.booking bk
+            WHERE bk.id=o.booking_id AND bk.branch_id=o.branch_id AND bk.status='IN_HOUSE'
+        )
+        """;
     private final JdbcTemplate jdbcTemplate;
 
     public FoodOrderRepository(JdbcTemplate jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
@@ -158,7 +164,7 @@ public class FoodOrderRepository {
 
     public List<ServingEmployee> onShiftEmployees(UUID branchId) {
         return jdbcTemplate.query("""
-            SELECT e.id,e.full_name
+            WITH eligible AS (SELECT e.id,e.full_name
             FROM gcmb.scheduled_shift s
             JOIN gcmb.shift_assignment sa ON sa.shift_id=s.id AND sa.status='CONFIRMED'
             JOIN gcmb.employee e ON e.id=sa.employee_id AND e.status='ACTIVE' AND e.user_id IS NOT NULL
@@ -169,9 +175,26 @@ public class FoodOrderRepository {
                 AND (ea.valid_to IS NULL OR ea.valid_to>CURRENT_TIMESTAMP)
             WHERE s.branch_id=? AND s.status='OPEN'
                 AND s.starts_at<=CURRENT_TIMESTAMP AND s.ends_at>CURRENT_TIMESTAMP
-            GROUP BY e.id,e.full_name
-            ORDER BY lower(e.full_name),e.id
-            """, (resultSet, row) -> new ServingEmployee(resultSet.getObject("id", UUID.class), resultSet.getString("full_name")), branchId);
+            GROUP BY e.id,e.full_name), workload AS (
+                SELECT o.assigned_employee_id,count(*) AS active_order_count,
+                    array_agg(DISTINCT r.code::text ORDER BY r.code::text) FILTER (WHERE r.code IS NOT NULL) AS room_codes
+                FROM gcmb.fb_order o
+                LEFT JOIN gcmb.room_allocation a ON a.booking_id=o.booking_id AND a.branch_id=o.branch_id AND a.state='OCCUPIED'
+                LEFT JOIN gcmb.room r ON r.id=a.room_id AND r.branch_id=o.branch_id
+                WHERE o.branch_id=? AND
+            """ + ACTIVE_SERVICE_ORDER + """
+                GROUP BY o.assigned_employee_id
+            )
+            SELECT e.id,e.full_name,COALESCE(w.active_order_count,0)::int AS active_order_count,
+                COALESCE(w.room_codes,ARRAY[]::text[]) AS serving_room_codes
+            FROM eligible e LEFT JOIN workload w ON w.assigned_employee_id=e.id
+            ORDER BY COALESCE(w.active_order_count,0),lower(e.full_name),e.id
+            """, (resultSet, row) -> {
+                int count=resultSet.getInt("active_order_count");
+                String[] roomCodes = (String[]) resultSet.getArray("serving_room_codes").getArray();
+                return new ServingEmployee(resultSet.getObject("id", UUID.class),resultSet.getString("full_name"),
+                    count == 0 ? "READY" : "BUSY", count, List.of(roomCodes));
+            }, branchId,branchId);
     }
 
     public boolean eligibleOnShift(UUID employeeId, UUID branchId) {
@@ -204,6 +227,8 @@ public class FoodOrderRepository {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    // GCMB-FLOW: ORDER-QR / ORDER-STAFF [DB] — fb_order giữ booking, allocation, kênh và idempotency_key.
+    // PENDING hay ACCEPTED do service truyền vào; khóa gửi trùng giúp service tìm lại order thay vì ghi thêm.
     public UUID createOrder(UUID branchId, UUID bookingId, UUID allocationId, String channel,
                             UUID createdBy, UUID qrSessionId, String status, UUID acceptedBy,
                             UUID assignedEmployeeId, String idempotencyKey) {
@@ -228,6 +253,7 @@ public class FoodOrderRepository {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    // ORDER-QR / ORDER-STAFF [DB] — order_line chụp tên, lượng và giá món tại lúc ghi để dùng cho order/checkout.
     public UUID insertLine(UUID orderId, UUID branchId, UUID bookingId, UUID menuItemId, UUID comboItemId,
                            String name, BigDecimal quantity, BigDecimal unitPrice) {
         UUID id = UUID.randomUUID();
@@ -297,6 +323,7 @@ public class FoodOrderRepository {
         return rows.isEmpty() ? BigDecimal.ZERO : rows.get(0);
     }
 
+    // GCMB-FLOW: ORDER-STOCK [DB] — ghi stock_movement SALE gắn order_line; trigger cập nhật số tồn/version.
     public void insertSale(UUID inventoryItemId, UUID orderLineId, BigDecimal before,
                            BigDecimal quantity, UUID actorId, String reason) {
         BigDecimal after = before.subtract(quantity);

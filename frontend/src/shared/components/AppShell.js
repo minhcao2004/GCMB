@@ -60,7 +60,7 @@ export default function AppShell({
     if (!mobile || !menuOpen) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    closeRef.current?.focus();
+    closeRef.current?.focus({ preventScroll: true });
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
         setMenuOpen(false);

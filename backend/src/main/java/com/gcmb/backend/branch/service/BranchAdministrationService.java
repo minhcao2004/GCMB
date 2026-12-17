@@ -29,6 +29,7 @@ public class BranchAdministrationService {
         this.branchRepository = branchRepository;
     }
 
+    // [Xem chi nhánh] Đọc danh sách cùng quản lý phụ trách để FE hiển thị trong một lần tải.
     public List<Map<String, Object>> list() {
         return branchRepository.findAll();
     }
@@ -43,6 +44,7 @@ public class BranchAdministrationService {
 
     @Transactional
     // BR-136: mã cơ sở phải duy nhất trong toàn hệ thống.
+    // [Tạo chi nhánh] Kiểm tra mã duy nhất, tạo ID rồi đọc lại chi nhánh vừa lưu.
     public Map<String, Object> create(BranchCommand input) {
         validate(input);
         String code = input.code().trim().toUpperCase(Locale.ROOT);
@@ -61,6 +63,7 @@ public class BranchAdministrationService {
 
     @Transactional
     // BR-136: cập nhật mã nhưng vẫn phải giữ duy nhất giữa các cơ sở.
+    // [Sửa chi nhánh] Kiểm tra mã trùng với cơ sở khác, ghi nội dung cho đúng ID rồi trả bản mới.
     public Map<String, Object> update(UUID id, BranchCommand input) {
         validate(input);
         lock(id);
@@ -85,6 +88,7 @@ public class BranchAdministrationService {
 
     @Transactional
     // BR-149: không chuyển trạng thái cơ sở khi còn booking, phiên sử dụng hoặc bill chưa xử lý.
+    // [Đổi trạng thái chi nhánh] Kiểm tra booking, lượt sử dụng và bill còn mở trước khi tạm ngừng.
     public Map<String, Object> deactivate(UUID id, StatusCommand input) {
         if (input == null || input.status() == null
                 || !List.of("SUSPENDED", "CLOSED").contains(input.status())) {
@@ -115,7 +119,7 @@ public class BranchAdministrationService {
     }
 
     @Transactional
-    // Mở lại cơ sở chỉ áp dụng cho cơ sở đang tạm ngừng.
+    // [Đổi trạng thái chi nhánh] Khôi phục cơ sở tạm ngừng để tiếp tục nhận thao tác nghiệp vụ.
     public Map<String, Object> reactivate(UUID id) {
         lock(id);
         String current = (String) get(id).get("status");
@@ -133,6 +137,7 @@ public class BranchAdministrationService {
     }
 
     @Transactional
+    // [Gán quản lý chi nhánh] Kiểm tra tài khoản đủ quyền và số quản lý của cơ sở trước khi lưu phân công.
     public Map<String, Object> assign(UUID branchId, UUID userId, Identity actor) {
         return assign(branchId, userId, actor.id(), actor.role());
     }

@@ -8,9 +8,15 @@ The project aims to reduce duplicate data entry and manual reconciliation caused
 **Architecture:** Modular Monolith + Feature-based Structure  
 **Stack:** React (JavaScript/JSX + plain CSS), Java 17, Spring Boot, PostgreSQL
 
+**Database hiện hành:** Project dùng **39 bảng vật lý trong `gcmb_store`**, theo file `gcmb-39-erd.sql`, ở `127.0.0.1:55459/gcmb`. Xem [cấu hình, nguồn dữ liệu và hướng dẫn pgAdmin](docs/Database%2039%20Tables%20Active.md). Cụm PostgreSQL nằm tại `backend/data/postgres-schema39`; schema `gcmb` giữ120 view tương thích/báo cáo. Dữ liệu lấy từ bản112 bảng còn nguyên, không dùng seed thử; giới hạn thời điểm dữ liệu được ghi rõ trong tài liệu. [Biên bản phương án cũ](docs/Schema39%20Migration.md) được giữ để đối chiếu.
+
 > This README describes the agreed project structure and development setup. Feature descriptions represent the planned scope, not a completion checklist. The source repository was not supplied for verification; configuration examples below must match the actual `pom.xml`, `package.json`, and API implementation.
 
 ## Table of Contents
+
+Tích hợp hóa đơn điện tử: [Hóa đơn GTGT qua SePay eInvoice](docs/MISA%20meInvoice%20Integration.md).
+
+Phân công phục vụ F&B: [Trạng thái sẵn sàng/bận của nhân viên trong ca](docs/Food%20Order%20Staff%20Availability.md).
 
 - [About the Project](#about-the-project)
 - [Features](#features)
@@ -62,7 +68,7 @@ The current scope excludes a customer booking portal, hardware barcode-scanner i
 | Backend | Java 17, Spring Boot, Maven Wrapper |
 | Database | PostgreSQL with version-controlled SQL migration scripts |
 | Communication | REST API with JSON |
-| External integrations | SePay, email service |
+| External integrations | SePay payments, email service, SePay eInvoice |
 | Version control | Git and GitHub |
 | Testing | JUnit and API testing tools such as Postman |
 | Deployment target | Docker on VPS/Cloud |
@@ -169,6 +175,8 @@ GCMB/
 
 F&B charges are linked to an active booking and included in its checkout bill. Order processing and inventory updates belong to `inventory`; bill calculation belongs to `booking`. Accountant responsibilities span `booking`, `workforce`, and `finance`.
 
+Checkout keeps F&B items on the payment bill at their listed prices. GCMB applies the project's room VAT rate of 8% to the F&B total after discounts and records one F&B summary in `bill.vat_snapshot.fnb`. The VAT is included in the listed prices. SePay uses the summary as one **Tiền món F&B** line in Sandbox and Production. For an unissued bill with a VAT snapshot missing the F&B amounts, GCMB derives the missing summary from the settled bill. [Payment and e-invoice workflow](docs/MISA%20meInvoice%20Integration.md)
+
 Within a backend feature, create `controller/`, `service/`, `repository/`, `entity/`, and `dto/` as needed. Within a frontend feature, use `pages/`, `components/`, `services/`, `hooks/`, and `styles/` as needed.
 
 The backend `dashboard` package places HTTP endpoints in `controller/`, report and assistant services in `service/`, JDBC queries in `repository/`, Excel and CSV generation in `export/`, and the report cache and its invalidation filter in `cache/`. Dashboard tests follow the packages of the controllers and services they cover.
@@ -267,7 +275,7 @@ npm ci
 npm start
 ```
 
-Open **http://localhost:3000/dang-nhap**. The consolidated Windows development database uses the PostgreSQL service at `127.0.0.1:5432/gcmb`. See the [local V83 cutover record](docs/Flyway%20V66-V67%20Compatibility.md#database-local-hợp-nhất-tại-cổng-5432-01122026) for its Flyway locations. If you run a separate restored cluster, the launcher can start it when `GCMB_LOCAL_PGDATA` and `GCMB_LOCAL_PG_CTL` are set in `backend/.env`.
+Open **http://localhost:3000/dang-nhap**. The launcher connects using `backend/.env`; the schema39 operating-data target is `127.0.0.1:55459/gcmb`, as described in the [schema39 migration record](docs/Schema39%20Migration.md). The launcher starts a configured local cluster when `GCMB_LOCAL_PGDATA` and `GCMB_LOCAL_PG_CTL` are set. The [earlier V83 cutover record](docs/Flyway%20V66-V67%20Compatibility.md#database-local-hợp-nhất-tại-cổng-5432-01122026) describes the separate database at `5432`; select Flyway locations from the history of the database actually being used.
 
 If you already started Spring Boot in step 3, run `npm.cmd run start:frontend` on Windows or `npm run start:frontend` on macOS/Linux. Use `frontend/.env.local` with `REACT_APP_API_BASE_URL=http://localhost:8080/api/v1` if you need to set the API URL for that standalone frontend.
 
@@ -320,6 +328,8 @@ spring:
 
 Set the active profile through `SPRING_PROFILES_ACTIVE`. The `npm start` launcher reads `backend/.env`. For direct Spring Boot startup, supply variables through the terminal, IDE run configuration, or deployment environment.
 
+The `npm start` launcher passes `-Dmaven.test.skip=true` to Maven, skipping both backend test compilation and execution during startup. Test files remain available for `.\mvnw.cmd test` (Windows) or `./mvnw test` (macOS/Linux). For direct backend startup with the same behavior, run `.\mvnw.cmd "-Dmaven.test.skip=true" spring-boot:run` or `./mvnw -Dmaven.test.skip=true spring-boot:run`. Using only `-DskipTests` still compiles tests.
+
 Keep database passwords and SePay, email, and cloud-storage credentials outside source control. Frontend `REACT_APP_*` variables are exposed in the browser bundle and must contain only public configuration.
 
 ### Report cache
@@ -359,9 +369,19 @@ Khôi phục tính tương thích Flyway (11/11/2026): giữ nội dung đã ph�
 
 Cơ sở tạm ngừng có thể mở lại bằng **Mở lại cơ sở** và xác nhận; hệ thống ghi nhật ký `REACTIVATE_BRANCH`, chuyển về ACTIVE và xóa lý do trạng thái hiện tại, giữ lịch sử tạm ngừng. API: `POST /api/v1/head-office/branches/{id}/reactivate` dành cho quản lý cấp cao, chỉ nhận cơ sở SUSPENDED (gọi lại với ACTIVE không đổi dữ liệu). Màn cơ sở không còn nút **Đóng cơ sở**; bản ghi CLOSED cũ vẫn được giữ để tra cứu. Lịch sử sửa thông tin không dùng lại lý do tạm ngừng; ghi chú vận hành và lý do trạng thái là hai thông tin riêng. Không cần migration.
 
+### Tổng quan Quản lý cấp cao
+
+Mở **Tổng quan** để xem sáu chỉ số, xu hướng kinh doanh, cảnh báo ưu tiên, Top 5 cơ sở, cơ cấu doanh thu và bảng so sánh. Chọn ngày, tháng hoặc năm và phạm vi toàn chuỗi hoặc một cơ sở. Bấm tên trong Top 5 hoặc trong bảng để chuyển sang cơ sở đó. Để quay lại phạm vi toàn chuỗi, chọn **Toàn chuỗi** trong **Phạm vi báo cáo**. Bảng hỗ trợ tìm tên hoặc mã cơ sở, sắp xếp và phân trang. **Xuất CSV** tải báo cáo tài chính theo kỳ và phạm vi ở đầu trang.
+
+Doanh thu, chi phí, lợi nhuận và biên lợi nhuận theo kỳ đã chọn. **Cơ cấu doanh thu** dùng thanh toán hóa đơn theo phương thức và cọc tịch thu trong kỳ, từ `GET /api/v1/head-office/dashboard/revenue-mix`. Lượt đặt, tỷ lệ lấp đầy và các khối phân tích phòng dùng tháng vận hành được ghi trên màn hình. Khi xem theo năm, tháng vận hành là tháng hiện tại đối với năm nay hoặc tháng 12 đối với năm đã qua.
+
+`GET /api/v1/head-office/dashboard` bổ sung `hourlyOccupancy` (số lượt phòng có khách theo thứ và giờ trong khung 08:00–20:00) và `roomTypePerformance` (lượt phòng đã sử dụng, tiền phòng và thời lượng trung bình theo loại). Hai trường theo tháng báo cáo và theo `branchId` khi được cung cấp. Nguồn khách vẫn có bộ lọc riêng. Đề nghị chi chờ duyệt phản ánh trạng thái hiện tại trong phạm vi cơ sở đang xem.
+
 ### Checkout, bill và SePay (14/10/2026)
 
 Lễ tân chọn phòng đang sử dụng → **Checkout & lập bill**. Kiểm tra tiền phòng theo giá đã xác nhận, F&B đã SERVED (không tính lại món combo giá 0), phụ phí có lý do và xác nhận đã kiểm tra phòng. **Tiếp tục thanh toán** chốt bill và thời điểm ngừng tính sử dụng; sau đó phí/order/đổi phòng/gia hạn bị khóa. Khách trả sớm vẫn giữ các khoản booking đã xác nhận; không tự tính lại bằng bảng giá mới. Nếu đã quá giờ mà chưa có phiên giờ lẻ, cần xác nhận gia hạn trước; đồng hồ giờ lẻ đang chạy được dừng bằng service hiện hành khi chốt bill.
+
+Giá phòng, đồ ăn, thức uống và phụ thu dịch vụ đã bao gồm VAT. Màn **Thanh toán** ẩn dòng **VAT cộng thêm** khi số tiền bằng 0. Phiếu in ghi **VAT đã bao gồm trong giá dịch vụ**. Khi khách cần hóa đơn GTGT, lễ tân ghi yêu cầu và email. Kế toán xem trước, xác nhận phát hành qua SePay eInvoice và tra cứu trạng thái hóa đơn và email. Trên Sandbox, SePay mô phỏng phát hành và lịch sử gửi. [Luồng checkout và hóa đơn SePay eInvoice](docs/MISA%20meInvoice%20Integration.md)
 
 Trong thanh toán chọn **Tiền mặt**, **SePay** hoặc **Kết hợp**. Phần tiền mặt nhập khi tạo QR được lưu thành phân bổ tạm trên bill, chưa tạo payment và không hiển thị là đã thu. **Đổi phương thức** hủy QR cũ, xóa toàn bộ phân bổ tạm và đưa form về tổng bill ban đầu. Bill 170.000đ nhập tạm 50.000đ tiền mặt + QR 120.000đ: sau đặt lại vẫn cần thanh toán 170.000đ, không giữ 50.000đ. Khi SePay đã xác nhận chuyển khoản hoặc có khoản thu thực tế, không cho đặt lại. Webhook của mã đã hủy được lưu EXCEPTION, không cộng vào bill; hủy QR không hủy giao dịch tại ngân hàng. Lễ tân bấm **Hoàn tất thanh toán** mới ghi tiền mặt, tiền khách đưa và tiền thừa trong cùng giao dịch kết thúc bill. Trường readyToComplete cho biết tổng khoản thu thực tế + tiền mặt dự kiến bằng đúng net_amount; tổng paid vẫn chỉ gồm payment thật. QR có hạn 30 phút, có thể gia hạn cùng mã sau hết hạn. Hoàn tất chuyển bill SETTLED, booking COMPLETED, allocation FINISHED và phòng AVAILABLE (Trống); gửi lặp không thu hai lần. Menu **Thanh toán** tra cứu 100 bill gần nhất của cơ sở; có in bill qua trình duyệt.
 
@@ -431,12 +451,14 @@ Draw.io files (`*.drawio`), their companion files (`*.drawio.*`), and all genera
 ## Documentation
 
 - [GCMB database design through V67](docs/database-design/README.md) — full PostgreSQL ERD, editable Draw.io file, and views by business area.
+- [Isolated 39-table prototype](docs/Schema%2039%20Prototype.md) — V83 storage layout, local startup, and API comparison with the 112-table reference.
+- [Chuyển dữ liệu vận hành sang schema39](docs/Schema39%20Migration.md) — cấu hình project gốc, đối chiếu dữ liệu, phạm vi kiểm thử và cách quay lại database 112 bảng.
 
 Local database reset (13/11/2026): database `gcmb` trên máy phát triển đã được nạp lại seed V1–V58 theo xác nhận của người dùng, còn 18 cơ sở, 108 phòng và 6 tài khoản; mật khẩu hiện tại của sáu tài khoản được giữ nguyên. Xem [biên bản và vị trí bản sao lưu](docs/Local%20Database%20Reset%202026-11-13.md). Đây là thao tác local, không phải yêu cầu reset các môi trường khác.
 
 Dashboard preview data (22/11/2026): the local `gcmb` database has a clearly marked `PV-DASH` fixture for `qlcs.hoabang`, including linked room/F&B bills and payments, low stock, attendance, and one pending approval. It changes local financial reports and the local approval queue; never run it against production. See [the local database record](docs/Local%20Database%20Reset%202026-11-13.md#bộ-dữ-liệu-xem-trước-dashboard-quản-lý-cơ-sở-và-cấp-cao-22112026) and `backend/scripts/seed_branch_dashboard_preview.sql`.
 
-Real operating data (23/11/2026): the user-provided February–November 2026 dump is restored in a separate local PostgreSQL 18 cluster under ignored `backend/target/`, and `backend/.env` points the local app at it. The existing `localhost:5432/gcmb` database is untouched. See [restore counts and scope](docs/Local%20Database%20Reset%202026-11-13.md#bản-dump-vận-hành-10-tháng-23112026); the dump itself is not committed.
+Real operating data restore record (23/11/2026): the user-provided February–November 2026 dump was restored in a separate local PostgreSQL 18 cluster under ignored `backend/target/` at `55433/gcmb`. This is the source retained for the [schema39 transfer](docs/Schema39%20Migration.md). The existing `localhost:5432/gcmb` database is untouched. See [restore counts and scope](docs/Local%20Database%20Reset%202026-11-13.md#bản-dump-vận-hành-10-tháng-23112026); the dump itself is not committed.
 
 The detailed project references are:
 
@@ -550,7 +572,7 @@ Hợp nhất giao diện (25/10/2026): `BookingManagementPage` giữ khung chi t
 
 - Lễ tân mở chi tiết bill đã thanh toán và chọn **In hóa đơn**. Trình duyệt in mẫu phiếu đen trắng cho giấy nhiệt 80 mm với logo GenZ, tên và hotline của cơ sở lập bill. Chọn khổ 80 mm trong cài đặt máy in.
 - Khi bill đã tất toán (`SETTLED`), Lễ tân có thể chọn **Yêu cầu hóa đơn thuế** bên cạnh nút in. API trả HTTP 409 nếu gửi yêu cầu mới trước khi tất toán. Các yêu cầu đã gửi vẫn có thể tra cứu và xử lý.
-- API chi tiết bill trả thêm `branchName`, `branchPhone` và `branchTimezone` từ cơ sở trên hóa đơn. Phiếu in dùng giờ vào/ra theo múi giờ cơ sở, các dòng hàng đã chốt, chiết khấu, làm tròn và số tiền theo từng phương thức, gồm cọc đã áp dụng. Tổng cộng bằng tổng sau chiết khấu cộng điều chỉnh làm tròn.
+- API chi tiết bill trả thêm `branchName`, `branchPhone` và `branchTimezone` từ cơ sở trên hóa đơn. Phiếu in dùng giờ vào/ra theo múi giờ cơ sở, các dòng hàng đã chốt, dòng **Giảm giá** và số tiền theo từng phương thức, gồm cọc đã áp dụng. Hai dòng **F&B** và **Phụ phí** cộng các dòng hàng tương ứng trước giảm giá. Tổng cộng bằng tổng sau giảm giá cộng điều chỉnh làm tròn.
 
 ### Tạo tài khoản và thông báo theo Expected UT (02/11/2026)
 

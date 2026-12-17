@@ -14,6 +14,8 @@ async function writeJson(method, url, command) {
   return data;
 }
 
+// GCMB-FLOW: INVENTORY-RECEIPT / INVENTORY-ADJUST [HTTP] — FormData gửi JSON command và tệp evidence cùng request.
+// Tên hai phần phải khớp @RequestPart trong InventoryController; lệnh ghi luôn lấy CSRF trước khi gửi.
 async function writeForm(url, command, evidence) {
   const { data: csrf } = await apiClient.get('/auth/csrf');
   const body = new FormData();
@@ -73,9 +75,11 @@ const inventoryApi = {
   async deleteItem(id) {
     await writeJson('delete', `${base}/items/${id}`);
   },
+  // GCMB-FLOW: INVENTORY-RECEIPT [FE 3] — POST /api/v1/branch-management/inventory/receipts -> controller.receive.
   receive(command, evidence) {
     return writeForm(`${base}/receipts`, command, evidence);
   },
+  // GCMB-FLOW: INVENTORY-ADJUST [FE] — POST /inventory/adjustments -> controller.adjust -> service.adjust.
   adjust(command, evidence) {
     return writeForm(`${base}/adjustments`, command, evidence);
   },

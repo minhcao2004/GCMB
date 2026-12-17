@@ -35,11 +35,13 @@ export default function PersonalWorkRecordsPage({ user }) {
   }, [selected]);
   useEffect(() => {
     let active = true;
+    // Đổi tháng xóa chi tiết ca đang mở rồi tải lại công của tài khoản hiện tại.
     setLoading(true);
     setData(null);
     setSelected(null);
     setError('');
     attendanceApi
+      // [Xem công cá nhân] Gửi tháng đã chọn. Backend tự lấy nhân viên gắn với tài khoản đang đăng nhập.
       .personal(month)
       .then((result) => {
         if (active) setData(result);

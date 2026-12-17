@@ -16,6 +16,8 @@ const scaledQuantity = (value) => {
 };
 
 // BR-31: số lượng nhận phải dương. Quy đổi chính xác về đơn vị tồn kho, tối đa 3 số thập phân.
+// GCMB-FLOW: INVENTORY-RECEIPT [quy đổi FE] — quantity nhập theo kiện x unitsPerPack -> số đơn vị tồn gửi BE.
+// Dùng số nguyên đã nhân 1000 để giữ chính xác tối đa 3 chữ số thập phân, trả chuỗi số lượng chuẩn hóa.
 export const receiptQuantity = (line) => {
   const isPack = Boolean(line.receivingUnit && line.receivingUnit !== 'BASE');
   const received = scaledQuantity(line.quantity);

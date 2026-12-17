@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -62,6 +63,7 @@ public class BookingRepository {
     public record ComboGiftRequirements(int drinkQuantity, int foodQuantity) {}
     public record RoomRow(UUID id, String code, String name, int capacity, String operatingStatus,
                           UUID roomTypeId, String roomTypeName) {}
+    public record RoomHold(Instant startsAt, Instant endsAt, List<UUID> rooms) {}
     public record PricingRule(UUID id, String name, UUID branchId, LocalDate validFrom, LocalDate validTo,
                               String dayKind, LocalDate specificDate, int minuteFrom, int minuteTo,
                               BigDecimal hourlyPrice, BigDecimal overtimeHourlyPrice,
@@ -149,6 +151,46 @@ public class BookingRepository {
             FROM points p
             """, Integer.class, branchId, roomTypeId, ts(end), ts(start), excludeBookingId, excludeBookingId,
             ts(start), ts(start));
+    }
+
+    public List<RoomHold> roomHoldsAffectedByExtension(UUID branchId, UUID roomTypeId, Instant start, Instant end) {
+        return jdbcTemplate.query("""
+            WITH RECURSIVE held AS (
+                SELECT b.id,b.planned_start,b.planned_end,b.guest_count
+                FROM gcmb.booking b
+                WHERE b.branch_id=? AND b.room_type_id=? AND b.status='CONFIRMED'
+                  AND NOT EXISTS (SELECT 1 FROM gcmb.room_allocation a
+                    WHERE a.booking_id=b.id AND a.state IN ('RESERVED','OCCUPIED'))
+            ), affected AS (
+                SELECT * FROM held WHERE planned_start < ? AND planned_end > ?
+                UNION
+                SELECT h.* FROM held h JOIN affected a
+                  ON h.planned_start < a.planned_end AND h.planned_end > a.planned_start
+            )
+            SELECT h.id,h.planned_start,h.planned_end,r.id AS room_id
+            FROM affected h
+            LEFT JOIN gcmb.room r ON r.branch_id=? AND r.room_type_id=? AND r.capacity >= h.guest_count
+              AND r.operating_status='AVAILABLE' AND NOT gcmb.room_has_blocking_incident(r.id,r.branch_id)
+              AND NOT EXISTS (
+                SELECT 1 FROM gcmb.room_allocation a JOIN gcmb.booking b ON b.id=a.booking_id
+                WHERE a.room_id=r.id AND a.state IN ('RESERVED','OCCUPIED') AND b.status IN ('CONFIRMED','IN_HOUSE')
+                  AND a.starts_at < h.planned_end AND a.ends_at > h.planned_start
+              )
+            ORDER BY h.planned_start,h.id,r.id
+            """, rs -> {
+                Map<UUID, RoomHold> holds = new LinkedHashMap<>();
+                while (rs.next()) {
+                    UUID bookingId = rs.getObject("id", UUID.class);
+                    RoomHold hold = holds.get(bookingId);
+                    if (hold == null) {
+                        hold = new RoomHold(instant(rs, "planned_start"), instant(rs, "planned_end"), new ArrayList<>());
+                        holds.put(bookingId, hold);
+                    }
+                    UUID roomId = rs.getObject("room_id", UUID.class);
+                    if (roomId != null) hold.rooms().add(roomId);
+                }
+                return List.copyOf(holds.values());
+            }, branchId, roomTypeId, ts(end), ts(start), branchId, roomTypeId);
     }
 
     // Lấy combo hiện hành của hạng phòng.
@@ -343,6 +385,7 @@ public class BookingRepository {
     }
 
     // Ghi booking và trả ID do database tạo.
+    // GCMB-FLOW: BOOKING-CREATE [DB] — INSERT gcmb.booking với trạng thái CONFIRMED và trả ID mới.
     public UUID insertBooking(UUID branchId, UUID roomTypeId, String code, String contactName, String contactPhone, int guestCount, String channel,
                               Instant start, Instant end, int refundCutoffMinutes, UUID createdBy, String note) {
         return jdbcTemplate.queryForObject("""
@@ -373,6 +416,7 @@ public class BookingRepository {
     }
 
     // Tạo chặng phòng ban đầu khi phòng cụ thể được gán cho booking.
+    // GCMB-FLOW: BOOKING-CHECKIN [DB] — tạo room_allocation khi gán phòng cụ thể; ban đầu RESERVED.
     public UUID insertAllocation(UUID branchId, UUID bookingId, UUID roomId, Instant start, Instant end, UUID actorId) {
         return jdbcTemplate.queryForObject("""
             INSERT INTO gcmb.room_allocation(branch_id,booking_id,room_id,starts_at,ends_at,state,created_by)
@@ -415,6 +459,7 @@ public class BookingRepository {
     }
 
     // Lưu khung sử dụng thực tế; giờ hẹn gốc được đọc lại từ sự kiện check-in.
+    // GCMB-FLOW: BOOKING-CHECKIN [DB] — UPDATE booking sang IN_HOUSE, ghi giờ nhận thực tế và giờ trả mới.
     public int checkInBooking(UUID bookingId, Instant now, Instant plannedEnd) {
         return jdbcTemplate.update("UPDATE gcmb.booking SET status='IN_HOUSE',actual_checkin=?,planned_start=LEAST(planned_start,?),planned_end=? WHERE id=? AND status='CONFIRMED'",
             ts(now), ts(now), ts(plannedEnd), bookingId);
@@ -543,6 +588,8 @@ public class BookingRepository {
     }
 
     // BR-177: khóa chia sẻ tới cuối transaction, tránh ghi đồng thời lúc cơ sở vừa bị tạm ngừng.
+    // GCMB-FLOW: BOOKING-CREATE / BOOKING-CHECKIN [DB] — chỉ cho ghi ở cơ sở ACTIVE.
+    // FOR SHARE giữ khóa dòng cơ sở đến cuối transaction, phối hợp với thao tác tạm ngừng cơ sở.
     public void requireActiveBranch(UUID branchId) {
         if (jdbcTemplate.queryForList("SELECT id FROM gcmb.branch WHERE id=? AND status='ACTIVE' FOR SHARE", UUID.class, branchId).isEmpty())
             throw new com.gcmb.backend.booking.exception.BookingFailure(403,"form","Cơ sở đang tạm ngừng hoạt động. Bạn có thể xem dữ liệu nhưng không thể thực hiện thay đổi.");
@@ -587,6 +634,7 @@ public class BookingRepository {
     }
 
     // Ghi dòng phí với snapshot giá để đối soát về sau.
+    // GCMB-FLOW: BOOKING-CREATE [DB] — INSERT booking_charge gồm số lượng, đơn giá, thành tiền và snapshot giá.
     public void insertCharge(UUID bookingId, UUID allocationId, BookingDtos.ChargeLine line) {
         jdbcTemplate.update("""
             INSERT INTO gcmb.booking_charge(booking_id,allocation_id,price_rule_id,combo_id,kind,description,
@@ -636,6 +684,7 @@ public class BookingRepository {
     }
 
     // Tạo tài khoản cọc cho booking mới.
+    // GCMB-FLOW: BOOKING-CREATE [DB] — tạo deposit gắn booking; có tài khoản cọc chưa có nghĩa đã nhận tiền.
     public void createDepositAccount(UUID bookingId) {
         jdbcTemplate.update("INSERT INTO gcmb.deposit(booking_id) VALUES (?) ON CONFLICT (booking_id) DO NOTHING", bookingId);
     }
@@ -649,6 +698,8 @@ public class BookingRepository {
     }
 
     // Ghi thanh toán và bút toán nhận cọc trong cùng giao dịch.
+    // GCMB-FLOW: BOOKING-CREATE [DB] — ghi payment rồi deposit_entry loại RECEIVE trong cùng giao dịch.
+    // actorId được lưu ở payment.received_by và deposit_entry.actor_id để truy vết người ghi nhận thu.
     public void receiveDeposit(UUID branchId, UUID bookingId, UUID actorId, BigDecimal amount,
             String method, String reference) {
         BigDecimal cashTendered = "CASH".equals(method) ? amount : null;
@@ -782,6 +833,8 @@ public class BookingRepository {
     }
 
     // Lưu sự kiện và chi tiết JSON để đối soát lịch sử booking.
+    // GCMB-FLOW: BOOKING-CREATE / BOOKING-CHECKIN [DB] — ghi booking_event và details JSON.
+    // Đây là lịch sử nghiệp vụ của booking; audit_event được lớp MutationAudit ghi riêng.
     public void event(UUID bookingId, UUID actorId, String type, String reason, Map<String, Object> details) {
         jdbcTemplate.update("INSERT INTO gcmb.booking_event(booking_id,actor_id,event_type,reason,details) VALUES (?,?,?, ?,CAST(? AS jsonb))",
             bookingId, actorId, type, reason, toJson(details));

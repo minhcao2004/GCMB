@@ -1,6 +1,10 @@
 # Gộp database còn 39 bảng (V84, 02/12/2026)
 
+
 Với cụm GCMB tại `127.0.0.1:55459/gcmb` đã chạy đến V86, cấu hình Flyway dùng `classpath:db/migration,classpath:db/migration-equipment-first,classpath:db/migration-salary-first,classpath:db/migration-store39`. V84 nằm ở thư mục migration chung và hai migration đã áp dụng cho meInvoice và VAT nằm ở `migration-store39`. Lịch sử và checksum của các migration này phải khớp trước khi khởi động backend.
+
+**Cấu hình vận hành hiện tại:** `127.0.0.1:55459/gcmb`,39 bảng trong `gcmb_store`, dữ liệu ở `backend/data/postgres-schema39`, Flyway V86. Xem [nguồn dữ liệu và kiểm chứng hiện hành](Database%2039%20Tables%20Active.md). Migration gộp đã chuyển nguyên checksum sang thư mục `db/migration-store39`; các mục bên dưới ghi lại thiết kế và các lần thử trước, không thay cho cấu hình hiện hành.
+
 
 ## Kết quả
 

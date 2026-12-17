@@ -20,11 +20,16 @@ async function write(path, body, scope) {
 }
 
 export const attendanceApi = {
+  // [Xem công cá nhân] GET công của tài khoản hiện tại theo tháng.
   personal: async (month) => (await api.get('/reception/work-records', { params: { month } })).data,
+  // [Xem chấm công] GET phân ca và bản ghi công theo ngày.
   daily: async (date, scope) => (await api.get(base, { ...config(scope), params: { date } })).data,
+  // [Xem chấm công] GET bảng công tổng hợp theo tháng.
   monthly: async (month, scope) =>
     (await api.get(`${base}/month`, { ...config(scope), params: { month } })).data,
+  // [Ghi chấm công] POST dữ liệu theo ID phân ca.
   record: (id, body, scope) => write(`${base}/${id}/record`, body, scope),
+  // [Chốt công tháng] POST tháng và danh sách nhân viên cần chốt.
   close: (month, body, scope) => write(`${base}/month/${month}/close`, body, scope),
 };
 

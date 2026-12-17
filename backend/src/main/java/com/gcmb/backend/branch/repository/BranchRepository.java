@@ -36,6 +36,7 @@ public class BranchRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    // [Xem chi nhánh] Đọc danh sách chi nhánh và dữ liệu quản lý phụ trách.
     public List<Map<String, Object>> findAll() {
         return jdbcTemplate.queryForList(SELECT_BRANCH + " ORDER BY b.name,b.id");
     }
@@ -53,6 +54,7 @@ public class BranchRepository {
             "SELECT EXISTS(SELECT 1 FROM gcmb.branch WHERE upper(code)=? AND id<>?)", Boolean.class, code, excludedId));
     }
 
+    // [Tạo chi nhánh] Ghi cơ sở mới với ID do Service cấp.
     public void insert(UUID id, String code, String name, String address, String phone, String notes) {
         jdbcTemplate.update("""
             INSERT INTO gcmb.branch(id,code,name,address,phone,notes,timezone,status,opened_on)
@@ -60,6 +62,7 @@ public class BranchRepository {
             """, id, code, name, address, phone, notes);
     }
 
+    // [Sửa chi nhánh] Ghi thông tin trên chi nhánh hiện tại theo ID.
     public void update(UUID id, String code, String name, String address, String phone, String notes) {
         jdbcTemplate.update("""
             UPDATE gcmb.branch SET code=?,name=?,address=?,phone=?,notes=?,updated_at=CURRENT_TIMESTAMP
@@ -82,6 +85,7 @@ public class BranchRepository {
             """, branchId, branchId, branchId);
     }
 
+    // [Đổi trạng thái chi nhánh] Lưu trạng thái và lý do ngừng chi nhánh.
     public void updateStatus(UUID id, String status, String reason) {
         jdbcTemplate.update("""
             UPDATE gcmb.branch SET status=?,status_reason=?,updated_at=CURRENT_TIMESTAMP,
@@ -139,6 +143,7 @@ public class BranchRepository {
         jdbcTemplate.update("UPDATE gcmb.branch SET updated_at=CURRENT_TIMESTAMP WHERE id=?", branchId);
     }
 
+    // [Gán quản lý chi nhánh] Lưu liên kết giữa chi nhánh và tài khoản quản lý.
     public void insertManagerAssignment(UUID branchId, UUID userId, UUID actorId) {
         jdbcTemplate.update("INSERT INTO gcmb.branch_manager_assignment(branch_id,user_id,assigned_by) VALUES(?,?,?)",
             branchId, userId, actorId);

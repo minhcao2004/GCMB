@@ -25,6 +25,7 @@ public class AuditController {
     }
 
     @GetMapping
+    // [Xem nhật ký hoạt động] Chuyển phạm vi ngày, cơ sở, hành động và phân trang sang AuditService.
     public AuditPage list(
         @RequestParam(defaultValue = "") String q,
         @RequestParam(defaultValue = "") String action,
@@ -43,6 +44,7 @@ public class AuditController {
     }
 
     @GetMapping("/{id}")
+    // [Xem nhật ký hoạt động] Nhận ID nhật ký và trả chi tiết bản ghi cùng dữ liệu trước và sau.
     public AuditDetail detail(@PathVariable UUID id) {
         return auditService.detail(id);
     }

@@ -81,6 +81,7 @@ public class AccountProfileRepository {
         return accountRepository.staffPhoneTaken(phone, null, id);
     }
 
+    // [Cập nhật thông tin tài khoản] Ghi thông tin tài khoản và hồ sơ nhân viên khi có liên kết.
     public void update(UUID id, String fullName, String phone, String email, boolean emailChanged) {
         jdbcTemplate.update("UPDATE gcmb.user_account SET email=? WHERE id=?", email, id);
         jdbcTemplate.update(

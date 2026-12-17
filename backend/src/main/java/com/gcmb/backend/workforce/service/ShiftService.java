@@ -70,7 +70,7 @@ public class ShiftService {
         return date;
     }
 
-    // Lịch ca tuần lấy các ca của cơ sở theo tuần được chọn.
+    // [Xem lịch ca] Tải lịch theo tuần. Khi xem tuần kế tiếp, tạo các ca còn thiếu nếu cơ sở đủ điều kiện.
     public Map<String, Object> weekly(Identity actor, LocalDate date) {
         var branch = scope(actor, false, false);
         LocalDate target = week(date, branch);
@@ -81,7 +81,7 @@ public class ShiftService {
         return weekly(actor, target, branch);
     }
 
-    // HuyDV / UC-83–85: tự tạo đủ ca tuần tới khi lịch được mở lần đầu.
+    // [Mở ca đăng ký] Tạo các ca chưa có, dùng sức chứa mặc định. Các ca đã tạo giữ thiết lập đã lưu.
     private void ensureNextWeek(Identity actor, LocalDate week, Map<String, Object> branch) {
         ZoneId zone = ZoneId.of((String) branch.get("timezone"));
         for (var template : shiftRepository.templates()) {
@@ -126,7 +126,7 @@ public class ShiftService {
         result.put("templates", templates);
         result.put("shifts", shifts);
         // UC-85 mở rộng theo yêu cầu: quản lý chỉnh tuần hiện tại và tuần tới; dùng giờ server.
-        var editable = new ArrayList<String>();
+        var editable = new LinkedHashMap<String, String>();
         if (
             manager &&
             "ACTIVE".equals(branch.get("status")) &&
@@ -151,13 +151,14 @@ public class ShiftService {
                                 Boolean.TRUE.equals(s.get("hasAttendance"))
                         );
                     if (end.isAfter(now) && !closed.contains(date.withDayOfMonth(1)) && !attended) {
-                        editable.add(date + "/" + template.get("id"));
+                        editable.put(date + "/" + template.get("id"), end.toString());
                     }
                 }
             }
         }
         if (!manager) shifts.forEach(shift -> shift.remove("hasAttendance")); // BR-60: chỉ quản lý cần trạng thái khóa công của cả ca.
-        result.put("editableSlots", editable);
+        result.put("editableSlots", List.copyOf(editable.keySet()));
+        result.put("editableSlotEndsAt", editable);
         result.put("assignments", shiftRepository.assignments(actor.branchId(), week, employee));
         if(manager) result.put("employeeClosings",shiftRepository.employeeClosings(actor.branchId(),week));
         result.put("history", manager ? shiftRepository.history(actor.branchId(), week) : List.of());
@@ -166,7 +167,7 @@ public class ShiftService {
         return result;
     }
 
-    // Mở ca hoặc đóng ca trong lịch tuần. Backend giữ nguyên các ca đã ghi công.
+    // [Mở ca đăng ký] Kiểm tra quyền, phiên bản, trạng thái và sức chứa từng ca trước khi lưu.
     public Map<String, Object> publish(Identity actor, Availability input) {
         var branch = scope(actor, true, true);
         LocalDate current = currentWeek(branch);
@@ -203,6 +204,7 @@ public class ShiftService {
                 "slots",
                 "Một ngày/ca không được xuất hiện hai lần."
             );
+            // Mở hoặc đóng đăng ký tìm ca theo cơ sở, ngày và khung giờ. Kết quả này quyết định tạo mới hay cập nhật.
             var old = shiftRepository.slot(actor.branchId(), slot.templateId(), slot.date());
             if (old == null && !slot.open()) continue;
             if (slot.capacity() == null || slot.capacity() <= 0) throw bad("capacity", "Số chỗ phải là số nguyên lớn hơn 0.");
@@ -223,7 +225,6 @@ public class ShiftService {
                     registered +
                     "."
             );
-            if (slot.capacity() != 3) throw bad("capacity", "Mỗi ca làm việc có sức chứa 3 nhân viên.");
             if (shiftRepository.closedPeriod(actor.branchId(), slot.date())) throw locked();
             var t = templates.get(slot.templateId());
             int start = ((Number) t.get("startMinute")).intValue(),
@@ -245,6 +246,7 @@ public class ShiftService {
                 slot.capacity().intValue() == ((Number) old.get("capacity")).intValue() &&
                 status.equals(old.get("status"))
             ) continue;
+            // [Mở ca đăng ký] Lưu ca rồi giữ ID trả về để ghi lịch sử.
             UUID id = shiftRepository.publish(
                 actor.branchId(),
                 slot.templateId(),
@@ -278,7 +280,7 @@ public class ShiftService {
         return weekly(actor, targetWeek, branch);
     }
 
-    // Đăng ký ca làm kiểm tra số chỗ còn lại và lịch trùng trước khi lưu phân ca.
+    // [Đăng ký ca] Kiểm tra đúng tuần, thời hạn, cơ sở và sức chứa trước khi thêm phân công.
     public Map<String, Object> register(Identity actor, UUID shift) {
         if (actor == null || !"RECEPTIONIST".equals(actor.role())) throw denied();
         var branch = scope(actor, true, false);
@@ -289,6 +291,7 @@ public class ShiftService {
         if (!registrationOpen(date.with(DayOfWeek.MONDAY), branch)) {
             throw bad("form", "Chỉ đăng ký ca tuần tới trước 22:00 Chủ nhật.");
         }
+        // Đăng ký ca lấy hồ sơ nhân viên từ tài khoản trong phiên để xác định đúng người được phân công.
         UUID employee = shiftRepository.linkedEmployee(actor.id());
         Instant start = time(row, "starts_at"),
             end = time(row, "ends_at");
@@ -306,7 +309,7 @@ public class ShiftService {
         if (shiftRepository.employeeClosed(actor.branchId(),employee,date)) throw locked();
         long registered = shiftRepository.registered(shift);
         // BR-56 / MSG19: khóa ca trước khi kiểm tra chỗ; đăng ký đủ điều kiện tự xác nhận, không duyệt tay.
-        if (registered >= Math.min(3, ((Number) row.get("capacity")).longValue())) throw new AuthFailure(
+        if (registered >= ((Number) row.get("capacity")).longValue()) throw new AuthFailure(
             409,
             "form",
             "Ca " +
@@ -320,6 +323,7 @@ public class ShiftService {
             "Nhân viên đã có ca trùng thời gian."
         );
         requireDailyLimit(employee, shift);
+        // [Đăng ký ca] Tạo phân công đã xác nhận, dùng ID phân công cho nhật ký và chấm công.
         UUID assignment = shiftRepository.assign(shift, employee, actor.id(), "SELF", null);
         shiftRepository.audit(
             actor.id(),
@@ -328,10 +332,11 @@ public class ShiftService {
             "REGISTER_FOR_SHIFT",
             Map.of("assignmentId", assignment, "employeeId", employee)
         );
+        // Đọc lại lịch tuần để FE nhận số chỗ và phân công mới trong response đăng ký.
         return weekly(actor, date.with(DayOfWeek.MONDAY), branch);
     }
 
-    // HuyDV / UC-86, BR-56: bổ sung người đến đủ ba chỗ, không chỉ ca chưa có ai.
+    // [Cập nhật lịch ca] Phân công thêm người vào ca còn chỗ sau khi kiểm tra trùng lịch.
     public Map<String, Object> assignEmpty(Identity actor, UUID shift, UUID employee) {
         var branch = scope(actor, true, true);
         var row = shiftRepository.shift(shift, actor.branchId());
@@ -343,7 +348,8 @@ public class ShiftService {
         if (!end.isAfter(now) || shiftRepository.closedPeriod(actor.branchId(), date)) {
             throw locked();
         }
-        if (shiftRepository.registered(shift) >= Math.min(3,((Number)row.get("capacity")).longValue()))
+        // [Cập nhật lịch ca] So số người đã xác nhận với sức chứa lưu trên ca để biết còn chỗ hay không.
+        if (shiftRepository.registered(shift) >= ((Number)row.get("capacity")).longValue())
             throw bad("form","Ca đã đủ người. Không thể phân công thêm.");
         if (employee == null || !shiftRepository.belongs(employee, actor.branchId(), start.isAfter(now) ? start : now, end)) {
             throw bad("employeeId", "Vui lòng chọn lễ tân đang hoạt động tại cơ sở của ca.");
@@ -360,7 +366,7 @@ public class ShiftService {
         return weekly(actor, date.with(DayOfWeek.MONDAY), branch);
     }
 
-    // Đổi người làm ca kiểm tra người thay thế và phân ca hiện tại trước khi cập nhật.
+    // [Cập nhật lịch ca] Đọc phân công cũ và xác minh người thay, phiên bản ca và tình trạng chấm công.
     public Map<String, Object> replace(Identity actor, UUID assignment, Replacement input) {
         var branch = scope(actor, true, true);
         if (input == null || input.employeeId() == null) throw bad(
@@ -418,6 +424,7 @@ public class ShiftService {
             "Số người trong ca đang vượt sức chứa. Vui lòng kiểm tra lại."
         );
         requireDailyLimit(input.employeeId(), shift);
+        // [Cập nhật lịch ca] Giữ lịch sử bằng cách hủy phân công cũ rồi thêm người mới vào cùng một ca.
         shiftRepository.cancel(assignment, reason);
         UUID replacement = shiftRepository.assign(shift, input.employeeId(), actor.id(), "MANAGER", reason);
         shiftRepository.audit(

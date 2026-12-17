@@ -35,7 +35,9 @@ Các test case còn dựa trên quy tắc cũ cần được rà soát riêng; c
 - Khi điều chỉnh ca, số chỗ bằng 0 và số chỗ thấp hơn số người đã đăng ký có thông báo riêng. Khi sửa công đã chốt, thông báo nêu tháng và năm.
 - MSG24 cho thao tác tạo, xem danh sách và sửa booking được kiểm tra tại dịch vụ. Các thao tác này yêu cầu tài khoản Lễ tân có phân công cơ sở.
 - MSG67 và BR-157 yêu cầu kế toán nhập mã giao dịch hoặc tải tệp minh chứng khi ghi nhận đã hoàn cọc, áp dụng cho booking đã hủy và hoàn cọc dư từ checkout.
-- MSG95 và BR-90 yêu cầu chứng từ thanh toán khi kế toán duyệt và ghi nhận chi trong cùng một lần xác nhận.
+- MSG95 và BR-90 yêu cầu chứng từ thanh toán khi kế toán ghi nhận chi hoặc hoàn ứng, kể cả đề nghị từ quản lý cơ sở và thao tác duyệt kèm thanh toán. Tệp thiếu hoặc sai định dạng bị từ chối trước khi giao dịch được xác nhận.
+- Nếu phiên đã bị thu hồi do đổi cơ sở hoặc vô hiệu hóa tài khoản, thao tác **Đăng xuất** vẫn đưa người dùng về màn đăng nhập.
+- Khi biểu mẫu cũ gửi hạng phòng đã ngừng hoặc không còn tồn tại, API tạo hoặc sửa phòng trả HTTP 409 và yêu cầu chọn hạng khác.
 
 ## Ngày hiệu lực và trùng quy tắc giá phòng
 
@@ -47,15 +49,20 @@ Các test case còn dựa trên quy tắc cũ cần được rà soát riêng; c
 
 - BR-153 và MSG62 áp dụng khung giờ bắt đầu được cấu hình cho combo theo múi giờ của cơ sở. Giờ bắt đầu nằm trong khung, kể cả khung qua nửa đêm. Giờ kết thúc có thể nằm ngoài khung. Màn gia hạn dùng danh sách combo phù hợp do backend trả về.
 - Theo BR-151, màn tạo booking tính giờ nhận từ 0,5 đến 24 giờ, theo bước 30 phút. Màn sửa và nhận khách vãng lai nhận thời lượng tương ứng với số phút nguyên từ 1 phút đến 24 giờ, bao gồm các booking cũ có thời lượng lẻ theo phút.
+- Màn **Tạo booking** của lễ tân yêu cầu nhập **Số lượng khách** thực tế dưới dạng số nguyên dương trong giới hạn của hạng phòng. Form hiển thị **Sức chứa hạng phòng** ở ô chỉ đọc và hiển thị số khách trong phần tóm tắt. API `GET /api/v1/reception/availability` nhận tham số tùy chọn `guestCount`. Khi có giá trị hợp lệ, API chỉ tính các phòng cụ thể đủ chỗ trước khi trừ các lượt giữ phòng chưa gán phòng. Form cũng gửi `guestCount` khi tạo booking.
 - Báo giá tính giờ lấy thời lượng của từng khung nhân với đơn giá theo giờ, rồi làm tròn tiền lên đồng cho từng khung. Ví dụ, cùng đơn giá 106.000 ₫/giờ, 30 phút là 53.000 ₫, 90 phút là 159.000 ₫ và 150 phút là 265.000 ₫. Tiền cọc dựa trên báo giá mới. Combo dùng giá và thời lượng của gói. Giá đã lưu tiếp tục dùng khi sửa booking cùng hạng phòng.
 - Khi đổi phòng, lễ tân phải chọn nguyên nhân. Trường **Lý do cụ thể** có thể bỏ trống và chấp nhận tối đa 1.000 ký tự. Backend lưu lý do dạng rỗng hoặc chỉ có khoảng trắng thành `null`.
+- Khi gia hạn, backend kiểm tra phòng đủ sức chứa cho các booking đã xác nhận theo hạng nhưng chưa gán phòng. Nếu phần gia hạn lấy mất phương án bố trí cuối cùng, báo giá và xác nhận đều trả HTTP 409. Đồng hồ giờ lẻ giữ phòng tối đa đến mốc xung đột đầu tiên.
+- DEF-UT-065 (RSM-013, BR-217): khi khách yêu cầu đổi phòng và chặng còn lại dùng combo tương đương có giá thấp hơn, hệ thống làm tròn khoản giảm lên bội số 1.000 ₫. Báo giá và xác nhận đổi phòng dùng cùng cách tính. Khoản giảm được trừ trên phí chặng mới, với mức phí tối thiểu là 0 ₫.
 
 ## Ghi nhận nhập hàng
 
-- Quản lý cơ sở nhập thông tin phiếu và chọn từng mặt hàng. Các trường số lượng, quy cách, đơn giá và hạn sử dụng hiện sau khi chọn mặt hàng. Khung tóm tắt hiển thị tổng giá trị, thành tiền từng dòng và số tồn dự kiến sau nhập. Khung nằm bên phải trên màn hình rộng và bên dưới form trên màn hình hẹp.
-- **Hạn sử dụng** bắt buộc theo từng dòng thuộc nhóm **Đồ ăn** hoặc **Đồ uống**. Các nhóm còn lại có thể để trống. Nếu có nhập, hạn sử dụng phải từ ngày nhận hàng trở đi. API nhận `expiryDate: null` hoặc trường vắng mặt cho các dòng có hạn sử dụng tùy chọn.
+- Quản lý cơ sở nhập thông tin phiếu rồi chọn mặt hàng để ghi số lượng, quy cách và đơn giá. Khung tóm tắt hiển thị tổng giá trị, thành tiền từng dòng và số tồn dự kiến sau nhập.
+- **Hạn sử dụng lô đầu** là bắt buộc khi tạo mặt hàng nhóm **Đồ ăn** hoặc **Đồ uống**, kể cả khi tạo nhanh trong phiếu nhập. Các nhóm khác ẩn ô này. Hai API `POST /api/v1/branch-management/inventory/items` và `POST /api/v1/branch-management/inventory/items/with-menu` trả HTTP 400 nếu thiếu `initialExpiryDate` cho hai nhóm trên. Với API tạo kèm món, trường này nằm trong `item`.
+- **Tạo và mở phiếu nhập** điền sẵn ngày cho dòng lô đầu. Người dùng cần xác nhận phiếu để lưu hạn sử dụng và ghi nhận số lượng nhập. Hạn sử dụng trên dòng phải từ ngày nhận hàng trở đi. Khi chọn một mặt hàng có sẵn trên phiếu nhập mới, hạn sử dụng của lô tiếp tục là tùy chọn.
 - Màn **Ghi nhận nhập hàng** yêu cầu đính kèm **Chứng từ \*** trước khi tạo phiếu. API trả HTTP 400 nếu thiếu tệp hoặc tệp rỗng. Hỗ trợ JPG, PNG hoặc PDF tối đa 20 MB.
 - Màn nhập hàng đã bỏ ô **Tham chiếu mua hàng**. API tiếp tục chấp nhận trường tùy chọn `supplierInvoice` cho các ứng dụng gọi trực tiếp. Trên màn điều chỉnh tồn kho, chứng từ là tùy chọn.
+- Trên màn **Điều chỉnh tồn kho** (UC-59), nếu ô **Lý do** chỉ có khoảng trắng, giao diện hiển thị lời nhắc nhập lý do ngay dưới ô đó. Nút xác nhận khả dụng khi lý do và các trường còn lại hợp lệ.
 
 ## Gọi lặp lệnh xuất kho quà combo
 
@@ -64,4 +71,5 @@ Các test case còn dựa trên quy tắc cũ cần được rà soát riêng; c
 ## Chỉnh ca tuần tới
 
 - Lịch tuần tới tự mở các ca còn thiếu khi được xem lần đầu. Quản lý cơ sở có thể mở hoặc đóng đăng ký cho ca của tuần hiện tại và tuần tới. Khi xem tuần tới, dùng nút **Chỉnh tuần tới**.
-- Mỗi ca giữ 3 chỗ. Tắt đăng ký giữ lại những người đã đăng ký. Điều kiện khóa ca đã kết thúc, có chấm công hoặc thuộc kỳ công đã chốt áp dụng cho cả hai tuần.
+- Ca mới mặc định 3 chỗ. Trong **Chỉnh tuần hiện tại** hoặc **Chỉnh tuần tới**, nhập **Số chỗ** ở từng ca rồi bấm **Lưu**. Để chỉnh nhiều ca đã chọn, nhập **Số người mặc định** và bấm **Áp dụng cho ca đã chọn** trước khi lưu. Số người tối đa là số nguyên dương và phải giữ ít nhất số chỗ đã đăng ký. Đăng ký và phân công dùng sức chứa đã lưu. Tắt đăng ký giữ lại những người đã đăng ký. Điều kiện khóa ca đã kết thúc, có chấm công hoặc thuộc kỳ công đã chốt áp dụng cho cả hai tuần.
+- API lịch tuần trả thêm `editableSlotEndsAt` với giờ kết thúc của các ca còn chỉnh được. Nếu một ca hết giờ khi form đang mở, form tự khóa ca đó, hiển thị lại giá trị đã lưu và giữ nội dung đang chỉnh ở các ca khác. Nếu ca hết giờ trong khi gửi yêu cầu, form tải lại trạng thái khóa để quản lý tiếp tục lưu những ca còn chỉnh được.

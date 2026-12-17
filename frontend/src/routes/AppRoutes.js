@@ -31,6 +31,11 @@ import ExpenseBreakdownReportPage from '../features/dashboard/pages/ExpenseBreak
 
 
 // Khai báo các đường dẫn công khai và màn hình theo vai trò.
+// GCMB-FLOW: INDEX — dùng Ctrl+Shift+F tìm các nhãn dưới đây để lần từ FE đến controller, service và repository.
+// BOOKING-CREATE / BOOKING-CHECKIN / BOOKING-CANCEL / BOOKING-CHECKOUT: tạo, nhận phòng, hủy và thanh toán trả phòng.
+// INVENTORY-ITEM / INVENTORY-RECEIPT / INVENTORY-ADJUST / INVENTORY-HISTORY: mặt hàng, nhập kho, kiểm kê, lịch sử.
+// ORDER-QR / ORDER-STAFF / ORDER-STOCK: khách gửi món, lễ tân ghi nhận/xác nhận, rồi trừ kho tự động.
+// REIMBURSEMENT: quản lý cơ sở gửi hoàn ứng tiền đã chi; người có quyền duyệt và kế toán ghi nhận thanh toán.
 export default function AppRoutes() {
   const [recovery, setRecovery] = useState(null);
   return <BrowserRouter><ReceptionOrderSound /><Routes>

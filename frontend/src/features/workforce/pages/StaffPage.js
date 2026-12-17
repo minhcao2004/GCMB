@@ -52,6 +52,8 @@ export default function StaffPage({ user, branchScope, readOnly = false, onAccou
         unassigned: filters.branchId === 'NONE',
         size: 5,
       };
+      // Danh sách nhân viên và dữ liệu bộ lọc tải cùng lúc. Mở từng hồ sơ sẽ gọi API chi tiết riêng.
+      // [Xem hồ sơ nhân viên] Tải danh sách phân trang và lựa chọn bộ lọc cho phạm vi quản lý.
       Promise.all([staffApi.list(params, branchScope), staffApi.options(branchScope)])
         .then(([page, options]) => {
           if (active) {
@@ -88,6 +90,7 @@ export default function StaffPage({ user, branchScope, readOnly = false, onAccou
     setError('');
     setNotice('');
     try {
+      // [Xem hồ sơ nhân viên] Tải thông tin và lịch sử phân công của hồ sơ đang mở.
       const record = await staffApi.detail(id, branchScope);
       if (request === detailRequest.current) {
         setEmployee(record);

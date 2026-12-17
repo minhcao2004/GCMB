@@ -163,13 +163,18 @@ export default function StaffDialog({
     setBusy(true);
     setErrors({});
     try {
+      // Lần xác nhận mới gửi API tạo, sửa, đổi trạng thái, gán cơ sở hoặc điều chuyển.
+      // Với hồ sơ có sẵn, gửi version để backend phát hiện cập nhật từ tab khác.
       const command = { ...form, resignedOn: form.resignedOn || null, version: current?.version };
       const result =
         mode === 'create'
+          // [Tạo hồ sơ nhân viên] Gửi form để tạo hồ sơ và nhận mã nhân viên do backend cấp.
           ? await staffApi.create(command, branchScope)
           : mode === 'edit'
+            // [Sửa hồ sơ nhân viên] Gửi ID hồ sơ và phiên bản để phát hiện thao tác ghi đồng thời.
             ? await staffApi.update(current.id, command, branchScope)
             : isStatus
+              // [Đổi trạng thái hồ sơ nhân viên] Gửi trạng thái mới cho hồ sơ đã chọn và chờ backend kiểm tra quyền.
               ? await staffApi.status(
                   current.id,
                   {
@@ -180,6 +185,7 @@ export default function StaffDialog({
                   },
                   branchScope
                 )
+              // [Phân cơ sở và điều chuyển] Dùng chế độ của form để chọn phân cơ sở lần đầu hoặc chuyển sang cơ sở khác.
               : await staffApi[mode](
                   current.id,
                   { branchId: form.branchId, reason: form.reason, version: current.version },
@@ -192,6 +198,7 @@ export default function StaffDialog({
             ? `Đã chuyển trạng thái của hồ sơ thành “${activate ? 'Đang làm việc' : 'Đã ngừng'}”.`
             : 'Đã cập nhật hồ sơ nhân viên.';
       setSaved(result);
+      // Trả hồ sơ mới về StaffPage để màn danh sách và chi tiết dùng dữ liệu đã lưu.
       onSaved(result, message);
     } catch (e) {
       const found = apiErrors(e);

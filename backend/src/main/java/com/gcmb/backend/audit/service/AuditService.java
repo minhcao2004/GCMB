@@ -27,6 +27,7 @@ public class AuditService {
     }
 
     // Nhật ký thao tác lọc sự kiện theo điều kiện tra cứu và phân trang kết quả.
+    // [Xem nhật ký hoạt động] Chuẩn hóa bộ lọc ngày và phân trang trước khi đọc nhật ký.
     public AuditPage list(
         String q,
         String action,
@@ -58,6 +59,7 @@ public class AuditService {
     }
 
     // Chi tiết nhật ký tải một sự kiện để xem thông tin và dữ liệu ghi nhận của thao tác.
+    // [Xem nhật ký hoạt động] Đọc chi tiết theo ID để FE hiển thị thay đổi của bản ghi đã chọn.
     public AuditDetail detail(UUID id) {
         AuditDetail detail = auditRepository.detail(id);
         if (detail == null) {

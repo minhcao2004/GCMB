@@ -13,6 +13,8 @@ npm.cmd start
 
 Mở `http://localhost:3000/dang-nhap`. Frontend gọi `/api/v1` qua proxy tới backend cổng 8080. Lệnh báo lỗi nếu cổng 3000/8080 đang bị dùng, không tự chuyển sang 3001.
 
+Khi chạy `npm start`, launcher truyền `-Dmaven.test.skip=true` cho Maven để bỏ qua cả biên dịch và chạy test backend. Các file test vẫn được giữ; chạy riêng `.\mvnw.cmd test` trong `backend/` khi cần kiểm thử. Cờ `-DskipTests` chỉ bỏ chạy test, vẫn biên dịch test nên không tránh được lỗi biên dịch trong các file này.
+
 Nếu muốn chạy backend riêng trong IntelliJ, dùng `npm.cmd run start:frontend` cho phần React.
 
 Khi chạy riêng bằng `start:frontend`, tạo `.env.local` nếu cần đổi backend. Lệnh chạy chung `npm start` luôn dùng proxy `/api/v1`:

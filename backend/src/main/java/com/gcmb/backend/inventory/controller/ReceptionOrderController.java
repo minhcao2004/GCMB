@@ -70,12 +70,14 @@ public class ReceptionOrderController {
     }
 
     @PostMapping
+    // GCMB-FLOW: ORDER-STAFF [BE 1] — Identity từ phiên lễ tân, body StaffOrderRequest -> FoodOrderService.addItems.
     public OrderView addItems(@AuthenticationPrincipal Identity actor, @RequestBody StaffOrderRequest request) {
         return mutationAudit.record("ADD_FB_ORDER_ITEMS", "FB_ORDER", null,
             () -> foodOrderService.addItems(actor, request), OrderView::id);
     }
 
     @PostMapping("/{orderId}/confirm")
+    // GCMB-FLOW: ORDER-QR [BE xác nhận] — lễ tân duyệt yêu cầu khách bằng FoodOrderService.confirmRequest, kèm audit.
     public OrderView confirm(@AuthenticationPrincipal Identity actor, @PathVariable UUID orderId,
             @RequestBody ConfirmRequest request) {
         return mutationAudit.record("CONFIRM_FB_ORDER", "FB_ORDER", orderId,

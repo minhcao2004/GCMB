@@ -16,6 +16,7 @@ import com.gcmb.backend.auth.dto.Recovery;
 import com.gcmb.backend.auth.dto.LoginResult;
 
 import com.gcmb.backend.auth.service.AuthService;
+import com.gcmb.backend.auth.service.PasswordRecoveryRequests;
 import com.gcmb.backend.auth.security.SessionFilter;
 import com.gcmb.backend.auth.security.AuthSettings;
 
@@ -33,11 +34,13 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordRecoveryRequests passwordRecoveryRequests;
     private final AuthSettings authSettings;
 
     // Tách nghiệp vụ xác thực và chính sách cookie khỏi lớp điều khiển HTTP.
-    public AuthController(AuthService authService, AuthSettings authSettings) {
+    public AuthController(AuthService authService, PasswordRecoveryRequests passwordRecoveryRequests, AuthSettings authSettings) {
         this.authService = authService;
+        this.passwordRecoveryRequests = passwordRecoveryRequests;
         this.authSettings = authSettings;
     }
 
@@ -55,6 +58,7 @@ public class AuthController {
 
     // Đặt token phiên vào cookie HttpOnly và chỉ trả danh tính trong JSON.
     @PostMapping("/login")
+    // [Đăng nhập] Nhận dữ liệu đăng nhập, gọi AuthService và trả danh tính cho FE cùng cookie phiên.
     public Identity login(
         @RequestBody LoginRequest body,
         HttpServletRequest request,
@@ -65,14 +69,15 @@ public class AuthController {
         return result.user();
     }
 
-    // Phát challenge và gửi mã khôi phục qua email đã đăng ký.
     @PostMapping("/forgot-password")
-    public Recovery forgot(@RequestBody EmailRequest body, HttpServletRequest request) {
-        return authService.sendCode(body.email);
+    // [Đặt lại mật khẩu] Gọi PasswordRecoveryRequests.requestCode để cấp challenge và xếp hàng gửi mã qua email.
+    public Recovery forgot(@RequestBody EmailRequest body) {
+        return passwordRecoveryRequests.requestCode(body.email);
     }
 
     // Đổi mật khẩu thành công sẽ xóa cookie phiên hiện tại.
     @PostMapping("/reset-password")
+    // [Đặt lại mật khẩu] Nhận mã và mật khẩu mới, rồi chuyển sang AuthService.reset.
     public Map<String, String> reset(
         @RequestBody ResetRequest body,
         HttpServletRequest request,
@@ -90,6 +95,7 @@ public class AuthController {
     ) {}
 
     @PostMapping("/change-password")
+    // [Đổi mật khẩu] Lấy danh tính từ phiên đang đăng nhập và chuyển dữ liệu sang AuthService.
     public Map<String, String> changePassword(
         @AuthenticationPrincipal Identity identity,
         @RequestBody ChangePasswordRequest body

@@ -108,8 +108,9 @@ public class BookingController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime plannedStart,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime plannedEnd,
             @RequestParam(defaultValue = "HOURLY") String pricingMode,
-            @RequestParam(required = false) UUID comboId) {
-        return bookingService.availability(identity, roomTypeId, plannedStart.toInstant(), plannedEnd.toInstant(), pricingMode, comboId);
+            @RequestParam(required = false) UUID comboId,
+            @RequestParam(required = false) Integer guestCount) {
+        return bookingService.availability(identity, roomTypeId, plannedStart.toInstant(), plannedEnd.toInstant(), pricingMode, comboId, guestCount);
     }
 
     @GetMapping("/bookings")
@@ -194,6 +195,8 @@ public class BookingController {
         return mutationAudit.record("HOURLY_METER_STOPPED","BOOKING",bookingId,()->bookingService.stopHourlyMeter(identity, bookingId),null);
     }
 
+    // GCMB-FLOW: BOOKING-CHECKIN [BE 1] — bookingId lấy từ URL, phòng và quà lấy từ CheckInRequest.
+    // Gọi BookingService.checkIn và ghi audit; Spring chuyển BookingDetail kết quả thành JSON cho FE.
     @PostMapping("/bookings/{bookingId}/check-in")
     // POST: ghi nhận khách vào phòng.
     public BookingDtos.BookingDetail checkIn(@AuthenticationPrincipal Identity identity, @PathVariable UUID bookingId,
@@ -214,6 +217,9 @@ public class BookingController {
             () -> bookingService.openWalkIn(identity, request), result -> result.booking().id());
     }
 
+    // GCMB-FLOW: BOOKING-CREATE [BE 1] — JSON FE thành CreateBookingRequest; Identity lấy từ phiên đăng nhập.
+    // Service trả BookingDetail; nhánh cọc chuyển khoản xác nhận thêm rồi đọc lại chi tiết trước khi trả JSON.
+    // mutationAudit ghi thay đổi trong giao dịch; service return chưa đồng nghĩa toàn bộ request đã hoàn tất.
     @PostMapping("/bookings")
     @org.springframework.transaction.annotation.Transactional
     // POST: tạo booking và các khoản thu đã xác nhận.

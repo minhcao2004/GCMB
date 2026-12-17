@@ -70,6 +70,7 @@ public class AccountRepository {
         );
     }
 
+    // [Xem tài khoản] Truy vấn tài khoản theo bộ lọc và phạm vi cơ sở.
     public AccountPage list(String q, String role, UUID branch, String status, int page, int size) {
         String where =
             " WHERE (strpos(gcmb.search_fold(u.username || ' ' || u.email || ' ' || " +
@@ -309,6 +310,7 @@ public class AccountRepository {
         );
     }
 
+    // [Tạo tài khoản] Lưu tài khoản và trả ID để Service đọc hồ sơ vừa tạo.
     public UUID insert(
         CreateAccount request,
         String username,

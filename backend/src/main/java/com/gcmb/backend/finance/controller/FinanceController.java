@@ -30,6 +30,7 @@ public class FinanceController {
     @GetMapping("/head-office/finance/requests/pending")
     public List<Map<String,Object>> headOfficePending(@AuthenticationPrincipal Identity who) { return financeService.headOfficePendingRequests(who); }
     @PostMapping("/head-office/finance/fund-transfers")
+    // [Xác nhận tiền vào quỹ] Nhận khoản chuyển từ trụ sở và lưu vào hàng chờ xác nhận.
     public Map<String,Object> sendFund(@AuthenticationPrincipal Identity who,@RequestBody FundTransfer body) {
         return financeService.createFundTransfer(who,body.amount(),body.sentOn(),body.reference());
     }
@@ -42,8 +43,10 @@ public class FinanceController {
     }
 
     @GetMapping("/accounting/finance")
+    // [Xem quỹ kế toán] Trả số dư cùng các khoản chuyển quỹ để màn kế toán đối chiếu.
     public Map<String,Object> accounting(@AuthenticationPrincipal Identity who) { return financeService.summary(who); }
     @PostMapping("/accounting/finance/fund-transfers/{id}/confirm")
+    // [Xác nhận tiền vào quỹ] Nhận ID khoản chuyển để FinanceService ghi nhận đã nhận tiền.
     public Map<String,Object> confirmFund(@AuthenticationPrincipal Identity who,@PathVariable UUID id) { return financeService.confirmFundTransfer(who,id); }
     @GetMapping("/accounting/finance/categories")
     public Object categories(@AuthenticationPrincipal Identity who) { return financeService.accountantCategories(who); }
@@ -86,6 +89,7 @@ public class FinanceController {
             @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate allocationStart) {
         return financeService.approveAndPay(who,id,note,reference,proof,paymentMethod,bankAccount,bankName,allocationMonths,allocationStart);
     }
+    // GCMB-FLOW: REIMBURSEMENT [BE thanh toán] — nhận minh chứng và phương thức chi, giao service kiểm tra trạng thái/quỹ.
     @PostMapping(value="/accounting/finance/requests/{id}/pay",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String,Object> pay(@AuthenticationPrincipal Identity who,@PathVariable UUID id,
             @RequestParam(required=false) String reference,@RequestPart(value="proof",required=false) MultipartFile proof,
@@ -108,6 +112,7 @@ public class FinanceController {
 
     @GetMapping("/branch-management/finance")
     public Map<String,Object> branch(@AuthenticationPrincipal Identity who) { return financeService.branchSummary(who); }
+    // GCMB-FLOW: REIMBURSEMENT [BE 1] — nhận đề nghị JSON; danh tính quản lý lấy từ phiên, chuyển createRequest.
     @PostMapping("/branch-management/finance/requests")
     public Map<String,Object> createRequest(@AuthenticationPrincipal Identity who,@RequestBody ExpenseRequest body) {
         return financeService.createRequest(who,body.kind(),body.categoryId(),body.amount(),body.expenseOn(),body.description(),

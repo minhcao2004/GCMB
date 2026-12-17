@@ -22,13 +22,14 @@ const legacyFinanceApi = {
       await api.post(path, body, {
         headers: {
           [csrf.headerName]: csrf.token,
-          // HuyDV: để trình duyệt tạo multipart boundary khi gửi minh chứng chốt quỹ.
+          // [Chốt quỹ cuối ngày] Để trình duyệt tự tạo tiêu đề multipart phù hợp với phần JSON và tệp minh chứng gửi kèm.
           ...(body instanceof FormData ? { 'Content-Type': null } : {}),
           ...(branch ? { 'X-GCMB-Branch-Id': branch } : {}),
         },
       })
     ).data;
   },
+  // [Xuất bảng lương tháng] Đọc phản hồi tải tệp dưới dạng blob và lưu Excel với tên do màn hình truyền.
   async download(path, name, branch) {
     const response = await api.get(path, {
       responseType: 'blob',
@@ -36,6 +37,7 @@ const legacyFinanceApi = {
     });
     saveDownload(response.data, name);
   },
+  // [Xuất bảng lương tháng] Gửi danh sách người nhận bằng POST có CSRF rồi tải phản hồi XLSX về máy.
   async downloadPost(path, body, name) {
     const { data: csrf } = await api.get('/auth/csrf');
     const { data } = await api.post(path, body, {
@@ -73,6 +75,7 @@ async function mutate(method, url, body, multipart=false) {
 }
 export const financeApi = {
   ...legacyFinanceApi,
+  // [Xem quỹ kế toán] GET màn tài chính theo vai trò hiện tại để làm mới số dư và danh sách.
   load: (role) => apiClient.get(route[role]).then(({ data }) => data),
   sendFund: (values) => mutate('post','/head-office/finance/fund-transfers',values),
   uploadFundProof: (id, proof) => mutate('post',`/head-office/finance/fund-transfers/${id}/proof`,form({proof}),true),
@@ -82,6 +85,7 @@ export const financeApi = {
   exportFinancialOverview: (params) => apiClient.get('/accounting/reports/financial-overview/export', {
     params, paramsSerializer: { indexes: null }, responseType: 'blob',
   }).then(({ data }) => data),
+  // [Xác nhận tiền vào quỹ] POST xác nhận đã nhận khoản chuyển theo ID.
   confirmFund: (id) => mutate('post',`/accounting/finance/fund-transfers/${id}/confirm`),
   createCategory: (value) => mutate('post','/accounting/finance/categories',value),
   updateCategory: (id, value) => mutate('put',`/accounting/finance/categories/${id}`,value),
@@ -95,17 +99,21 @@ export const financeApi = {
   updateRecurringExpense: (id, command) => mutate('put',`/accounting/finance/recurring-expenses/${id}`,command),
   terminateRecurringExpense: (id) => mutate('post',`/accounting/finance/recurring-expenses/${id}/terminate`),
   skipRecurringPeriod: (id, reason) => mutate('post',`/accounting/finance/recurring-expenses/periods/${id}/skip`,{reason}),
-  payRecurringPeriod: (id, command, proof) => mutate('post',`/accounting/finance/recurring-expenses/periods/${id}/pay`,form({
-    command: new Blob([JSON.stringify(command)], { type: 'application/json' }), proof,
+  payRecurringPeriod: (id, command, proof, invoice) => mutate('post',`/accounting/finance/recurring-expenses/periods/${id}/pay`,form({
+    command: new Blob([JSON.stringify(command)], { type: 'application/json' }), proof, invoice,
   }),true),
   recurringReminderCount: () => apiClient.get('/accounting/finance/recurring-expenses/reminder-count').then(({ data }) => data.count),
+  // GCMB-FLOW: REIMBURSEMENT [FE 2] — POST /branch-management/finance/requests -> FinanceController.createRequest.
   createRequest: (values) => mutate('post','/branch-management/finance/requests',values),
   fillRequestRecipient: (id, values) => mutate('put',`/branch-management/finance/requests/${id}/recipient`,values),
+  // REIMBURSEMENT [chứng từ] — request đã có ID mới tải tệp; lỗi upload không có nghĩa đề nghị chưa được tạo.
   uploadRequestAttachment: (id, kind, file) => mutate('post',`/branch-management/finance/requests/${id}/attachments?kind=${kind}`,form({file}),true),
   review: (role, id, approve, note='') => mutate('post',`${route[role]}/requests/${id}/review`,{ approve, note }),
+  // REIMBURSEMENT [duyệt và chi] — multipart gồm minh chứng thanh toán -> FinanceService.approveAndPay.
   approveAndPay: (id, note, reference, proof, paymentMethod, bankAccount, bankName, allocationMonths, allocationStart) => mutate('post',`/accounting/finance/requests/${id}/approve-and-pay`,form({
     note, reference, proof, paymentMethod, bankAccount, bankName, allocationMonths, allocationStart,
   }),true),
+  // REIMBURSEMENT [chi] — multipart -> /accounting/finance/requests/{id}/pay -> FinanceService.pay.
   pay: (id, reference, proof, paymentMethod, bankAccount, bankName, allocationMonths, allocationStart) => mutate('post',`/accounting/finance/requests/${id}/pay`,form({
     reference, proof, paymentMethod, bankAccount, bankName, allocationMonths, allocationStart,
   }),true),

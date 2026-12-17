@@ -75,17 +75,21 @@ export default function AuthPage({ mode, recovery, onRecovery }) {
     setBusy('submit');
     try {
       if (login) {
+        // [Đăng nhập] Gửi tên đăng nhập và mật khẩu, rồi đợi server trả danh tính và trang được phép mở.
         const user = await authApi.login({
           username: values.username.trim(),
           password: values.password,
           remember: values.remember,
         });
+        // [Đăng nhập] Dùng trang đích trong phản hồi để vào đúng màn theo vai trò.
         navigate(user.destination, { replace: true });
       } else if (forgot) {
+        // [Đặt lại mật khẩu] Gửi yêu cầu cấp mã và giữ thông tin xác minh để dùng ở bước đặt mật khẩu mới.
         const result = await authApi.sendCode(values.email.trim());
         onRecovery(result);
         navigate('/dat-lai-mat-khau');
       } else {
+        // [Đặt lại mật khẩu] Gửi mã đã nhận cùng mật khẩu mới để server xác minh và lưu.
         await authApi.reset({
           email: recovery.email,
           challenge: recovery.challenge,
@@ -114,9 +118,7 @@ export default function AuthPage({ mode, recovery, onRecovery }) {
       const result = await authApi.sendCode(recovery.email);
       onRecovery(result);
       setValues((old) => ({ ...old, code: '' }));
-      setNotice(
-        `Đã gửi mã xác minh đến ${recovery.email}. Mã có hiệu lực trong 10 phút kể từ khi được gửi.`
-      );
+      setNotice('Đã nhận yêu cầu gửi lại mã. Mã có hiệu lực trong 10 phút kể từ khi được gửi.');
     } catch (error) {
       setErrors(apiErrors(error));
     } finally {
@@ -132,8 +134,8 @@ export default function AuthPage({ mode, recovery, onRecovery }) {
         <div className="auth-form-body">
           {mode === 'reset' && (
             <p className="auth-intro">
-              Mã xác nhận đã được gửi đến <strong>{recovery.email}</strong>. Vui lòng kiểm tra cả
-              thư rác.
+              Nếu <strong>{recovery.email}</strong> thuộc tài khoản đang hoạt động, bạn sẽ nhận mã
+              xác nhận qua email. Vui lòng kiểm tra cả thư rác.
             </p>
           )}
           {login && (

@@ -70,6 +70,7 @@ public class CheckoutRepository {
 
     // ---- Bill ----
 
+    // [Trả phòng] Tra ID bill từ bảng bill theo booking và cơ sở.
     public List<Map<String, Object>> findBillIdsByBooking(UUID bookingId, UUID branchId) {
         return jdbcTemplate.queryForList("SELECT id FROM gcmb.bill WHERE booking_id=? AND branch_id=?", bookingId, branchId);
     }
@@ -80,7 +81,7 @@ public class CheckoutRepository {
 
     public List<Map<String, Object>> findRecentBills(UUID branchId) {
         return jdbcTemplate.queryForList("""
-            SELECT b.id,b.number,b.status,b.net_amount AS amount,k.contact_name AS customer
+            SELECT b.id,b.number,b.status,b.net_amount+COALESCE(b.vat_amount,0) AS amount,k.contact_name AS customer
             FROM gcmb.bill b JOIN gcmb.booking k ON k.id=b.booking_id
             WHERE b.branch_id=? ORDER BY b.created_at DESC LIMIT 100
             """, branchId);
@@ -88,11 +89,13 @@ public class CheckoutRepository {
 
     public List<Map<String, Object>> findBill(UUID billId, UUID branchId) {
         return jdbcTemplate.queryForList("""
-            SELECT b.id,b.booking_id AS "bookingId",b.number,b.status,b.net_amount AS amount,
+            SELECT b.id,b.booking_id AS "bookingId",b.number,b.status,b.net_amount+COALESCE(b.vat_amount,0) AS amount,
+                b.net_amount AS "preTaxAmount",COALESCE(b.vat_amount,0) AS "vatAmount",b.vat_snapshot::text AS "vatSnapshotJson",
                 br.name AS "branchName",br.phone AS "branchPhone",br.timezone AS "branchTimezone",
                 b.gross_amount AS "grossAmount",b.discount_amount AS "discountAmount",
                 b.checkout_rounding_adjustment AS "roundingAdjustment",
                 b.checkout_at AS "checkoutAt",b.inspection_note AS "inspectionNote",
+                employee.full_name AS "receiptEmployeeName",employee.code AS "receiptEmployeeCode",
                 b.planned_cash AS "plannedCash",b.planned_cash_tendered AS "plannedCashTendered",
                 COALESCE((SELECT sum(e.amount) FROM gcmb.deposit_entry e WHERE e.bill_id=b.id AND e.kind='APPLY'),0) AS "depositApplied",
                 COALESCE(rr.amount,0) AS "depositRefundAmount",rr.status AS "depositRefundStatus",
@@ -102,6 +105,12 @@ public class CheckoutRepository {
                 COALESCE((SELECT sum(p.amount) FROM gcmb.payment p WHERE p.bill_id=b.id AND NOT EXISTS (SELECT 1 FROM gcmb.checkout_cash_reclassification c WHERE c.payment_id=p.id)),0) AS paid
             FROM gcmb.bill b JOIN gcmb.booking k ON k.id=b.booking_id
             JOIN gcmb.branch br ON br.id=b.branch_id
+            LEFT JOIN gcmb.employee employee ON employee.user_id=COALESCE((
+                SELECT event.actor_id FROM gcmb.booking_event event
+                WHERE b.status='SETTLED' AND event.booking_id=b.booking_id
+                    AND event.event_type='BOOKING_CHECKED_OUT' AND event.details->>'billId'=b.id::text
+                ORDER BY event.created_at DESC,event.id DESC LIMIT 1
+            ),b.issued_by)
             LEFT JOIN gcmb.refund_request rr ON rr.checkout_bill_id=b.id
             WHERE b.id=? AND b.branch_id=?
             """, billId, branchId);
@@ -110,6 +119,8 @@ public class CheckoutRepository {
     public List<Map<String, Object>> findBillLines(UUID billId) {
         return jdbcTemplate.queryForList("""
             SELECT l.description,l.quantity,l.unit_price AS "unitPrice",l.amount,
+                (CASE WHEN l.order_line_id IS NOT NULL THEN 'FNB' WHEN c.kind='SURCHARGE' THEN 'SURCHARGE' ELSE 'ROOM' END)
+                    ||':'||COALESCE(l.order_line_id,l.booking_charge_id)::text AS "taxKey",
                 CASE WHEN l.order_line_id IS NOT NULL THEN 'FNB'
                     WHEN c.kind='SURCHARGE' THEN 'SURCHARGE' ELSE 'ROOM' END AS category
             FROM gcmb.bill_line l LEFT JOIN gcmb.booking_charge c ON c.id=l.booking_charge_id
@@ -133,12 +144,16 @@ public class CheckoutRepository {
     }
 
     public void insertSurcharge(UUID bookingId, String reason, BigDecimal amount) {
+        insertSurcharge(bookingId,reason,amount,null);
+    }
+    public void insertSurcharge(UUID bookingId,String reason,BigDecimal amount,String taxProfile) {
         jdbcTemplate.update("""
             INSERT INTO gcmb.booking_charge(booking_id,kind,description,quantity,unit_price,amount,pricing_snapshot,status)
-            VALUES (?,'SURCHARGE',?,1,?,?,jsonb_build_object('source','CHECKOUT','reason',CAST(? AS text)),'ACTIVE')
-            """, bookingId, reason, amount, amount, reason);
+            VALUES (?,'SURCHARGE',?,1,?,?,jsonb_build_object('source','CHECKOUT','reason',CAST(? AS text),'vatProfile',CAST(? AS text)),'ACTIVE')
+            """, bookingId, reason, amount, amount, reason,taxProfile);
     }
 
+    // [Trả phòng] Lưu một đầu bill mang trạng thái ISSUED, sau đó Service dùng chính ID này để lưu từng khoản.
     public void insertBill(UUID billId, UUID bookingId, UUID branchId, String number, BigDecimal grossAmount,
                            BigDecimal discountAmount, BigDecimal netAmount, BigDecimal roundingAdjustment,
                            Timestamp checkoutAt, String inspectionNote, UUID issuedBy) {
@@ -150,6 +165,7 @@ public class CheckoutRepository {
             checkoutAt, inspectionNote, issuedBy, discountAmount.signum() > 0 ? issuedBy : null);
     }
 
+    // [Trả phòng] Gắn tiền phòng, đồ ăn hoặc khoản phí vào bill_id tương ứng.
     public void insertBillLine(UUID billId, Object chargeId, Object orderLineId, Object description,
                                Object quantity, Object unitPrice, Object amount) {
         jdbcTemplate.update("""
@@ -158,6 +174,18 @@ public class CheckoutRepository {
             """, billId, chargeId, orderLineId, description, quantity, unitPrice, amount);
     }
 
+    public void insertBillWithVat(UUID billId,UUID bookingId,UUID branchId,String number,BigDecimal gross,
+        BigDecimal discount,BigDecimal net,BigDecimal rounding,Timestamp checkoutAt,String note,UUID actor,
+        BigDecimal vat,String snapshot) {
+        jdbcTemplate.update("""
+            INSERT INTO gcmb.bill(id,booking_id,branch_id,number,status,gross_amount,discount_amount,net_amount,
+                checkout_rounding_adjustment,issued_at,checkout_at,inspection_note,issued_by,discount_by,vat_amount,vat_snapshot)
+            VALUES(?,?,?,?,'ISSUED',?,?,?,?,CURRENT_TIMESTAMP,?,?,?,?,?,CAST(? AS jsonb))
+            """,billId,bookingId,branchId,number,gross,discount,net,rounding,checkoutAt,note,actor,
+            discount.signum()>0?actor:null,vat,snapshot);
+    }
+
+    // [Trả phòng] Ghi số cọc đã dùng vào deposit_entry để tính lại số phải thu.
     public void insertDepositApplication(UUID depositId, BigDecimal amount, UUID billId, UUID actorId, String idempotencyKey) {
         jdbcTemplate.update("""
             INSERT INTO gcmb.deposit_entry(deposit_id,kind,amount,bill_id,actor_id,reason,idempotency_key)
@@ -195,6 +223,7 @@ public class CheckoutRepository {
             """, branchId, bookingId, billId, amount, cashTendered, cashChange, receivedBy, idempotencyKey);
     }
 
+    // [Trả phòng] Chốt trạng thái bill và xóa tiền mặt dự kiến sau khi đã ghi nhận thanh toán.
     public void settleBill(UUID billId) {
         jdbcTemplate.update("UPDATE gcmb.bill SET status='SETTLED',completed_at=CURRENT_TIMESTAMP,planned_cash=0,planned_cash_tendered=0 WHERE id=?", billId);
     }
@@ -252,10 +281,11 @@ public class CheckoutRepository {
     public List<Map<String, Object>> findChargeAndServedOrderLines(UUID bookingId) {
         return jdbcTemplate.queryForList("""
             SELECT c.id AS "chargeId",NULL::uuid AS "orderId",c.description,c.quantity,c.unit_price AS "unitPrice",c.amount,
-                CASE WHEN c.kind='SURCHARGE' THEN 'SURCHARGE' ELSE 'ROOM' END AS category,c.kind AS "chargeKind"
+                CASE WHEN c.kind='SURCHARGE' THEN 'SURCHARGE' ELSE 'ROOM' END AS category,c.kind AS "chargeKind",
+                c.pricing_snapshot->>'vatProfile' AS "vatProfile"
             FROM gcmb.booking_charge c WHERE c.booking_id=? AND c.status='ACTIVE'
             UNION ALL
-            SELECT NULL::uuid,l.id,l.name_snapshot,l.quantity,l.unit_price,round(l.quantity*l.unit_price),'FNB','FNB'
+            SELECT NULL::uuid,l.id,l.name_snapshot,l.quantity,l.unit_price,round(l.quantity*l.unit_price),'FNB','FNB',NULL::text
             FROM gcmb.order_line l JOIN gcmb.fb_order o ON o.id=l.order_id
             WHERE l.booking_id=? AND o.status='SERVED' AND l.unit_price>0
             """, bookingId, bookingId);

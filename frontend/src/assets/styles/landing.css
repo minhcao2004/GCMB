@@ -5,3 +5,8 @@
 @media(prefers-reduced-motion:reduce){html:has(.public-site){scroll-behavior:auto}.public-site *,.public-site *:before,.public-site *:after{animation:none!important;transition:none!important}.public-site .js-motion .reveal{opacity:1;translate:none}.public-site .hero-photo{transform:none!important}}
 
 .public-site .hero-room-actions{display:flex;flex-direction:column;align-items:flex-start;gap:16px}.public-site .hero-room-actions>.button{min-height:44px}.public-site .hero-room-actions .round-link{margin-top:0}@media(max-width:720px){.public-site .hero-room-actions{margin-top:20px;gap:12px}.public-site .hero-room-actions>.button{font-size:12px;padding:12px 18px}.public-site .hero:has(.hero-room-actions>.button) .hero-content{bottom:210px}}
+
+@media(max-width:720px){
+  .public-site .menu-toggle{width:44px;min-height:44px;flex:none}
+  .public-site header nav,.public-site header.stuck nav{top:100%;max-height:calc(100dvh - 80px);overflow-y:auto;overscroll-behavior:contain}
+}

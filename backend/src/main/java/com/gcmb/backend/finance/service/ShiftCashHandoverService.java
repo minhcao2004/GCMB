@@ -169,10 +169,12 @@ public class ShiftCashHandoverService {
   }
 
   // Bàn giao ca ghi số tiền kiểm đếm của lễ tân giao ca.
+  // [Giao tiền ca] Ghi phần giao của ca và giữ số tiền để ca sau đối chiếu.
   public Map<String,Object> dispatch(Identity actor, Receive input) {
     return recordCount(actor,input,true);
   }
 
+  // [Nhận tiền ca] Ghi phần nhận của ca sau và đối chiếu với số tiền dự kiến.
   public Map<String,Object> receive(Identity actor, Receive input) {
     return recordCount(actor,input,false);
   }
@@ -210,6 +212,7 @@ public class ShiftCashHandoverService {
     boolean matched=actualAmount.compareTo(expectedAmount)==0;
     String note=text(input.note(),"Lý do chênh lệch",!matched);
     UUID recordId=UUID.randomUUID();
+    // [Bàn giao tiền ca] Lưu số dự kiến, số đã đếm và chênh lệch trên bản ghi giao hoặc nhận.
     shiftCashHandoverRepository.insertRecord(dispatch,recordId,branchId,businessDate,input.shift(),expectedAmount,actualAmount,
       input.revision(),objectMapper.writeValueAsString(source),note,matched?"MATCHED":"DISCREPANCY",actor.id());
     String table=dispatch?ShiftCashHandoverRepository.DISPATCH_TABLE:ShiftCashHandoverRepository.HANDOVER_TABLE;
@@ -219,6 +222,7 @@ public class ShiftCashHandoverService {
   }
 
   // Xử lý chênh lệch bàn giao ca lưu kết luận của quản lý cơ sở.
+  // [Xử lý chênh lệch tiền ca] Lưu kết luận của quản lý cho phiếu chênh lệch và giữ số tiền đã ghi ban đầu.
   public Map<String,Object> resolve(Identity actor, UUID recordId, Resolution input) {
     financeAccess.lock();
     UUID branchId=financeAccess.branch(actor,true);

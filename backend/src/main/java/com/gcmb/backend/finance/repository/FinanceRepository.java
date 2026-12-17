@@ -38,6 +38,7 @@ public class FinanceRepository {
         AccountantFund.lock(jdbcTemplate);
     }
 
+    // [Xem quỹ kế toán] Tính số dư quỹ chung từ các giao dịch đã được ghi nhận.
     public BigDecimal accountantFundBalance() {
         return AccountantFund.balance(jdbcTemplate);
     }
@@ -86,6 +87,7 @@ public class FinanceRepository {
         return !jdbcTemplate.queryForList("SELECT id FROM gcmb.finance_attachment WHERE owner_type='FUND_TRANSFER' AND owner_id=?", UUID.class, transferId).isEmpty();
     }
 
+    // [Xác nhận tiền vào quỹ] Chỉ cập nhật giao dịch vẫn đang chờ xác nhận để tránh tính tiền hai lần.
     public int confirmFundTransfer(UUID transferId, UUID receivedBy) {
         return jdbcTemplate.update("UPDATE gcmb.finance_fund_transfer SET status='RECEIVED',received_by=?,received_at=CURRENT_TIMESTAMP WHERE id=? AND status='WAITING_CONFIRMATION'",
             receivedBy, transferId);
@@ -162,6 +164,7 @@ public class FinanceRepository {
             """, branchId);
     }
 
+    // REIMBURSEMENT [DB] — khóa phiếu nhập đúng cơ sở và đọc tổng giá trị để tính số tiền hoàn ứng.
     public List<Map<String, Object>> lockStockReceiptWithAmount(UUID receiptId, UUID branchId) {
         return jdbcTemplate.queryForList("""
             SELECT sr.id,sr.status,
@@ -179,6 +182,7 @@ public class FinanceRepository {
             """, String.class, receiptId);
     }
 
+    // REIMBURSEMENT [DB] — liên kết đề nghị với phiếu nhập, giữ số tiền nguồn và phục vụ kiểm tra dùng lại phiếu.
     public void linkStockReceipt(UUID requestId, UUID receiptId, BigDecimal amount) {
         jdbcTemplate.update("INSERT INTO gcmb.finance_request_stock_receipt(request_id,receipt_id,amount) VALUES(?,?,?)", requestId, receiptId, amount);
     }
@@ -214,6 +218,7 @@ public class FinanceRepository {
             """, beneficiary, account, bank, id, branchId, userId);
     }
 
+    // GCMB-FLOW: REIMBURSEMENT [DB] — finance_expense_request giữ người yêu cầu, người nhận, số tiền và trạng thái chờ.
     public void insertBranchRequest(UUID requestId, String code, String kind, UUID branchId, UUID categoryId, String categoryType,
                                     String recognitionMode, Integer allocationMonths, BigDecimal amount, LocalDate expenseOn,
                                     String description, String beneficiaryName, String bankAccount, String bankName, UUID requestedBy,
@@ -278,6 +283,8 @@ public class FinanceRepository {
             reviewerId, requestId);
     }
 
+    // GCMB-FLOW: REIMBURSEMENT [DB thanh toán] — đổi trạng thái có điều kiện và lưu người/cách chi thực tế.
+    // Service phải kiểm tra số dòng UPDATE để tránh hai phiên cùng ghi nhận khoản chi.
     public int markRequestPaid(UUID requestId, UUID paidBy, String reference, String paymentMethod, String bankAccount, String bankName,
                                Integer allocationMonths, LocalDate allocationStart) {
         return jdbcTemplate.update("UPDATE gcmb.finance_expense_request SET status='PAID',paid_by=?,paid_at=CURRENT_TIMESTAMP,paid_reference=?,"
@@ -290,6 +297,7 @@ public class FinanceRepository {
             requestId, branchId, categoryId, periodMonth, sequence, amount);
     }
 
+    // REIMBURSEMENT [DB lịch sử] — lưu các mốc SUBMITTED/APPROVED/REJECTED/PAID cùng người thực hiện.
     public void insertHistory(UUID requestId, UUID actorId, String action, String note) {
         jdbcTemplate.update("INSERT INTO gcmb.finance_request_history(request_id,actor_id,action,note) VALUES(?,?,?,?)", requestId, actorId, action, note);
     }

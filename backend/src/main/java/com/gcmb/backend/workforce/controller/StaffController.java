@@ -28,6 +28,7 @@ public class StaffController {
     }
 
     @GetMapping
+    // [Xem hồ sơ nhân viên] Chuyển dữ liệu sang StaffService.list và trả kết quả cho FE.
     public Map<String, Object> list(
         @AuthenticationPrincipal Identity actor,
         @RequestParam(defaultValue = "") String q,
@@ -47,6 +48,7 @@ public class StaffController {
     }
 
     @GetMapping("/{id}")
+    // [Xem hồ sơ nhân viên] Chuyển dữ liệu sang StaffService.detail và trả kết quả cho FE.
     public Map<String, Object> detail(
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id
@@ -56,6 +58,7 @@ public class StaffController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    // [Tạo hồ sơ nhân viên] Chuyển dữ liệu sang StaffService.create và trả kết quả cho FE.
     public Map<String, Object> create(
         @AuthenticationPrincipal Identity actor,
         @RequestBody StaffCommand input
@@ -64,6 +67,7 @@ public class StaffController {
     }
 
     @PutMapping("/{id}")
+    // [Sửa hồ sơ nhân viên] Chuyển dữ liệu sang StaffService.update và trả kết quả cho FE.
     public Map<String, Object> update(
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id,
@@ -73,6 +77,7 @@ public class StaffController {
     }
 
     @PostMapping("/{id}/status")
+    // [Đổi trạng thái hồ sơ nhân viên] Chuyển dữ liệu sang StaffService.status và trả kết quả cho FE.
     public Map<String, Object> status(
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id,
@@ -82,6 +87,7 @@ public class StaffController {
     }
 
     @PostMapping("/{id}/branch")
+    // [Phân cơ sở và điều chuyển] Chuyển dữ liệu sang StaffService.assign và trả kết quả cho FE.
     public Map<String, Object> assign(
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id,
@@ -91,6 +97,7 @@ public class StaffController {
     }
 
     @PostMapping("/{id}/transfers")
+    // [Phân cơ sở và điều chuyển] Gọi StaffService.assign với cờ điều chuyển để xử lý hồ sơ đang thuộc cơ sở khác.
     public Map<String, Object> transfer(
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id,

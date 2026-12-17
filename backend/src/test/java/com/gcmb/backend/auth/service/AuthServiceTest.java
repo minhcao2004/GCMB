@@ -8,10 +8,9 @@
 
 package com.gcmb.backend.auth.service;
 
-import com.gcmb.backend.auth.dto.LoginResult;
-
+import com.gcmb.backend.auth.controller.AuthController;
 import com.gcmb.backend.auth.dto.Identity;
-import com.gcmb.backend.auth.dto.Recovery;
+import com.gcmb.backend.auth.dto.LoginResult;
 import com.gcmb.backend.auth.repository.model.Account;
 import com.gcmb.backend.auth.repository.model.Reset;
 import com.gcmb.backend.auth.exception.AuthFailure;
@@ -20,8 +19,11 @@ import com.gcmb.backend.auth.security.AuthCrypto;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,10 +35,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -45,6 +52,8 @@ class AuthServiceTest {
     private static final String USERNAME = "staff";
     private static final String EMAIL = "staff@example.com";
     private static final String PASSWORD = "  Original password 123  ";
+    private static final String RECEPTIONIST_DEMO_PASSWORD = "ten123456@";
+    private static final String MANAGEMENT_DEMO_PASSWORD = "123";
     private static final String NEW_PASSWORD = "ReplacementPassword123!";
     private static final String PASSWORD_HASH = "{pbkdf2-gcmb}stored-password";
     private static final String NEW_PASSWORD_HASH = "{pbkdf2-gcmb}new-password";
@@ -76,15 +85,8 @@ class AuthServiceTest {
         return new Reset(RESET_ID, CODE_HASH, usedAt, revokedAt);
     }
 
-    private void arrangeSuccessfulLogin() {
-        when(repository.findByUsername(USERNAME)).thenReturn(account("ACTIVE", "RECEPTIONIST"));
-        when(crypto.matches(PASSWORD, PASSWORD_HASH)).thenReturn(true);
-        when(crypto.token()).thenReturn(SESSION_TOKEN);
-    }
-
     private void arrangeSuccessfulRecovery() {
         when(repository.findByEmail(EMAIL)).thenReturn(account("ACTIVE", "RECEPTIONIST"));
-        when(crypto.token()).thenReturn(CHALLENGE);
         when(crypto.code()).thenReturn(CODE);
         when(crypto.encode(EMAIL + ":" + CODE)).thenReturn(CODE_HASH);
     }
@@ -94,22 +96,159 @@ class AuthServiceTest {
         when(repository.findReset(USER_ID, AuthCrypto.hash(CHALLENGE))).thenReturn(reset);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void loginReturnsIdentityAndCreatesHashedSession(boolean remember) {
-        arrangeSuccessfulLogin();
+    static Stream<Arguments> receptionistLogins() {
+        return Stream.of(
+            Arguments.of("PAM-001", "builanhan", false, -1L),
+            Arguments.of("PAM-005", "  builanhan  ", false, -1L),
+            Arguments.of("PAM-006", "builanhan", true, 2147483647L),
+            Arguments.of("PAM-017", "builanhan", false, -1L)
+        );
+    }
 
-        LoginResult result = service.login("  " + USERNAME + "  ", PASSWORD, remember);
+    @ParameterizedTest(name = "{0} | username=''{1}'' | remember={2}")
+    @MethodSource("receptionistLogins")
+    void loginReturnsIdentityAndCreatesHashedSession(String testCaseId, String username, boolean remember,
+            long expectedSeconds) {
+        UUID branchId = UUID.fromString("1385e7ae-97e4-47a8-a84c-fc4f22f1bb4e");
+        String receptionist = "builanhan";
+        String passwordHash = useProductionPasswordCheck(RECEPTIONIST_DEMO_PASSWORD);
+        when(repository.findByUsername(receptionist)).thenReturn(new Account(USER_ID, receptionist,
+            "builanhan@example.invalid", passwordHash, "ACTIVE", "RECEPTIONIST", branchId, "Hoa Bằng"));
+        when(crypto.token()).thenReturn(SESSION_TOKEN);
+
+        LoginResult result = service.login(username, RECEPTIONIST_DEMO_PASSWORD, remember);
 
         assertEquals(USER_ID, result.user().id());
-        assertEquals(USERNAME, result.user().username());
+        assertEquals(receptionist, result.user().username());
         assertEquals("RECEPTIONIST", result.user().role());
         assertEquals("/le-tan", result.user().destination());
         assertEquals(SESSION_TOKEN, result.token());
-        assertEquals(remember ? Integer.MAX_VALUE : -1, result.seconds());
-        verify(repository).findByUsername(USERNAME);
+        assertEquals(branchId, result.user().branchId());
+        assertEquals(expectedSeconds, result.seconds());
+        verify(repository).findByUsername(receptionist);
         verify(repository).recordLogin(eq(USER_ID), any(Instant.class));
         verify(repository).createSession(USER_ID, AuthCrypto.hash(SESSION_TOKEN));
+    }
+
+    static Stream<Arguments> reportLoginRoles() {
+        return Stream.of(
+            Arguments.of("PAM-002", "qlcs.hoabang", "BRANCH_MANAGER", "/quan-ly-chi-nhanh", MANAGEMENT_DEMO_PASSWORD),
+            Arguments.of("PAM-003", "qlcc", "HEAD_OFFICE_MANAGER", "/quan-ly-he-thong", MANAGEMENT_DEMO_PASSWORD),
+            Arguments.of("PAM-004", "ketoan", "ACCOUNTANT", "/ke-toan", MANAGEMENT_DEMO_PASSWORD),
+            Arguments.of("PAM-015", "builanhan.hoabang.letan.catoi.nam2026.taikhoan.kiemtra.gioihan.tendangnhap.hople.genzcinema.2026.01.", "RECEPTIONIST", "/le-tan", RECEPTIONIST_DEMO_PASSWORD)
+        );
+    }
+
+    @ParameterizedTest(name = "{0} | vai trò {2} | remember=false")
+    @MethodSource("reportLoginRoles")
+    void loginReturnsTheRoleSpecificDestination(String testCaseId, String username, String role, String path,
+            String password) {
+        UUID branchId = switch (role) {
+            case "BRANCH_MANAGER", "RECEPTIONIST" -> UUID.fromString("1385e7ae-97e4-47a8-a84c-fc4f22f1bb4e");
+            default -> null;
+        };
+        String passwordHash = useProductionPasswordCheck(password);
+        when(repository.findByUsername(username)).thenReturn(new Account(USER_ID, username, EMAIL,
+            passwordHash, "ACTIVE", role, branchId, null));
+        when(crypto.token()).thenReturn(SESSION_TOKEN);
+
+        LoginResult result = service.login(username, password, false);
+
+        assertEquals(USER_ID, result.user().id());
+        assertEquals(username, result.user().username());
+        assertEquals(role, result.user().role());
+        assertEquals(path, result.user().destination());
+        verify(repository).createSession(USER_ID, AuthCrypto.hash(SESSION_TOKEN));
+    }
+
+    private String useProductionPasswordCheck(String fixturePassword) {
+        AuthCrypto passwordVerifier = new AuthCrypto();
+        String hash = passwordVerifier.encode(fixturePassword);
+        when(crypto.matches(anyString(), eq(hash)))
+            .thenAnswer(call -> passwordVerifier.matches(call.getArgument(0), hash));
+        return hash;
+    }
+
+    static Stream<Arguments> reportRequiredLoginFields() {
+        return Stream.of(
+            Arguments.of("PAM-007", null, MANAGEMENT_DEMO_PASSWORD, "username", "Vui lòng bổ sung tên đăng nhập."),
+            Arguments.of("PAM-008", "   ", MANAGEMENT_DEMO_PASSWORD, "username", "Vui lòng bổ sung tên đăng nhập."),
+            Arguments.of("PAM-009", "builanhan", null, "password", "Vui lòng bổ sung mật khẩu.")
+        );
+    }
+
+    @ParameterizedTest(name = "{0} | thiếu {3}")
+    @MethodSource("reportRequiredLoginFields")
+    void loginRejectsMissingRequiredField(String testCaseId, String username, String password, String field,
+            String message) {
+        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.login(username, password, false));
+
+        assertEquals(400, failure.status());
+        assertEquals(message, failure.getMessage());
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("PAM-010 | tên đăng nhập không tồn tại")
+    void loginRejectsUserAbsentFromRepository() {
+        String username = "ut_missing_username";
+        when(repository.findByUsername(username)).thenReturn(null);
+
+        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.login(username, MANAGEMENT_DEMO_PASSWORD, false));
+
+        assertEquals(401, failure.status());
+        assertEquals("Tên đăng nhập hoặc mật khẩu không đúng. Vui lòng kiểm tra và thử lại.", failure.getMessage());
+        verify(repository).findByUsername(username);
+        verify(repository, never()).createSession(any(), any());
+    }
+
+    @Test
+    @DisplayName("PAM-011 | mật khẩu sai")
+    void loginRejectsInvalidCredentialForExistingAccount() {
+        String username = "builanhan";
+        String wrongPassword = "Incorrect@1234";
+        when(repository.findByUsername(username)).thenReturn(new Account(USER_ID, username, EMAIL,
+            PASSWORD_HASH, "ACTIVE", "RECEPTIONIST", null, null));
+        when(crypto.matches(wrongPassword, PASSWORD_HASH)).thenReturn(false);
+
+        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.login(username, wrongPassword, false));
+
+        assertEquals(401, failure.status());
+        assertEquals("Tên đăng nhập hoặc mật khẩu không đúng. Vui lòng kiểm tra và thử lại.", failure.getMessage());
+        verify(repository, never()).createSession(any(), any());
+    }
+
+    static Stream<Arguments> reportInactiveAccounts() {
+        return Stream.of(Arguments.of("PAM-012", "REVOKED"), Arguments.of("PAM-013", "LOCKED"));
+    }
+
+    @ParameterizedTest(name = "{0} | trạng thái tài khoản {1}")
+    @MethodSource("reportInactiveAccounts")
+    void loginRejectsInactiveReceptionistAccounts(String testCaseId, String status) {
+        String username = "builanhan";
+        UUID branchId = UUID.fromString("1385e7ae-97e4-47a8-a84c-fc4f22f1bb4e");
+        when(repository.findByUsername(username)).thenReturn(new Account(USER_ID, username, EMAIL,
+            PASSWORD_HASH, status, "RECEPTIONIST", branchId, "Hoa Bằng"));
+
+        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.login(username, RECEPTIONIST_DEMO_PASSWORD, false));
+
+        assertEquals(403, failure.status());
+        assertEquals("Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản lý cấp cao để được hỗ trợ.",
+            failure.getMessage());
+        verify(repository, never()).createSession(any(), any());
+    }
+
+    @Test
+    @DisplayName("PAM-014 | quản lý chưa được phân công cơ sở")
+    void loginRejectsBranchManagerWithoutEffectiveAssignment() {
+        String username = "qlcs.hoabang";
+        when(repository.findByUsername(username)).thenReturn(new Account(USER_ID, username, EMAIL,
+            PASSWORD_HASH, "ACTIVE", "BRANCH_MANAGER", null, null));
+
+        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.login(username, MANAGEMENT_DEMO_PASSWORD, false));
+
+        assertEquals(403, failure.status());
+        verify(repository, never()).createSession(any(), any());
     }
 
     @ParameterizedTest
@@ -139,7 +278,7 @@ class AuthServiceTest {
         AuthFailure failure = assertThrows(AuthFailure.class, () -> service.login(USERNAME, PASSWORD, false));
 
         assertEquals(401, failure.status());
-        assertEquals("Tên đăng nhập hoặc mật khẩu không đúng", failure.getMessage());
+        assertEquals("Tên đăng nhập hoặc mật khẩu không đúng. Vui lòng kiểm tra và thử lại.", failure.getMessage());
         verify(crypto).matches(PASSWORD, DUMMY_HASH);
         verify(repository, never()).recordLogin(any(), any());
         verify(repository, never()).createSession(any(), any());
@@ -183,52 +322,75 @@ class AuthServiceTest {
     }
 
     @Test
-    void sendCodeNormalizesEmailRevokesOldResetAndSendsRawCode() {
+    void requestCodeNormalizesEmailRevokesOldResetAndSendsRawCode() throws Exception {
         arrangeSuccessfulRecovery();
+        when(crypto.token()).thenReturn(CHALLENGE);
+        CountDownLatch responsesReceived = new CountDownLatch(1);
+        doAnswer(call -> {
+            assertTrue(responsesReceived.await(5, TimeUnit.SECONDS), "HTTP response must not wait for SMTP");
+            return null;
+        }).when(mailer).send(EMAIL, CODE);
+        PasswordRecoveryRequests requests = new PasswordRecoveryRequests(service, crypto);
+        try {
+            var mvc = MockMvcBuilders.standaloneSetup(new AuthController(service, requests, null)).build();
+            mvc.perform(post("/api/v1/auth/forgot-password")
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"  STAFF@EXAMPLE.COM  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(EMAIL))
+                .andExpect(jsonPath("$.challenge").value(CHALLENGE));
 
-        Recovery result = service.sendCode("  STAFF@EXAMPLE.COM  ");
+            mvc.perform(post("/api/v1/auth/forgot-password")
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"unknown@example.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("unknown@example.com"))
+                .andExpect(jsonPath("$.challenge").value(CHALLENGE));
+            responsesReceived.countDown();
+            verify(repository, timeout(3000)).findByEmail("unknown@example.com");
+        } finally {
+            responsesReceived.countDown();
+            requests.stop();
+        }
 
-        assertEquals(CHALLENGE, result.challenge());
-        assertEquals(EMAIL, result.email());
-        verify(repository).findByEmail(EMAIL);
-        verify(repository).revokePendingResets(eq(USER_ID), any(Instant.class));
-        verify(repository).createReset(eq(USER_ID), eq(AuthCrypto.hash(CHALLENGE)), eq(CODE_HASH), any(Instant.class));
-        verify(mailer).send(EMAIL, CODE);
         InOrder order = inOrder(repository, mailer);
+        order.verify(repository).findByEmail(EMAIL);
         order.verify(repository).revokePendingResets(eq(USER_ID), any(Instant.class));
         order.verify(repository).createReset(eq(USER_ID), eq(AuthCrypto.hash(CHALLENGE)), eq(CODE_HASH), any(Instant.class));
         order.verify(mailer).send(EMAIL, CODE);
+        order.verify(repository).findByEmail("unknown@example.com");
+        verifyNoMoreInteractions(mailer);
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "not-an-email", ".user@example.com", "a..b@example.com"})
-    void sendCodeRejectsInvalidEmail(String email) {
-        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.sendCode(email));
-
-        assertEquals(400, failure.status());
+    void requestCodeRejectsInvalidEmail(String email) {
+        PasswordRecoveryRequests requests = new PasswordRecoveryRequests(service, crypto);
+        try {
+            AuthFailure failure = assertThrows(AuthFailure.class, () -> requests.requestCode(email));
+            assertEquals(400, failure.status());
+        } finally {
+            requests.stop();
+        }
         verifyNoInteractions(repository, mailer);
     }
 
     @Test
-    void sendCodeRejectsUnknownEmailWithoutSendingMail() {
+    void sendCodeSkipsUnknownEmailWithoutSendingMail() {
         when(repository.findByEmail(EMAIL)).thenReturn(null);
 
-        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.sendCode(EMAIL));
+        service.sendCode(EMAIL, CHALLENGE);
 
-        assertEquals(404, failure.status());
         verify(repository, never()).createReset(any(), any(), any(), any());
         verifyNoInteractions(mailer);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"LOCKED", "REVOKED", "INACTIVE"})
-    void sendCodeRejectsAccountThatIsNotActive(String status) {
+    void sendCodeSkipsAccountThatIsNotActive(String status) {
         when(repository.findByEmail(EMAIL)).thenReturn(account(status, "RECEPTIONIST"));
 
-        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.sendCode(EMAIL));
+        service.sendCode(EMAIL, CHALLENGE);
 
-        assertEquals(403, failure.status());
         verify(repository, never()).createReset(any(), any(), any(), any());
         verifyNoInteractions(mailer);
     }
@@ -238,7 +400,7 @@ class AuthServiceTest {
         arrangeSuccessfulRecovery();
         doThrow(new RecoveryMailer.MailUnavailable()).when(mailer).send(EMAIL, CODE);
 
-        assertThrows(RecoveryMailer.MailUnavailable.class, () -> service.sendCode(EMAIL));
+        assertThrows(RecoveryMailer.MailUnavailable.class, () -> service.sendCode(EMAIL, CHALLENGE));
 
         verify(repository).revokePendingResets(eq(USER_ID), any(Instant.class));
         verify(repository).createReset(eq(USER_ID), eq(AuthCrypto.hash(CHALLENGE)), eq(CODE_HASH), any(Instant.class));
@@ -332,7 +494,7 @@ class AuthServiceTest {
             () -> service.reset(EMAIL, CHALLENGE, CODE, NEW_PASSWORD, NEW_PASSWORD));
 
         assertEquals(400, failure.status());
-        assertEquals("Mã xác nhận không đúng", failure.getMessage());
+        assertEquals("Mã xác minh không đúng. Vui lòng kiểm tra mã được gửi đến email của bạn.", failure.getMessage());
         verify(repository, never()).changePassword(any(), any(), any());
     }
 
@@ -357,7 +519,7 @@ class AuthServiceTest {
             () -> service.reset(EMAIL, CHALLENGE, CODE, NEW_PASSWORD, NEW_PASSWORD));
 
         assertEquals(400, failure.status());
-        assertEquals("Mã xác nhận không đúng", failure.getMessage());
+        assertEquals("Mã xác minh không đúng. Vui lòng kiểm tra mã được gửi đến email của bạn.", failure.getMessage());
         verify(repository, never()).changePassword(any(), any(), any());
     }
 
@@ -369,7 +531,7 @@ class AuthServiceTest {
             () -> service.reset(EMAIL, CHALLENGE, CODE, NEW_PASSWORD, NEW_PASSWORD));
 
         assertEquals(400, failure.status());
-        assertTrue(failure.getMessage().contains("đã được sử dụng"));
+        assertEquals("Mã xác minh đã hết hiệu lực. Vui lòng yêu cầu mã mới để tiếp tục.", failure.getMessage());
         verify(crypto, never()).matches(any(), any());
         verify(repository, never()).changePassword(any(), any(), any());
     }
@@ -396,7 +558,7 @@ class AuthServiceTest {
             () -> service.reset(EMAIL, CHALLENGE, CODE, NEW_PASSWORD, NEW_PASSWORD));
 
         assertEquals(400, failure.status());
-        assertEquals("Mã xác nhận không đúng", failure.getMessage());
+        assertEquals("Mã xác minh không đúng. Vui lòng kiểm tra mã được gửi đến email của bạn.", failure.getMessage());
         verify(repository, never()).changePassword(any(), any(), any());
         verify(repository, never()).consumeReset(any(), any());
         verify(repository, never()).revokeTokens(any(), any());

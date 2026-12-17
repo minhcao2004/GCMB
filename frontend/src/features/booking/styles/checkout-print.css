@@ -44,6 +44,7 @@
   }
   .co-print-id h2 { font-size: 11pt; line-height: 1.2; }
   .co-print-room { padding: 1mm; border: 1px solid; border-radius: 3mm; }
+  .co-print-receipt .co-print-employee { margin-bottom: 1.25mm; }
   .co-print-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2mm; }
   .co-print-times small { display: block; font-size: 8pt; }
   .co-print-times > :last-child { text-align: right; }

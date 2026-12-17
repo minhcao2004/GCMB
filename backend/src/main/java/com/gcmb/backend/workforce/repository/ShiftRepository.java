@@ -280,6 +280,7 @@ public class ShiftRepository {
         );
     }
 
+    // [Mở ca đăng ký] Dựa vào bản ghi ca đã có để chọn INSERT hoặc UPDATE, rồi trả ID ca.
     public UUID publish(
         UUID branch,
         UUID template,
@@ -315,6 +316,7 @@ public class ShiftRepository {
         return id;
     }
 
+    // [Đăng ký ca và phân ca] Tạo shift_assignment, trả ID phân công riêng với ID ca.
     public UUID assign(UUID shift, UUID employee, UUID actor, String source, String reason) {
         UUID id = jdbcTemplate.queryForObject(
             "INSERT INTO gcmb.shift_assignment(shift_id,employee_id,assigned_by,source,status,reason) VALUES (?,?,?,?,'CONFIRMED',?) RETURNING id",

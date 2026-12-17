@@ -38,7 +38,7 @@ public class AttendanceService {
     }
 
     @Transactional(readOnly = true)
-    // Chấm công theo ngày tải ca, nhân viên và các bản ghi công hiện có của cơ sở.
+    // [Xem chấm công] Lấy các phân ca và bản ghi công trong ngày của cơ sở.
     public Map<String, Object> daily(Identity actor, LocalDate date) {
         var branch = shiftService.scope(actor, false, true); // BR-59, BR-61 / MSG24: quản lý cơ sở.
         ZoneId zone = ZoneId.of((String) branch.get("timezone"));
@@ -58,7 +58,7 @@ public class AttendanceService {
     }
 
     @Transactional(readOnly = true)
-    // Bảng công tháng tổng hợp công và tình trạng chốt của cơ sở đang quản lý.
+    // [Xem chấm công] Tổng hợp theo tháng để đối chiếu số phút và tình trạng chốt công.
     public Map<String, Object> monthly(Identity actor, String month) {
         var branch = shiftService.scope(actor, false, true);
         return summary(actor.branchId(), branch, month(month, branch));
@@ -80,6 +80,7 @@ public class AttendanceService {
             "Bạn không có quyền xem đối với công cá nhân."
         );
         YearMonth month = month(value, branch);
+        // [Xem công cá nhân] Đọc theo ID nhân viên, giữ các ca cũ kể cả sau khi chuyển cơ sở.
         var rows = decorate(attendanceRepository.personalRows(employee, month.atDay(1), month.plusMonths(1).atDay(1)));
         var result = base(branch);
         result.put("month", month.toString());
@@ -100,7 +101,7 @@ public class AttendanceService {
         return result;
     }
 
-    // Ghi nhận công thực tế theo phân ca. Bản ghi này là đầu vào để chốt công và tính lương.
+    // [Ghi chấm công] Kiểm tra phân ca, thời điểm ghi, phiên bản và kỳ công trước khi lưu.
     public Map<String, Object> record(Identity actor, UUID assignment, RecordCommand input) {
         var branch = shiftService.scope(actor, true, true); // BR-177 / MSG43, khóa chung với lịch ca.
         var row = attendanceRepository.row(actor.branchId(), assignment);
@@ -175,6 +176,7 @@ public class AttendanceService {
                   2000,
                   true
               );
+        // [Ghi chấm công] Ghi theo assignmentId. Đi làm lấy số phút theo ca, vắng mặt giữ 0 phút.
         UUID id = attendanceRepository.save(
             assignment,
             (UUID) period.get("id"),
@@ -199,11 +201,13 @@ public class AttendanceService {
         after.put("resolvedIssueIds", selected);
         after.put("resolution", resolution);
         attendanceRepository.audit(actor.id(), actor.branchId(), id, "RECORD_DAILY_ATTENDANCE", row, after);
+        // [Ghi chấm công] Tải bảng công mới của ngày để controller trả cho FE sau khi lưu.
         return daily(actor, date);
     }
 
     // HuyDV / UC-89, BR-62/63/64: full-month closing for an explicit employee selection.
     @SuppressWarnings("unchecked")
+    // [Chốt công tháng] Kiểm tra phiên bản và điều kiện chốt trước khi khóa số liệu công.
     public Map<String, Object> close(Identity actor, String value, CloseCommand input) {
         var branch = shiftService.scope(actor, true, true);
         YearMonth month = month(value, branch);
@@ -257,6 +261,7 @@ public class AttendanceService {
                             "assignmentId", row.get("assignmentId"), "employeeId", employee));
                 }
             }
+            // [Chốt công tháng] Lưu ảnh chụp dữ liệu công của từng người để dùng khi tính lương.
             attendanceRepository.closeEmployee((UUID) period.get("id"), employee, actor.id(),
                 rows.stream().filter(r -> employee.equals(r.get("employeeId")) &&
                     (!LocalDate.parse(r.get("workDate").toString()).isAfter(today) || r.get("attendanceId") != null)).toList());
@@ -265,6 +270,7 @@ public class AttendanceService {
         if (Boolean.TRUE.equals(current.get("monthEnded")) && number(current, "missing") == 0
             && number(current, "invalid") == 0 && number(current, "openIssues") == 0 && employees.stream().allMatch(e ->
             Boolean.TRUE.equals(e.get("closed")) || ids.contains(e.get("employeeId")))) {
+            // [Chốt công tháng] Chỉ khóa kỳ chung khi dữ liệu cả cơ sở đủ điều kiện.
             attendanceRepository.close((UUID) period.get("id"), actor.id());
         }
         attendanceRepository.audit(actor.id(), actor.branchId(), (UUID) period.get("id"),

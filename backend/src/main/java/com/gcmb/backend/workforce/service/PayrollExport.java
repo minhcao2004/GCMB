@@ -11,6 +11,7 @@ public final class PayrollExport {
 
   private PayrollExport() {}
 
+  // [Xuất bảng lương tháng] Đổi mỗi dòng lương thành các cột tiền công, khấu trừ, thực nhận và tình trạng đã trả.
   public static byte[] xlsx(List<Map<String, Object>> rows) {
     return workbook("Bảng lương", List.of(
       "Mã NV", "Họ tên", "Tổng lương", "Khấu trừ", "Ứng đã trả", "Thực nhận",
@@ -26,6 +27,7 @@ public final class PayrollExport {
     });
   }
 
+  // [Xuất bảng lương tháng] Tạo tệp đối chiếu chuyển khoản cho người đã chọn, gồm tài khoản nhận, số tiền và nội dung.
   public static byte[] batchXlsx(String month, List<Map<String, Object>> rows) {
     return workbook("Danh sách chuyển khoản", List.of(
       "Mã nhân viên", "Ngân hàng nhận", "Số tài khoản nhận", "Chủ tài khoản", "Số tiền (VND)", "Nội dung"
@@ -34,6 +36,7 @@ public final class PayrollExport {
       "Luong " + month + " " + entry.get("code")));
   }
 
+  // [Xuất bảng lương tháng] Đóng gói nội dung bảng tính thành XLSX trong bộ nhớ và trả byte cho Controller gửi xuống.
   private static byte[] workbook(String sheetName, List<String> headers, List<Map<String, Object>> rows,
       Function<Map<String, Object>, List<?>> lineValues) {
     try {
@@ -77,6 +80,7 @@ public final class PayrollExport {
     xml.append("<row>");
     for (Object value : values) {
       if (value instanceof Number) xml.append("<c><v>").append(value).append("</v></c>");
+      // [Xuất bảng lương tháng] Ghi các giá trị dạng chuỗi dưới dạng văn bản để giữ nguyên số tài khoản và ký tự đầu ô.
       else xml
         .append("<c t=\"inlineStr\"><is><t xml:space=\"preserve\">")
         .append(escape(value == null ? "" : value.toString()))

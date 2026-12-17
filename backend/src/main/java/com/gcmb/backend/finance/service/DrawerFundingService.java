@@ -90,6 +90,7 @@ public class DrawerFundingService {
   }
 
   // Yêu cầu cấp két khi số dư không dương, từ 500.000 đến 1.000.000 VND và không có yêu cầu chờ.
+  // [Yêu cầu cấp tiền két] Kiểm tra két hết tiền, chưa có phiếu chờ và giới hạn số tiền xin cấp.
   public Map<String,Object> request(Identity actor,Request input) {
     financeAccess.lock();
     UUID branchId=financeAccess.branch(actor,true);
@@ -113,6 +114,7 @@ public class DrawerFundingService {
     UUID fundingId=UUID.randomUUID();
     var recipient=recipient(actor.id(),true);
     String code="KET-"+LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).toString().replace("-","")+"-"+fundingId.toString().substring(0,8).toUpperCase(Locale.ROOT);
+    // [Yêu cầu cấp tiền két] Ghi phiếu chờ kế toán xử lý với thông tin người nhận từ hồ sơ.
     drawerFundingRepository.insertRequest(fundingId,code,branchId,accountId,amount,reason,actor.id(),input.requestId(),
       recipient.get("recipient_name"),recipient.get("recipient_bank_name"),recipient.get("recipient_bank_account"),
       recipient.get("recipient_bank_holder"));
@@ -139,6 +141,7 @@ public class DrawerFundingService {
     LocalDate today=LocalDate.now(ZoneId.of((String)account.get("timezone")));
     if(drawerFundingRepository.isPeriodClosed(today.withDayOfMonth(1))) throw conflict("Kỳ tài chính hiện tại đã khóa.");
     BigDecimal amount=(BigDecimal)current.get("amount");
+    // [Cấp tiền két] Kiểm tra quỹ chung đủ trước khi ghi khoản cấp vào két.
     if(drawerFundingRepository.accountantFundBalance().compareTo(amount)<0) throw conflict("Quỹ kế toán không đủ tiền để cấp két.");
     String reference=text(input.reference(),"Mã chứng từ thanh toán",false);
     if(reference.length()>200) throw bad("Mã chứng từ tối đa 200 ký tự.");
@@ -156,6 +159,8 @@ public class DrawerFundingService {
         }
       });
     }
+    // Cấp tiền cho két ghi theo yêu cầu cấp lại cụ thể. Quỹ kế toán và két cơ sở được đối ứng khi đánh dấu đã chi.
+    // [Cấp tiền két] Ghi đã chi cho cùng phiếu để giảm quỹ kế toán và tăng tiền két.
     drawerFundingRepository.markPaid(fundingId,actor.id(),reference,note,
       storedProof==null?null:storedProof.originalName(),
       storedProof==null?null:storedProof.mimeType(),
@@ -166,6 +171,7 @@ public class DrawerFundingService {
   }
 
   // Từ chối cấp két đóng yêu cầu đang chờ và lưu lý do.
+  // [Cấp tiền két] Chốt từ chối phiếu đang chờ và lưu lý do xử lý.
   public Map<String,Object> reject(Identity actor,UUID fundingId,Payment input) {
     financeAccess.accountant(actor);
     financeAccess.lock();

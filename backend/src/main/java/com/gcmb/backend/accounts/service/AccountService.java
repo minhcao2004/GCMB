@@ -66,7 +66,7 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
-    // Danh sách tài khoản áp dụng bộ lọc và giới hạn kết quả theo phạm vi của người quản lý.
+    // [Xem tài khoản] Áp vai trò và phạm vi cơ sở trước khi truy vấn danh sách phân trang.
     public AccountPage list(
         String q,
         String role,
@@ -107,7 +107,7 @@ public class AccountService {
     }
 
     @Transactional
-    // Tạo tài khoản kiểm tra vai trò và cơ sở mà người thao tác được phép cấp.
+    // [Tạo tài khoản] Kiểm tra người thao tác có quyền cấp vai trò và cơ sở được yêu cầu.
     public AccountView create(CreateAccount input, Identity actor) {
         if (actor == null) throw new AuthFailure(403, "form", "Bạn không có quyền tạo đối với tài khoản.");
         if (!"HEAD_OFFICE_MANAGER".equals(actor.role())) {
@@ -128,6 +128,7 @@ public class AccountService {
 
     // BR-111/112/113/114/129/132/133/134/164; MSG34–40.
     @Transactional
+    // [Tạo tài khoản] Kiểm tra dữ liệu tài khoản, băm mật khẩu và lưu liên kết với hồ sơ nhân viên.
     public AccountView create(CreateAccount input, UUID actor) {
         if (input == null) throw new AuthFailure(400, "form", "Vui lòng bổ sung thông tin tài khoản.");
         String username = AuthValidation.required(

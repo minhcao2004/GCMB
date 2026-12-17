@@ -72,10 +72,13 @@ export default function AccountAccessDialog({
     setErrors({});
     try {
       if (mode === 'deactivate') {
+        // [Đổi trạng thái tài khoản] Gửi ID tài khoản và lý do khóa để backend lưu quyết định.
         await accountAccessApi.deactivate(account.id, reason, branchScope);
       } else if (mode === 'reactivate') {
+        // [Đổi trạng thái tài khoản] Gửi ID tài khoản để backend kiểm tra điều kiện kích hoạt lại.
         await accountAccessApi.reactivate(account.id, branchScope);
       } else {
+        // [Gán vai trò tài khoản] Gửi vai trò mới và danh sách cơ sở cần giữ cho tài khoản quản lý.
         await accountAccessApi.setRole(account.id, {
           role,
           branchId: chain ? null : role === 'BRANCH_MANAGER' ? branchIds[0] : branchId,

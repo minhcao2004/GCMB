@@ -25,11 +25,23 @@ export const authApi = {
   managedBranches: async () => (await api.get('/auth/branches')).data,
   switchBranch: (branchId) => { clearStale(); return post('branch', { branchId }); },
   // Các thao tác ghi đều lấy CSRF mới qua post.
+  // [Đăng nhập] Gửi yêu cầu đăng nhập và đọc phản hồi để chọn trang đích.
   login: (body) => { clearStale(); return post('login', body); },
+  // [Đặt lại mật khẩu] Gửi email để nhận thông tin xác minh.
   sendCode: (email) => post('forgot-password', { email }),
+  // [Đặt lại mật khẩu] Gửi mã xác minh và mật khẩu mới trong yêu cầu kế tiếp.
   reset: (body) => post('reset-password', body),
+  // [Đổi mật khẩu] Gửi yêu cầu đổi mật khẩu trong phiên đang đăng nhập.
   changePassword: (body) => post('change-password', body),
-  logout: () => { clearStale(); return post('logout', {}); },
+  logout: async () => {
+    clearStale();
+    try {
+      return await post('logout', {});
+    } catch (error) {
+      // A revoked session is already signed out; let the caller return to login.
+      if (error.response?.status !== 401) throw error;
+    }
+  },
 };
 // Đổi lỗi HTTP hoặc lỗi mạng thành thông báo trường biểu mẫu.
 export function apiErrors(error) {

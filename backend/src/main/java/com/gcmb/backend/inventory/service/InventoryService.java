@@ -84,12 +84,18 @@ public class InventoryService {
     }
 
     @Transactional
+    // GCMB-FLOW: INVENTORY-ITEM [BE] — sinh mã hàng trong cơ sở và tạo mặt hàng kèm stock_balance ban đầu bằng 0.
     public InventoryItemView create(Identity actor, InventoryItemCommand input) {
         UUID branchId = writableBranch(actor, "tạo", "mặt hàng kho");
         if (input == null) throw bad("Vui lòng bổ sung thông tin mặt hàng.");
         // Mã mặt hàng được cấp tự động trong phạm vi từng cơ sở.
         InventoryItemCommand command = validate(new InventoryItemCommand(inventoryRepository.nextInventorySku(branchId),
-            input.name(), input.category(), input.unitId(), input.trackingMode(), input.minimumQuantity(), input.active()), branchId);
+            input.name(), input.category(), input.unitId(), input.trackingMode(), input.minimumQuantity(), input.active(),
+            input.initialExpiryDate()), branchId);
+        if (("Đồ ăn".equalsIgnoreCase(command.category()) || "Đồ uống".equalsIgnoreCase(command.category()))
+                && command.initialExpiryDate() == null) {
+            throw bad("Vui lòng nhập hạn sử dụng lô đầu cho đồ ăn hoặc đồ uống.");
+        }
         try {
             UUID id = inventoryRepository.create(branchId, command.sku(), command.name(), command.category(), command.unitId(),
                 command.trackingMode(), command.minimumQuantity());
@@ -149,6 +155,7 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     // Lịch sử xuất nhập tồn lọc biến động của từng mặt hàng theo khoảng thời gian và loại giao dịch.
+    // GCMB-FLOW: INVENTORY-HISTORY [BE] — xác minh mặt hàng trong cơ sở rồi lọc biến động theo thời gian/loại/từ khóa.
     public List<StockMovementView> history(Identity actor, UUID itemId, java.time.Instant from,
                                           java.time.Instant to, String requestedKind, String search) {
         UUID branchId = branch(actor);
@@ -168,6 +175,9 @@ public class InventoryService {
 
     @Transactional
     // BR-31, BR-32, BR-33, BR-40, BR-197: xác nhận phiếu nhập cộng kho theo số lượng nhận, không ghi nhận thanh toán nhà cung cấp.
+    // GCMB-FLOW: INVENTORY-RECEIPT [BE 2] — transaction kiểm tra quản lý/cơ sở, dữ liệu và chứng từ.
+    // Tạo phiếu DRAFT và các dòng, khóa hàng, chuyển POSTED rồi ghi biến động RECEIPT; trả kết quả cho FE.
+    // Luồng nhập kho chưa thanh toán nhà cung cấp; đề nghị chi/hoàn ứng thuộc luồng REIMBURSEMENT riêng.
     public StockReceiptResult receive(Identity actor, StockReceiptCommand input, MultipartFile evidence) {
         UUID branchId = writableBranch(actor, "tạo", "phiếu nhập kho");
         StockReceiptCommand command = validateReceipt(input, branchId);
@@ -215,6 +225,8 @@ public class InventoryService {
 
     @Transactional
     // BR-34, BR-35, BR-40, BR-189, BR-190: lưu lý do và chênh lệch kiểm kê; yêu cầu rà soát khi số tồn đã đổi.
+    // GCMB-FLOW: INVENTORY-ADJUST [BE 2] — khóa tồn và đối chiếu version lẫn quantity với dữ liệu FE đã xem.
+    // Hợp lệ thì delta = tồn thực đếm - tồn hiện tại; ghi ADJUSTMENT và lý do, trigger cập nhật số tồn.
     public StockMovementView adjust(Identity actor, StockAdjustmentCommand input, MultipartFile evidence) {
         UUID branchId = writableBranch(actor, "điều chỉnh", "tồn kho");
         if (input == null || input.inventoryItemId() == null) throw bad("Vui lòng chọn mặt hàng cần kiểm kê.");
@@ -275,10 +287,6 @@ public class InventoryService {
             BigDecimal received = quantity(line.quantity(), "Số lượng nhận", false);
             BigDecimal unitCost = money(line.unitCost(), "Đơn giá");
             LocalDate expiryDate = line.expiryDate();
-            String category = item.category().strip();
-            if (expiryDate == null && ("Đồ ăn".equalsIgnoreCase(category) || "Đồ uống".equalsIgnoreCase(category))) {
-                throw bad("Vui lòng bổ sung hạn sử dụng cho mặt hàng " + item.name() + ".");
-            }
             if (expiryDate != null && expiryDate.isBefore(receivedDate)) {
                 throw bad("Hạn sử dụng không được trước ngày nhận hàng.");
             }
@@ -302,7 +310,7 @@ public class InventoryService {
         if (!TRACKING_MODES.contains(tracking)) throw bad("Vui lòng chọn cách theo dõi tồn hợp lệ.");
         BigDecimal minimum = quantity(input.minimumQuantity(), "Ngưỡng tồn thấp", true);
         return new InventoryItemCommand(sku, name, category, input.unitId(), tracking, minimum,
-            input.active() == null || input.active());
+            input.active() == null || input.active(), input.initialExpiryDate());
     }
 
     private BigDecimal quantity(BigDecimal value, String field, boolean allowZero) {

@@ -22,16 +22,22 @@ async function write(scope, suffix, body, method = 'post') {
   ).data;
 }
 export const staffApi = {
+  // [Xem hồ sơ nhân viên] GET hồ sơ theo bộ lọc và phạm vi.
   list: async (params, scope) =>
     (await api.get(path(scope), { params, headers: headers(scope) })).data,
   options: async (scope) =>
     (await api.get(`${path(scope)}/options`, { headers: headers(scope) })).data,
   detail: async (id, scope) =>
     (await api.get(`${path(scope)}/${id}`, { headers: headers(scope) })).data,
+  // [Tạo hồ sơ nhân viên] POST tạo hồ sơ mới.
   create: (body, scope) => write(scope, '', body),
+  // [Sửa hồ sơ nhân viên] PUT dữ liệu mới theo ID hồ sơ.
   update: (id, body, scope) => write(scope, `/${id}`, body, 'put'),
+  // [Đổi trạng thái hồ sơ nhân viên] POST đổi trạng thái theo ID hồ sơ.
   status: (id, body, scope) => write(scope, `/${id}/status`, body),
+  // [Phân cơ sở và điều chuyển] POST phân cơ sở cho nhân viên chưa được phân công.
   assign: (id, body, scope) => write(scope, `/${id}/branch`, body),
+  // [Phân cơ sở và điều chuyển] POST chuyển nhân viên từ cơ sở hiện tại sang cơ sở đích.
   transfer: (id, body, scope) => write(scope, `/${id}/transfers`, body),
 };
 export const positions = {

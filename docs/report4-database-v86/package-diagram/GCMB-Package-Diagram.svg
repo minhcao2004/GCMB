@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1716" height="1160" viewBox="0 0 1716 1160">
+<title>GCMB layered package diagram</title>
+<desc>React routing and presentation, Spring Boot controllers, ten feature services, data access, cross-cutting packages and external providers.</desc>
+<defs><marker id="arr" viewBox="0 0 11 10" markerWidth="11" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 1 L9 5 L2 9" fill="none" stroke="#2C6587" stroke-width="1.5"/></marker></defs>
+<rect width="1716" height="1160" fill="white"/>
+<g id="root" class="root"><path d="M 28 1130 V 18 H 163 V 34 H 1688 V 1130 Z" fill="#F4FBFF" stroke="#2C6587" stroke-width="1.8"/><path d="M 29 33 V 19 H 162 V 33 Z" fill="#ACD8F0"/><path d="M 28 34 H 163" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="presentation" class="panel"><path d="M 265 376 V 134 H 333 V 150 H 830 V 376 Z" fill="#DEF1FC" stroke="#2C6587" stroke-width="1.8"/><path d="M 266 149 V 135 H 332 V 149 Z" fill="#ACD8F0"/><path d="M 265 150 H 333" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="http" class="panel"><path d="M 884 376 V 134 H 952 V 150 H 1328 V 376 Z" fill="#DEF1FC" stroke="#2C6587" stroke-width="1.8"/><path d="M 885 149 V 135 H 951 V 149 Z" fill="#ACD8F0"/><path d="M 884 150 H 952" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="business" class="panel"><path d="M 265 738 V 416 H 333 V 432 H 1328 V 738 Z" fill="#DEF1FC" stroke="#2C6587" stroke-width="1.8"/><path d="M 266 431 V 417 H 332 V 431 Z" fill="#ACD8F0"/><path d="M 265 432 H 333" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="cross" class="panel"><path d="M 1383 800 V 416 H 1451 V 432 H 1626 V 800 Z" fill="#DEF1FC" stroke="#2C6587" stroke-width="1.8"/><path d="M 1384 431 V 417 H 1450 V 431 Z" fill="#ACD8F0"/><path d="M 1383 432 H 1451" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="data" class="panel"><path d="M 265 975 V 794 H 333 V 810 H 1328 V 975 Z" fill="#DEF1FC" stroke="#2C6587" stroke-width="1.8"/><path d="M 266 809 V 795 H 332 V 809 Z" fill="#ACD8F0"/><path d="M 265 810 H 333" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="users" class="external"><path d="M 58 337 V 203 H 93 V 216 H 236 V 337 Z" fill="#E9F5FC" stroke="#2C6587" stroke-width="1.55"/><path d="M 59 215 V 204 H 92 V 215 Z" fill="#ACD8F0"/><path d="M 58 216 H 93" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="routes" class="package"><path d="M 286 337 V 212 H 321 V 225 H 432 V 337 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 287 224 V 213 H 320 V 224 Z" fill="#ACD8F0"/><path d="M 286 225 H 321" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="features" class="package"><path d="M 459 337 V 212 H 494 V 225 H 640 V 337 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 460 224 V 213 H 493 V 224 Z" fill="#ACD8F0"/><path d="M 459 225 H 494" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="client" class="package"><path d="M 669 337 V 212 H 704 V 225 H 809 V 337 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 670 224 V 213 H 703 V 224 Z" fill="#ACD8F0"/><path d="M 669 225 H 704" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="controller" class="package"><path d="M 905 337 V 212 H 940 V 225 H 1101 V 337 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 906 224 V 213 H 939 V 224 Z" fill="#ACD8F0"/><path d="M 905 225 H 940" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="dto" class="package"><path d="M 1141 337 V 212 H 1176 V 225 H 1306 V 337 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 1142 224 V 213 H 1175 V 224 Z" fill="#ACD8F0"/><path d="M 1141 225 H 1176" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="sepay" class="external"><path d="M 1409 316 V 216 H 1444 V 229 H 1613 V 316 Z" fill="#E9F5FC" stroke="#2C6587" stroke-width="1.55"/><path d="M 1410 228 V 217 H 1443 V 228 Z" fill="#ACD8F0"/><path d="M 1409 229 H 1444" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="auth" class="package"><path d="M 285 586 V 498 H 320 V 511 H 473 V 586 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 286 510 V 499 H 319 V 510 Z" fill="#ACD8F0"/><path d="M 285 511 H 320" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="accounts" class="package"><path d="M 489 586 V 498 H 524 V 511 H 677 V 586 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 490 510 V 499 H 523 V 510 Z" fill="#ACD8F0"/><path d="M 489 511 H 524" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="audit" class="package"><path d="M 693 586 V 498 H 728 V 511 H 881 V 586 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 694 510 V 499 H 727 V 510 Z" fill="#ACD8F0"/><path d="M 693 511 H 728" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="branch" class="package"><path d="M 897 586 V 498 H 932 V 511 H 1085 V 586 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 898 510 V 499 H 931 V 510 Z" fill="#ACD8F0"/><path d="M 897 511 H 932" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="pricing" class="package"><path d="M 1101 586 V 498 H 1136 V 511 H 1289 V 586 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 1102 510 V 499 H 1135 V 510 Z" fill="#ACD8F0"/><path d="M 1101 511 H 1136" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="booking" class="package"><path d="M 285 697 V 609 H 320 V 622 H 473 V 697 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 286 621 V 610 H 319 V 621 Z" fill="#ACD8F0"/><path d="M 285 622 H 320" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="inventory" class="package"><path d="M 489 697 V 609 H 524 V 622 H 677 V 697 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 490 621 V 610 H 523 V 621 Z" fill="#ACD8F0"/><path d="M 489 622 H 524" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="workforce" class="package"><path d="M 693 697 V 609 H 728 V 622 H 881 V 697 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 694 621 V 610 H 727 V 621 Z" fill="#ACD8F0"/><path d="M 693 622 H 728" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="finance" class="package"><path d="M 897 697 V 609 H 932 V 622 H 1085 V 697 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 898 621 V 610 H 931 V 621 Z" fill="#ACD8F0"/><path d="M 897 622 H 932" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="dashboard" class="package"><path d="M 1101 697 V 609 H 1136 V 622 H 1289 V 697 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 1102 621 V 610 H 1135 V 621 Z" fill="#ACD8F0"/><path d="M 1101 622 H 1136" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="security" class="package"><path d="M 1404 569 V 482 H 1439 V 495 H 1605 V 569 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 1405 494 V 483 H 1438 V 494 Z" fill="#ACD8F0"/><path d="M 1404 495 H 1439" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="audit-service" class="package"><path d="M 1404 667 V 580 H 1439 V 593 H 1605 V 667 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 1405 592 V 581 H 1438 V 592 Z" fill="#ACD8F0"/><path d="M 1404 593 H 1439" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="cache" class="package"><path d="M 1404 765 V 678 H 1439 V 691 H 1605 V 765 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 1405 690 V 679 H 1438 V 690 Z" fill="#ACD8F0"/><path d="M 1404 691 H 1439" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="repository" class="package"><path d="M 285 951 V 862 H 320 V 875 H 590 V 951 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 286 874 V 863 H 319 V 874 Z" fill="#ACD8F0"/><path d="M 285 875 H 320" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="migration" class="package"><path d="M 621 951 V 862 H 656 V 875 H 898 V 951 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 622 874 V 863 H 655 V 874 Z" fill="#ACD8F0"/><path d="M 621 875 H 656" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="adapters" class="package"><path d="M 931 951 V 862 H 966 V 875 H 1306 V 951 Z" fill="#F7FCFF" stroke="#2C6587" stroke-width="1.55"/><path d="M 932 874 V 863 H 965 V 874 Z" fill="#ACD8F0"/><path d="M 931 875 H 966" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="postgres" class="external"><path d="M 336 1109 V 1005 H 371 V 1018 H 747 V 1109 Z" fill="#E9F5FC" stroke="#2C6587" stroke-width="1.55"/><path d="M 337 1017 V 1006 H 370 V 1017 Z" fill="#ACD8F0"/><path d="M 336 1018 H 371" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="providers" class="external"><path d="M 915 1109 V 1005 H 950 V 1018 H 1306 V 1109 Z" fill="#E9F5FC" stroke="#2C6587" stroke-width="1.55"/><path d="M 916 1017 V 1006 H 949 V 1017 Z" fill="#ACD8F0"/><path d="M 915 1018 H 950" fill="none" stroke="#2C6587" stroke-width="1.25"/></g>
+<g id="edge-user-routes"><title>users uses routes</title><polyline points="236,275 286,275" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-routes-features"><title>routes uses features</title><polyline points="432,276 459,276" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-features-client"><title>Feature services such as bookingApi and financeApi import frontend/src/api/client.js.</title><polyline points="640,276 669,276" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-react-rest"><title>Axios sends requests to /api/v1 in the Spring Boot application.</title><polyline points="809,276 905,276" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-controller-dto"><title>controller uses dto</title><polyline points="1101,276 1141,276" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-sepay-rest"><title>CheckoutController receives POST /api/v1/payments/sepay/webhook.</title><polyline points="1409,268 1328,268" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-controller-business"><title>Controllers usually delegate to the business service of a feature.</title><polyline points="1004,337 1004,432" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-dashboard-direct"><title>DashboardController and FinancialController also call DashboardRepository and FinancialReportRepository directly.</title><polyline points="931,337 931,397 238,397 238,912 285,912" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity=".75" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-filter-rest"><title>Spring Security and SessionFilter protect HTTP requests. Public routes follow their configured rules.</title><polyline points="1404,529 1356,529 1356,348 1328,348" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-audit-cross"><title>Finance, inventory and dashboard operations call MutationAudit in audit.service.</title><polyline points="1328,631 1404,631" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-booking-inventory"><title>CheckoutService calls FoodOrderService for serving and stock operations.</title><polyline points="375,697 375,716 583,716 583,697" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-business-data"><title>Feature services use repositories to read and update PostgreSQL data.</title><polyline points="433,738 433,875" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-business-adapters"><title>Some classes in the feature service packages adapt external integrations.</title><polyline points="1120,738 1120,875" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-report-cache"><title>DashboardRepository and other dashboard repositories use dashboard.cache.ReportCache.</title><polyline points="525,875 525,863 1353,863 1353,729 1404,729" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity=".75" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-repo-postgres"><title>repository uses postgres</title><polyline points="445,951 445,1018" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-flyway-postgres"><title>migration uses postgres</title><polyline points="772,951 772,998 684,998 684,1018" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<g id="edge-outbound"><title>adapters uses providers</title><polyline points="1118,951 1118,1018" fill="none" stroke="#2C6587" stroke-width="1.65" stroke-opacity="1" stroke-dasharray="6 5" marker-end="url(#arr)"/></g>
+<text x="858.0" y="77" font-family="Arial,sans-serif" font-size="36" font-weight="700" text-anchor="middle" fill="#123A54">GCMB Layered Application</text>
+<text x="858.0" y="110" font-family="Arial,sans-serif" font-size="19" font-weight="400" text-anchor="middle" fill="#365A70">React frontend  /  Spring Boot modular monolith  /  PostgreSQL</text>
+<text x="547.5" y="186" font-family="Arial,sans-serif" font-size="25" font-weight="700" text-anchor="middle" fill="#123A54">Presentation Layer</text>
+<text x="1106.0" y="186" font-family="Arial,sans-serif" font-size="25" font-weight="700" text-anchor="middle" fill="#123A54">Services / API Layer</text>
+<text x="796.5" y="468" font-family="Arial,sans-serif" font-size="25" font-weight="700" text-anchor="middle" fill="#123A54">Business Layer</text>
+<text x="796.5" y="493" font-family="Arial,sans-serif" font-size="17" font-weight="400" text-anchor="middle" fill="#365A70">Feature services in com.gcmb.backend</text>
+<text x="1504.5" y="468" font-family="Arial,sans-serif" font-size="24" font-weight="700" text-anchor="middle" fill="#123A54">Cross-cutting</text>
+<text x="796.5" y="846" font-family="Arial,sans-serif" font-size="25" font-weight="700" text-anchor="middle" fill="#123A54">Data &amp; Integration Layer</text>
+<text x="147.0" y="253" font-family="Arial,sans-serif" font-size="23" font-weight="700" text-anchor="middle" fill="#123A54">Users</text>
+<text x="147.0" y="282" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Head office / branch</text>
+<text x="147.0" y="301" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Reception / accounting</text>
+<text x="147.0" y="320" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Guests via room QR</text>
+<text x="359.0" y="262" font-family="Consolas,monospace" font-size="15" font-weight="700" text-anchor="middle" fill="#123A54">routes / layouts</text>
+<text x="359.0" y="291" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">React routing</text>
+<text x="359.0" y="310" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Public layout</text>
+<text x="549.5" y="262" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">features/*</text>
+<text x="549.5" y="291" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Pages and components</text>
+<text x="549.5" y="310" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Shared UI</text>
+<text x="739.0" y="262" font-family="Consolas,monospace" font-size="18" font-weight="700" text-anchor="middle" fill="#123A54">api/client.js</text>
+<text x="739.0" y="291" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Axios HTTP</text>
+<text x="739.0" y="310" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Session cookies</text>
+<text x="1003.0" y="262" font-family="Consolas,monospace" font-size="22" font-weight="700" text-anchor="middle" fill="#123A54">*.controller</text>
+<text x="1003.0" y="291" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">REST endpoints</text>
+<text x="1003.0" y="310" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">/api/v1</text>
+<text x="1223.5" y="262" font-family="Consolas,monospace" font-size="22" font-weight="700" text-anchor="middle" fill="#123A54">*.dto</text>
+<text x="1223.5" y="291" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Request and</text>
+<text x="1223.5" y="310" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">response types</text>
+<text x="1511.0" y="260" font-family="Arial,sans-serif" font-size="23" font-weight="700" text-anchor="middle" fill="#123A54">SePay</text>
+<text x="1511.0" y="284" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Payment provider</text>
+<text x="379.0" y="542" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">auth</text>
+<text x="379.0" y="566" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Sign-in and recovery</text>
+<text x="583.0" y="542" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">accounts</text>
+<text x="583.0" y="566" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Accounts and access</text>
+<text x="787.0" y="542" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">audit</text>
+<text x="787.0" y="566" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Audit history</text>
+<text x="991.0" y="542" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">branch</text>
+<text x="991.0" y="566" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Branches and rooms</text>
+<text x="1195.0" y="542" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">pricing</text>
+<text x="1195.0" y="566" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Rates and combos</text>
+<text x="379.0" y="653" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">booking</text>
+<text x="379.0" y="677" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Stay and checkout</text>
+<text x="583.0" y="653" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">inventory</text>
+<text x="583.0" y="677" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">F&amp;B, stock, equipment</text>
+<text x="787.0" y="653" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">workforce</text>
+<text x="787.0" y="677" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Staff, shifts, payroll</text>
+<text x="991.0" y="653" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">finance</text>
+<text x="991.0" y="677" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Funds and expenses</text>
+<text x="1195.0" y="653" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">dashboard</text>
+<text x="1195.0" y="677" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Reports and assistant</text>
+<text x="1504.5" y="526" font-family="Consolas,monospace" font-size="20" font-weight="700" text-anchor="middle" fill="#123A54">auth.security</text>
+<text x="1504.5" y="550" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Session, CSRF, access</text>
+<text x="1504.5" y="624" font-family="Consolas,monospace" font-size="20" font-weight="700" text-anchor="middle" fill="#123A54">audit.service</text>
+<text x="1504.5" y="648" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Mutation audit</text>
+<text x="1504.5" y="722" font-family="Consolas,monospace" font-size="20" font-weight="700" text-anchor="middle" fill="#123A54">dashboard.cache</text>
+<text x="1504.5" y="746" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Report caching</text>
+<text x="437.5" y="906" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">*.repository</text>
+<text x="437.5" y="930" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">SQL and Spring JdbcTemplate</text>
+<text x="759.5" y="906" font-family="Consolas,monospace" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">db/migration*</text>
+<text x="759.5" y="930" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Flyway migration resources</text>
+<text x="1118.5" y="906" font-family="Arial,sans-serif" font-size="21" font-weight="700" text-anchor="middle" fill="#123A54">External service adapters</text>
+<text x="1118.5" y="930" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">In auth, booking, inventory and dashboard services</text>
+<text x="541.5" y="1049" font-family="Arial,sans-serif" font-size="23" font-weight="700" text-anchor="middle" fill="#123A54">PostgreSQL</text>
+<text x="541.5" y="1073" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">gcmb compatibility views</text>
+<text x="541.5" y="1092" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">gcmb_store physical tables (schema V86)</text>
+<text x="1110.5" y="1049" font-family="Arial,sans-serif" font-size="23" font-weight="700" text-anchor="middle" fill="#123A54">External Services</text>
+<text x="1110.5" y="1073" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">MISA meInvoice, SMTP, Gemini</text>
+<text x="1110.5" y="1092" font-family="Arial,sans-serif" font-size="15.2" font-weight="400" text-anchor="middle" fill="#365A70">Cloudinary / S3-compatible storage</text>
+<rect x="813.0" y="242" width="88.0" height="17" fill="#F4FBFF"/>
+<text x="857" y="255" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#365A70">REST / JSON</text>
+<rect x="1340.0" y="239" width="60.0" height="17" fill="#F4FBFF"/>
+<text x="1370" y="252" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#365A70">webhook</text>
+<rect x="1024.5" y="394" width="123.0" height="17" fill="#F4FBFF"/>
+<text x="1086" y="407" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#365A70">invokes services</text>
+<rect x="1370.5" y="390" width="123.0" height="17" fill="#F4FBFF"/>
+<text x="1432" y="403" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#365A70">filters requests</text>
+<rect x="1342.0" y="602" width="46.0" height="17" fill="#F4FBFF"/>
+<text x="1365" y="615" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#365A70">audit</text>
+<rect x="412.0" y="704" width="116.0" height="17" fill="#DEF1FC"/>
+<text x="470" y="717" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#365A70">F&amp;B at checkout</text>
+<rect x="445.5" y="771" width="95.0" height="17" fill="#F4FBFF"/>
+<text x="493" y="784" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#365A70">read / write</text>
+<rect x="1140.5" y="771" width="109.0" height="17" fill="#F4FBFF"/>
+<text x="1195" y="784" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#365A70">provider calls</text>
+<rect x="924.5" y="849" width="151.0" height="17" fill="#DEF1FC"/>
+<text x="1000" y="862" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#365A70">dashboard.repository</text>
+<rect x="458.5" y="984" width="39.0" height="17" fill="#F4FBFF"/>
+<text x="478" y="997" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#365A70">JDBC</text>
+<rect x="708.5" y="999" width="53.0" height="17" fill="#F4FBFF"/>
+<text x="735" y="1012" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle" fill="#365A70">Flyway</text>
+<text x="217" y="625" font-family="Arial,sans-serif" font-size="15" font-weight="600" text-anchor="end" fill="#365A70">Selected dashboard</text>
+<text x="217" y="645" font-family="Arial,sans-serif" font-size="15" font-weight="600" text-anchor="end" fill="#365A70">repository calls</text>
+<text x="56" y="1051" font-family="Arial,sans-serif" font-size="15" font-weight="400" text-anchor="start" fill="#365A70">Dashed arrows show</text>
+<text x="56" y="1073" font-family="Arial,sans-serif" font-size="15" font-weight="400" text-anchor="start" fill="#365A70">dependency direction</text>
+</svg>

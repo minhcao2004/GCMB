@@ -98,7 +98,7 @@ public class StaffService {
     }
 
     @Transactional(readOnly = true)
-    // Danh sách nhân viên lọc hồ sơ trong phạm vi quản lý và phân trang kết quả.
+    // [Xem hồ sơ nhân viên] Đọc danh sách theo quyền xem và bộ lọc của người quản lý.
     public Map<String, Object> list(
         Identity actor,
         String q,
@@ -225,7 +225,7 @@ public class StaffService {
     }
 
     @Transactional(readOnly = true)
-    // Chi tiết nhân viên tải hồ sơ và phân công trong phạm vi được quyền xem.
+    // [Xem hồ sơ nhân viên] Đọc nhân viên theo ID và phạm vi cơ sở; kèm lịch sử phân công.
     public Map<String, Object> detail(Identity actor, UUID id) {
         return detailRow(record(id, scope(actor, false), false));
     }
@@ -236,6 +236,7 @@ public class StaffService {
         return result;
     }
 
+    // [Tạo hồ sơ nhân viên] Tạo hồ sơ và đọc lại bản đã lưu để trả cho form.
     public Map<String, Object> create(Identity actor, StaffCommand input) {
         UUID scope = scope(actor, true);
         StaffCommand command = validate(input, null);
@@ -255,6 +256,7 @@ public class StaffService {
         return detailRow(after);
     }
 
+    // [Sửa hồ sơ nhân viên] Kiểm tra phiên bản đang xem trước khi lưu để tránh ghi đè thay đổi mới.
     public Map<String, Object> update(Identity actor, UUID id, StaffCommand input) {
         var before = record(id, scope(actor, true), true);
         protectAccountantAccount(before, "sửa thông tin");
@@ -270,6 +272,7 @@ public class StaffService {
     }
 
     // UC-80, BR-171, BR-199: status, automatic account lock (DB trigger), tokens and audit share the transaction.
+    // [Đổi trạng thái hồ sơ nhân viên] Xử lý ngừng hoặc kích hoạt lại hồ sơ; cập nhật quyền tài khoản liên kết khi ngừng.
     public Map<String, Object> status(Identity actor, UUID id, StatusCommand input) {
         var before = record(id, scope(actor, true), true);
         protectAccountantAccount(before, "đổi trạng thái");
@@ -307,7 +310,7 @@ public class StaffService {
         return detailRow(after); // Reactivation does not silently restore revoked account access (UC-07).
     }
 
-    // Phân công và điều chuyển nhân viên dùng chung hàm. Nhánh điều chuyển yêu cầu nhân viên đã có cơ sở.
+    // [Phân cơ sở và điều chuyển] Dựa vào cờ điều chuyển và cơ sở hiện tại để chọn cập nhật phân công phù hợp.
     public Map<String, Object> assign(
         Identity actor,
         UUID id,
@@ -328,6 +331,7 @@ public class StaffService {
             "form",
             "Chỉ phân công cơ sở cho nhân viên đang làm việc."
         );
+        // Gán lần đầu và điều chuyển cùng lưu cơ sở đích. Cơ sở hiện tại quyết định thao tác nào hợp lệ.
         UUID previous = (UUID) before.get("branchId");
         if (
             (transfer && previous == null) || (!transfer && previous != null)

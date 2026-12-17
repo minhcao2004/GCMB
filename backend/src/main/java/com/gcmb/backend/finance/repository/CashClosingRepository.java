@@ -57,6 +57,7 @@ public class CashClosingRepository {
     // ---- Dòng tiền nguồn của két (BR-95) ----
 
     /** Toàn bộ dòng tiền mặt của két trước mốc {@code cutoff}; tiền thu chưa ghi sổ cái chỉ được tính một lần. */
+    // [Chốt quỹ cuối ngày] Gộp các nguồn thu chi của két. Khoản thu tiền mặt trực tiếp chỉ bổ sung nếu chưa có bút toán.
     public List<Map<String, Object>> findCashMovementsBefore(UUID accountId, UUID branchId, Timestamp cutoff) {
         return jdbcTemplate.queryForList("""
             SELECT e.id::text AS id,t.occurred_at AS time,e.amount_signed AS amount,
@@ -78,6 +79,7 @@ public class CashClosingRepository {
             """, accountId, cutoff, branchId, cutoff, accountId, cutoff, accountId, cutoff, accountId, cutoff);
     }
 
+    // [Chốt quỹ cuối ngày] Tra ID, trạng thái và phiên bản báo cáo theo đúng ngày và két cần chốt.
     public List<Map<String, Object>> findClosingsOn(UUID accountId, LocalDate businessDate) {
         return jdbcTemplate.queryForList("""
             SELECT c.id,coalesce(r.state,c.status) AS status,coalesce(r.revision,0) AS report_version
@@ -88,6 +90,7 @@ public class CashClosingRepository {
 
     // ---- Báo cáo chốt quỹ ----
 
+    // [Chốt quỹ cuối ngày] Lưu đầu báo cáo chốt quỹ với tiền đầu ngày, tổng thu chi và số thực đếm.
     public void insertClosing(UUID closingId, UUID branchId, Object accountId, LocalDate businessDate, Object openingAmount,
                               Object cashIn, Object cashOut, BigDecimal expectedClosing, BigDecimal actualClosing,
                               BigDecimal variance, String explanation, UUID submittedBy, String sourceSnapshot) {
@@ -99,6 +102,7 @@ public class CashClosingRepository {
             variance, explanation, submittedBy, sourceSnapshot);
     }
 
+    // [Chốt quỹ cuối ngày] Lưu nguyên bộ số liệu và giải trình vào phiên bản của báo cáo.
     public void insertReportRevision(UUID closingId, int revision, String payload, UUID submittedBy) {
         jdbcTemplate.update("INSERT INTO gcmb.cash_closing_report_revision(closing_id,revision,payload,submitted_by) VALUES (?,?,?::jsonb,?)",
             closingId, revision, payload, submittedBy);
@@ -113,6 +117,7 @@ public class CashClosingRepository {
         jdbcTemplate.update("INSERT INTO gcmb.cash_closing_report VALUES (?,?,'SUBMITTED')", closingId, revision);
     }
 
+    // [Chốt quỹ cuối ngày] Đưa phiên bản vừa gửi lại lên làm bản hiện hành và chuyển trạng thái về Chờ đối soát.
     public void updateReportRevision(UUID closingId, int revision) {
         jdbcTemplate.update("UPDATE gcmb.cash_closing_report SET revision=?,state='SUBMITTED' WHERE closing_id=?", revision, closingId);
     }
@@ -251,6 +256,7 @@ public class CashClosingRepository {
         return jdbcTemplate.queryForList("SELECT * FROM gcmb.cash_drawer_remittance WHERE idempotency_key=?", requestId);
     }
 
+    // [Nộp tiền khỏi két] Lưu dòng tiền ra của két kèm ngày nguồn và mã chống ghi trùng.
     public void insertRemittance(UUID remittanceId, UUID accountId, UUID branchId, LocalDate sourceDate,
                                  Timestamp occurredAt, BigDecimal amount,
                                  String reason, String reference, UUID recordedBy, UUID idempotencyKey,

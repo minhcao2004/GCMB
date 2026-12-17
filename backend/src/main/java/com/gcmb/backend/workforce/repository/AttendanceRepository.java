@@ -187,6 +187,7 @@ public class AttendanceRepository {
         );
     }
 
+    // [Ghi chấm công] Tạo hoặc cập nhật cùng một bản ghi công cho mỗi ID phân ca.
     public UUID save(
         UUID assignment,
         UUID period,

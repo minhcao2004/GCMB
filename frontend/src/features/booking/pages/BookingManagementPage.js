@@ -453,6 +453,9 @@ function BookingDetails({ booking, detail, timezone, modal, onClose, onCheckIn, 
 }
 
 // Xác nhận phòng và thời lượng trước khi gửi thao tác check-in.
+// GCMB-FLOW: BOOKING-CHECKIN [FE 2] — khung chọn phòng nhận onConfirm={confirmCheckIn} từ trang cha.
+// Mở khung chỉ tải phòng/quà combo. Nút Xác nhận mới gọi onConfirm(booking, {roomId, drinkItems, foodItems}).
+// Hai đối số được truyền theo vị trí sang confirmCheckIn(booking, gifts); gifts chứa cả roomId.
 function CheckInPanel({ booking, detail, timezone, onClose, onConfirm, busy, error }) {
   const [now, setNow] = useState(() => new Date());
   const [availableRooms, setAvailableRooms] = useState([]);
@@ -921,6 +924,8 @@ export default function BookingManagementPage() {
   };
 
   // Gửi booking mới và cập nhật danh sách sau khi lưu.
+  // GCMB-FLOW: BOOKING-CREATE [FE 3] — đây là hàm cha truyền vào prop onCreate của BookingCreatePage.
+  // bookingApi.create(payload) gửi POST; result là BookingDetail do BE trả, đã được API bỏ lớp response.data.
   const createBooking = async (payload) => {
     setBusy(true);
     try {
@@ -934,6 +939,8 @@ export default function BookingManagementPage() {
       setRoomTier('all');
       setSearch('');
       setReload((value) => value + 1);
+      // BOOKING-CREATE: dùng ID/ngày từ BE để chọn lại booking, tăng reload cho effect tải danh sách/chi tiết.
+      // Đối chiếu cọc đã ghi nhận để chọn thông báo; {ok:true} trả cho form con là kết quả do FE tự tạo.
       const requestedDeposit = Number(payload.depositAmount || 0);
       clearBookingDraft(user);
       const recordedDeposit = Number(result.deposit?.balance ?? booking.depositBalance ?? 0);
@@ -954,6 +961,8 @@ export default function BookingManagementPage() {
   };
 
   // Gửi yêu cầu hủy và đồng bộ lại chi tiết cùng bộ lọc.
+  // GCMB-FLOW: BOOKING-CANCEL [FE] — CancelDialog gửi lý do/thông tin nhận hoàn; bookingApi.cancel gọi BE.
+  // Kết quả cho biết không cọc, giữ cọc hay tạo yêu cầu hoàn; có yêu cầu hoàn chưa có nghĩa khách đã nhận tiền.
   const cancelBooking = async (booking, cancellation) => {
     setBusy(true);
     setCancelError('');
@@ -974,6 +983,8 @@ export default function BookingManagementPage() {
   };
 
   // Ghi check-in rồi tải lại booking để hiển thị giờ thực tế.
+  // GCMB-FLOW: BOOKING-CHECKIN [FE 3] — chỉ chạy sau khi người dùng bấm Xác nhận trong CheckInPanel.
+  // booking.id đi vào URL; gifts đi vào body JSON. Thành công thì tăng reload, báo kết quả và về danh sách.
   const confirmCheckIn = async (booking, gifts) => {
     setBusy(true);
     setCheckInError('');
@@ -1019,6 +1030,8 @@ export default function BookingManagementPage() {
   ];
 
   // Chuyển đến đường dẫn xác nhận check-in của booking được chọn.
+  // GCMB-FLOW: BOOKING-CHECKIN [FE 1] — nút Check-in của BookingDetails gọi openCheckIn qua prop onCheckIn.
+  // Hàm đổi URL sang /bookings/{id}/check-in để hiện CheckInPanel; chưa gửi lệnh nhận phòng xuống BE.
   const openCheckIn = (booking) => {
     setCheckInError('');
     setSelectedId(booking.id);

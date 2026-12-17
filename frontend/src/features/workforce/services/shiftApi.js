@@ -14,11 +14,17 @@ async function write(path, body, scope, method = 'post') {
   ).data;
 }
 export const shiftApi = {
+  // [Xem lịch ca] GET theo tuần. Phạm vi và vai trò quyết định URL nhận yêu cầu.
   weekly: async (week, scope) =>
     (await api.get(base(scope), { params: { week }, headers: headers(scope) })).data,
+  // [Mở ca đăng ký] PUT trạng thái và sức chứa cho các ca được gửi.
   publish: (slots, scope) => write(`${base(scope)}/availability`, { slots }, scope, 'put'),
+  // Đăng ký ca lấy người đăng ký từ phiên ở backend. FE chỉ gửi ID ca trong đường dẫn.
+  // [Đăng ký ca] POST ID ca để đăng ký cho tài khoản trong phiên.
   register: (id) => write(`${base()}/${id}/register`, {}),
+  // [Cập nhật lịch ca] POST ID ca và ID nhân viên khi phân công thêm.
   assign: (id, employeeId, scope) => write(`${base(scope)}/${id}/assign`, { employeeId }, scope),
+  // [Cập nhật lịch ca] POST ID phân công cũ và dữ liệu người thay.
   replace: (id, body, scope) => write(`${base(scope)}/assignments/${id}/replacement`, body, scope),
 };
 export const addDays = (date, days) => {

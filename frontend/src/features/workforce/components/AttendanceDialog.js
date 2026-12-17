@@ -93,7 +93,7 @@ export default function AttendanceDialog({
     };
   }, []);
 
-  // Ghi nhận công gửi giờ thực tế theo từng phân ca. Chế độ Chốt công gửi phiên bản bảng công và các nhân viên đã chọn.
+  // [Ghi chấm công] Chọn luồng theo hộp thoại đang mở. Ghi công theo từng phân ca, chốt tháng theo phiên bản bảng công.
   async function submit(event) {
     event.preventDefault();
     if (sending.current || locked || stale || employee) return;
@@ -129,6 +129,7 @@ export default function AttendanceDialog({
     try {
       let result;
       if (closing) {
+        // [Chốt công tháng] Gửi phiên bản bảng công đã kiểm tra và danh sách nhân viên cần chốt.
         result = await attendanceApi.close(
           data.month,
           { revision: data.revision, confirmedCorrect: confirmed,
@@ -139,6 +140,7 @@ export default function AttendanceDialog({
         // shortcut: mỗi phân ca lưu riêng, thêm API giao dịch chung nếu cần lưu cả ca cùng thành công hoặc cùng thất bại.
         for (const { row, status, actualIn, actualOut, note, resolved, resolution } of pendingEntries) {
           savingRow = row;
+          // [Ghi chấm công] Gửi từng assignmentId và trạng thái đi làm hoặc vắng mặt vào API.
           result = await attendanceApi.record(
             row.assignmentId,
             {
@@ -152,6 +154,7 @@ export default function AttendanceDialog({
             },
             scope
           );
+          // [Ghi chấm công] Lấy đúng bản ghi theo ID phân ca từ bảng công ngày vừa trả về.
           const savedRow = result.rows.find((item) => item.assignmentId === row.assignmentId);
           setEntries((old) => old.map((entry) => entry.row.assignmentId === row.assignmentId
             ? makeEntry(savedRow)

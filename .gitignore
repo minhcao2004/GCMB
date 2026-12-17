@@ -6,6 +6,7 @@ frontend/node-compile-cache/
 # Backend
 backend/target/
 backend/data/attachments/
+backend/data/postgres-schema39/
 backend/secrets/
 data/attachments/
 
@@ -40,3 +41,6 @@ Thumbs.db
 !docs/database-design/gcmb-erd-v67.drawio
 !docs/database-design/features/*.drawio
 /output/sequence-diagrams/
+
+# Local schema39 database, migration backups and private configuration snapshots
+.local/

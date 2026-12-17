@@ -13,6 +13,7 @@ import com.gcmb.backend.booking.repository.BookingRepository.BranchScope;
 import com.gcmb.backend.booking.repository.BookingRepository.ChargeRow;
 import com.gcmb.backend.booking.repository.BookingRepository.ComboRow;
 import com.gcmb.backend.booking.repository.BookingRepository.RoomRow;
+import com.gcmb.backend.booking.repository.BookingRepository.RoomHold;
 import com.gcmb.backend.booking.repository.BookingRepository.RoomTypeRow;
 import com.gcmb.backend.booking.repository.BookingRepository.MeterRow;
 import com.gcmb.backend.booking.repository.BookingRepository.PricingRule;
@@ -24,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -73,7 +75,7 @@ public class BookingService {
     @Transactional(readOnly = true)
     // BR-01, BR-02, BR-04: kiểm tra phạm vi chi nhánh, khoảng đặt hợp lệ và chỉ trả phòng không trùng lịch.
     public BookingDtos.Availability availability(Identity identity, UUID roomTypeId, Instant start, Instant end,
-            String pricingMode, UUID comboId) {
+            String pricingMode, UUID comboId, Integer requestedGuests) {
         BranchScope branch = branch(identity);
         validatePeriod(start, end);
         if (!start.isAfter(Instant.now()))
@@ -81,11 +83,13 @@ public class BookingService {
         RoomTypeRow roomType = bookingRepository.roomType(roomTypeId);
         if (roomType == null)
             throw new BookingFailure(409, "roomTypeId", "Không có phòng hoặc mức giá phù hợp với lựa chọn hiện tại. Vui lòng thay đổi thời gian, hạng phòng hoặc hình thức thuê.");
+        int guestCount = validateGuestCount(roomType, requestedGuests);
         if (pricingMode == null || pricingMode.isBlank() || "HOURLY".equalsIgnoreCase(pricingMode.trim()))
             validateHourlyRental(start, end);
         BookingDtos.PriceQuote quote = bookingPricingService.quote(roomType.id(), branch.id(), branch.timezone(), start, end, pricingMode, comboId);
         int heldByCategory = bookingRepository.unassignedBookings(branch.id(), roomType.id(), start, end, null);
         List<BookingDtos.AvailableRoom> rooms = bookingRepository.availableRooms(branch.id(), roomType.id(), start, end).stream()
+            .filter(room -> room.capacity() >= guestCount)
             .skip(heldByCategory)
             .map(room -> new BookingDtos.AvailableRoom(room.id(), room.code(), room.name(), room.capacity(), room.operatingStatus())).toList();
         return new BookingDtos.Availability(branch.id(), roomType.id(), start, end, rooms, quote);
@@ -294,7 +298,9 @@ public class BookingService {
         rejectRunningMeter(bookingId);
         AllocationRow current = bookingRepository.currentAllocation(bookingId);
         validateActiveAllocation(current);
-        return extensionQuote(branch, booking, current, request);
+        BookingDtos.ExtensionQuote extension = extensionQuote(branch, booking, current, request);
+        requireRoomHoldsAfterExtension(branch, current, extension);
+        return extension;
     }
 
     @Transactional
@@ -311,6 +317,8 @@ public class BookingService {
         rejectRunningMeter(bookingId);
         AllocationRow current = bookingRepository.currentAllocationForUpdate(bookingId);
         validateActiveAllocation(current);
+        // Serialize with booking creation and edits that reserve rooms of this type.
+        bookingRepository.lockRoomType(current.roomTypeId());
         BookingDtos.ExtensionQuote extension = extensionQuote(branch, booking, current, request);
         List<BookingDtos.ComboGiftItem> drinks = request.drinkItems() == null ? List.of() : request.drinkItems();
         List<BookingDtos.ComboGiftItem> food = request.foodItems() == null ? List.of() : request.foodItems();
@@ -336,6 +344,7 @@ public class BookingService {
             }
             throw new BookingFailure(409, "hours", "Không thể gia hạn vì không còn thời gian trống trước booking tiếp theo của phòng " + current.roomCode() + ".");
         }
+        requireRoomHoldsAfterExtension(branch, current, extension);
         if (bookingRepository.updateInHouseBookingEnd(bookingId, booking.plannedEnd(), extension.endsAt()) != 1
             || bookingRepository.updateOccupiedAllocationEnd(current.id(), current.endsAt(), extension.endsAt()) != 1)
             throw new BookingFailure(409, "form", "Chưa thể xác nhận kết quả gia hạn. Vui lòng kiểm tra lại trạng thái của booking trước khi thực hiện lại.");
@@ -380,11 +389,16 @@ public class BookingService {
             throw new BookingFailure(409, "form", "Chỉ có thể bật đồng hồ giờ lẻ sau khi hết thời lượng đã đặt");
         AllocationRow allocation = bookingRepository.currentAllocationForUpdate(bookingId);
         validateActiveAllocation(allocation);
+        bookingRepository.lockRoomType(allocation.roomTypeId());
         // BR-169/170: lưu mốc trả phòng gốc; quá hạn trên 5 phút thì tính toàn bộ giây quá hạn.
         Instant billedFrom = booking.plannedEnd();
         Instant reservedUntil = now.plus(Duration.ofHours(24));
         Instant nextBooking = bookingRepository.nextRoomBookingStart(allocation.roomId(), allocation.endsAt(), bookingId);
         if (nextBooking != null && nextBooking.isBefore(reservedUntil)) reservedUntil = nextBooking;
+        if (reservedUntil.isAfter(allocation.endsAt())) {
+            Instant holdConflict = roomHoldExtensionLimit(branch, allocation, allocation.endsAt(), reservedUntil);
+            if (holdConflict != null) reservedUntil = holdConflict;
+        }
         if (!reservedUntil.isAfter(now))
             throw new BookingFailure(409, "hours", "Không thể gia hạn vì không còn thời gian trống trước booking tiếp theo của phòng " + allocation.roomCode() + ".");
         if (bookingRepository.hasRoomOverlap(allocation.roomId(), allocation.endsAt(), reservedUntil, bookingId)) {
@@ -407,13 +421,54 @@ public class BookingService {
         return detail(branch.id(), bookingRepository.booking(bookingId, branch.id()));
     }
 
+    private void requireRoomHoldsAfterExtension(BranchScope branch, AllocationRow room, BookingDtos.ExtensionQuote extension) {
+        Instant limit = roomHoldExtensionLimit(branch, room, extension.startsAt(), extension.endsAt());
+        if (limit != null) {
+            throw new BookingFailure(409, "hours",
+                "Không thể gia hạn đến thời gian đã chọn vì booking đã xác nhận tiếp theo sẽ không còn phòng phù hợp cùng hạng.");
+        }
+    }
+
+    private Instant roomHoldExtensionLimit(BranchScope branch, AllocationRow room, Instant start, Instant end) {
+        List<RoomHold> holds = bookingRepository.roomHoldsAffectedByExtension(branch.id(), room.roomTypeId(), start, end);
+        if (holds.isEmpty() || canPlaceRoomHolds(holds, room.roomId(), start, end, 0, new HashMap<>())
+            || !canPlaceRoomHolds(holds, room.roomId(), start, start, 0, new HashMap<>())) return null;
+
+        // Only a held booking's start can take the extended room out of another set of options.
+        return holds.stream().filter(hold -> hold.endsAt().isAfter(start) && hold.startsAt().isBefore(end))
+            .filter(hold -> hold.rooms().contains(room.roomId()))
+            .map(hold -> hold.startsAt().isBefore(start) ? start : hold.startsAt()).distinct().sorted()
+            .filter(boundary -> !canPlaceRoomHolds(holds, room.roomId(), start, boundary.plusNanos(1), 0, new HashMap<>()))
+            .findFirst().orElse(start);
+    }
+
+    // Try complete placements in start-time order, without changing real room allocations.
+    private boolean canPlaceRoomHolds(List<RoomHold> holds, UUID extendedRoom, Instant start, Instant end,
+                                      int index, Map<UUID, Instant> occupiedUntil) {
+        if (index == holds.size()) return true;
+        RoomHold hold = holds.get(index);
+        boolean overlapsExtension = start.isBefore(end) && hold.startsAt().isBefore(end) && hold.endsAt().isAfter(start);
+        for (UUID roomId : hold.rooms()) {
+            if (overlapsExtension && roomId.equals(extendedRoom)) continue;
+            Instant previous = occupiedUntil.get(roomId);
+            if (previous != null && previous.isAfter(hold.startsAt())) continue;
+            occupiedUntil.put(roomId, hold.endsAt());
+            if (canPlaceRoomHolds(holds, extendedRoom, start, end, index + 1, occupiedUntil)) return true;
+            if (previous == null) occupiedUntil.remove(roomId);
+            else occupiedUntil.put(roomId, previous);
+        }
+        return false;
+    }
+
     // BR-169/170/218: miễn phí tổng thời gian quá hạn tối đa 5 phút; sau đó tính giây thực tế và tách khung giá.
+    // [Trả phòng] Lấy mốc dự kiến trả phòng và mốc kết thúc để tính các đoạn quá giờ.
     public List<CheckoutDtos.Overtime> checkoutOvertime(Identity actor, UUID bookingId, Instant at) {
         BranchScope scope = branch(actor);
         BookingRow booking = requireInHouseBooking(bookingId, scope.id());
         AllocationRow allocation = bookingRepository.currentAllocation(bookingId);
         validateActiveAllocation(allocation);
         MeterRow meter = bookingRepository.meter(bookingId);
+        // [Trả phòng] Dùng giờ dừng đã lưu nếu đồng hồ đã dừng, còn lại dùng mốc checkout do bên gọi truyền.
         Instant end = meter != null && "STOPPED".equals(meter.status()) ? meter.stoppedAt() : at;
         // BR-13: phiên giờ lẻ đã chốt bằng quy tắc mới giữ nguyên snapshot giá.
         var saved = bookingRepository.charges(bookingId).stream().filter(c -> "ACTIVE".equals(c.status()) && "OVERTIME".equals(c.kind())).toList();
@@ -426,6 +481,7 @@ public class BookingService {
                 return new CheckoutDtos.Overtime(from, to, Duration.between(from,to).getSeconds(), c.unitPrice(), c.amount(), c.priceRuleId());
             }).toList();
         }
+        // [Trả phòng] Chuyển khoảng quá giờ sang BookingPricingService, rồi đổi kết quả thành từng dòng Overtime để trả CheckoutService.
         return bookingPricingService.overstay(allocation.roomTypeId(), scope.id(), scope.timezone(), booking.plannedEnd(), end).stream()
             .map(c -> {
                 Instant from = snapshotInstant(c.pricingSnapshot(), booking.plannedEnd(), "from");
@@ -473,6 +529,7 @@ public class BookingService {
     }
 
     // BR-164/170/215: chỉ gọi trong giao dịch lập bill đã khóa booking; bản gốc giữ SUPERSEDED.
+    // [Trả phòng] Khi lập bill, lưu các khoản theo giờ vào database và chốt khoản quá giờ.
     public void settleCheckoutCharges(Identity actor, UUID bookingId, Instant at, List<CheckoutDtos.Overtime> overtime) {
         var savedCharges = bookingRepository.charges(bookingId);
         for (var entry : checkoutHourlyCharges(actor,bookingId,at).entrySet()) {
@@ -516,6 +573,8 @@ public class BookingService {
 
     @Transactional
     // BR-01, BR-02, BR-127, BR-234: tạo booking chỉ khi hạng phòng còn đủ phòng phù hợp trong cả khoảng đặt.
+    // GCMB-FLOW: BOOKING-CREATE [BE 2] — kiểm tra quyền/cơ sở, lịch, sức chứa, khả dụng và tính lại giá.
+    // Các lệnh ghi dùng chung transaction: booking, tài khoản cọc, khoản thu nếu có, dòng phí và lịch sử.
     public BookingDtos.BookingDetail create(Identity identity, BookingDtos.CreateBookingRequest request) {
         requireReceptionist(identity, "truy cập");
         if (request == null) throw new BookingFailure(400, "form", "Dữ liệu booking không hợp lệ");
@@ -536,11 +595,7 @@ public class BookingService {
             throw new BookingFailure(400, "roomId", "Phòng cụ thể chỉ được chọn khi check-in.");
         RoomTypeRow roomType = bookingRepository.lockRoomType(request.roomTypeId());
         if (roomType == null) throw new BookingFailure(409, "roomTypeId", "Hạng phòng không còn hoạt động. Vui lòng chọn lại hạng phòng.");
-        int guestCount = request.guestCount() == null ? 1 : request.guestCount();
-        if (guestCount < 1)
-            throw new BookingFailure(400, "guestCount", "Số lượng khách phải là số nguyên lớn hơn 0.");
-        if (guestCount > roomType.capacity())
-            throw new BookingFailure(400, "guestCount", "Hạng phòng " + roomType.name() + " chỉ phù hợp tối đa " + roomType.capacity() + " khách. Vui lòng giảm số khách hoặc chọn hạng phòng khác.");
+        int guestCount = validateGuestCount(roomType, request.guestCount());
         // shortcut: sức chứa khác nhau trong cùng hạng có thể làm kiểm tra tồn phòng thận trọng; dùng ghép phòng theo sức chứa khi cần tối ưu nhận booking.
         long suitableRooms = bookingRepository.availableRooms(branch.id(), roomType.id(), request.plannedStart(), request.plannedEnd()).stream()
             .filter(candidate -> candidate.capacity() >= guestCount).count();
@@ -575,18 +630,24 @@ public class BookingService {
         }
         String code = "BK-" + java.time.LocalDate.now(branch.timezone()).toString().replace("-", "") + "-" +
             UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
+        // BOOKING-CREATE [lưu]: insertBooking tạo CONFIRMED theo hạng phòng; createDepositAccount tạo sổ cọc kể cả chưa thu tiền.
         UUID bookingId = bookingRepository.insertBooking(branch.id(), roomType.id(), code, contactName, contactPhone, guestCount, channel,
             request.plannedStart(), request.plannedEnd(), REFUND_CUTOFF_MINUTES, actorId, note);
         bookingRepository.setComboGiftQuantities(bookingId, selectedCombo == null ? 0 : selectedCombo.includedFnbQuantity(),
             selectedCombo == null ? 0 : selectedCombo.includedFoodQuantity());
         bookingRepository.createDepositAccount(bookingId);
         // Chỉ ghi sổ khi thực sự có tiền đã thu; yêu cầu cọc của combo không tự tạo khoản thu.
+        // BOOKING-CREATE [thu cọc]: chỉ ghi ngay khi cọc > 0 và phương thức khác BANK_TRANSFER.
+        // receiveDeposit lưu payment + deposit_entry; đọc lại số dư để phát hiện dữ liệu lệch, lỗi sẽ rollback.
+        // actorId là ID tài khoản đang thao tác. Nhánh BANK_TRANSFER được controller xác nhận riêng.
         if (depositAmount.signum() > 0 && !"BANK_TRANSFER".equals(paymentMethod)) {
             bookingRepository.receiveDeposit(branch.id(), bookingId, actorId, depositAmount,
                 paymentMethod, paymentReference);
             if (bookingRepository.depositBalance(bookingId).compareTo(depositAmount) != 0)
                 throw new IllegalStateException("Received booking deposit does not match its ledger balance");
         }
+        // BOOKING-CREATE [giá]: lưu từng dòng báo giá và snapshot; null là allocationId vì chưa gán chặng phòng.
+        // Sau đó event BOOKING_CREATED giữ dữ liệu lúc tạo; detail(...) ghép dữ liệu đã lưu để trả controller.
         for (BookingDtos.ChargeLine charge : quote.charges()) bookingRepository.insertCharge(bookingId, null, charge);
         bookingRepository.event(bookingId, actorId, "BOOKING_CREATED", null, detailsMap(
             "branchId", branch.id(), "roomTypeId", roomType.id(), "roomId", null, "startsAt", request.plannedStart(),
@@ -626,6 +687,8 @@ public class BookingService {
 
     @Transactional
     // BR-01, BR-03, BR-05, BR-07, BR-128, BR-155: chọn lại phòng đã giữ ngay trước check-in và kiểm tra toàn bộ thời lượng.
+    // GCMB-FLOW: BOOKING-CHECKIN [BE 2] — khóa booking trong cơ sở, kiểm tra trạng thái và phòng sẵn sàng.
+    // Lần gọi lại khi đã IN_HOUSE trả chi tiết hiện có để không lặp các bước nhận phòng/quà phía sau.
     public BookingDtos.BookingDetail checkIn(Identity identity, UUID bookingId, BookingDtos.CheckInRequest request) {
         BranchScope branch = branch(identity);
         UUID actorId = identity.id();
@@ -643,6 +706,8 @@ public class BookingService {
         if (!booking.plannedEnd().isAfter(now))
             throw new BookingFailure(409, "form", "Đã quá khung giờ booking; không thể check-in");
         // BR-03, BR-07: giữ nguyên thời lượng khi check-in lệch giờ hẹn và kiểm tra lại lịch phòng đã dời.
+        // BOOKING-CHECKIN [thời gian]: giờ thực tế do server lấy; giờ trả = now + thời lượng đã đặt.
+        // Ví dụ đặt 18:00-20:00, nhận 18:20 thì kiểm tra phòng đến 20:20; phải còn trước hạn check-in hợp lệ.
         Instant effectiveStart = now;
         Instant effectiveEnd = now.plus(Duration.between(booking.plannedStart(), booking.plannedEnd()));
         AllocationRow allocation = bookingRepository.currentAllocationForUpdate(bookingId);
@@ -691,6 +756,8 @@ public class BookingService {
         // Giữ plannedStart làm giờ hẹn gốc; dời chặng phòng và plannedEnd theo giờ nhận phòng thực tế.
         boolean earlyCheckIn = now.isBefore(booking.plannedStart());
 
+        // BOOKING-CHECKIN [lưu]: booking -> IN_HOUSE; allocation -> OCCUPIED, lưu giờ sử dụng thực tế.
+        // Kiểm tra số dòng cập nhật, ghi BOOKING_CHECKED_IN rồi trả BookingDetail để FE tải lại màn hình.
         int bookingUpdated = bookingRepository.checkInBooking(bookingId, now, effectiveEnd);
         int allocationUpdated = !now.equals(booking.plannedStart())
             ? shiftAndOccupyAllocation(allocation.id(), now, effectiveStart, effectiveEnd, allocation.roomCode())
@@ -934,6 +1001,8 @@ public class BookingService {
 
     @Transactional
     // BR-01, BR-12, BR-14, BR-15, BR-16, BR-183, BR-186, BR-187: hủy booking, giải phóng phòng nếu đã gán và xử lý cọc.
+    // GCMB-FLOW: BOOKING-CANCEL [BE] — khóa booking, kiểm tra trạng thái và điều kiện hoàn/giữ cọc.
+    // Nếu đủ điều kiện hoàn thì tạo yêu cầu chờ kế toán; ghi lịch sử và giải phóng phòng đã giữ trong transaction.
     public BookingDtos.CancellationResult cancel(Identity identity, UUID bookingId, BookingDtos.CancelBookingRequest request) {
         requireReceptionist(identity, "truy cập");
         BranchScope branch = branch(identity);
@@ -1140,6 +1209,11 @@ public class BookingService {
                 int packageMinutes = snapshotInteger(sourceSnapshot, "packageDurationMinutes",
                     sourceDuration);
                 BigDecimal amount = proportional(equivalent.price(), nextSeconds, Math.max(1, packageMinutes * 60L));
+                BigDecimal reduction = sourceRemaining.subtract(amount);
+                if (reduction.signum() > 0) {
+                    // BR-217: làm tròn khoản giảm lên nghìn đồng, không để phí chặng mới âm.
+                    amount = sourceRemaining.subtract(reduction.setScale(-3, RoundingMode.CEILING)).max(BigDecimal.ZERO);
+                }
                 Map<String, Object> snapshot = splitSnapshot(sourceSnapshot, nextStart, lineEnd, cause, "NEXT", charge.id());
                 snapshot.put("pricingMode", "COMBO");
                 snapshot.put("name", equivalent.name());
@@ -1305,12 +1379,15 @@ public class BookingService {
             charge.unitPrice(), charge.amount(), charge.status(), charge.priceRuleId(), charge.comboId(), snapshot, charge.createdAt());
     }
 
+    // BOOKING-CREATE [quyền]: kiểm tra object Identity có vai trò RECEPTIONIST và có branchId; chưa truy vấn DB.
     private static void requireReceptionist(Identity identity, String action) {
         if (identity == null || !"RECEPTIONIST".equals(identity.role()) || identity.branchId() == null)
             throw new BookingFailure(403, "form", "Bạn không có quyền " + action + " đối với booking.");
     }
 
     // Lấy phạm vi chi nhánh từ tài khoản, từ chối tài khoản chưa được phân công.
+    // BOOKING-CREATE / BOOKING-CHECKIN [phạm vi]: truy vấn cơ sở thực tế cùng tên/múi giờ từ tài khoản.
+    // Khác kiểm tra vai trò: bước này xác định dữ liệu cơ sở nào được dùng; lệnh ghi còn kiểm tra ACTIVE.
     private BranchScope branch(Identity identity) {
         BranchScope scope = bookingRepository.branchScope(identity.id());
         if (scope == null) throw new BookingFailure(403, "form", "Bạn không có quyền truy cập đối với booking.");
@@ -1419,6 +1496,16 @@ public class BookingService {
             throw new BookingFailure(400, field, label + " chỉ được chứa tối đa " + max + " ký tự.");
         }
         return trimmed;
+    }
+
+    private static int validateGuestCount(RoomTypeRow roomType, Integer requestedGuests) {
+        int guestCount = requestedGuests == null ? 1 : requestedGuests;
+        if (guestCount < 1)
+            throw new BookingFailure(400, "guestCount", "Số lượng khách phải là số nguyên lớn hơn 0.");
+        if (guestCount > roomType.capacity())
+            throw new BookingFailure(400, "guestCount", "Hạng phòng " + roomType.name() + " chỉ phù hợp tối đa "
+                + roomType.capacity() + " khách. Vui lòng giảm số khách hoặc chọn hạng phòng khác.");
+        return guestCount;
     }
 
     // BR-02: booking phải kết thúc sau thời điểm bắt đầu.

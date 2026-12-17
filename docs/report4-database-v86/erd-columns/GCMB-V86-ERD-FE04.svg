@@ -1,0 +1,1699 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1924" height="2722" viewBox="0 0 1924 2722">
+<title>FE-04  Workforce Management</title><desc>gcmb_store   /   6 tables   /   215 columns   /   53 foreign keys</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#3F78AA" stroke-width="1.3"/></marker></defs>
+<style>.wire:hover .strand{stroke-opacity:1;stroke-width:2.5;stroke:#225B91}.hit{pointer-events:stroke}.entity:hover .frame{stroke:#245981;stroke-width:2}.attribute:hover .row-bg{fill:#d6eafa}</style>
+<rect width="1924" height="2722" fill="#FAFCFD"/>
+<g font-family="Arial, sans-serif" fill="#18334C">
+<text x="38" y="49" font-size="33" font-weight="700">FE-04  Workforce Management</text>
+<text x="39" y="79" font-size="18" fill="#4A647A">gcmb_store   /   6 tables   /   215 columns   /   53 foreign keys</text>
+<text x="39" y="110" font-size="15" fill="#4A647A">FK → referenced key    /    UK unique key member    /    NN physical NOT NULL    /    Hover over a connector for its full key</text>
+</g>
+<g class="wire" data-count="1" id="fk-0">
+<title>branch_employee_pay_rate_branch_id_fkey
+FOREIGN KEY (branch_employee_pay_rate__branch_id) REFERENCES gcmb_store.branch(branch__id)</title>
+<path class="strand" d="M 709 930 L 718 930 Q 723 930 723 925 L 723 152 Q 723 147 728 147 L 1447 147 Q 1452 147 1452 152 L 1452 312 Q 1452 317 1457 317 L 1536 317" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 930 L 718 930 Q 723 930 723 925 L 723 152 Q 723 147 728 147 L 1447 147 Q 1452 147 1452 152 L 1452 312 Q 1452 317 1457 317 L 1536 317" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-1">
+<title>branch_employee_pay_rate_employee_id_fkey
+FOREIGN KEY (branch_employee_pay_rate__employee_id) REFERENCES gcmb_store.employee(employee__id)</title>
+<path class="strand" d="M 93 950 L 66 950 Q 61 950 61 945 L 61 325.5 Q 61 320.5 66 320.5 L 93 320.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 93 950 L 66 950 Q 61 950 61 945 L 61 325.5 Q 61 320.5 66 320.5 L 93 320.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-2">
+<title>employee_pay_rate_changed_by_fkey
+FOREIGN KEY (employee_pay_rate__changed_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 709 870 L 723 870 Q 728 870 728 865 L 728 157 Q 728 152 733 152 L 1452 152 Q 1457 152 1457 157 L 1457 422 Q 1457 427 1462 427 L 1536 427" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 870 L 723 870 Q 728 870 728 865 L 728 157 Q 728 152 733 152 L 1452 152 Q 1457 152 1457 157 L 1457 422 Q 1457 427 1462 427 L 1536 427" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-3">
+<title>employee_pay_rate_employee_id_fkey
+FOREIGN KEY (employee_pay_rate__employee_id) REFERENCES gcmb_store.employee(employee__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 709 790 L 778 790 Q 783 790 783 785 L 783 321 Q 783 316 778 316 L 709 316" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 790 L 778 790 Q 783 790 783 785 L 783 321 Q 783 316 778 316 L 709 316" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-4">
+<title>operating_policy_changed_by_fkey
+FOREIGN KEY (operating_policy__changed_by) REFERENCES gcmb_store.user_account(user_account__id)</title>
+<path class="strand" d="M 709 1230 L 728 1230 Q 733 1230 733 1225 L 733 162 Q 733 157 738 157 L 1457 157 Q 1462 157 1462 162 L 1462 422.78 Q 1462 427.78 1467 427.78 L 1536 427.78" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 1230 L 728 1230 Q 733 1230 733 1225 L 733 162 Q 733 157 738 157 L 1457 157 Q 1462 157 1462 162 L 1462 422.78 Q 1462 427.78 1467 427.78 L 1536 427.78" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-5">
+<title>payroll_calendar_changed_by_fkey
+FOREIGN KEY (payroll_calendar__changed_by) REFERENCES gcmb_store.user_account(user_account__id)</title>
+<path class="strand" d="M 709 1430 L 733 1430 Q 738 1430 738 1425 L 738 167 Q 738 162 743 162 L 1462 162 Q 1467 162 1467 167 L 1467 423.56 Q 1467 428.56 1472 428.56 L 1536 428.56" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 1430 L 733 1430 Q 738 1430 738 1425 L 738 167 Q 738 162 743 162 L 1462 162 Q 1467 162 1467 167 L 1467 423.56 Q 1467 428.56 1472 428.56 L 1536 428.56" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-6">
+<title>payroll_calendar_year_confirmed_by_fkey
+FOREIGN KEY (payroll_calendar_year__confirmed_by) REFERENCES gcmb_store.user_account(user_account__id)</title>
+<path class="strand" d="M 709 1330 L 738 1330 Q 743 1330 743 1325 L 743 172 Q 743 167 748 167 L 1467 167 Q 1472 167 1472 172 L 1472 424.33 Q 1472 429.33 1477 429.33 L 1536 429.33" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 1330 L 738 1330 Q 743 1330 743 1325 L 743 172 Q 743 167 748 167 L 1467 167 Q 1472 167 1472 172 L 1472 424.33 Q 1472 429.33 1477 429.33 L 1536 429.33" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-7">
+<title>payroll_setting_changed_by_fkey
+FOREIGN KEY (payroll_setting__changed_by) REFERENCES gcmb_store.user_account(user_account__id)</title>
+<path class="strand" d="M 709 1110 L 743 1110 Q 748 1110 748 1105 L 748 177 Q 748 172 753 172 L 1472 172 Q 1477 172 1477 177 L 1477 425.11 Q 1477 430.11 1482 430.11 L 1536 430.11" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 1110 L 743 1110 Q 748 1110 748 1105 L 748 177 Q 748 172 753 172 L 1472 172 Q 1477 172 1477 177 L 1477 425.11 Q 1477 430.11 1482 430.11 L 1536 430.11" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-8">
+<title>employee_user_id_fkey
+FOREIGN KEY (employee__user_id) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 709 362 L 748 362 Q 753 362 753 357 L 753 182 Q 753 177 758 177 L 1477 177 Q 1482 177 1482 182 L 1482 425.89 Q 1482 430.89 1487 430.89 L 1536 430.89" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 362 L 748 362 Q 753 362 753 357 L 753 182 Q 753 177 758 177 L 1477 177 Q 1482 177 1482 182 L 1482 425.89 Q 1482 430.89 1487 430.89 L 1536 430.89" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-9">
+<title>branch_payroll_submission_branch_id_fkey
+FOREIGN KEY (branch_payroll_submission__branch_id) REFERENCES gcmb_store.branch(branch__id)</title>
+<path class="strand" d="M 1438 1998 L 1507 1998 Q 1512 1998 1512 1993 L 1512 324 Q 1512 319 1517 319 L 1536 319" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 1998 L 1507 1998 Q 1512 1998 1512 1993 L 1512 324 Q 1512 319 1517 319 L 1536 319" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-10">
+<title>branch_payroll_submission_employee_id_fkey
+FOREIGN KEY (branch_payroll_submission__employee_id) REFERENCES gcmb_store.employee(employee__id)</title>
+<path class="strand" d="M 822 1978 L 793 1978 Q 788 1978 788 1973 L 788 324 Q 788 319 783 319 L 709 319" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 822 1978 L 793 1978 Q 788 1978 788 1973 L 788 324 Q 788 319 783 319 L 709 319" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-11">
+<title>branch_payroll_submission_period_id_fkey
+FOREIGN KEY (branch_payroll_submission__period_id) REFERENCES gcmb_store.period_control(payroll_period__id)</title>
+<path class="strand" d="M 1438 1958 L 1457 1958 Q 1462 1958 1462 1953 L 1462 1593.5 Q 1462 1588.5 1457 1588.5 L 1438 1588.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 1958 L 1457 1958 Q 1462 1958 1462 1953 L 1462 1593.5 Q 1462 1588.5 1457 1588.5 L 1438 1588.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-12">
+<title>branch_payroll_submission_submitted_by_fkey
+FOREIGN KEY (branch_payroll_submission__submitted_by) REFERENCES gcmb_store.user_account(user_account__id)</title>
+<path class="strand" d="M 1438 2138 L 1452 2138 Q 1457 2138 1457 2133 L 1457 436.67 Q 1457 431.67 1462 431.67 L 1536 431.67" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 2138 L 1452 2138 Q 1457 2138 1457 2133 L 1457 436.67 Q 1457 431.67 1462 431.67 L 1536 431.67" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-13">
+<title>payroll_component_attendance_id_fkey
+FOREIGN KEY (payroll_component__attendance_id) REFERENCES gcmb_store.shift_record(attendance__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 822 2458 L 788 2458 Q 783 2458 783 2453 L 783 825.5 Q 783 820.5 788 820.5 L 822 820.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 822 2458 L 788 2458 Q 783 2458 783 2453 L 783 825.5 Q 783 820.5 788 820.5 L 822 820.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-14">
+<title>payroll_component_branch_id_fkey
+FOREIGN KEY (payroll_component__branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 2438 L 1447 2438 Q 1452 2438 1452 2433 L 1452 326 Q 1452 321 1457 321 L 1536 321" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 2438 L 1447 2438 Q 1452 2438 1452 2433 L 1452 326 Q 1452 321 1457 321 L 1536 321" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-15">
+<title>payroll_component_pay_rate_id_fkey
+FOREIGN KEY (payroll_component__pay_rate_id) REFERENCES gcmb_store.effective_rule(employee_pay_rate__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 822 2478 L 758 2478 Q 753 2478 753 2473 L 753 775 Q 753 770 748 770 L 709 770" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 822 2478 L 758 2478 Q 753 2478 753 2473 L 753 775 Q 753 770 748 770 L 709 770" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-16">
+<title>payroll_component_payroll_entry_id_fkey
+FOREIGN KEY (payroll_component__payroll_entry_id) REFERENCES gcmb_store.payroll_calculation(payroll_entry__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 2418 L 1452 2418 Q 1457 2418 1457 2413 L 1457 2183 Q 1457 2178 1452 2178 L 1438 2178" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 2418 L 1452 2418 Q 1457 2418 1457 2413 L 1457 2183 Q 1457 2178 1452 2178 L 1438 2178" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-17">
+<title>payroll_entry_employee_id_fkey
+FOREIGN KEY (payroll_entry__employee_id) REFERENCES gcmb_store.employee(employee__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 822 2218 L 803 2218 Q 798 2218 798 2213 L 798 327 Q 798 322 793 322 L 709 322" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 822 2218 L 803 2218 Q 798 2218 798 2213 L 798 327 Q 798 322 793 322 L 709 322" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-18">
+<title>payroll_entry_period_id_fkey
+FOREIGN KEY (payroll_entry__period_id) REFERENCES gcmb_store.period_control(payroll_period__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 2198 L 1462 2198 Q 1467 2198 1467 2193 L 1467 1596.5 Q 1467 1591.5 1462 1591.5 L 1438 1591.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 2198 L 1462 2198 Q 1467 2198 1467 2193 L 1467 1596.5 Q 1467 1591.5 1462 1591.5 L 1438 1591.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-19">
+<title>payroll_entry_submitted_branch_id_fkey
+FOREIGN KEY (payroll_entry__submitted_branch_id) REFERENCES gcmb_store.branch(branch__id)</title>
+<path class="strand" d="M 1438 2378 L 1512 2378 Q 1517 2378 1517 2373 L 1517 328 Q 1517 323 1522 323 L 1536 323" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 2378 L 1512 2378 Q 1517 2378 1517 2373 L 1517 328 Q 1517 323 1522 323 L 1536 323" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-20">
+<title>advance_application_advance_id_fkey
+FOREIGN KEY (advance_application__advance_id) REFERENCES gcmb_store.payroll_disbursement(salary_advance__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 93 1778 L 66 1778 Q 61 1778 61 1773 L 61 1543 Q 61 1538 66 1538 L 93 1538" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 93 1778 L 66 1778 Q 61 1778 61 1773 L 61 1543 Q 61 1538 66 1538 L 93 1538" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-21">
+<title>advance_application_payroll_entry_id_fkey
+FOREIGN KEY (advance_application__payroll_entry_id) REFERENCES gcmb_store.payroll_calculation(payroll_entry__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 709 1798 L 723 1798 Q 728 1798 728 1803 L 728 2171.5 Q 728 2176.5 733 2176.5 L 822 2176.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 1798 L 723 1798 Q 728 1798 728 1803 L 728 2171.5 Q 728 2176.5 733 2176.5 L 822 2176.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-22">
+<title>salary_advance_branch_id_fkey
+FOREIGN KEY (salary_advance__branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 709 1598 L 753 1598 Q 758 1598 758 1593 L 758 187 Q 758 182 763 182 L 1482 182 Q 1487 182 1487 187 L 1487 320 Q 1487 325 1492 325 L 1536 325" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 1598 L 753 1598 Q 758 1598 758 1593 L 758 187 Q 758 182 763 182 L 1482 182 Q 1487 182 1487 187 L 1487 320 Q 1487 325 1492 325 L 1536 325" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-23">
+<title>salary_advance_employee_id_fkey
+FOREIGN KEY (salary_advance__employee_id) REFERENCES gcmb_store.employee(employee__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 93 1558 L 71 1558 Q 66 1558 66 1553 L 66 328.5 Q 66 323.5 71 323.5 L 93 323.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 93 1558 L 71 1558 Q 66 1558 66 1553 L 66 328.5 Q 66 323.5 71 323.5 L 93 323.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-24">
+<title>salary_advance_period_id_fkey
+FOREIGN KEY (salary_advance__period_id) REFERENCES gcmb_store.period_control(payroll_period__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 709 1578 L 718 1578 Q 723 1578 723 1583 L 723 1583.5 Q 723 1588.5 728 1588.5 L 822 1588.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 1578 L 718 1578 Q 723 1578 723 1583 L 723 1583.5 Q 723 1588.5 728 1588.5 L 822 1588.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-25">
+<title>salary_advance_processed_by_fkey
+FOREIGN KEY (salary_advance__processed_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 709 1678 L 758 1678 Q 763 1678 763 1673 L 763 192 Q 763 187 768 187 L 1487 187 Q 1492 187 1492 192 L 1492 427.44 Q 1492 432.44 1497 432.44 L 1536 432.44" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 1678 L 758 1678 Q 763 1678 763 1673 L 763 192 Q 763 187 768 187 L 1487 187 Q 1492 187 1492 192 L 1492 427.44 Q 1492 432.44 1497 432.44 L 1536 432.44" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-26">
+<title>salary_payment_batch_branch_id_fkey
+FOREIGN KEY (salary_payment_batch__branch_id) REFERENCES gcmb_store.branch(branch__id)</title>
+<path class="strand" d="M 709 2258 L 763 2258 Q 768 2258 768 2253 L 768 197 Q 768 192 773 192 L 1492 192 Q 1497 192 1497 197 L 1497 322 Q 1497 327 1502 327 L 1536 327" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 2258 L 763 2258 Q 768 2258 768 2253 L 768 197 Q 768 192 773 192 L 1492 192 Q 1497 192 1497 197 L 1497 322 Q 1497 327 1502 327 L 1536 327" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-27">
+<title>salary_payment_batch_created_by_fkey
+FOREIGN KEY (salary_payment_batch__created_by) REFERENCES gcmb_store.user_account(user_account__id)</title>
+<path class="strand" d="M 709 2338 L 768 2338 Q 773 2338 773 2333 L 773 202 Q 773 197 778 197 L 1497 197 Q 1502 197 1502 202 L 1502 428.22 Q 1502 433.22 1507 433.22 L 1536 433.22" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 2338 L 768 2338 Q 773 2338 773 2333 L 773 202 Q 773 197 778 197 L 1497 197 Q 1502 197 1502 202 L 1502 428.22 Q 1502 433.22 1507 433.22 L 1536 433.22" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-28">
+<title>salary_payment_batch_evidence_batch_id_fkey
+FOREIGN KEY (salary_payment_batch_evidence__batch_id) REFERENCES gcmb_store.payroll_disbursement(salary_payment_batch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 93 2378 L 66 2378 Q 61 2378 61 2373 L 61 2221.5 Q 61 2216.5 66 2216.5 L 93 2216.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 93 2378 L 66 2378 Q 61 2378 61 2373 L 61 2221.5 Q 61 2216.5 66 2216.5 L 93 2216.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-29">
+<title>salary_payment_batch_id_fkey
+FOREIGN KEY (salary_payment__batch_id) REFERENCES gcmb_store.payroll_disbursement(salary_payment_batch__id)</title>
+<path class="strand" d="M 93 2058 L 71 2058 Q 66 2058 66 2063 L 66 2214.5 Q 66 2219.5 71 2219.5 L 93 2219.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 93 2058 L 71 2058 Q 66 2058 66 2063 L 66 2214.5 Q 66 2219.5 71 2219.5 L 93 2219.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-30">
+<title>salary_payment_batch_payroll_period_id_fkey
+FOREIGN KEY (salary_payment_batch__payroll_period_id) REFERENCES gcmb_store.period_control(payroll_period__id)</title>
+<path class="strand" d="M 709 2238 L 718 2238 Q 723 2238 723 2233 L 723 1596.5 Q 723 1591.5 728 1591.5 L 822 1591.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 2238 L 718 2238 Q 723 2238 723 2233 L 723 1596.5 Q 723 1591.5 728 1591.5 L 822 1591.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-31">
+<title>salary_payment_evidence_payment_id_fkey
+FOREIGN KEY (salary_payment_evidence__payment_id) REFERENCES gcmb_store.payroll_disbursement(salary_payment__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 93 2078 L 66 2078 Q 61 2078 61 2073 L 61 1863 Q 61 1858 66 1858 L 93 1858" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 93 2078 L 66 2078 Q 61 2078 61 2073 L 61 1863 Q 61 1858 66 1858 L 93 1858" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-32">
+<title>salary_payment_payroll_entry_id_fkey
+FOREIGN KEY (salary_payment__payroll_entry_id) REFERENCES gcmb_store.payroll_calculation(payroll_entry__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 709 1878 L 728 1878 Q 733 1878 733 1883 L 733 2174.5 Q 733 2179.5 738 2179.5 L 822 2179.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 1878 L 728 1878 Q 733 1878 733 1883 L 733 2174.5 Q 733 2179.5 738 2179.5 L 822 2179.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-33">
+<title>salary_payment_processed_by_fkey
+FOREIGN KEY (salary_payment__processed_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 709 1998 L 773 1998 Q 778 1998 778 1993 L 778 207 Q 778 202 783 202 L 1502 202 Q 1507 202 1507 207 L 1507 429 Q 1507 434 1512 434 L 1536 434" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 709 1998 L 773 1998 Q 778 1998 778 1993 L 778 207 Q 778 202 783 202 L 1502 202 Q 1507 202 1507 207 L 1507 429 Q 1507 434 1512 434 L 1536 434" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-34">
+<title>attendance_period_branch_id_fkey
+FOREIGN KEY (attendance_period__branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 1350 L 1482 1350 Q 1487 1350 1487 1345 L 1487 334 Q 1487 329 1492 329 L 1536 329" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 1350 L 1482 1350 Q 1487 1350 1487 1345 L 1487 334 Q 1487 329 1492 329 L 1536 329" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-35">
+<title>attendance_period_closed_by_fkey
+FOREIGN KEY (attendance_period__closed_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 1410 L 1457 1410 Q 1462 1410 1462 1405 L 1462 439.78 Q 1462 434.78 1467 434.78 L 1536 434.78" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 1410 L 1457 1410 Q 1462 1410 1462 1405 L 1462 439.78 Q 1462 434.78 1467 434.78 L 1536 434.78" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-36">
+<title>employee_attendance_closing_closed_by_fkey
+FOREIGN KEY (employee_attendance_closing__closed_by) REFERENCES gcmb_store.user_account(user_account__id)</title>
+<path class="strand" d="M 1438 1530 L 1462 1530 Q 1467 1530 1467 1525 L 1467 440.56 Q 1467 435.56 1472 435.56 L 1536 435.56" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 1530 L 1462 1530 Q 1467 1530 1467 1525 L 1467 440.56 Q 1467 435.56 1472 435.56 L 1536 435.56" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-37">
+<title>employee_attendance_closing_employee_id_fkey
+FOREIGN KEY (employee_attendance_closing__employee_id) REFERENCES gcmb_store.employee(employee__id)</title>
+<path class="strand" d="M 822 1510 L 808 1510 Q 803 1510 803 1505 L 803 330 Q 803 325 798 325 L 709 325" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 822 1510 L 808 1510 Q 803 1510 803 1505 L 803 330 Q 803 325 798 325 L 709 325" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-38">
+<title>employee_attendance_closing_period_id_fkey
+FOREIGN KEY (employee_attendance_closing__period_id) REFERENCES gcmb_store.period_control(attendance_period__id)</title>
+<path class="strand" d="M 1438 1490 L 1477 1490 Q 1482 1490 1482 1485 L 1482 1335 Q 1482 1330 1477 1330 L 1438 1330" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 1490 L 1477 1490 Q 1482 1490 1482 1485 L 1482 1335 Q 1482 1330 1477 1330 L 1438 1330" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-39">
+<title>financial_period_closed_by_fkey
+FOREIGN KEY (financial_period__closed_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 1790 L 1467 1790 Q 1472 1790 1472 1785 L 1472 441.33 Q 1472 436.33 1477 436.33 L 1536 436.33" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 1790 L 1467 1790 Q 1472 1790 1472 1785 L 1472 441.33 Q 1472 436.33 1477 436.33 L 1536 436.33" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-40">
+<title>payroll_period_confirmed_by_fkey
+FOREIGN KEY (payroll_period__confirmed_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 1650 L 1472 1650 Q 1477 1650 1477 1645 L 1477 442.11 Q 1477 437.11 1482 437.11 L 1536 437.11" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 1650 L 1472 1650 Q 1477 1650 1477 1645 L 1477 442.11 Q 1477 437.11 1482 437.11 L 1536 437.11" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-41">
+<title>attendance_assignment_id_fkey
+FOREIGN KEY (attendance__assignment_id) REFERENCES gcmb_store.shift_record(shift_assignment__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 822 842 L 798 842 Q 793 842 793 837 L 793 647 Q 793 642 798 642 L 822 642" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 822 842 L 798 842 Q 793 842 793 837 L 793 647 Q 793 642 798 642 L 822 642" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-42">
+<title>attendance_issue_attendance_id_fkey
+FOREIGN KEY (attendance_issue__attendance_id) REFERENCES gcmb_store.shift_record(attendance__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 822 1082 L 813 1082 Q 808 1082 808 1077 L 808 828.5 Q 808 823.5 813 823.5 L 822 823.5" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 822 1082 L 813 1082 Q 808 1082 808 1077 L 808 828.5 Q 808 823.5 813 823.5 L 822 823.5" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-43">
+<title>attendance_issue_reported_by_fkey
+FOREIGN KEY (attendance_issue__reported_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 1102 L 1477 1102 Q 1482 1102 1482 1097 L 1482 442.89 Q 1482 437.89 1487 437.89 L 1536 437.89" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 1102 L 1477 1102 Q 1482 1102 1482 1097 L 1482 442.89 Q 1482 437.89 1487 437.89 L 1536 437.89" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-44">
+<title>attendance_issue_resolved_by_fkey
+FOREIGN KEY (attendance_issue__resolved_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 1162 L 1487 1162 Q 1492 1162 1492 1157 L 1492 443.67 Q 1492 438.67 1497 438.67 L 1536 438.67" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 1162 L 1487 1162 Q 1492 1162 1492 1157 L 1492 443.67 Q 1492 438.67 1497 438.67 L 1536 438.67" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-45">
+<title>attendance_period_id_fkey
+FOREIGN KEY (attendance__period_id) REFERENCES gcmb_store.period_control(attendance_period__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 822 862 L 798 862 Q 793 862 793 867 L 793 1325 Q 793 1330 798 1330 L 822 1330" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 822 862 L 798 862 Q 793 862 793 867 L 793 1325 Q 793 1330 798 1330 L 822 1330" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-46">
+<title>attendance_recorded_by_fkey
+FOREIGN KEY (attendance__recorded_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 982 L 1497 982 Q 1502 982 1502 977 L 1502 444.44 Q 1502 439.44 1507 439.44 L 1536 439.44" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 982 L 1497 982 Q 1502 982 1502 977 L 1502 444.44 Q 1502 439.44 1507 439.44 L 1536 439.44" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-47">
+<title>scheduled_shift_branch_id_fkey
+FOREIGN KEY (scheduled_shift__branch_id) REFERENCES gcmb_store.branch(branch__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 442 L 1492 442 Q 1497 442 1497 437 L 1497 336 Q 1497 331 1502 331 L 1536 331" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 442 L 1492 442 Q 1497 442 1497 437 L 1497 336 Q 1497 331 1502 331 L 1536 331" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-48">
+<title>scheduled_shift_created_by_fkey
+FOREIGN KEY (scheduled_shift__created_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 582 L 1502 582 Q 1507 582 1507 577 L 1507 445.22 Q 1507 440.22 1512 440.22 L 1536 440.22" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 582 L 1502 582 Q 1507 582 1507 577 L 1507 445.22 Q 1507 440.22 1512 440.22 L 1536 440.22" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-49">
+<title>scheduled_shift_template_id_fkey
+FOREIGN KEY (scheduled_shift__template_id) REFERENCES gcmb_store.shift_record(shift_template__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 822 462 L 798 462 Q 793 462 793 457 L 793 327 Q 793 322 798 322 L 822 322" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 822 462 L 798 462 Q 793 462 793 457 L 793 327 Q 793 322 798 322 L 822 322" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-50">
+<title>shift_assignment_assigned_by_fkey
+FOREIGN KEY (shift_assignment__assigned_by) REFERENCES gcmb_store.user_account(user_account__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 1438 742 L 1517 742 Q 1522 742 1522 737 L 1522 446 Q 1522 441 1527 441 L 1536 441" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".59" marker-end="url(#arrow)"/>
+<path class="hit" d="M 1438 742 L 1517 742 Q 1522 742 1522 737 L 1522 446 Q 1522 441 1527 441 L 1536 441" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-51">
+<title>shift_assignment_employee_id_fkey
+FOREIGN KEY (shift_assignment__employee_id) REFERENCES gcmb_store.employee(employee__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 822 682 L 813 682 Q 808 682 808 677 L 808 333 Q 808 328 803 328 L 709 328" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 822 682 L 813 682 Q 808 682 808 677 L 808 333 Q 808 328 803 328 L 709 328" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<g class="wire" data-count="1" id="fk-52">
+<title>shift_assignment_shift_id_fkey
+FOREIGN KEY (shift_assignment__shift_id) REFERENCES gcmb_store.shift_record(scheduled_shift__id) ON DELETE RESTRICT</title>
+<path class="strand" d="M 822 662 L 758 662 Q 753 662 753 657 L 753 427 Q 753 422 758 422 L 822 422" fill="none" stroke="#548BB8" stroke-width="1.55" stroke-opacity=".76" marker-end="url(#arrow)"/>
+<path class="hit" d="M 822 662 L 758 662 Q 753 662 753 657 L 753 427 Q 753 422 758 422 L 822 422" fill="none" stroke="transparent" stroke-width="8"/>
+</g>
+<text x="93" y="242" font-family="Arial" fill="#2B5E87" font-size="19" font-weight="700">FE-04  Workforce Management / 6 tables</text>
+<text x="1536" y="242" font-family="Arial" fill="#2B5E87" font-size="19" font-weight="700">Referenced keys / 2 tables</text>
+<g class="entity" id="table-branch" data-ref="true">
+<title>gcmb_store.branch
+Record kinds: branch</title>
+<rect x="1536" y="257" width="300" height="77" fill="white"/>
+<rect x="1536" y="257" width="300" height="35" fill="#53748E"/>
+<text x="1547" y="280" fill="#fff" font-family="Arial" font-size="17" font-weight="700">branch</text>
+<text x="1825" y="279" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">1 cols</text>
+<text x="1546" y="307" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-01</text>
+<g class="attribute" data-name="branch__id" data-type="uuid">
+<rect class="row-bg" x="1536" y="314" width="300" height="20" fill="#EAF3F8"/>
+<text x="1546" y="328" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch__id</text>
+<text x="1771" y="328" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1827" y="328" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<rect class="frame" x="1536" y="257" width="300" height="77" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-effective_rule" data-ref="false">
+<title>gcmb_store.effective_rule
+Record kinds: branch_employee_pay_rate, employee_pay_rate, operating_policy, payroll_calendar, payroll_calendar_year, payroll_setting</title>
+<rect x="93" y="705" width="616" height="735" fill="white"/>
+<rect x="93" y="705" width="616" height="35" fill="#2B5E87"/>
+<text x="104" y="728" fill="#fff" font-family="Arial" font-size="17" font-weight="700">effective_rule</text>
+<text x="698" y="727" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">35 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="93" y="740" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="754" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="644" y="754" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="700" y="754" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="employee_pay_rate__id" data-type="uuid">
+<rect class="row-bg" x="93" y="760" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="774" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_pay_rate__id</text>
+<text x="644" y="774" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="774" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="employee_pay_rate__employee_id" data-type="uuid">
+<rect class="row-bg" x="93" y="780" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="794" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_pay_rate__employee_id</text>
+<text x="644" y="794" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="794" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="employee_pay_rate__valid_from" data-type="date">
+<rect class="row-bg" x="93" y="800" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="814" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_pay_rate__valid_from</text>
+<text x="644" y="814" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="700" y="814" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee_pay_rate__valid_to" data-type="date">
+<rect class="row-bg" x="93" y="820" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="834" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_pay_rate__valid_to</text>
+<text x="644" y="834" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="700" y="834" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee_pay_rate__hourly_rate" data-type="numeric(18,0)">
+<rect class="row-bg" x="93" y="840" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="854" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_pay_rate__hourly_rate</text>
+<text x="644" y="854" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="700" y="854" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee_pay_rate__changed_by" data-type="uuid">
+<rect class="row-bg" x="93" y="860" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="874" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_pay_rate__changed_by</text>
+<text x="644" y="874" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="874" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="employee_pay_rate__reason" data-type="text">
+<rect class="row-bg" x="93" y="880" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="894" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_pay_rate__reason</text>
+<text x="644" y="894" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="700" y="894" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee_pay_rate__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="900" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="914" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_pay_rate__created_at</text>
+<text x="644" y="914" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="914" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="branch_employee_pay_rate__branch_id" data-type="uuid">
+<rect class="row-bg" x="93" y="920" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="934" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_employee_pay_rate__branch_id</text>
+<text x="644" y="934" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="934" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="branch_employee_pay_rate__employee_id" data-type="uuid">
+<rect class="row-bg" x="93" y="940" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="954" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_employee_pay_rate__employee_id</text>
+<text x="644" y="954" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="954" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="branch_employee_pay_rate__effective_from" data-type="date">
+<rect class="row-bg" x="93" y="960" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="974" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_employee_pay_rate__effective_from</text>
+<text x="644" y="974" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="700" y="974" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="branch_employee_pay_rate__hourly_rate" data-type="numeric(15,0)">
+<rect class="row-bg" x="93" y="980" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="994" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_employee_pay_rate__hourly_rate</text>
+<text x="644" y="994" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(15,0)</text>
+<text x="700" y="994" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_setting__effective_from" data-type="date">
+<rect class="row-bg" x="93" y="1000" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="1014" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_setting__effective_from</text>
+<text x="644" y="1014" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="700" y="1014" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="payroll_setting__normal_multiplier" data-type="numeric(10,4)">
+<rect class="row-bg" x="93" y="1020" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="1034" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_setting__normal_multiplier</text>
+<text x="644" y="1034" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(10,4)</text>
+<text x="700" y="1034" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_setting__rest_multiplier" data-type="numeric(10,4)">
+<rect class="row-bg" x="93" y="1040" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1054" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_setting__rest_multiplier</text>
+<text x="644" y="1054" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(10,4)</text>
+<text x="700" y="1054" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_setting__holiday_multiplier" data-type="numeric(10,4)">
+<rect class="row-bg" x="93" y="1060" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="1074" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_setting__holiday_multiplier</text>
+<text x="644" y="1074" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(10,4)</text>
+<text x="700" y="1074" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_setting__night_rate" data-type="numeric(10,4)">
+<rect class="row-bg" x="93" y="1080" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1094" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_setting__night_rate</text>
+<text x="644" y="1094" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(10,4)</text>
+<text x="700" y="1094" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_setting__changed_by" data-type="uuid">
+<rect class="row-bg" x="93" y="1100" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="1114" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_setting__changed_by</text>
+<text x="644" y="1114" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1114" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="payroll_setting__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1120" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1134" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_setting__created_at</text>
+<text x="644" y="1134" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="1134" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="operating_policy__id" data-type="uuid">
+<rect class="row-bg" x="93" y="1140" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="1154" font-family="Consolas, monospace" font-size="14" fill="#18334C">operating_policy__id</text>
+<text x="644" y="1154" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1154" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="operating_policy__policy_key" data-type="character varying(40)">
+<rect class="row-bg" x="93" y="1160" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1174" font-family="Consolas, monospace" font-size="14" fill="#18334C">operating_policy__policy_key</text>
+<text x="644" y="1174" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(40)</text>
+<text x="700" y="1174" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="operating_policy__amount" data-type="numeric(14,0)">
+<rect class="row-bg" x="93" y="1180" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="1194" font-family="Consolas, monospace" font-size="14" fill="#18334C">operating_policy__amount</text>
+<text x="644" y="1194" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(14,0)</text>
+<text x="700" y="1194" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="operating_policy__effective_from" data-type="date">
+<rect class="row-bg" x="93" y="1200" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1214" font-family="Consolas, monospace" font-size="14" fill="#18334C">operating_policy__effective_from</text>
+<text x="644" y="1214" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="700" y="1214" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="operating_policy__changed_by" data-type="uuid">
+<rect class="row-bg" x="93" y="1220" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="1234" font-family="Consolas, monospace" font-size="14" fill="#18334C">operating_policy__changed_by</text>
+<text x="644" y="1234" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1234" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="operating_policy__changed_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1240" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1254" font-family="Consolas, monospace" font-size="14" fill="#18334C">operating_policy__changed_at</text>
+<text x="644" y="1254" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="1254" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="operating_policy__reason" data-type="character varying(500)">
+<rect class="row-bg" x="93" y="1260" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="1274" font-family="Consolas, monospace" font-size="14" fill="#18334C">operating_policy__reason</text>
+<text x="644" y="1274" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(500)</text>
+<text x="700" y="1274" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="operating_policy__threshold_hours" data-type="integer">
+<rect class="row-bg" x="93" y="1280" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1294" font-family="Consolas, monospace" font-size="14" fill="#18334C">operating_policy__threshold_hours</text>
+<text x="644" y="1294" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">integer</text>
+<text x="700" y="1294" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_calendar_year__year" data-type="integer">
+<rect class="row-bg" x="93" y="1300" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="1314" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_calendar_year__year</text>
+<text x="644" y="1314" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">integer</text>
+<text x="700" y="1314" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="payroll_calendar_year__confirmed_by" data-type="uuid">
+<rect class="row-bg" x="93" y="1320" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="1334" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_calendar_year__confirmed_by</text>
+<text x="644" y="1334" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1334" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="payroll_calendar_year__confirmed_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1340" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="1354" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_calendar_year__confirmed_at</text>
+<text x="644" y="1354" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="1354" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_calendar__work_date" data-type="date">
+<rect class="row-bg" x="93" y="1360" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="1374" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_calendar__work_date</text>
+<text x="644" y="1374" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="700" y="1374" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="payroll_calendar__day_kind" data-type="character varying(10)">
+<rect class="row-bg" x="93" y="1380" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="1394" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_calendar__day_kind</text>
+<text x="644" y="1394" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(10)</text>
+<text x="700" y="1394" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_calendar__description" data-type="character varying(500)">
+<rect class="row-bg" x="93" y="1400" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1414" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_calendar__description</text>
+<text x="644" y="1414" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(500)</text>
+<text x="700" y="1414" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_calendar__changed_by" data-type="uuid">
+<rect class="row-bg" x="93" y="1420" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="1434" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_calendar__changed_by</text>
+<text x="644" y="1434" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1434" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<rect class="frame" x="93" y="705" width="616" height="735" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-employee" data-ref="false">
+<title>gcmb_store.employee
+Record kinds: employee</title>
+<rect x="93" y="257" width="616" height="415" fill="white"/>
+<rect x="93" y="257" width="616" height="35" fill="#2B5E87"/>
+<text x="104" y="280" fill="#fff" font-family="Arial" font-size="17" font-weight="700">employee</text>
+<text x="698" y="279" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">19 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="93" y="292" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="306" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="644" y="306" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="700" y="306" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="employee__id" data-type="uuid">
+<rect class="row-bg" x="93" y="312" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="326" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__id</text>
+<text x="644" y="326" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="326" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="employee__code" data-type="character varying(60)">
+<rect class="row-bg" x="93" y="332" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="346" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__code</text>
+<text x="644" y="346" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(60)</text>
+<text x="700" y="346" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="employee__user_id" data-type="uuid">
+<rect class="row-bg" x="93" y="352" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="366" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__user_id</text>
+<text x="644" y="366" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="366" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="employee__full_name" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="372" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="386" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__full_name</text>
+<text x="644" y="386" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="700" y="386" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__identity_number" data-type="character varying(30)">
+<rect class="row-bg" x="93" y="392" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="406" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__identity_number</text>
+<text x="644" y="406" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(30)</text>
+<text x="700" y="406" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="employee__phone" data-type="character varying(30)">
+<rect class="row-bg" x="93" y="412" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="426" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__phone</text>
+<text x="644" y="426" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(30)</text>
+<text x="700" y="426" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__address" data-type="text">
+<rect class="row-bg" x="93" y="432" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="446" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__address</text>
+<text x="644" y="446" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="700" y="446" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__bank_name" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="452" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="466" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__bank_name</text>
+<text x="644" y="466" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="700" y="466" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__bank_account" data-type="character varying(60)">
+<rect class="row-bg" x="93" y="472" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="486" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__bank_account</text>
+<text x="644" y="486" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(60)</text>
+<text x="700" y="486" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__bank_holder" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="492" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="506" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__bank_holder</text>
+<text x="644" y="506" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="700" y="506" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__hired_on" data-type="date">
+<rect class="row-bg" x="93" y="512" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="526" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__hired_on</text>
+<text x="644" y="526" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="700" y="526" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__resigned_on" data-type="date">
+<rect class="row-bg" x="93" y="532" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="546" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__resigned_on</text>
+<text x="644" y="546" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="700" y="546" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__status" data-type="character varying(20)">
+<rect class="row-bg" x="93" y="552" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="566" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__status</text>
+<text x="644" y="566" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="700" y="566" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="572" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="586" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__created_at</text>
+<text x="644" y="586" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="586" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__position" data-type="character varying(60)">
+<rect class="row-bg" x="93" y="592" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="606" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__position</text>
+<text x="644" y="606" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(60)</text>
+<text x="700" y="606" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__contact_email" data-type="character varying(254)">
+<rect class="row-bg" x="93" y="612" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="626" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__contact_email</text>
+<text x="644" y="626" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(254)</text>
+<text x="700" y="626" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__notes" data-type="text">
+<rect class="row-bg" x="93" y="632" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="646" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__notes</text>
+<text x="644" y="646" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="700" y="646" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee__version" data-type="bigint">
+<rect class="row-bg" x="93" y="652" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="666" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee__version</text>
+<text x="644" y="666" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">bigint</text>
+<text x="700" y="666" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<rect class="frame" x="93" y="257" width="616" height="415" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-payroll_calculation" data-ref="false">
+<title>gcmb_store.payroll_calculation
+Record kinds: branch_payroll_submission, payroll_component, payroll_entry</title>
+<rect x="822" y="1893" width="616" height="755" fill="white"/>
+<rect x="822" y="1893" width="616" height="35" fill="#2B5E87"/>
+<text x="833" y="1916" fill="#fff" font-family="Arial" font-size="17" font-weight="700">payroll_calculation</text>
+<text x="1427" y="1915" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">36 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="822" y="1928" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="1942" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="1373" y="1942" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1429" y="1942" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="branch_payroll_submission__period_id" data-type="uuid">
+<rect class="row-bg" x="822" y="1948" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1962" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_payroll_submission__period_id</text>
+<text x="1373" y="1962" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1962" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="branch_payroll_submission__employee_id" data-type="uuid">
+<rect class="row-bg" x="822" y="1968" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1982" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_payroll_submission__employee_id</text>
+<text x="1373" y="1982" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1982" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="branch_payroll_submission__branch_id" data-type="uuid">
+<rect class="row-bg" x="822" y="1988" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="2002" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_payroll_submission__branch_id</text>
+<text x="1373" y="2002" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="2002" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="branch_payroll_submission__minutes" data-type="bigint">
+<rect class="row-bg" x="822" y="2008" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="2022" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_payroll_submission__minutes</text>
+<text x="1373" y="2022" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">bigint</text>
+<text x="1429" y="2022" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="branch_payroll_submission__wage" data-type="numeric(18,0)">
+<rect class="row-bg" x="822" y="2028" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2042" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_payroll_submission__wage</text>
+<text x="1373" y="2042" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="1429" y="2042" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="branch_payroll_submission__bonus" data-type="numeric(18,0)">
+<rect class="row-bg" x="822" y="2048" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="2062" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_payroll_submission__bonus</text>
+<text x="1373" y="2062" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="1429" y="2062" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="branch_payroll_submission__penalty" data-type="numeric(18,0)">
+<rect class="row-bg" x="822" y="2068" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2082" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_payroll_submission__penalty</text>
+<text x="1373" y="2082" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="1429" y="2082" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="branch_payroll_submission__reason" data-type="text">
+<rect class="row-bg" x="822" y="2088" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="2102" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_payroll_submission__reason</text>
+<text x="1373" y="2102" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1429" y="2102" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="branch_payroll_submission__source_snapshot" data-type="jsonb">
+<rect class="row-bg" x="822" y="2108" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2122" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_payroll_submission__source_snapshot</text>
+<text x="1373" y="2122" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">jsonb</text>
+<text x="1429" y="2122" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="branch_payroll_submission__submitted_by" data-type="uuid">
+<rect class="row-bg" x="822" y="2128" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="2142" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_payroll_submission__submitted_by</text>
+<text x="1373" y="2142" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="2142" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="branch_payroll_submission__submitted_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="2148" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2162" font-family="Consolas, monospace" font-size="14" fill="#18334C">branch_payroll_submission__submitted_at</text>
+<text x="1373" y="2162" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="2162" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_entry__id" data-type="uuid">
+<rect class="row-bg" x="822" y="2168" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="2182" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_entry__id</text>
+<text x="1373" y="2182" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="2182" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="payroll_entry__period_id" data-type="uuid">
+<rect class="row-bg" x="822" y="2188" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="2202" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_entry__period_id</text>
+<text x="1373" y="2202" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="2202" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="payroll_entry__employee_id" data-type="uuid">
+<rect class="row-bg" x="822" y="2208" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="2222" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_entry__employee_id</text>
+<text x="1373" y="2222" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="2222" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="payroll_entry__gross_amount" data-type="numeric(18,0)">
+<rect class="row-bg" x="822" y="2228" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2242" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_entry__gross_amount</text>
+<text x="1373" y="2242" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="1429" y="2242" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_entry__deduction_amount" data-type="numeric(18,0)">
+<rect class="row-bg" x="822" y="2248" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="2262" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_entry__deduction_amount</text>
+<text x="1373" y="2262" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="1429" y="2262" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_entry__net_amount" data-type="numeric(18,0)">
+<rect class="row-bg" x="822" y="2268" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2282" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_entry__net_amount</text>
+<text x="1373" y="2282" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="1429" y="2282" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_entry__bank_name_snapshot" data-type="character varying(200)">
+<rect class="row-bg" x="822" y="2288" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="2302" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_entry__bank_name_snapshot</text>
+<text x="1373" y="2302" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1429" y="2302" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_entry__bank_account_snapshot" data-type="character varying(60)">
+<rect class="row-bg" x="822" y="2308" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2322" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_entry__bank_account_snapshot</text>
+<text x="1373" y="2322" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(60)</text>
+<text x="1429" y="2322" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_entry__bank_holder_snapshot" data-type="character varying(200)">
+<rect class="row-bg" x="822" y="2328" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="2342" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_entry__bank_holder_snapshot</text>
+<text x="1373" y="2342" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="1429" y="2342" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_entry__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="2348" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2362" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_entry__created_at</text>
+<text x="1373" y="2362" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="2362" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_entry__submitted_branch_id" data-type="uuid">
+<rect class="row-bg" x="822" y="2368" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="2382" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_entry__submitted_branch_id</text>
+<text x="1373" y="2382" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="2382" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="payroll_component__id" data-type="uuid">
+<rect class="row-bg" x="822" y="2388" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="2402" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__id</text>
+<text x="1373" y="2402" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="2402" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="payroll_component__payroll_entry_id" data-type="uuid">
+<rect class="row-bg" x="822" y="2408" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="2422" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__payroll_entry_id</text>
+<text x="1373" y="2422" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="2422" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="payroll_component__branch_id" data-type="uuid">
+<rect class="row-bg" x="822" y="2428" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="2442" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__branch_id</text>
+<text x="1373" y="2442" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="2442" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="payroll_component__attendance_id" data-type="uuid">
+<rect class="row-bg" x="822" y="2448" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="2462" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__attendance_id</text>
+<text x="1373" y="2462" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="2462" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="payroll_component__pay_rate_id" data-type="uuid">
+<rect class="row-bg" x="822" y="2468" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="2482" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__pay_rate_id</text>
+<text x="1373" y="2482" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="2482" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="payroll_component__kind" data-type="character varying(25)">
+<rect class="row-bg" x="822" y="2488" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="2502" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__kind</text>
+<text x="1373" y="2502" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(25)</text>
+<text x="1429" y="2502" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_component__minutes" data-type="integer">
+<rect class="row-bg" x="822" y="2508" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2522" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__minutes</text>
+<text x="1373" y="2522" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">integer</text>
+<text x="1429" y="2522" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_component__hourly_rate_snapshot" data-type="numeric(18,0)">
+<rect class="row-bg" x="822" y="2528" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="2542" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__hourly_rate_snapshot</text>
+<text x="1373" y="2542" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="1429" y="2542" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_component__multiplier" data-type="numeric(18,4)">
+<rect class="row-bg" x="822" y="2548" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2562" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__multiplier</text>
+<text x="1373" y="2562" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,4)</text>
+<text x="1429" y="2562" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_component__amount" data-type="numeric(18,0)">
+<rect class="row-bg" x="822" y="2568" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="2582" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__amount</text>
+<text x="1373" y="2582" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="1429" y="2582" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_component__calculation_snapshot" data-type="jsonb">
+<rect class="row-bg" x="822" y="2588" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2602" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__calculation_snapshot</text>
+<text x="1373" y="2602" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">jsonb</text>
+<text x="1429" y="2602" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_component__reason" data-type="text">
+<rect class="row-bg" x="822" y="2608" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="2622" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__reason</text>
+<text x="1373" y="2622" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1429" y="2622" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_component__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="2628" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="2642" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_component__created_at</text>
+<text x="1373" y="2642" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="2642" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<rect class="frame" x="822" y="1893" width="616" height="755" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-payroll_disbursement" data-ref="false">
+<title>gcmb_store.payroll_disbursement
+Record kinds: advance_application, salary_advance, salary_payment, salary_payment_batch, salary_payment_batch_evidence, salary_payment_evidence</title>
+<rect x="93" y="1473" width="616" height="1035" fill="white"/>
+<rect x="93" y="1473" width="616" height="35" fill="#2B5E87"/>
+<text x="104" y="1496" fill="#fff" font-family="Arial" font-size="17" font-weight="700">payroll_disbursement</text>
+<text x="698" y="1495" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">50 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="93" y="1508" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="1522" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="644" y="1522" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="700" y="1522" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="salary_advance__id" data-type="uuid">
+<rect class="row-bg" x="93" y="1528" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="1542" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_advance__id</text>
+<text x="644" y="1542" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1542" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="salary_advance__employee_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1548" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="1562" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_advance__employee_id</text>
+<text x="644" y="1562" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1562" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="salary_advance__period_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1568" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="1582" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_advance__period_id</text>
+<text x="644" y="1582" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1582" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="salary_advance__branch_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1588" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="1602" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_advance__branch_id</text>
+<text x="644" y="1602" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1602" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="salary_advance__amount" data-type="numeric(18,0)">
+<rect class="row-bg" x="93" y="1608" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1622" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_advance__amount</text>
+<text x="644" y="1622" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="700" y="1622" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_advance__status" data-type="character varying(20)">
+<rect class="row-bg" x="93" y="1628" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="1642" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_advance__status</text>
+<text x="644" y="1642" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="700" y="1642" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_advance__paid_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1648" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1662" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_advance__paid_at</text>
+<text x="644" y="1662" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="1662" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_advance__processed_by" data-type="uuid">
+<rect class="row-bg" x="93" y="1668" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="1682" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_advance__processed_by</text>
+<text x="644" y="1682" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1682" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="salary_advance__external_reference" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="1688" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1702" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_advance__external_reference</text>
+<text x="644" y="1702" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="700" y="1702" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_advance__idempotency_key" data-type="character varying(100)">
+<rect class="row-bg" x="93" y="1708" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="1722" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_advance__idempotency_key</text>
+<text x="644" y="1722" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(100)</text>
+<text x="700" y="1722" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="salary_advance__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1728" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1742" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_advance__created_at</text>
+<text x="644" y="1742" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="1742" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="advance_application__id" data-type="uuid">
+<rect class="row-bg" x="93" y="1748" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="1762" font-family="Consolas, monospace" font-size="14" fill="#18334C">advance_application__id</text>
+<text x="644" y="1762" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1762" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="advance_application__advance_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1768" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="1782" font-family="Consolas, monospace" font-size="14" fill="#18334C">advance_application__advance_id</text>
+<text x="644" y="1782" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1782" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="advance_application__payroll_entry_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1788" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="1802" font-family="Consolas, monospace" font-size="14" fill="#18334C">advance_application__payroll_entry_id</text>
+<text x="644" y="1802" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1802" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="advance_application__amount" data-type="numeric(18,0)">
+<rect class="row-bg" x="93" y="1808" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1822" font-family="Consolas, monospace" font-size="14" fill="#18334C">advance_application__amount</text>
+<text x="644" y="1822" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="700" y="1822" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="advance_application__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1828" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="1842" font-family="Consolas, monospace" font-size="14" fill="#18334C">advance_application__created_at</text>
+<text x="644" y="1842" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="1842" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment__id" data-type="uuid">
+<rect class="row-bg" x="93" y="1848" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="1862" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment__id</text>
+<text x="644" y="1862" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1862" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="salary_payment__payroll_entry_id" data-type="uuid">
+<rect class="row-bg" x="93" y="1868" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="1882" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment__payroll_entry_id</text>
+<text x="644" y="1882" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="1882" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="salary_payment__amount" data-type="numeric(18,0)">
+<rect class="row-bg" x="93" y="1888" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1902" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment__amount</text>
+<text x="644" y="1902" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">numeric(18,0)</text>
+<text x="700" y="1902" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment__status" data-type="character varying(20)">
+<rect class="row-bg" x="93" y="1908" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="1922" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment__status</text>
+<text x="644" y="1922" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="700" y="1922" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment__paid_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="1928" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1942" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment__paid_at</text>
+<text x="644" y="1942" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="1942" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment__external_reference" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="1948" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="1962" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment__external_reference</text>
+<text x="644" y="1962" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="700" y="1962" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment__failure_reason" data-type="text">
+<rect class="row-bg" x="93" y="1968" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="1982" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment__failure_reason</text>
+<text x="644" y="1982" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="700" y="1982" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment__processed_by" data-type="uuid">
+<rect class="row-bg" x="93" y="1988" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="2002" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment__processed_by</text>
+<text x="644" y="2002" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="2002" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="salary_payment__idempotency_key" data-type="character varying(100)">
+<rect class="row-bg" x="93" y="2008" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="2022" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment__idempotency_key</text>
+<text x="644" y="2022" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(100)</text>
+<text x="700" y="2022" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="salary_payment__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="2028" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="2042" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment__created_at</text>
+<text x="644" y="2042" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="2042" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment__batch_id" data-type="uuid">
+<rect class="row-bg" x="93" y="2048" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="2062" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment__batch_id</text>
+<text x="644" y="2062" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="2062" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="salary_payment_evidence__payment_id" data-type="uuid">
+<rect class="row-bg" x="93" y="2068" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="2082" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_evidence__payment_id</text>
+<text x="644" y="2082" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="2082" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="salary_payment_evidence__object_key" data-type="text">
+<rect class="row-bg" x="93" y="2088" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="2102" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_evidence__object_key</text>
+<text x="644" y="2102" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="700" y="2102" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_evidence__original_name" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="2108" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="2122" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_evidence__original_name</text>
+<text x="644" y="2122" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="700" y="2122" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_evidence__mime_type" data-type="character varying(100)">
+<rect class="row-bg" x="93" y="2128" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="2142" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_evidence__mime_type</text>
+<text x="644" y="2142" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(100)</text>
+<text x="700" y="2142" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_evidence__byte_size" data-type="bigint">
+<rect class="row-bg" x="93" y="2148" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="2162" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_evidence__byte_size</text>
+<text x="644" y="2162" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">bigint</text>
+<text x="700" y="2162" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_evidence__sha256" data-type="character varying(64)">
+<rect class="row-bg" x="93" y="2168" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="2182" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_evidence__sha256</text>
+<text x="644" y="2182" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(64)</text>
+<text x="700" y="2182" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_evidence__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="2188" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="2202" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_evidence__created_at</text>
+<text x="644" y="2202" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="2202" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_batch__id" data-type="uuid">
+<rect class="row-bg" x="93" y="2208" width="616" height="20" fill="#EAF3F8"/>
+<text x="103" y="2222" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch__id</text>
+<text x="644" y="2222" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="2222" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="salary_payment_batch__payroll_period_id" data-type="uuid">
+<rect class="row-bg" x="93" y="2228" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="2242" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch__payroll_period_id</text>
+<text x="644" y="2242" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="2242" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="salary_payment_batch__branch_id" data-type="uuid">
+<rect class="row-bg" x="93" y="2248" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="2262" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch__branch_id</text>
+<text x="644" y="2262" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="2262" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="salary_payment_batch__payment_date" data-type="date">
+<rect class="row-bg" x="93" y="2268" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="2282" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch__payment_date</text>
+<text x="644" y="2282" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="700" y="2282" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_batch__bank_name" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="2288" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="2302" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch__bank_name</text>
+<text x="644" y="2302" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="700" y="2302" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_batch__external_reference" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="2308" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="2322" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch__external_reference</text>
+<text x="644" y="2322" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="700" y="2322" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_batch__created_by" data-type="uuid">
+<rect class="row-bg" x="93" y="2328" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="2342" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch__created_by</text>
+<text x="644" y="2342" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="2342" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="salary_payment_batch__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="2348" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="2362" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch__created_at</text>
+<text x="644" y="2362" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="2362" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_batch_evidence__batch_id" data-type="uuid">
+<rect class="row-bg" x="93" y="2368" width="616" height="20" fill="#DDEDF6"/>
+<text x="103" y="2382" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch_evidence__batch_id</text>
+<text x="644" y="2382" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="700" y="2382" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="salary_payment_batch_evidence__object_key" data-type="text">
+<rect class="row-bg" x="93" y="2388" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="2402" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch_evidence__object_key</text>
+<text x="644" y="2402" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="700" y="2402" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_batch_evidence__original_name" data-type="character varying(200)">
+<rect class="row-bg" x="93" y="2408" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="2422" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch_evidence__original_name</text>
+<text x="644" y="2422" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(200)</text>
+<text x="700" y="2422" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_batch_evidence__mime_type" data-type="character varying(100)">
+<rect class="row-bg" x="93" y="2428" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="2442" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch_evidence__mime_type</text>
+<text x="644" y="2442" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(100)</text>
+<text x="700" y="2442" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_batch_evidence__byte_size" data-type="bigint">
+<rect class="row-bg" x="93" y="2448" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="2462" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch_evidence__byte_size</text>
+<text x="644" y="2462" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">bigint</text>
+<text x="700" y="2462" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_batch_evidence__sha256" data-type="character varying(64)">
+<rect class="row-bg" x="93" y="2468" width="616" height="20" fill="#F2F6F8"/>
+<text x="103" y="2482" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch_evidence__sha256</text>
+<text x="644" y="2482" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(64)</text>
+<text x="700" y="2482" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="salary_payment_batch_evidence__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="93" y="2488" width="616" height="20" fill="#FCFDFE"/>
+<text x="103" y="2502" font-family="Consolas, monospace" font-size="14" fill="#18334C">salary_payment_batch_evidence__created_at</text>
+<text x="644" y="2502" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="700" y="2502" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<rect class="frame" x="93" y="1473" width="616" height="1035" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-period_control" data-ref="false">
+<title>gcmb_store.period_control
+Record kinds: attendance_period, employee_attendance_closing, financial_period, payroll_period</title>
+<rect x="822" y="1265" width="616" height="595" fill="white"/>
+<rect x="822" y="1265" width="616" height="35" fill="#2B5E87"/>
+<text x="833" y="1288" fill="#fff" font-family="Arial" font-size="17" font-weight="700">period_control</text>
+<text x="1427" y="1287" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">28 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="822" y="1300" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="1314" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="1373" y="1314" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1429" y="1314" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="attendance_period__id" data-type="uuid">
+<rect class="row-bg" x="822" y="1320" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="1334" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_period__id</text>
+<text x="1373" y="1334" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1334" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="attendance_period__branch_id" data-type="uuid">
+<rect class="row-bg" x="822" y="1340" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1354" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_period__branch_id</text>
+<text x="1373" y="1354" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1354" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="attendance_period__month" data-type="date">
+<rect class="row-bg" x="822" y="1360" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="1374" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_period__month</text>
+<text x="1373" y="1374" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="1429" y="1374" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="attendance_period__status" data-type="character varying(20)">
+<rect class="row-bg" x="822" y="1380" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1394" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_period__status</text>
+<text x="1373" y="1394" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1429" y="1394" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance_period__closed_by" data-type="uuid">
+<rect class="row-bg" x="822" y="1400" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1414" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_period__closed_by</text>
+<text x="1373" y="1414" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1414" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="attendance_period__closed_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="1420" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1434" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_period__closed_at</text>
+<text x="1373" y="1434" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="1434" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance_period__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="1440" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="1454" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_period__created_at</text>
+<text x="1373" y="1454" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="1454" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance_period__version" data-type="bigint">
+<rect class="row-bg" x="822" y="1460" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1474" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_period__version</text>
+<text x="1373" y="1474" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">bigint</text>
+<text x="1429" y="1474" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee_attendance_closing__period_id" data-type="uuid">
+<rect class="row-bg" x="822" y="1480" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1494" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_attendance_closing__period_id</text>
+<text x="1373" y="1494" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1494" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="employee_attendance_closing__employee_id" data-type="uuid">
+<rect class="row-bg" x="822" y="1500" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1514" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_attendance_closing__employee_id</text>
+<text x="1373" y="1514" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1514" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="employee_attendance_closing__closed_by" data-type="uuid">
+<rect class="row-bg" x="822" y="1520" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1534" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_attendance_closing__closed_by</text>
+<text x="1373" y="1534" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1534" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="employee_attendance_closing__closed_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="1540" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1554" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_attendance_closing__closed_at</text>
+<text x="1373" y="1554" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="1554" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="employee_attendance_closing__source_snapshot" data-type="jsonb">
+<rect class="row-bg" x="822" y="1560" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="1574" font-family="Consolas, monospace" font-size="14" fill="#18334C">employee_attendance_closing__source_snapshot</text>
+<text x="1373" y="1574" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">jsonb</text>
+<text x="1429" y="1574" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_period__id" data-type="uuid">
+<rect class="row-bg" x="822" y="1580" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="1594" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_period__id</text>
+<text x="1373" y="1594" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1594" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="payroll_period__month" data-type="date">
+<rect class="row-bg" x="822" y="1600" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="1614" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_period__month</text>
+<text x="1373" y="1614" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="1429" y="1614" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="payroll_period__status" data-type="character varying(20)">
+<rect class="row-bg" x="822" y="1620" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1634" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_period__status</text>
+<text x="1373" y="1634" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1429" y="1634" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_period__confirmed_by" data-type="uuid">
+<rect class="row-bg" x="822" y="1640" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1654" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_period__confirmed_by</text>
+<text x="1373" y="1654" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1654" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="payroll_period__confirmed_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="1660" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1674" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_period__confirmed_at</text>
+<text x="1373" y="1674" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="1674" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_period__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="1680" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="1694" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_period__created_at</text>
+<text x="1373" y="1694" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="1694" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="payroll_period__version" data-type="bigint">
+<rect class="row-bg" x="822" y="1700" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1714" font-family="Consolas, monospace" font-size="14" fill="#18334C">payroll_period__version</text>
+<text x="1373" y="1714" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">bigint</text>
+<text x="1429" y="1714" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="financial_period__id" data-type="uuid">
+<rect class="row-bg" x="822" y="1720" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="1734" font-family="Consolas, monospace" font-size="14" fill="#18334C">financial_period__id</text>
+<text x="1373" y="1734" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1734" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="financial_period__month" data-type="date">
+<rect class="row-bg" x="822" y="1740" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="1754" font-family="Consolas, monospace" font-size="14" fill="#18334C">financial_period__month</text>
+<text x="1373" y="1754" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="1429" y="1754" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="financial_period__status" data-type="character varying(20)">
+<rect class="row-bg" x="822" y="1760" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="1774" font-family="Consolas, monospace" font-size="14" fill="#18334C">financial_period__status</text>
+<text x="1373" y="1774" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1429" y="1774" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="financial_period__closed_by" data-type="uuid">
+<rect class="row-bg" x="822" y="1780" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1794" font-family="Consolas, monospace" font-size="14" fill="#18334C">financial_period__closed_by</text>
+<text x="1373" y="1794" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1794" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="financial_period__closed_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="1800" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="1814" font-family="Consolas, monospace" font-size="14" fill="#18334C">financial_period__closed_at</text>
+<text x="1373" y="1814" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="1814" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="financial_period__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="1820" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1834" font-family="Consolas, monospace" font-size="14" fill="#18334C">financial_period__created_at</text>
+<text x="1373" y="1834" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="1834" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="financial_period__close_note" data-type="character varying(1000)">
+<rect class="row-bg" x="822" y="1840" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="1854" font-family="Consolas, monospace" font-size="14" fill="#18334C">financial_period__close_note</text>
+<text x="1373" y="1854" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(1000)</text>
+<text x="1429" y="1854" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<rect class="frame" x="822" y="1265" width="616" height="595" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-shift_record" data-ref="false">
+<title>gcmb_store.shift_record
+Record kinds: attendance, attendance_issue, scheduled_shift, shift_assignment, shift_template</title>
+<rect x="822" y="257" width="616" height="975" fill="white"/>
+<rect x="822" y="257" width="616" height="35" fill="#2B5E87"/>
+<text x="833" y="280" fill="#fff" font-family="Arial" font-size="17" font-weight="700">shift_record</text>
+<text x="1427" y="279" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">47 cols</text>
+<g class="attribute" data-name="kind" data-type="text">
+<rect class="row-bg" x="822" y="292" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="306" font-family="Consolas, monospace" font-size="14" fill="#18334C">kind</text>
+<text x="1373" y="306" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1429" y="306" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">NN</text>
+</g>
+<g class="attribute" data-name="shift_template__id" data-type="uuid">
+<rect class="row-bg" x="822" y="312" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="326" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_template__id</text>
+<text x="1373" y="326" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="326" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="shift_template__code" data-type="character varying(60)">
+<rect class="row-bg" x="822" y="332" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="346" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_template__code</text>
+<text x="1373" y="346" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(60)</text>
+<text x="1429" y="346" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="shift_template__start_minute" data-type="integer">
+<rect class="row-bg" x="822" y="352" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="366" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_template__start_minute</text>
+<text x="1373" y="366" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">integer</text>
+<text x="1429" y="366" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="shift_template__end_minute" data-type="integer">
+<rect class="row-bg" x="822" y="372" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="386" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_template__end_minute</text>
+<text x="1373" y="386" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">integer</text>
+<text x="1429" y="386" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="shift_template__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="392" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="406" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_template__created_at</text>
+<text x="1373" y="406" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="406" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="scheduled_shift__id" data-type="uuid">
+<rect class="row-bg" x="822" y="412" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="426" font-family="Consolas, monospace" font-size="14" fill="#18334C">scheduled_shift__id</text>
+<text x="1373" y="426" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="426" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="scheduled_shift__branch_id" data-type="uuid">
+<rect class="row-bg" x="822" y="432" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="446" font-family="Consolas, monospace" font-size="14" fill="#18334C">scheduled_shift__branch_id</text>
+<text x="1373" y="446" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="446" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="scheduled_shift__template_id" data-type="uuid">
+<rect class="row-bg" x="822" y="452" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="466" font-family="Consolas, monospace" font-size="14" fill="#18334C">scheduled_shift__template_id</text>
+<text x="1373" y="466" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="466" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="scheduled_shift__work_date" data-type="date">
+<rect class="row-bg" x="822" y="472" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="486" font-family="Consolas, monospace" font-size="14" fill="#18334C">scheduled_shift__work_date</text>
+<text x="1373" y="486" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">date</text>
+<text x="1429" y="486" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="scheduled_shift__starts_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="492" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="506" font-family="Consolas, monospace" font-size="14" fill="#18334C">scheduled_shift__starts_at</text>
+<text x="1373" y="506" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="506" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="scheduled_shift__ends_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="512" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="526" font-family="Consolas, monospace" font-size="14" fill="#18334C">scheduled_shift__ends_at</text>
+<text x="1373" y="526" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="526" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="scheduled_shift__capacity" data-type="integer">
+<rect class="row-bg" x="822" y="532" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="546" font-family="Consolas, monospace" font-size="14" fill="#18334C">scheduled_shift__capacity</text>
+<text x="1373" y="546" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">integer</text>
+<text x="1429" y="546" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="scheduled_shift__status" data-type="character varying(20)">
+<rect class="row-bg" x="822" y="552" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="566" font-family="Consolas, monospace" font-size="14" fill="#18334C">scheduled_shift__status</text>
+<text x="1373" y="566" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1429" y="566" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="scheduled_shift__created_by" data-type="uuid">
+<rect class="row-bg" x="822" y="572" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="586" font-family="Consolas, monospace" font-size="14" fill="#18334C">scheduled_shift__created_by</text>
+<text x="1373" y="586" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="586" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="scheduled_shift__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="592" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="606" font-family="Consolas, monospace" font-size="14" fill="#18334C">scheduled_shift__created_at</text>
+<text x="1373" y="606" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="606" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="scheduled_shift__version" data-type="bigint">
+<rect class="row-bg" x="822" y="612" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="626" font-family="Consolas, monospace" font-size="14" fill="#18334C">scheduled_shift__version</text>
+<text x="1373" y="626" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">bigint</text>
+<text x="1429" y="626" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="shift_assignment__id" data-type="uuid">
+<rect class="row-bg" x="822" y="632" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="646" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_assignment__id</text>
+<text x="1373" y="646" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="646" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="shift_assignment__shift_id" data-type="uuid">
+<rect class="row-bg" x="822" y="652" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="666" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_assignment__shift_id</text>
+<text x="1373" y="666" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="666" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="shift_assignment__employee_id" data-type="uuid">
+<rect class="row-bg" x="822" y="672" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="686" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_assignment__employee_id</text>
+<text x="1373" y="686" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="686" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="shift_assignment__source" data-type="character varying(20)">
+<rect class="row-bg" x="822" y="692" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="706" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_assignment__source</text>
+<text x="1373" y="706" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1429" y="706" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="shift_assignment__status" data-type="character varying(20)">
+<rect class="row-bg" x="822" y="712" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="726" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_assignment__status</text>
+<text x="1373" y="726" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1429" y="726" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="shift_assignment__assigned_by" data-type="uuid">
+<rect class="row-bg" x="822" y="732" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="746" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_assignment__assigned_by</text>
+<text x="1373" y="746" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="746" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="shift_assignment__cancelled_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="752" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="766" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_assignment__cancelled_at</text>
+<text x="1373" y="766" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="766" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="shift_assignment__reason" data-type="text">
+<rect class="row-bg" x="822" y="772" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="786" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_assignment__reason</text>
+<text x="1373" y="786" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1429" y="786" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="shift_assignment__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="792" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="806" font-family="Consolas, monospace" font-size="14" fill="#18334C">shift_assignment__created_at</text>
+<text x="1373" y="806" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="806" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance__id" data-type="uuid">
+<rect class="row-bg" x="822" y="812" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="826" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__id</text>
+<text x="1373" y="826" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="826" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="attendance__assignment_id" data-type="uuid">
+<rect class="row-bg" x="822" y="832" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="846" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__assignment_id</text>
+<text x="1373" y="846" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="846" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK/UK</text>
+</g>
+<g class="attribute" data-name="attendance__period_id" data-type="uuid">
+<rect class="row-bg" x="822" y="852" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="866" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__period_id</text>
+<text x="1373" y="866" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="866" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="attendance__actual_in" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="872" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="886" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__actual_in</text>
+<text x="1373" y="886" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="886" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance__actual_out" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="892" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="906" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__actual_out</text>
+<text x="1373" y="906" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="906" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance__break_minutes" data-type="integer">
+<rect class="row-bg" x="822" y="912" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="926" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__break_minutes</text>
+<text x="1373" y="926" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">integer</text>
+<text x="1429" y="926" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance__worked_minutes" data-type="integer">
+<rect class="row-bg" x="822" y="932" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="946" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__worked_minutes</text>
+<text x="1373" y="946" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">integer</text>
+<text x="1429" y="946" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance__exception_note" data-type="text">
+<rect class="row-bg" x="822" y="952" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="966" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__exception_note</text>
+<text x="1373" y="966" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1429" y="966" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance__recorded_by" data-type="uuid">
+<rect class="row-bg" x="822" y="972" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="986" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__recorded_by</text>
+<text x="1373" y="986" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="986" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="attendance__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="992" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="1006" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__created_at</text>
+<text x="1373" y="1006" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="1006" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance__status" data-type="character varying(20)">
+<rect class="row-bg" x="822" y="1012" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1026" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__status</text>
+<text x="1373" y="1026" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1429" y="1026" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance__version" data-type="bigint">
+<rect class="row-bg" x="822" y="1032" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="1046" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance__version</text>
+<text x="1373" y="1046" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">bigint</text>
+<text x="1429" y="1046" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance_issue__id" data-type="uuid">
+<rect class="row-bg" x="822" y="1052" width="616" height="20" fill="#EAF3F8"/>
+<text x="832" y="1066" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_issue__id</text>
+<text x="1373" y="1066" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1066" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<g class="attribute" data-name="attendance_issue__attendance_id" data-type="uuid">
+<rect class="row-bg" x="822" y="1072" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1086" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_issue__attendance_id</text>
+<text x="1373" y="1086" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1086" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="attendance_issue__reported_by" data-type="uuid">
+<rect class="row-bg" x="822" y="1092" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1106" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_issue__reported_by</text>
+<text x="1373" y="1106" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1106" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="attendance_issue__description" data-type="text">
+<rect class="row-bg" x="822" y="1112" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="1126" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_issue__description</text>
+<text x="1373" y="1126" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1429" y="1126" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance_issue__status" data-type="character varying(20)">
+<rect class="row-bg" x="822" y="1132" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1146" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_issue__status</text>
+<text x="1373" y="1146" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">character varying(20)</text>
+<text x="1429" y="1146" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance_issue__resolved_by" data-type="uuid">
+<rect class="row-bg" x="822" y="1152" width="616" height="20" fill="#DDEDF6"/>
+<text x="832" y="1166" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_issue__resolved_by</text>
+<text x="1373" y="1166" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1429" y="1166" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">FK</text>
+</g>
+<g class="attribute" data-name="attendance_issue__resolved_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="1172" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1186" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_issue__resolved_at</text>
+<text x="1373" y="1186" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="1186" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance_issue__resolution" data-type="text">
+<rect class="row-bg" x="822" y="1192" width="616" height="20" fill="#FCFDFE"/>
+<text x="832" y="1206" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_issue__resolution</text>
+<text x="1373" y="1206" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">text</text>
+<text x="1429" y="1206" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<g class="attribute" data-name="attendance_issue__created_at" data-type="timestamp with time zone">
+<rect class="row-bg" x="822" y="1212" width="616" height="20" fill="#F2F6F8"/>
+<text x="832" y="1226" font-family="Consolas, monospace" font-size="14" fill="#18334C">attendance_issue__created_at</text>
+<text x="1373" y="1226" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">timestamp with time zone</text>
+<text x="1429" y="1226" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87"></text>
+</g>
+<rect class="frame" x="822" y="257" width="616" height="975" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+<g class="entity" id="table-user_account" data-ref="true">
+<title>gcmb_store.user_account
+Record kinds: user_account</title>
+<rect x="1536" y="367" width="300" height="77" fill="white"/>
+<rect x="1536" y="367" width="300" height="35" fill="#53748E"/>
+<text x="1547" y="390" fill="#fff" font-family="Arial" font-size="17" font-weight="700">user_account</text>
+<text x="1825" y="389" text-anchor="end" fill="#ECF6FF" font-family="Arial" font-size="13">1 cols</text>
+<text x="1546" y="417" fill="#4A647A" font-family="Arial" font-size="12">Reference keys / FE-01</text>
+<g class="attribute" data-name="user_account__id" data-type="uuid">
+<rect class="row-bg" x="1536" y="424" width="300" height="20" fill="#EAF3F8"/>
+<text x="1546" y="438" font-family="Consolas, monospace" font-size="14" fill="#18334C">user_account__id</text>
+<text x="1771" y="438" text-anchor="end" font-family="Arial" font-size="14" fill="#4A647A">uuid</text>
+<text x="1827" y="438" text-anchor="end" font-family="Arial" font-size="11" font-weight="700" fill="#2B5E87">UK</text>
+</g>
+<rect class="frame" x="1536" y="367" width="300" height="77" stroke="#A4B9CB" stroke-width="1" fill="none" pointer-events="none"/></g>
+</svg>

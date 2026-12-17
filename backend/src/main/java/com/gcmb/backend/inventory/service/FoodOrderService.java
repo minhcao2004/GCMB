@@ -55,6 +55,7 @@ public class FoodOrderService {
 
     @Transactional
     // Quét QR gọi món mở phiên khách gắn với lượt sử dụng phòng đang hoạt động.
+    // GCMB-FLOW: ORDER-QR [BE phiên] — tìm booking/phòng đang sử dụng, sinh token và chỉ lưu hash trong DB.
     public GuestSession openRoomSession(String mrCode) {
         ActiveRoom active = activeRoom(mrCode);
         String token = authCrypto.token();
@@ -79,6 +80,8 @@ public class FoodOrderService {
 
     @Transactional
     // BR-27, BR-117: yêu cầu QR gắn với booking đang sử dụng và số lượng món là số nguyên dương.
+    // GCMB-FLOW: ORDER-QR [BE 2] — kiểm tra phiên QR, booking, món và số lượng; tạo ROOM_QR/PENDING + order_line.
+    // Trùng idempotencyKey phải thuộc đúng phiên/booking mới trả order cũ. Bước này chưa gọi deductAutomaticStock.
     public GuestOrderView submitRoomRequest(String mrCode, String token, RoomRequest request) {
         RoomQrSession session = roomSession(mrCode, token);
         if (request == null) throw bad("Vui lòng chọn món cần gửi.");
@@ -238,6 +241,8 @@ public class FoodOrderService {
 
     @Transactional
     // BR-27, BR-28, BR-29, BR-30, BR-117, BR-123, BR-172: tính phí đơn booking và phân công lễ tân ca hiện tại.
+    // GCMB-FLOW: ORDER-STAFF [BE 2] — khóa booking đang dùng, kiểm tra người phục vụ trong ca và giá/số lượng món.
+    // Tạo STAFF/ACCEPTED, lưu dòng món, áp quyền lợi combo rồi deductAutomaticStock trong cùng transaction.
     public OrderView addItems(Identity actor, StaffOrderRequest request) {
         UUID branchId = branch(actor, "thêm món", "booking");
         if (request == null || request.bookingId() == null) throw bad("Vui lòng chọn booking đang sử dụng.");
@@ -289,6 +294,8 @@ public class FoodOrderService {
 
     @Transactional
     // BR-27, BR-28, BR-29, BR-30, BR-117, BR-123, BR-172: chỉ lượng được xác nhận mới tính tiền và gắn combo.
+    // GCMB-FLOW: ORDER-QR [BE 3] — khóa order PENDING và booking, kiểm tra ca phục vụ, chấp nhận toàn bộ hoặc một phần.
+    // Cập nhật lượng thực nhận, chuyển ACCEPTED rồi áp combo/trừ kho; order đã ACCEPTED trả lại kết quả cũ.
     public OrderView confirmRequest(Identity actor, UUID orderId, ConfirmRequest request) {
         UUID branchId = branch(actor);
         OrderLock order = lockOrder(orderId, branchId);
@@ -351,11 +358,15 @@ public class FoodOrderService {
     }
 
     @Transactional
-    // BR-123: lễ tân đang làm ca tại cùng cơ sở được cập nhật tiến độ; tài khoản thử nghiệm chỉ được miễn kiểm tra ca ở dev.
+    // BR-123/MSG76: chỉ lễ tân được phân công mới được cập nhật tiến độ.
     public OrderView updateServiceStatus(Identity actor, UUID orderId, ServiceStatusCommand command) {
         UUID branchId = branch(actor);
         OrderLock order = lockOrder(orderId, branchId);
         if (order == null) throw notFound("Không tìm thấy order tại cơ sở này.");
+        if (order.assignedUserId() == null || !order.assignedUserId().equals(actor.id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Chỉ Lễ tân được phân công phụ trách đơn này mới có thể cập nhật tiến độ phục vụ.");
+        }
         boolean localTester = environment.acceptsProfiles(Profiles.of("dev & !prod"))
             && "letan.nguyenluongbang".equalsIgnoreCase(actor.username());
         UUID actingEmployeeId = localTester ? null : foodOrderRepository.employeeForUser(actor.id());
@@ -396,6 +407,9 @@ public class FoodOrderService {
         deductAutomaticStock(orderId, branchId, actorId, reason, items);
     }
 
+    // GCMB-FLOW: ORDER-STOCK [BE] — chỉ món có inventoryItemId và AUTO_ON_SALE mới làm giảm kho.
+    // Gộp lượng cần theo mặt hàng, khóa tồn theo thứ tự ID, kiểm tra đủ rồi insertSale cho từng dòng order.
+    // Bất kỳ món nào thiếu tồn đều làm transaction thất bại; không giữ lại order chỉ trừ được một phần kho.
     private void deductAutomaticStock(UUID orderId, UUID branchId, UUID actorId, String reason,
                                      Map<UUID, SellableItem> items) {
         List<PendingLine> lines = foodOrderRepository.pendingLines(orderId);

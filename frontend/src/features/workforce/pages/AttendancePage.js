@@ -69,8 +69,11 @@ export default function AttendancePage({
       }
       try {
         // Màn chấm công tháng tải thêm tổng hợp lương của cơ sở. Lỗi phần lương được hiển thị riêng.
+        // Xem công theo ngày lấy từng phân ca, còn xem theo tháng lấy bản tổng hợp để đối chiếu trước khi chốt.
         const [result, salaries] = await Promise.all([
+          // [Xem chấm công] Tải bảng công theo tháng hoặc theo ngày, tùy tab đang mở.
           monthly ? attendanceApi.monthly(month, branchScope) : attendanceApi.daily(date, branchScope),
+          // [Tính lương tháng] Tải tiền lương của cơ sở cùng bảng công tháng. Backend tính số tiền theo công và chính sách đang áp dụng.
           monthly ? financeApi.get(`/branch-management/payroll/${month}/summary`, {}, branchScope)
             .then((rows) => ({ rows }))
             .catch((failure) => ({ error: Object.values(apiErrors(failure)).join(' ') })) : null,
@@ -78,6 +81,7 @@ export default function AttendancePage({
         if (active) {
           setData(result);
           if (monthly) {
+            // [Xem bảng lương tháng] Ghi kết quả lương vào state để màn bảng công tháng hiển thị tiền công và tình trạng đã gửi của từng người.
             setPayroll(salaries.rows || []);
             setPayrollError(salaries.error || '');
           }
@@ -468,6 +472,7 @@ export default function AttendancePage({
           onSubmitted={(message) => {
             setDrafts((old) => {
               const next = { ...old };
+              // [Xác nhận bảng lương tháng] Xóa bản nháp thưởng/phạt đã gửi. Callback đóng hộp thoại và tải lại bảng công cùng bảng lương.
               delete next[dialog.employee.employeeId];
               return next;
             });
@@ -495,6 +500,7 @@ export default function AttendancePage({
             setDialog(null);
             setRevision((previousRevision) => previousRevision + 1);
           }}
+          // [Ghi chấm công] Nhận dữ liệu mới từ hộp thoại, cập nhật state để bảng hiển thị bản vừa lưu.
           onSaved={(result) => {
             setData(result);
             setSelected([]);

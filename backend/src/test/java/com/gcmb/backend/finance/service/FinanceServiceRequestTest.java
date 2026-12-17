@@ -7,8 +7,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -25,18 +28,30 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionSynchronizationUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.finance.repository.CashClosingRepository;
 import com.gcmb.backend.finance.repository.FinanceRepository;
+import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService;
+import com.gcmb.backend.inventory.service.EquipmentAssetFileStorageService.StoredFile;
 import tools.jackson.databind.json.JsonMapper;
 
 class FinanceServiceRequestTest {
     private final FinanceRepository repository = mock(FinanceRepository.class);
     private final FinancialPeriodService periods = mock(FinancialPeriodService.class);
     private final OperatingPolicyService policies = mock(OperatingPolicyService.class);
-    private final FinanceService service = new FinanceService(repository, null, periods, policies);
+    private final EquipmentAssetFileStorageService storage = mock(EquipmentAssetFileStorageService.class);
+    private final FinanceService service = new FinanceService(repository, storage, periods, policies);
+    private final byte[] proofBytes = {1};
+    private final MockMultipartFile proof = new MockMultipartFile("proof", "payment.pdf", "application/pdf", proofBytes);
+    private final StoredFile storedProof = new StoredFile(UUID.randomUUID(), "payment.pdf", "payment.pdf",
+        "application/pdf", proof.getSize(), "digest", proofBytes);
     private final UUID branchId = UUID.randomUUID();
     private final UUID categoryId = UUID.randomUUID();
     private final Identity manager = new Identity(UUID.randomUUID(), "manager", "BRANCH_MANAGER", "", branchId, "");
@@ -48,6 +63,119 @@ class FinanceServiceRequestTest {
     void activeCategory() {
         when(repository.lockCategoryForUse(categoryId)).thenReturn(List.of(Map.of(
             "active", true, "cost_type", "OPEX", "recognition_mode", "IMMEDIATE", "reimbursement_allowed", true)));
+    }
+
+    @Test
+    void fillsBankDetailsForTheRequestOwnerAndPreservesStoredFields() {
+        UUID id = UUID.randomUUID();
+        Map<String, Object> request = new HashMap<>(Map.of(
+            "branch_id", branchId, "requested_by", manager.id(), "origin", "BRANCH_MANAGER",
+            "kind", "PAYMENT", "beneficiary_name", "Nhà cung cấp", "bank_account", "000123",
+            "expense_on", expenseDate));
+        when(repository.findRequest(id)).thenReturn(Optional.of(request));
+        when(repository.fillRequestRecipient(id, branchId, manager.id(), "Nhà cung cấp", "000123", "MB"))
+            .thenReturn(1, 0);
+
+        assertEquals(request, service.fillRequestRecipient(manager, id, "999999", " MB "));
+        verify(periods).requireOpen(expenseDate, "bổ sung thông tin nhận tiền");
+        verify(repository).insertHistory(id, manager.id(), "RECIPIENT_UPDATED", "Đã bổ sung thông tin nhận tiền.");
+        assertEquals(409, assertThrows(ResponseStatusException.class, () ->
+            service.fillRequestRecipient(manager, id, "999999", "MB")).getStatusCode().value());
+        assertEquals(400, assertThrows(ResponseStatusException.class, () ->
+            service.fillRequestRecipient(manager, id, "999999", " ")).getStatusCode().value());
+
+        request.put("requested_by", UUID.randomUUID());
+        assertEquals(403, assertThrows(ResponseStatusException.class, () ->
+            service.fillRequestRecipient(manager, id, null, "MB")).getStatusCode().value());
+        request.put("requested_by", manager.id());
+        request.put("origin", "ACCOUNTANT");
+        assertEquals(403, assertThrows(ResponseStatusException.class, () ->
+            service.fillRequestRecipient(manager, id, null, "MB")).getStatusCode().value());
+        request.put("branch_id", UUID.randomUUID());
+        assertEquals(403, assertThrows(ResponseStatusException.class, () ->
+            service.fillRequestRecipient(manager, id, null, "MB")).getStatusCode().value());
+    }
+
+    @Test
+    void reimbursementRecipientComesFromTheManagersProfile() {
+        UUID id = UUID.randomUUID();
+        when(repository.findRequest(id)).thenReturn(Optional.of(new HashMap<>(Map.of(
+            "branch_id", branchId, "requested_by", manager.id(), "origin", "BRANCH_MANAGER",
+            "kind", "REIMBURSEMENT", "beneficiary_name", "Tên cũ", "bank_account", "0001", "bank_name", "Cũ",
+            "expense_on", expenseDate))));
+        when(repository.findReimbursementRecipient(manager.id())).thenReturn(
+            Map.of("beneficiary_name", "Chủ tài khoản", "bank_account", "001122", "bank_name", "VCB"));
+        when(repository.fillRequestRecipient(id, branchId, manager.id(), "Chủ tài khoản", "001122", "VCB")).thenReturn(1);
+
+        service.fillRequestRecipient(manager, id, "999999", "Ngân hàng khác");
+
+        verify(repository).fillRequestRecipient(id, branchId, manager.id(), "Chủ tài khoản", "001122", "VCB");
+    }
+
+    @Test
+    void onlyPendingFundTransferOwnerCanAttachProofOnce() {
+        UUID id = UUID.randomUUID();
+        var transfer = new HashMap<String, Object>(Map.of(
+            "id", id, "sent_on", expenseDate, "sent_by", headOffice.id(), "status", "WAITING_CONFIRMATION"));
+        when(repository.findFundTransferOwnership(id)).thenReturn(Optional.of(transfer));
+        when(repository.findFundTransfers()).thenReturn(List.of(Map.of("id", UUID.randomUUID()), transfer));
+        when(storage.store(proof, "thu-chi")).thenReturn(storedProof);
+        when(repository.fundTransferHasProof(id)).thenReturn(false, true);
+
+        assertEquals(transfer, service.addFundTransferProof(headOffice, id, proof));
+        verify(periods).requireOpen(expenseDate, "bổ sung chứng từ giao dịch cấp quỹ");
+        verify(repository).insertAttachment(storedProof.id(), "FUND_TRANSFER", id, "TRANSFER_PROOF",
+            storedProof.objectKey(), storedProof.originalName(), storedProof.mimeType(), storedProof.byteSize(),
+            storedProof.sha256(), headOffice.id());
+        assertEquals(409, assertThrows(ResponseStatusException.class, () ->
+            service.addFundTransferProof(headOffice, id, proof)).getStatusCode().value());
+        transfer.put("status", "CONFIRMED");
+        assertEquals(409, assertThrows(ResponseStatusException.class, () ->
+            service.addFundTransferProof(headOffice, id, proof)).getStatusCode().value());
+        transfer.put("sent_by", UUID.randomUUID());
+        assertEquals(403, assertThrows(ResponseStatusException.class, () ->
+            service.addFundTransferProof(headOffice, id, proof)).getStatusCode().value());
+        assertEquals(404, assertThrows(ResponseStatusException.class, () ->
+            service.addFundTransferProof(headOffice, UUID.randomUUID(), proof)).getStatusCode().value());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "OTHER,PAYMENT,WAITING_ACCOUNTANT,false,false,400",
+        "INVOICE,PAYMENT,WAITING_ACCOUNTANT,true,false,403",
+        "INVOICE,PAYMENT,PAID,false,false,409",
+        "INVOICE,PAYMENT,REJECTED,false,false,409",
+        "TRANSFER_PROOF,REIMBURSEMENT,WAITING_ACCOUNTANT,false,false,400",
+        "INVOICE,PAYMENT,WAITING_ACCOUNTANT,false,true,409",
+    })
+    void invalidAttachmentNeverReachesStorage(String attachment, String kind, String state,
+            boolean otherBranch, boolean duplicate, int status) {
+        UUID id = UUID.randomUUID();
+        when(repository.findRequest(id)).thenReturn(Optional.of(new HashMap<>(Map.of(
+            "branch_id", otherBranch ? UUID.randomUUID() : branchId, "kind", kind, "status", state,
+            "expense_on", expenseDate))));
+        when(repository.findRequestAttachments(id))
+            .thenReturn(duplicate ? List.of(Map.of("kind", "INVOICE")) : List.of());
+
+        assertEquals(status, assertThrows(ResponseStatusException.class, () ->
+            service.addRequestAttachment(manager, id, attachment, proof)).getStatusCode().value());
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    void attachesInvoiceToPendingOwnedExpenseAndChecksItsPeriod() {
+        UUID id = UUID.randomUUID();
+        Map<String, Object> request = new HashMap<>(Map.of("branch_id", branchId, "kind", "REIMBURSEMENT",
+            "status", "WAITING_ACCOUNTANT", "expense_on", expenseDate));
+        when(repository.findRequest(id)).thenReturn(Optional.of(request));
+        when(storage.store(proof, "thu-chi")).thenReturn(storedProof);
+
+        assertEquals(request, service.addRequestAttachment(manager, id, "INVOICE", proof));
+        verify(periods).requireOpen(expenseDate, "bổ sung chứng từ đề nghị chi");
+        verify(repository).insertAttachment(storedProof.id(), "EXPENSE_REQUEST", id, "INVOICE",
+            storedProof.objectKey(), storedProof.originalName(), storedProof.mimeType(), storedProof.byteSize(),
+            storedProof.sha256(), manager.id());
+        verify(repository, never()).markRequestPaid(eq(id), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -119,13 +247,17 @@ class FinanceServiceRequestTest {
         request.put("bank_name", "MB");
         when(repository.findRequest(requestId)).thenReturn(Optional.of(request));
         when(repository.accountantFundBalance()).thenReturn(new BigDecimal("4000000"));
+        when(storage.store(proof, "thu-chi")).thenReturn(storedProof);
         when(repository.markRequestPaid(requestId, accountant.id(), "", "BANK", "0001234", "MB", null, null)).thenAnswer(call -> {
             request.put("status", "PAID");
             return 1;
         });
 
-        assertEquals("PAID", service.pay(accountant, requestId, "", null, "BANK", "99999", "Ngân hàng khác", null, null).get("status"));
+        assertEquals("PAID", service.pay(accountant, requestId, "", proof, "BANK", "99999", "Ngân hàng khác", null, null).get("status"));
         verify(repository).markRequestPaid(requestId, accountant.id(), "", "BANK", "0001234", "MB", null, null);
+        verify(repository).insertAttachment(storedProof.id(), "EXPENSE_REQUEST", requestId, "PAYMENT_PROOF",
+            storedProof.objectKey(), storedProof.originalName(), storedProof.mimeType(), storedProof.byteSize(),
+            storedProof.sha256(), accountant.id());
     }
 
     @Test
@@ -156,13 +288,94 @@ class FinanceServiceRequestTest {
             return 1;
         });
         when(repository.accountantFundBalance()).thenReturn(new BigDecimal("4000000"));
+        when(storage.store(proof, "thu-chi")).thenReturn(storedProof);
         when(repository.markRequestPaid(requestId, accountant.id(), "", "CASH", "", "", null, null)).thenAnswer(call -> {
             request.put("status", "PAID");
             return 1;
         });
 
         assertEquals("APPROVED_TO_PAY", service.review(headOffice, requestId, true, "").get("status"));
-        assertEquals("PAID", service.pay(accountant, requestId, "", null, "CASH", null, null, null, null).get("status"));
+        var failure = assertThrows(ResponseStatusException.class,
+            () -> service.pay(accountant, requestId, "", null, "CASH", null, null, null, null));
+        assertEquals(400, failure.getStatusCode().value());
+        verify(repository, never()).markRequestPaid(requestId, accountant.id(), "", "CASH", "", "", null, null);
+        assertEquals("PAID", service.pay(accountant, requestId, "", proof, "CASH", null, null, null, null).get("status"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void recurringExpenseWithRequiredInvoiceIsRejectedBeforeAnyWrites(boolean emptyFile) {
+        when(repository.lockCategoryForUse(categoryId)).thenReturn(List.of(Map.of("active", true, "invoice_required", true)));
+        MockMultipartFile invoice = emptyFile ? new MockMultipartFile("invoice", new byte[0]) : null;
+
+        var failure = assertThrows(ResponseStatusException.class, () -> payRecurring(paymentProof(), invoice));
+
+        assertEquals(400, failure.getStatusCode().value());
+        assertEquals("Hạng mục này bắt buộc có hóa đơn. Vui lòng tải hóa đơn trước khi thanh toán.", failure.getReason());
+        verify(repository).lockCategoryForUse(categoryId);
+        verifyNoMoreInteractions(repository);
+        verifyNoInteractions(storage);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void recurringExpenseCanBePaidWhenItsCategoryInvoiceRuleIsMet(boolean invoiceRequired) {
+        Map<String,Object> request = recurringRequest(invoiceRequired, new BigDecimal("1000000"));
+        when(repository.markRequestPaid(any(), eq(accountant.id()), eq(""), eq("BANK"), eq("0001234"), eq("MB"), isNull(), isNull()))
+            .thenAnswer(call -> {
+                request.put("status", "PAID");
+                return 1;
+            });
+        MockMultipartFile invoice = invoiceRequired ? attachment("invoice", "hoa-don.pdf") : null;
+
+        assertEquals("PAID", payRecurring(paymentProof(), invoice).get("status"));
+        verify(storage, times(invoiceRequired ? 2 : 1)).store(any(), eq("thu-chi"));
+    }
+
+    @Test
+    void recurringExpenseDeletesUploadedInvoiceWhenPaymentRollsBack() {
+        recurringRequest(true, new BigDecimal("999999"));
+        MockMultipartFile invoice = attachment("invoice", "hoa-don.pdf");
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            var failure = assertThrows(ResponseStatusException.class, () -> payRecurring(paymentProof(), invoice));
+            assertEquals(409, failure.getStatusCode().value());
+            TransactionSynchronizationUtils.triggerAfterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
+            verify(storage).deleteQuietly("hoa-don.pdf");
+            verify(repository, never()).markRequestPaid(any(), any(), any(), any(), any(), any(), any(), any());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    private Map<String,Object> recurringRequest(boolean invoiceRequired, BigDecimal balance) {
+        when(repository.lockCategoryForUse(categoryId)).thenReturn(List.of(Map.of(
+            "active", true, "invoice_required", invoiceRequired, "cost_type", "OPEX", "name", "Tiền thuê")));
+        Map<String,Object> request = new HashMap<>(Map.of(
+            "status", "APPROVED_TO_PAY", "expense_on", expenseDate, "amount", new BigDecimal("1000000"),
+            "invoice_required", invoiceRequired, "origin", "ACCOUNTANT", "bank_account", "0001234", "bank_name", "MB"));
+        when(repository.findRequest(any())).thenReturn(Optional.of(request));
+        when(repository.findRequestAttachments(any())).thenReturn(invoiceRequired ? List.of(Map.of("kind", "INVOICE")) : List.of());
+        when(repository.accountantFundBalance()).thenReturn(balance);
+        return request;
+    }
+
+    private Map<String,Object> payRecurring(MockMultipartFile proof, MockMultipartFile invoice) {
+        var amount = new BigDecimal("1000000");
+        return service.recordRecurringExpensePayment(accountant, UUID.randomUUID(), branchId, categoryId,
+            expenseDate, expenseDate.withDayOfMonth(1), amount, amount, "Nhà cung cấp", "0001234", "MB", "", proof, invoice);
+    }
+
+    private MockMultipartFile paymentProof() {
+        return attachment("proof", "chung-tu.pdf");
+    }
+
+    private MockMultipartFile attachment(String field, String filename) {
+        byte[] bytes = "%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        var file = new MockMultipartFile(field, filename, "application/pdf", bytes);
+        when(storage.store(file, "thu-chi")).thenReturn(
+            new StoredFile(UUID.randomUUID(), filename, file.getOriginalFilename(), file.getContentType(), bytes.length, "checksum", bytes));
+        return file;
     }
 
     private Map<String,Object> highReimbursement(String status) {

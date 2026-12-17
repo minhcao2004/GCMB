@@ -49,12 +49,14 @@ export default function AccountsPage({
     setError('');
     const timer = setTimeout(() => {
       Promise.all([
+        // Xem tài khoản gửi bộ lọc và trang hiện tại. Backend xác định phạm vi cơ sở theo tài khoản quản lý.
         accountApi.list(
           { ...filters, branchId: filters.branchId || undefined, size: 10 },
           branchScope
         ),
         accountApi.options(branchScope),
       ])
+        // [Xem tài khoản] Nhận trang tài khoản và danh sách lựa chọn cho bộ lọc sau khi API trả về.
         .then(([page, choices]) => {
           if (active) {
             const lastPage = Math.max(0, Math.ceil(page.total / 10) - 1);
@@ -302,6 +304,7 @@ function CreateAccountDrawer({ branchScope, options, onClose, onCreated, onView 
     setBusy(true);
     setErrors({});
     try {
+      // [Tạo tài khoản] Gửi hồ sơ nhân viên, thông tin đăng nhập và phạm vi quyền đã chọn.
       const account = await accountApi.create(
         { ...form, branchId: chain ? null : form.branchId || null },
         branchScope

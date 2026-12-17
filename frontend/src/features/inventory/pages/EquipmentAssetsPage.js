@@ -120,13 +120,8 @@ export default function EquipmentAssetsPage({ user, headOffice = false }) {
       const payload = { ...fields, ...(requiresFirstCode ? { code: code.trim() } : {}), roomId: form.roomId || null,
         purchaseDate: form.purchaseDate || null, purchaseValue: form.purchaseValue === '' ? null : Number(form.purchaseValue),
         warrantyExpiry: form.warrantyExpiry || null };
-      const asset = editing
-        ? await equipmentAssetApi.update(scopedHeadOffice, branchId, editing.id, payload)
-        : await equipmentAssetApi.create(scopedHeadOffice, branchId, payload);
-      if (imageFile) {
-        try { await equipmentAssetApi.uploadImage(scopedHeadOffice, branchId, asset.id, imageFile); }
-        catch (imageError) { setError(`Hồ sơ đã lưu nhưng ảnh chưa tải lên: ${errorText(imageError)}`); await load(); setEditing(asset); return; }
-      }
+      if (editing) await equipmentAssetApi.update(scopedHeadOffice, branchId, editing.id, payload, imageFile);
+      else await equipmentAssetApi.create(scopedHeadOffice, branchId, payload, imageFile);
       if (!editing) setNotice('Đã thêm thiết bị.');
       setDrawer(false); setImageFile(null); setImagePreview(''); await load();
     } catch (e) { setError(errorText(e)); }
@@ -136,7 +131,10 @@ export default function EquipmentAssetsPage({ user, headOffice = false }) {
   // UC-68: Xác nhận trạng thái hoạt động riêng, không thay đổi tình trạng hỏng/sửa/chuyển.
   const toggleActive = async (item) => {
     const next = !item.active;
-    if (!window.confirm(`${next ? 'Kích hoạt' : 'Ngừng sử dụng'} thiết bị ${item.code}?`)) return;
+    const message = next
+      ? `Kích hoạt thiết bị ${item.code}?`
+      : `Ngừng sử dụng thiết bị ${item.code}?\n\nThiết bị sẽ chuyển sang trạng thái Ngừng sử dụng. Bạn có thể tra cứu hồ sơ và kích hoạt lại thiết bị bằng bộ lọc Ngừng sử dụng.`;
+    if (!window.confirm(message)) return;
     setBusy(true); setError('');
     try {
       const updated = await equipmentAssetApi.setActive(scopedHeadOffice, branchId, item.id, next);

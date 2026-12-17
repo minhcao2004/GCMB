@@ -8,7 +8,7 @@ function Header({ onBook, roomMenuPath }) {
   // Đóng menu trên màn hình nhỏ sau khi chọn mục.
   const closeMenu = () => setMenuOpen(false);
   return (
-    <header id="header">
+    <header id="header" onKeyDown={(event) => { if (event.key === 'Escape' && menuOpen) { closeMenu(); event.currentTarget.querySelector('#menu-toggle')?.focus(); } }}>
       <Brand />
       <nav aria-label="Điều hướng chính" id="navigation" className={menuOpen ? 'open' : ''}>
         <a href="#about" onClick={closeMenu}>Chất GenZ</a><a href="#spaces" onClick={closeMenu}>Không gian</a><a href="#pricing" onClick={closeMenu}>Bảng giá</a><a href="#locations" onClick={closeMenu}>Chi nhánh</a>

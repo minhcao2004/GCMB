@@ -57,6 +57,7 @@ public class PayrollRepository {
       """, Boolean.class, branchId, employeeId, effectiveFrom, branchId, employeeId, effectiveFrom));
   }
 
+  // [Thiết lập đơn giá giờ] Ghi đơn giá tại ngày hiệu lực đã chọn cho nhân viên và cơ sở.
   public void upsertBranchHourlyRate(UUID branchId, UUID employeeId, LocalDate effectiveFrom, BigDecimal hourlyRate) {
     jdbcTemplate.update("""
       INSERT INTO gcmb.branch_employee_pay_rate VALUES (?,?,?,?)
@@ -77,6 +78,7 @@ public class PayrollRepository {
       """, Boolean.class, employeeId, branchId, from, toExclusive));
   }
 
+  // [Tính lương tháng] Đọc đơn giá gần nhất có hiệu lực vào ngày làm tại cơ sở của ca.
   public List<BigDecimal> findBranchHourlyRate(Object branchId, UUID employeeId, LocalDate workDate) {
     return jdbcTemplate.queryForList("""
       SELECT hourly_rate FROM gcmb.branch_employee_pay_rate
@@ -141,6 +143,7 @@ public class PayrollRepository {
       """, Boolean.class, employeeId, monthStart, monthStart.plusMonths(1));
   }
 
+  // [Tính lương tháng] Đọc các bản ghi công trong tháng và thông tin cơ sở, thời gian của từng ca.
   public List<Map<String, Object>> findMonthAttendance(UUID employeeId, LocalDate monthStart) {
     return jdbcTemplate.queryForList("""
       SELECT a.*,s.starts_at,s.ends_at,s.branch_id,b.timezone,
@@ -180,6 +183,7 @@ public class PayrollRepository {
       periodId, employeeId);
   }
 
+  // [Xác nhận bảng lương tháng] Mỗi nhân viên có một phần lương cho từng cơ sở và kỳ. Lần gửi tiếp cập nhật đúng phần đó.
   public void upsertBranchSubmission(Object periodId, UUID employeeId, UUID branchId, long minutes, BigDecimal wage,
       BigDecimal bonus, BigDecimal penalty, String reason, String sourceSnapshotJson, UUID submittedBy) {
     jdbcTemplate.update("""
@@ -207,7 +211,7 @@ public class PayrollRepository {
     jdbcTemplate.update("UPDATE gcmb.payroll_period SET version=version+1 WHERE id=?", periodId);
   }
 
-  // Tạo hoặc cập nhật bảng lương tháng từ phần QLCS gửi, chụp lại tài khoản nhận lương hiện tại.
+  // [Xác nhận bảng lương tháng] Lưu lương tháng của nhân viên theo kỳ, gồm thông tin tài khoản nhận tại lúc tổng hợp.
   public UUID upsertSubmittedEntry(Object periodId, UUID employeeId, BigDecimal gross, BigDecimal deduction,
       BigDecimal net, UUID submittedBranchId) {
     return jdbcTemplate.queryForObject("""
@@ -284,6 +288,7 @@ public class PayrollRepository {
     return jdbcTemplate.queryForList("SELECT year FROM gcmb.payroll_calendar_year ORDER BY year", Integer.class);
   }
 
+  // [Xem bảng lương tháng] Đọc các dòng của bảng lương theo ID kỳ để màn hình lấy tổng và tình trạng từng người.
   public List<Map<String, Object>> findPeriodEntries(Object periodId) {
     return jdbcTemplate.queryForList("""
       SELECT e.*,n.code,n.full_name AS name,
@@ -355,6 +360,7 @@ public class PayrollRepository {
       UUID.class, employeeId);
   }
 
+  // [Ghi nhận trả tiền ứng lương] Ghi khoản ứng thực trả riêng theo kỳ và nhân viên, gắn mã yêu cầu để đối chiếu gửi lặp.
   public void insertPaidAdvance(UUID advanceId, UUID employeeId, Object periodId, UUID branchId, BigDecimal amount,
       UUID processedBy, String externalReference, String idempotencyKey) {
     jdbcTemplate.update(
@@ -367,6 +373,7 @@ public class PayrollRepository {
       periodId, employeeId);
   }
 
+  // [Ghi nhận trả tiền ứng lương] Liên kết khoản ứng với dòng lương và cập nhật khấu trừ cùng số còn phải trả.
   public void deductAdvanceFromEntry(Object payrollEntryId, UUID advanceId, BigDecimal amount) {
     jdbcTemplate.update(
       "UPDATE gcmb.payroll_entry SET deduction_amount=deduction_amount+?,net_amount=net_amount-? WHERE id=?",
@@ -433,6 +440,7 @@ public class PayrollRepository {
       paymentId, payrollEntryId, amount, status, paidAt, externalReference, failureReason, processedBy, idempotencyKey, batchId);
   }
 
+  // [Ghi nhận kết quả trả lương cuối tháng] Lấy đúng những nhân viên được chọn trong kỳ và thuộc cơ sở của lô.
   public List<Map<String, Object>> findBatchEntries(Object periodId, UUID branchId, List<UUID> employeeIds) {
     return namedJdbc.queryForList("""
       SELECT e.*, n.code, n.full_name AS name,
@@ -457,6 +465,7 @@ public class PayrollRepository {
       """, UUID.class, id);
   }
 
+  // [Ghi nhận kết quả trả lương cuối tháng] Lưu một đầu lô chuyển khoản để liên kết các khoản trả và chứng từ.
   public void insertPaymentBatch(UUID id, Object periodId, UUID branchId, LocalDate paymentDate,
       String bankName, String reference, UUID actorId) {
     jdbcTemplate.update("""
@@ -516,6 +525,7 @@ public class PayrollRepository {
   }
 
   // BR-83: chỉ ghi sổ khoản đã chi thực tế; advance=true liên kết salary_advance, ngược lại salary_payment.
+  // [Ghi nhận kết quả trả lương cuối tháng] Ghi bút toán chi quỹ cho khoản ứng hoặc khoản trả lương thực tế.
   public void insertPayrollOutflow(UUID transactionId, Object periodId, LocalDate bookingDate, boolean advance,
       UUID sourceId, UUID actorId, UUID accountId, UUID branchId, BigDecimal amount) {
     String column = advance ? "salary_advance_id" : "salary_payment_id";

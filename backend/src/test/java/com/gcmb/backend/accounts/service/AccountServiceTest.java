@@ -197,12 +197,6 @@ class AccountServiceTest {
     @MethodSource("passwordsViolatingBr114")
     void createRejectsPasswordThatViolatesBr114(String caseName, String password) {
         CreateAccount input = accountInput("RECEPTIONIST", branchId, password);
-        arrangeValidEmployeeAndRole("RECEPTIONIST", branchId);
-        when(crypto.encode(password)).thenReturn("encoded-password");
-        when(repository.insert(
-                input, "staff.rec", "staff@example.com", "encoded-password", roleId, actorId))
-                .thenReturn(accountId);
-        when(repository.find(accountId)).thenReturn(account("RECEPTIONIST", branchId));
 
         AuthFailure failure = assertThrows(AuthFailure.class, () -> service.create(input, actorId), caseName);
 
@@ -291,7 +285,7 @@ class AccountServiceTest {
             when(repository.exists("username", "staff.rec")).thenReturn(true);
         } else {
             when(repository.exists("username", "staff.rec")).thenReturn(false);
-            when(repository.exists("email", "staff@example.com")).thenReturn(true);
+            when(repository.emailReserved("staff@example.com", employeeId, null)).thenReturn(true);
         }
 
         AuthFailure failure = assertThrows(AuthFailure.class, () -> service.create(input, actorId));
@@ -315,6 +309,76 @@ class AccountServiceTest {
 
         assertEquals(409, failure.status());
         verify(repository, never()).find(any());
+    }
+
+    static Stream<Arguments> reportValidUsernames() {
+        return Stream.of(
+            Arguments.of("UAM-011", "NV-HB-011", "40569850-d500-369b-ab4e-323d34247d59", "han", "Han@123456",
+                "builanhan.tc011@genzcinema.vn"),
+            Arguments.of("UAM-012", "NV-HB-012", "3e66fa84-846f-3bcd-8459-fd7b0f2849b5", "builanhan.hoabang.letan.catoi.nam2026.taikhoan.kiemtra.gioihan.tendangnhap.hople.genzcinema.2026.01.", "Han@123456",
+                "builanhan.tc012@genzcinema.vn"),
+            Arguments.of("UAM-014", "NV-HB-014", "2fa4f44d-b93d-330e-8cb6-97710180a162", "builanhan_01.A-b", "Han@123456",
+                "builanhan.tc014@genzcinema.vn")
+        );
+    }
+
+    @ParameterizedTest(name = "{0} | tên đăng nhập hợp lệ")
+    @MethodSource("reportValidUsernames")
+    void createsAccountWithReportUsername(String testCaseId, String employeeCode, String employeeKey,
+            String username, String password, String email) {
+        actorId = UUID.fromString("47570000-0000-4000-8000-000000000001");
+        employeeId = UUID.fromString(employeeKey);
+        branchId = UUID.fromString("1385e7ae-97e4-47a8-a84c-fc4f22f1bb4e");
+        CreateAccount input = new CreateAccount(employeeId, username, password, email, "RECEPTIONIST", branchId);
+        AccountView expected = new AccountView(accountId, "Nguyễn Lan Hân", employeeCode, username, email,
+            "RECEPTIONIST", branchId, "Hoa Bằng", "ACTIVE");
+        arrangeValidEmployeeAndRole("RECEPTIONIST", branchId);
+        when(crypto.encode(password)).thenReturn("encoded-test-password");
+        when(repository.insert(input, username, email, "encoded-test-password", roleId, actorId))
+            .thenReturn(accountId);
+        when(repository.find(accountId)).thenReturn(expected);
+
+        AccountView actual = service.create(input, actorId);
+
+        assertEquals(expected, actual);
+        verify(repository).lockAvailableEmployee(employeeId);
+        verify(repository).activeBranch(branchId);
+        verify(repository).insert(input, username, email, "encoded-test-password", roleId, actorId);
+    }
+
+    static Stream<Arguments> reportInvalidUsernames() {
+        return Stream.of(
+            Arguments.of("UAM-008", "411329ee-2253-3a90-8d40-526869951e5a", null, "Han@123456",
+                "builanhan.tc008@genzcinema.vn", true),
+            Arguments.of("UAM-009", "6690554f-b956-3931-9032-d967e75e6da9", "   ", "Han@123456",
+                "builanhan.tc009@genzcinema.vn", true),
+            Arguments.of("UAM-010", "c65add87-184b-36d3-9495-c2e824645b8f", "ab", "Han@123456",
+                "builanhan.tc010@genzcinema.vn", false),
+            Arguments.of("UAM-013", "88a74a52-167c-373f-8818-6b7a3ccbb6c9", "builanhan.hoabang.letan.catoi.nam2026.taikhoan.kiemtra.gioihan.tendangnhap.hople.genzcinema.2026.01.x", "Han@123456",
+                "builanhan.tc013@genzcinema.vn", false),
+            Arguments.of("UAM-015", "9555bf33-cccd-35cd-977a-196abd449b15", "bui lanhan", "Han@123456",
+                "builanhan.tc015@genzcinema.vn", false),
+            Arguments.of("UAM-016", "1ef10fec-fa32-3f63-83da-2a9a36c46b5b", "bùi.lanhan", "Han@123456",
+                "builanhan.tc016@genzcinema.vn", false)
+        );
+    }
+
+    @ParameterizedTest(name = "{0} | tên đăng nhập không hợp lệ")
+    @MethodSource("reportInvalidUsernames")
+    void rejectsAccountWithReportUsername(String testCaseId, String employeeKey, String username, String password,
+            String email, boolean missing) {
+        actorId = UUID.fromString("47570000-0000-4000-8000-000000000001");
+        CreateAccount input = new CreateAccount(UUID.fromString(employeeKey), username, password, email,
+            "RECEPTIONIST", UUID.fromString("1385e7ae-97e4-47a8-a84c-fc4f22f1bb4e"));
+        String message = missing ? "Vui lòng bổ sung tên đăng nhập."
+            : "Tên đăng nhập phải có từ 3 đến 100 ký tự và chỉ được dùng chữ cái không dấu, chữ số, dấu chấm (.), "
+                + "dấu gạch dưới (_) hoặc dấu gạch nối (-).";
+
+        AuthFailure failure = assertThrows(AuthFailure.class, () -> service.create(input, actorId));
+
+        assertEquals(400, failure.status());
+        assertEquals(message, failure.getMessage());
+        verify(repository, never()).insert(any(), anyString(), anyString(), anyString(), any(), any());
     }
 
     private void arrangeValidEmployeeAndRole(String role, UUID scope) {

@@ -21,6 +21,8 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -31,6 +33,7 @@ public class FinanceService {
     // Chi trực tiếp mặc định không chờ Quản lý cấp cao; đổi ngưỡng này nếu nghiệp vụ yêu cầu duyệt.
     private static final BigDecimal DIRECT_EXPENSE_HEAD_OFFICE_APPROVAL_LIMIT = BigDecimal.valueOf(Long.MAX_VALUE);
     private static final BigDecimal REIMBURSEMENT_APPROVAL_LIMIT = BigDecimal.valueOf(3_000_000L);
+    private static final String INVOICE_REQUIRED = "Hạng mục này bắt buộc có hóa đơn. Vui lòng tải hóa đơn trước khi thanh toán.";
     private final FinanceRepository financeRepository;
     private final EquipmentAssetFileStorageService equipmentAssetFileStorageService;
     private final FinancialPeriodService financialPeriodService;
@@ -102,6 +105,7 @@ public class FinanceService {
 
     @Transactional
     // Chuyển quỹ từ quản lý cấp cao tạo khoản chờ kế toán xác nhận.
+    // [Xác nhận tiền vào quỹ] Lưu giao dịch chờ xác nhận. Số tiền được tính vào quỹ khi kế toán xác nhận.
     public Map<String,Object> createFundTransfer(Identity actor, BigDecimal amount, LocalDate sentOn,
             String reference) {
         requireRole(actor,"HEAD_OFFICE_MANAGER");
@@ -135,6 +139,7 @@ public class FinanceService {
         if(transfers.isEmpty()) conflict("Khoản chuyển không còn chờ xác nhận hoặc không tồn tại.");
         financialPeriodService.requireOpen(toLocalDate(transfers.get(0).get("sent_on")), "xác nhận giao dịch cấp quỹ");
         financeRepository.lockAccountantFund();
+        // [Xác nhận tiền vào quỹ] Cập nhật khoản chờ nhận sang RECEIVED dưới khóa của quỹ.
         int updatedCount=financeRepository.confirmFundTransfer(transferId,actor.id());
         if(updatedCount==0) conflict("Khoản chuyển không còn chờ xác nhận hoặc không tồn tại.");
         return financeRepository.getFundTransfer(transferId);
@@ -144,6 +149,7 @@ public class FinanceService {
         return financeRepository.findCategories(activeOnly);
     }
 
+    // Màn quản lý hạng mục xem cả hạng mục đã ngừng để kế toán có thể bật lại.
     public List<Map<String,Object>> accountantCategories(Identity actor) {
         requireRole(actor,"ACCOUNTANT");
         return categories(false);
@@ -197,6 +203,9 @@ public class FinanceService {
     }
 
     @Transactional
+    // GCMB-FLOW: REIMBURSEMENT [BE 2] — hoàn ứng là tiền quản lý cơ sở đã chi cá nhân, khác hoàn cọc booking.
+    // Lấy người nhận từ hồ sơ tài khoản; nếu chọn phiếu nhập thì khóa phiếu, tính lại tổng và chặn yêu cầu trùng.
+    // Kiểm tra hạng mục/kỳ tài chính, lưu đề nghị và lịch sử SUBMITTED; chưa ghi nhận đã thanh toán.
     public Map<String,Object> createRequest(Identity actor, String kind, UUID categoryId, BigDecimal amount,
             LocalDate expenseOn, String description, String beneficiaryName, String bankAccount, String bankName, List<UUID> receiptIds) {
         UUID branchId=branch(actor);
@@ -251,6 +260,8 @@ public class FinanceService {
         if(!reimbursement&&clean(description,1000).isBlank()) bad("Vui lòng nhập nội dung chi.");
         if(clean(beneficiaryName,160).isBlank()) bad("Vui lòng nhập người nhận tiền.");
         // Chốt ngưỡng tại lúc gửi, sau khi tính lại tổng tiền phiếu nhập.
+        // REIMBURSEMENT [phân luồng]: hoàn ứng trên 3.000.000đ chờ HEAD_OFFICE, còn lại chờ ACCOUNTANT.
+        // Ngưỡng được chốt lúc gửi; trạng thái do BE tính, FE không tự chọn trạng thái duyệt.
         BigDecimal approvalLimit = reimbursement ? REIMBURSEMENT_APPROVAL_LIMIT : operatingPolicyService.paymentLimitForNewRequest();
         String status=amount.compareTo(approvalLimit)>0
             ?"WAITING_HEAD_OFFICE":"WAITING_ACCOUNTANT";
@@ -295,6 +306,7 @@ public class FinanceService {
         return request(requestId);
     }
 
+    // Danh sách đề nghị của kế toán và trụ sở là toàn chuỗi. Quản lý cơ sở lấy dữ liệu của cơ sở được giao.
     public List<Map<String,Object>> listRequests(Identity actor) {
         if("HEAD_OFFICE_MANAGER".equals(actor.role())) return requests(null);
         if("ACCOUNTANT".equals(actor.role())) return requests(null);
@@ -303,6 +315,8 @@ public class FinanceService {
 
     @Transactional
     // Phê duyệt chi xử lý cả duyệt và từ chối. Đề nghị được duyệt chuyển sang chờ kế toán thanh toán.
+    // GCMB-FLOW: REIMBURSEMENT [BE duyệt] — đúng vai trò/hàng chờ mới đổi APPROVED_TO_PAY hoặc REJECTED.
+    // Từ chối giải phóng liên kết phiếu nhập; phê duyệt chưa đồng nghĩa quỹ đã chi tiền.
     public Map<String,Object> review(Identity actor, UUID requestId, boolean approve, String note) {
         if(!approve&&clean(note,1000).isBlank()) bad("Vui lòng nhập lý do từ chối.");
         Map<String,Object> expenseRequest=request(requestId);
@@ -331,11 +345,12 @@ public class FinanceService {
             String paymentMethod, String bankAccount, String bankName,
             Integer allocationMonths, LocalDate allocationStart) {
         requireRole(actor,"ACCOUNTANT");
-        return recordApprovedPayment(actor,requestId,reference,proof,paymentMethod,bankAccount,bankName,allocationMonths,allocationStart,true);
+        return recordApprovedPayment(actor,requestId,reference,proof,paymentMethod,bankAccount,bankName,allocationMonths,allocationStart);
     }
 
     @Transactional
     // Kế toán duyệt và ghi khoản chi trong một giao dịch. Khoản hoàn ứng vượt ngưỡng cần Quản lý cấp cao duyệt trước.
+    // REIMBURSEMENT [BE duyệt và chi] — kế toán xử lý hàng chờ của mình trong một transaction; vẫn kiểm tra ngưỡng cấp cao.
     public Map<String,Object> approveAndPay(Identity actor, UUID requestId, String note, String reference, MultipartFile proof,
             String paymentMethod, String bankAccount, String bankName,
             Integer allocationMonths, LocalDate allocationStart) {
@@ -348,7 +363,7 @@ public class FinanceService {
         int approvedCount=financeRepository.approveWaitingAccountantRequest(requestId,actor.id());
         if(approvedCount==0) conflict("Đề nghị vừa được xử lý ở phiên khác. Vui lòng tải lại.");
         financeRepository.insertHistory(requestId,actor.id(),"APPROVED",clean(note,1000));
-        return recordApprovedPayment(actor,requestId,reference,proof,paymentMethod,bankAccount,bankName,allocationMonths,allocationStart,true);
+        return recordApprovedPayment(actor,requestId,reference,proof,paymentMethod,bankAccount,bankName,allocationMonths,allocationStart);
     }
 
     private void requireHeadOfficeApprovalForReimbursement(Map<String,Object> expenseRequest) {
@@ -359,17 +374,19 @@ public class FinanceService {
         }
     }
 
+    // GCMB-FLOW: REIMBURSEMENT [BE thanh toán] — kiểm tra APPROVED_TO_PAY, quyền duyệt, chứng từ và kỳ tài chính.
+    // Khóa quỹ kế toán, kiểm tra đủ số dư, markRequestPaid có điều kiện để tránh ghi nhận chi trùng; lưu minh chứng/lịch sử.
     private Map<String,Object> recordApprovedPayment(Identity actor, UUID requestId, String reference, MultipartFile proof,
             String paidPaymentMethod, String bankAccount, String bankName,
-            Integer requestedMonths, LocalDate requestedStart, boolean requireCategoryInvoice) {
+            Integer requestedMonths, LocalDate requestedStart) {
         Map<String,Object> expenseRequest=request(requestId);
         financialPeriodService.requireOpen(toLocalDate(expenseRequest.get("expense_on")), "ghi nhận thanh toán đề nghị chi hoặc hoàn ứng");
         if(!"APPROVED_TO_PAY".equals(expenseRequest.get("status"))) conflict("Chỉ có thể ghi nhận đã thanh toán khi đề nghị đã được phê duyệt và việc thanh toán đã được xác nhận."); // MSG97 / BR-207.
         requireHeadOfficeApprovalForReimbursement(expenseRequest);
-        if(!"BRANCH_MANAGER".equals(expenseRequest.get("origin")) && (proof==null||proof.isEmpty()))
-            bad("Vui lòng đính kèm chứng từ hoặc minh chứng cho khoản đề nghị thanh toán."); // MSG95 / BR-90: chi trực tiếp và chi định kỳ.
-        if(requireCategoryInvoice&&Boolean.TRUE.equals(expenseRequest.get("invoice_required"))&&attachments(requestId).stream().noneMatch(attachment->"INVOICE".equals(attachment.get("kind"))))
-            bad("Hạng mục này bắt buộc có hóa đơn. Vui lòng tải hóa đơn trước khi thanh toán.");
+        if(proof==null||proof.isEmpty())
+            bad("Vui lòng đính kèm chứng từ hoặc minh chứng cho khoản đề nghị thanh toán."); // MSG95 / BR-90.
+        if(Boolean.TRUE.equals(expenseRequest.get("invoice_required"))&&attachments(requestId).stream().noneMatch(attachment->"INVOICE".equals(attachment.get("kind"))))
+            bad(INVOICE_REQUIRED);
         // BR-90, BR-207: chỉ ghi cách chi thực tế sau khi kế toán xác nhận thanh toán.
         String actualMethod=paymentMethod(paidPaymentMethod);
         boolean branchRequest = "BRANCH_MANAGER".equals(expenseRequest.get("origin"));
@@ -415,7 +432,7 @@ public class FinanceService {
                     firstMonth.plusMonths(line.sequence()-1L),line.sequence(),line.amount());
             }
         }
-        if(proof!=null&&!proof.isEmpty()) attach("EXPENSE_REQUEST",requestId,"PAYMENT_PROOF",proof,actor.id());
+        attach("EXPENSE_REQUEST",requestId,"PAYMENT_PROOF",proof,actor.id());
         financeRepository.insertHistory(requestId,actor.id(),"PAID",clean(reference,1000));
         return request(requestId);
     }
@@ -489,7 +506,7 @@ public class FinanceService {
 
         financeRepository.insertHistory(requestId,actor.id(),"APPROVED","Kế toán tự duyệt chi trực tiếp theo ngưỡng hiện hành.");
         if(invoice!=null&&!invoice.isEmpty()) attach("EXPENSE_REQUEST",requestId,"INVOICE",invoice,actor.id());
-        return recordApprovedPayment(actor,requestId,reference,proof,paymentMethod,bankAccount,bankName,months,firstMonth,true);
+        return recordApprovedPayment(actor,requestId,reference,proof,paymentMethod,bankAccount,bankName,months,firstMonth);
     }
 
     @Transactional
@@ -508,6 +525,10 @@ public class FinanceService {
         financialPeriodService.requireOpen(periodMonth,"ghi nhận chi phí định kỳ"); // MSG102 / BR-100.
         financialPeriodService.requireOpen(dueDate,"ghi nhận thanh toán khoản chi định kỳ");
         Map<String,Object> category=activeCategory(categoryId); // BR-209: kỳ mới không được dùng danh mục đã ngừng.
+        // [Chi định kỳ] Luôn yêu cầu chứng từ chuyển khoản, chỉ bắt buộc hóa đơn khi hạng mục có bật yêu cầu.
+        boolean hasInvoice = invoice != null && !invoice.isEmpty();
+        if (Boolean.TRUE.equals(category.get("invoice_required")) && !hasInvoice) bad(INVOICE_REQUIRED);
+
         UUID requestId=UUID.randomUUID();
         UUID idempotencyKey=UUID.nameUUIDFromBytes(("GCMB_RECURRING_EXPENSE_PERIOD:"+periodId).getBytes(StandardCharsets.UTF_8));
         String description="Chi định kỳ "+category.get("name")+" · kỳ "+periodMonth.toString().substring(0,7);
@@ -517,10 +538,19 @@ public class FinanceService {
             amount,dueDate,clean(description,1000),clean(beneficiaryName,160),clean(bankAccount,80),clean(bankName,120),actor.id());
         financeRepository.insertHistory(requestId,actor.id(),"SUBMITTED","Gửi ghi nhận chi định kỳ cho kỳ "+periodMonth.toString().substring(0,7)+".");
         financeRepository.insertHistory(requestId,actor.id(),"APPROVED","Kế toán tự duyệt khoản chi định kỳ trước khi xác nhận thanh toán."); // BR-207.
-        if(invoice!=null&&!invoice.isEmpty()) attach("EXPENSE_REQUEST",requestId,"INVOICE",invoice,actor.id());
+        if (hasInvoice) {
+            String invoiceKey = attach("EXPENSE_REQUEST",requestId,"INVOICE",invoice,actor.id());
+            // Nếu bước thanh toán thất bại thì xóa tệp hóa đơn cùng lúc hoàn tác bản ghi.
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void afterCompletion(int status) {
+                        if (status == STATUS_ROLLED_BACK) equipmentAssetFileStorageService.deleteQuietly(invoiceKey);
+                    }
+                });
+            }
+        }
         // BR-206: dùng chung khóa quỹ, số dư và cập nhật PAID với luồng chi hiện có.
-        // Chi định kỳ chỉ yêu cầu chứng từ chuyển khoản; không bắt buộc tải hóa đơn riêng.
-        return recordApprovedPayment(actor,requestId,null,proof,"BANK",bankAccount,bankName,null,null,false);
+        return recordApprovedPayment(actor,requestId,null,proof,"BANK",bankAccount,bankName,null,null);
     }
 
     public Map<String,Object> attachment(Identity actor, UUID attachmentId) {
@@ -588,6 +618,8 @@ public class FinanceService {
         expenseRequest.put("stockReceipts",financeRepository.findLinkedStockReceipts(requestId));
     }
 
+    // Xem số dư quỹ lấy từ các giao dịch đã ghi nhận. Khoản chuyển đang chờ xác nhận chưa được cộng.
+    // [Xem quỹ kế toán] Đọc số dư quỹ hiện có từ Repository để hiển thị và kiểm tra trước khi chi.
     private BigDecimal balance() {
         return financeRepository.accountantFundBalance();
     }
