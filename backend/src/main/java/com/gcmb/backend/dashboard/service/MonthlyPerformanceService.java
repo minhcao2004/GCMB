@@ -181,7 +181,7 @@ public class MonthlyPerformanceService {
     BigDecimal forfeited = decimal(row.get("forfeitedDeposits"));
     BigDecimal income = bill.add(forfeited);
     BigDecimal expense = decimal(row.get("operatingExpense")).add(decimal(row.get("salary")));
-    // Chi phí vận hành = OPEX được ghi nhận + lương/ứng lương đã ghi sổ; nguồn OPEX xem overviewCtes().
+    // Chi phí vận hành gồm các khoản chi vận hành được ghi nhận và lương/ứng lương đã ghi sổ. Nguồn khoản chi xem overviewCtes().
     // BR-104, BR-107: lợi nhuận = doanh thu vận hành - chi phí vận hành; không trừ CAPEX.
     BigDecimal profit = income.subtract(expense);
     row.put("revenue", income); row.put("expenses", expense); row.put("profit", profit);
@@ -192,7 +192,7 @@ public class MonthlyPerformanceService {
 
   private static List<Map<String, Object>> decorateOverviewSeries(List<Map<String, Object>> rows) {
     // Mỗi điểm ngày/tháng trên biểu đồ dùng cùng công thức: doanh thu = hóa đơn + cọc tịch thu;
-    // lợi nhuận = doanh thu - chi phí (OPEX + lương/ứng lương) của chính điểm thời gian đó.
+    // lợi nhuận = doanh thu - chi phí (chi phí vận hành + lương/ứng lương) của chính điểm thời gian đó.
     for (Map<String, Object> row : rows) {
       BigDecimal bill = decimal(row.get("billRevenue"));
       BigDecimal forfeited = decimal(row.get("forfeitedDeposits"));
