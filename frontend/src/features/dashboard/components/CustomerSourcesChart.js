@@ -64,6 +64,9 @@ export default function CustomerSourcesChart({ branchId, headOffice = false, cla
   const report = result?.key === queryKey ? result : null;
   // Tra số lượt theo mã kênh, bổ sung 0 cho kênh thiếu rồi xếp từ nhiều xuống ít.
   const counts = new Map(report?.sources?.map(({ channel, count }) => [channel, count]));
+  // Mỗi nền tảng lấy số booking backend trả, thiếu thì 0; xếp giảm dần theo lượt.
+  // Tổng = Facebook + Zalo + TikTok + Instagram, không gồm các kênh booking khác.
+  // Chiều dài thanh (%) = lượt nền tảng / MAX(1, lượt nền tảng cao nhất) * 100, không phải tỷ trọng tổng.
   const rows = platforms.map(([channel, label, color]) => ({ label, color, count: counts.get(channel) ?? 0 }))
     .sort((left, right) => right.count - left.count);
   // Tổng là số lượt đặt qua bốn kênh. Thanh dài nhất đại diện cho kênh nhiều lượt nhất,

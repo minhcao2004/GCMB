@@ -126,6 +126,8 @@ public class MonthlyPerformanceService {
    * Tổng quan cơ sở gọi trực tiếp phương thức này từ ReportRange.previous() để so sánh các kỳ cùng cơ sở.
    */
   public static DateRange comparisonRange(LocalDate from, LocalDate to, String comparison) {
+    // Kỳ so sánh: prev lùi đúng số ngày của kỳ; previous-day/month/year lùi 1 ngày/tháng/năm.
+    // Nếu kỳ hiện tại trọn tháng thì kỳ trước cũng lấy đến cuối tháng; kỳ đang dở giữ ngày kết thúc đã lùi.
     return switch (comparison) {
       case "prev" -> {
         // Với RANGE, cộng 1 để tính đủ ngày đầu. Ví dụ kỳ 10–12/03 có ba ngày, đối chiếu với 07–09/03.
@@ -172,17 +174,25 @@ public class MonthlyPerformanceService {
   }
 
   private static void decorateOverviewBranch(Map<String, Object> row) {
+    // BR-102, BR-108: doanh thu hóa đơn = tổng net_amount của bill SETTLED; cọc FORFEIT được lấy riêng.
+    // Công thức hiện hành: doanh thu vận hành = doanh thu hóa đơn + cọc tịch thu (không cộng cọc đang giữ).
+    // Lưu ý đối chiếu Report 3 BR-211: phụ lục chỉ định nghĩa thu nhập vận hành từ hóa đơn hoàn tất.
     BigDecimal bill = decimal(row.get("billRevenue"));
     BigDecimal forfeited = decimal(row.get("forfeitedDeposits"));
     BigDecimal income = bill.add(forfeited);
     BigDecimal expense = decimal(row.get("operatingExpense")).add(decimal(row.get("salary")));
-    // BR-104/105/107/211: profit uses operating income less paid operating costs; CAPEX stays outside profit.
+    // Chi phí vận hành = OPEX được ghi nhận + lương/ứng lương đã ghi sổ; nguồn OPEX xem overviewCtes().
+    // BR-104, BR-107: lợi nhuận = doanh thu vận hành - chi phí vận hành; không trừ CAPEX.
     BigDecimal profit = income.subtract(expense);
     row.put("revenue", income); row.put("expenses", expense); row.put("profit", profit);
+    // BR-105: biên lợi nhuận (%) = lợi nhuận / doanh thu vận hành * 100; doanh thu <= 0 trả null.
+    // Làm tròn HALF_UP đến 2 chữ số thập phân ở backend.
     row.put("margin", income.signum() > 0 ? profit.multiply(BigDecimal.valueOf(100)).divide(income, 2, RoundingMode.HALF_UP) : null);
   }
 
   private static List<Map<String, Object>> decorateOverviewSeries(List<Map<String, Object>> rows) {
+    // Mỗi điểm ngày/tháng trên biểu đồ dùng cùng công thức: doanh thu = hóa đơn + cọc tịch thu;
+    // lợi nhuận = doanh thu - chi phí (OPEX + lương/ứng lương) của chính điểm thời gian đó.
     for (Map<String, Object> row : rows) {
       BigDecimal bill = decimal(row.get("billRevenue"));
       BigDecimal forfeited = decimal(row.get("forfeitedDeposits"));
@@ -195,6 +205,8 @@ public class MonthlyPerformanceService {
 
   // BR-109: lợi nhuận vận hành toàn chuỗi là tổng lợi nhuận từng cơ sở trong kỳ.
   private static Map<String, Object> totalsForOverview(List<Map<String, Object>> rows) {
+    // Cộng từng chỉ tiêu tiền của các cơ sở trong phạm vi lọc.
+    // BR-105: biên toàn phạm vi = tổng lợi nhuận / tổng doanh thu * 100, không lấy trung bình biên từng cơ sở.
     Map<String, BigDecimal> sums = new LinkedHashMap<>();
     for (String key : List.of("billRevenue","forfeitedDeposits","revenue","operatingExpense","salary","expenses","investment","profit")) sums.put(key, BigDecimal.ZERO);
     for (Map<String, Object> row : rows) for (String key : sums.keySet()) sums.put(key, sums.get(key).add(decimal(row.get(key))));
@@ -247,6 +259,8 @@ public class MonthlyPerformanceService {
   private static List<Map<String, Object>> mergeOverviewSeries(List<Map<String, Object>> current, List<Map<String, Object>> previous,
                                                                List<Map<String, Object>> currentCategories, List<Map<String, Object>> previousCategories,
                                                                String granularity) {
+    // Ghép điểm hiện tại và kỳ trước theo thứ tự (điểm thứ i với điểm thứ i), không ghép theo ngày tuyệt đối.
+    // Điểm thiếu dùng 0; overview() cắt bớt đuôi kỳ trước nếu chế độ previous-* có nhiều điểm hơn kỳ hiện tại.
     Map<String, Map<String, BigDecimal>> currentByBucket = categorySeriesMap(currentCategories);
     Map<String, Map<String, BigDecimal>> previousByBucket = categorySeriesMap(previousCategories);
     int count = Math.max(current.size(), previous.size());
@@ -289,6 +303,8 @@ public class MonthlyPerformanceService {
   }
 
   private static BigDecimal percentChange(BigDecimal current, BigDecimal previous) {
+    // Tăng/giảm (%) = (giá trị hiện tại - giá trị kỳ trước) / |giá trị kỳ trước| * 100.
+    // Kỳ trước bằng 0 thì trả null vì không có mẫu số; trường hợp khác làm tròn HALF_UP 2 chữ số.
     return previous.signum() == 0 ? null : current.subtract(previous).multiply(BigDecimal.valueOf(100)).divide(previous.abs(), 2, RoundingMode.HALF_UP);
   }
 
@@ -336,6 +352,9 @@ public class MonthlyPerformanceService {
 
   // Khởi tạo đủ khóa ngay cả khi không có dòng. Cộng riêng số tiền, số lượt và số giờ của từng cơ sở.
   Map<String,Object> totals(List<Map<String,Object>> rows) {
+    // Tổng tiền và lượt đặt = cộng các cơ sở; cộng riêng giờ phòng đã dùng và giờ phòng có thể bán.
+    // Lấp đầy toàn phạm vi (%) = tổng giờ đã dùng / tổng giờ có thể bán * 100 (bình quân có trọng số).
+    // Mẫu số bằng 0 trả null; không lấy trung bình cộng tỷ lệ lấp đầy của các cơ sở.
     var result = new LinkedHashMap<String,Object>();
     for (String key : MONEY_METRICS) result.put(key, BigDecimal.ZERO);
     for (String key : COUNT_METRICS) result.put(key, 0L);

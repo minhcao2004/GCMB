@@ -87,9 +87,14 @@ public class DashboardRepository {
 
     // Nguồn dữ liệu dashboard cho Nguồn khách: đếm booking theo kênh và giờ bắt đầu dự kiến, bỏ booking đã hủy.
     private List<Map<String, Object>> customerSourceCountsQuery(LocalDate from, LocalDate toExclusive, UUID branchId) {
+
         // channels định nghĩa bốn kênh và thứ tự trả về. booking_counts lọc planned_start từ 0 giờ ngày from
         // đến trước 0 giờ ngày toExclusive theo múi giờ từng cơ sở rồi đếm lượt đặt theo kênh.
         // LEFT JOIN từ danh sách kênh giữ cả kênh vắng khách. COALESCE đổi số đếm thiếu thành 0.
+
+        // Mỗi kênh = COUNT booking không CANCELLED, planned_start thuộc [from, toExclusive) theo múi giờ cơ sở.
+        // Chỉ lấy FACEBOOK/ZALO/TIKTOK/INSTAGRAM; kênh không có lượt trả 0, không đếm khách duy nhất.
+
         return jdbcTemplate.queryForList("""
             WITH channels(channel, sort_order) AS (
               VALUES ('FACEBOOK',1), ('ZALO',2), ('TIKTOK',3), ('INSTAGRAM',4)
@@ -110,6 +115,9 @@ public class DashboardRepository {
     }
 
     public List<Map<String,Object>> operationalWarnings(UUID branchId) {
+        // Cảnh báo hiện tại gồm: cơ sở không ACTIVE, sự cố đang mở, tồn < mức tối thiểu (> 0), phòng bảo trì.
+        // Mỗi bản ghi thỏa điều kiện tạo 1 cảnh báo; ưu tiên cơ sở ngừng, sự cố nặng, sự cố khác, tồn thấp, phòng.
+        // Lấy tối đa 24 cảnh báo theo ưu tiên rồi mới nhất; không lọc theo kỳ báo cáo tài chính.
         return jdbcTemplate.queryForList("""
             SELECT id,branch_id AS "branchId",branch,kind,detail,level FROM (
               SELECT 'branch-'||b.id::text AS id,b.id AS branch_id,b.name AS branch,'Cơ sở tạm ngừng' AS kind,
@@ -149,8 +157,15 @@ public class DashboardRepository {
     }
 
     private List<Map<String, Object>> revenueMixQuery(LocalDate start, LocalDate endExclusive, UUID branchId) {
+
         // Nhánh đầu chọn hóa đơn đã tất toán theo ngày hoàn tất rồi cộng các khoản thanh toán BILL theo phương thức.
         // Nhánh sau cộng riêng cọc FORFEIT theo ngày ghi nhận cọc. Mỗi nhánh nhận cùng kỳ và cùng phạm vi cơ sở.
+
+        // Tiền theo phương thức = SUM(payment.amount) với purpose BILL, bill SETTLED hoàn tất trong kỳ.
+        // Cọc tịch thu = SUM(deposit_entry.amount) kind FORFEIT phát sinh trong kỳ (BR-108).
+        // Bộ lọc ngày theo múi giờ cơ sở; mẫu số tỷ trọng là tổng các nhóm dương ở frontend,
+        // không dùng KPI net_amount vì cơ cấu này lấy payment và không cộng khoản cọc áp dụng vào bill.
+
         return jdbcTemplate.queryForList("""
             WITH revenue_mix AS (
               SELECT CASE WHEN p.method='BANK_TRANSFER' THEN 'Chuyển khoản'
@@ -191,11 +206,19 @@ public class DashboardRepository {
     }
 
     private List<Map<String, Object>> roomTypePerformanceQuery(LocalDate start, LocalDate endExclusive, UUID branchId) {
+
         // Điều kiện WHERE chọn lượt FINISHED kết thúc trong kỳ. Khi thiếu giờ thực tế, dùng mốc dự kiến tương ứng.
         // LEFT JOIN giữ lượt đã kết thúc kể cả khi chưa có hóa đơn SETTLED trong kỳ. Chỉ cộng dòng tiền gắn với
         // lượt phân phòng đó qua booking_charge và loại các dòng món có order_line_id.
         // COUNT(DISTINCT a.id) đếm mỗi lượt một lần. AVG tính số phút trên các dòng sau phép nối, nên một lượt
         // có nhiều dòng phí phù hợp có thể đóng góp nhiều lần vào thời lượng trung bình.
+
+        // Theo loại phòng: lượt = COUNT(DISTINCT allocation.id) FINISHED có ngày kết thúc trong tháng.
+        // Tiền = SUM(bill_line.amount) không thuộc món, liên kết charge đúng allocation, bill SETTLED trong tháng.
+        // Các dòng này có thể gồm ROOM/OVERTIME/phụ phí khác, chưa phân bổ giảm giá chung của hóa đơn.
+        // Phút trung bình = AVG((COALESCE(actual_end, ends_at) - COALESCE(actual_start, starts_at)) / 60 giây)
+        // trên các dòng sau JOIN; nhiều dòng bill_line cho một lượt có thể làm trọng số trung bình thay đổi.
+
         return jdbcTemplate.queryForList("""
             SELECT rt.name,COUNT(DISTINCT a.id) AS count,COALESCE(SUM(bl.amount),0) AS revenue,
               COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(a.actual_end,a.ends_at)-COALESCE(a.actual_start,a.starts_at)))/60),0) AS minutes
@@ -220,10 +243,17 @@ public class DashboardRepository {
     }
 
     private List<Map<String, Object>> hourlyOccupancyQuery(LocalDate start, LocalDate endExclusive, UUID branchId) {
+
         // slots sinh 12 khung một giờ mỗi ngày, từ 08:00–09:00 đến 19:00–20:00 theo múi giờ của cơ sở.
         // Chỉ ghép các lượt OCCUPIED hoặc FINISHED bắt đầu trước cuối khung và kết thúc sau đầu khung.
         // Ví dụ lượt 08:45–09:15 đóng góp một lượt cho cả ô 08:00 và ô 09:00. Lượt kết thúc đúng 09:00
         // chỉ đóng góp cho ô 08:00. ISODOW trả thứ Hai là 1, Chủ nhật là 7 để React tra đúng cột.
+
+        // Mỗi giờ 08..19 và mỗi ngày: COUNT lượt OCCUPIED/FINISHED giao khung [giờ, giờ + 1).
+        // Giao khung khi starts_at < cuối khung và COALESCE(actual_end, ends_at) > đầu khung.
+        // Cộng theo thứ ISO (T2=1..CN=7) và giờ; giao một phần giờ vẫn tính 1 lượt, không tính tỷ lệ %.
+        // Khác KPI lấp đầy tháng: truy vấn này không loại phòng theo operating_status hiện tại.
+
         return jdbcTemplate.queryForList("""
             SELECT EXTRACT(ISODOW FROM local_day)::int AS weekday, hour_slot AS hour,
               COUNT(*) AS occupied_room_hours

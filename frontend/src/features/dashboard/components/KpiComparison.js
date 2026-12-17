@@ -20,6 +20,9 @@ export function percentChange(current, previous) {
 
 // Tổng quan cơ sở dùng thành phần này cho doanh thu, số hóa đơn và F&B. RANGE dùng nhãn chung “kỳ trước”.
 export default function KpiComparison({ change, periodType, from, to, lowerIsBetter = false }) {
+  // Ở Tổng quan cấp cao, change được backend tính sẵn = (hiện tại - kỳ trước) / |kỳ trước| * 100.
+  // Chỉ đổi cách hiển thị: tối đa 1 số lẻ, 0 < |change| < 0,05 hiện <0,1%; thiếu tỷ lệ hiện dấu —.
+  // Chi phí dùng lowerIsBetter=true: giảm là tích cực; doanh thu/lợi nhuận tăng là tích cực.
   const period = `${periodNames[periodType]?.toLowerCase() || 'kỳ'} trước`;
   // Mặc định hiển thị dấu gạch và giải thích thiếu giá trị gốc. Chỉ tính hướng thay đổi khi tỷ lệ hữu hạn.
   const hasChange = Number.isFinite(change);
