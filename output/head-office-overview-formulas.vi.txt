@@ -1,0 +1,245 @@
+ĐỐI CHIẾU SỐ LIỆU — QUẢN LÝ CẤP CAO / TỔNG QUAN
+Ngày rà soát: 17/12/2026. Nhánh: Thanh.
+
+Phạm vi: toàn bộ phép tổng hợp và trình bày số liệu đang được màn ExecutiveDashboard sử dụng.
+Giá trị đã lưu (bill.net_amount, payment.amount, dòng phân bổ, bút toán lương...) là đầu vào;
+đây không phải danh mục toàn bộ luồng tạo hóa đơn, tính giá booking hoặc tính lương của hệ thống.
+Chỉ bổ sung comment tiếng Việt, không sửa kết quả, API, giao diện hoặc migration.
+
+1. FILE / CLASS / HÀM TRỰC TIẾP TÍNH SỐ LIỆU — ĐÃ THÊM COMMENT
+
+Gốc backend: backend/src/main/java/com/gcmb/backend/
+
+1) dashboard/repository/MonthlyPerformanceRepository.java
+   Class: MonthlyPerformanceRepository.
+   - overviewCtes(): nguồn hóa đơn, cọc tịch thu, chi phí được ghi nhận, lương/ứng lương.
+   - overviewBranchRowsQuery(): SUM các nguồn trên theo cơ sở.
+   - overviewSeriesQuery(): SUM theo ngày/tuần/tháng, bổ sung ngày không phát sinh bằng 0.
+   - monthlyRowsQuery(): đếm booking, cộng giờ phòng sử dụng, tính sức chứa và lấp đầy tháng.
+
+2) dashboard/service/MonthlyPerformanceService.java
+   Class: MonthlyPerformanceService.
+   - overview(), readOverview(): đọc cùng định nghĩa cho kỳ hiện tại và kỳ trước.
+   - decorateOverviewBranch(): doanh thu, chi phí, lợi nhuận, biên theo cơ sở.
+   - decorateOverviewSeries(): doanh thu/lợi nhuận của từng điểm biểu đồ.
+   - totalsForOverview(): tổng tiền và biên lợi nhuận của toàn phạm vi.
+   - overviewChanges(), percentChange(): tỷ lệ tăng/giảm của ba KPI tài chính.
+   - comparisonRange(), mergeOverviewSeries(): kỳ đối chiếu và ghép các điểm thời gian.
+   - report(), totals(): tổng booking và lấp đầy có trọng số từ báo cáo tháng vận hành.
+
+3) dashboard/repository/DashboardRepository.java
+   Class: DashboardRepository.
+   - revenueMixQuery(): cơ cấu tiền thanh toán hóa đơn theo phương thức và cọc tịch thu.
+   - customerSourceCountsQuery(): booking theo 4 nền tảng.
+   - hourlyOccupancyQuery(): số lượt phân phòng giao từng giờ theo thứ trong tuần.
+   - roomTypePerformanceQuery(): lượt, tiền và thời lượng theo loại phòng.
+   - operationalWarnings(): điều kiện cảnh báo vận hành hiện tại, tối đa 24 bản ghi.
+
+Gốc frontend: frontend/src/features/dashboard/
+Các file JavaScript dưới đây dùng function/React component, không khai báo class JavaScript.
+
+4) pages/ExecutiveDashboard.js
+   - ExecutiveDashboard(): chọn tháng vận hành, ghép báo cáo tháng và báo cáo tài chính theo ID cơ sở;
+     lọc/đếm đề nghị chờ duyệt và gộp cảnh báo.
+   - financialWarnings(): ngưỡng lỗ và giảm >= 20%.
+   - TopBranches(), sortBranches(): Top 5, thứ tự bảng và tỷ lệ chiều dài thanh.
+   - RevenueMix(): tổng các nhóm thu dương và tỷ trọng phần trăm.
+   - PrioritiesPanel(): tổng cảnh báo và sắp xếp theo mức độ.
+   - money(), compactMoney(), percent(), axisMoney(): đổi đơn vị/làm tròn hiển thị.
+   - BranchTable(), TrendPanel(), Metric(): dùng lại giá trị backend; không tạo công thức lợi nhuận riêng.
+
+5) components/DashboardPeriodControls.js
+   - vietnamToday(), periodRange(): ngày Việt Nam và đầu/cuối kỳ tài chính.
+
+6) components/ExecutiveOperations.js
+   - OccupancyHeatmap(): cộng khung 3 giờ và tính mức màu.
+   - RoomPerformance(): chuẩn hóa chiều dài thanh doanh thu theo loại phòng.
+
+7) components/CustomerSourcesChart.js
+   - CustomerSourcesChart(): tổng 4 nền tảng, thứ tự và chiều dài thanh nguồn khách.
+
+8) components/KpiComparison.js
+   - KpiComparison(): nhận change từ backend, định dạng phần trăm và chọn chiều/màu tăng giảm.
+   - percentChange() cũng có công thức dùng chung, nhưng ExecutiveDashboard không gọi hàm này;
+     ba KPI của Tổng quan nhận tỷ lệ do MonthlyPerformanceService.percentChange() tính.
+
+9) components/OperationalAlerts.js
+   - OperationalAlerts(): đếm cảnh báo chưa đọc dựa trên readKey của từng tài khoản.
+
+2. CÔNG THỨC SÁU KPI
+
+Ký hiệu: SUM = tổng các bản ghi đủ điều kiện trong cơ sở/phạm vi/kỳ được lọc.
+
+Doanh thu vận hành (revenue)
+  = SUM(bill.net_amount của bill SETTLED theo completed_at)
+    + SUM(deposit_entry.amount có kind FORFEIT theo created_at).
+  Ngày xác định theo múi giờ cơ sở. Không cộng cọc đang giữ hoặc chuyển quỹ.
+
+Chi phí vận hành (expenses)
+  = OPEX được ghi nhận + lương/ứng lương đã ghi sổ.
+  OPEX lấy từ hai nguồn UNION ALL:
+    a) expense_payment.status = PAID, phân loại expense.class_snapshot = OPEX, theo paid_at;
+    b) v_expense_recognition.category_type = OPEX, theo period_month.
+  Lương/ứng lương = SUM(-financial_entry.amount_signed), chỉ bút toán âm có transaction.kind
+  SALARY hoặc ADVANCE, theo occurred_at. Không tính lại từ chấm công tại dashboard.
+
+Lợi nhuận vận hành (profit) = revenue - expenses.
+  CAPEX tách riêng thành investment, không trừ vào lợi nhuận. BR-104, BR-107.
+
+Biên lợi nhuận (margin) = profit / revenue * 100% nếu revenue > 0; ngược lại null, UI hiện —.
+  Backend làm tròn HALF_UP 2 chữ số. BR-105.
+  Toàn chuỗi: SUM(profit) / SUM(revenue) * 100%, không trung bình cộng biên từng cơ sở.
+  Lợi nhuận chuỗi = SUM(lợi nhuận cơ sở), BR-109.
+
+Tỷ lệ lấp đầy (occupancyRate)
+  Mỗi lượt phòng/ngày: MAX(0, MIN(COALESCE(actual_end, ends_at), 20h)
+                              - MAX(starts_at, 08h)), quy đổi thành giờ.
+  Giờ đã dùng = tổng các giao khoảng trên trong tháng, state OCCUPIED hoặc FINISHED,
+  chỉ thuộc phòng hiện không INACTIVE/UNDER_MAINTENANCE.
+  Giờ có thể bán = số phòng hiện đủ điều kiện * số ngày cả tháng * 12 giờ.
+  Lấp đầy cơ sở (%) = giờ đã dùng / giờ có thể bán * 100.
+  Lấp đầy toàn phạm vi (%) = SUM(giờ đã dùng) / SUM(giờ có thể bán) * 100.
+  Mẫu số bằng 0 trả null; tổng toàn phạm vi làm tròn HALF_UP 2 chữ số.
+  Không lấy trung bình cộng tỷ lệ các cơ sở; không dùng số phòng đang có khách tức thời.
+  Kết thúc khi chưa có actual_end dùng ends_at; truy vấn không chặn tại thời điểm hiện tại.
+
+Lượt đặt không hủy (bookingCount)
+  = COUNT booking có status <> CANCELLED, planned_start thuộc tháng theo múi giờ cơ sở.
+  Vẫn đếm NO_SHOW; không phải số khách, số phòng hay số hóa đơn. Toàn chuỗi cộng các cơ sở.
+
+3. KỲ LỌC, ĐỐI CHIẾU VÀ BIỂU ĐỒ XU HƯỚNG
+
+- Tài chính: DAY = một ngày; MONTH = từ đầu tháng đến cuối tháng hoặc hôm nay;
+  YEAR = từ 01/01 đến 31/12, riêng năm hiện tại đến hôm nay. Tính cả hai đầu ngày.
+  Repository chuyển ngày cuối thành cận trên loại trừ bằng to + 1 ngày.
+- Vận hành: DAY/MONTH dùng cả tháng chứa ngày đầu kỳ; YEAR dùng tháng hiện tại nếu là năm nay,
+  hoặc tháng 12 nếu là năm cũ. Lượt đặt, lấp đầy, heatmap, loại phòng không phải tổng năm/ngày.
+- Nguồn khách: bộ lọc ngày/tháng/năm và cơ sở độc lập; backend lấy trọn kỳ tương ứng,
+  không dùng periodRange() của KPI tài chính để cắt đến hôm nay.
+- Ba tỷ lệ so kỳ trước = (hiện tại - kỳ trước) / ABS(kỳ trước) * 100, HALF_UP 2 chữ số;
+  kỳ trước = 0 trả null, UI hiện —. Chi phí giảm được tô tích cực.
+- Đối chiếu: lùi 1 ngày/tháng/năm. Nếu kỳ hiện tại trọn tháng, kỳ trước cũng trọn tháng.
+  Kỳ đang dở lùi ngày kết thúc tương ứng, không mặc định lấy hết kỳ trước.
+- Xu hướng: công thức doanh thu/chi phí/lợi nhuận giống KPI; xem năm gom tháng, còn lại gom ngày.
+  Ngày trống = 0. Ghép kỳ hiện tại và kỳ trước theo thứ tự điểm, không theo ngày tuyệt đối.
+  Nếu chế độ previous-* có nhiều điểm kỳ trước hơn, service cắt đuôi về số điểm kỳ hiện tại.
+
+4. CÁC KHỐI CÒN LẠI
+
+Top 5 / bảng cơ sở
+  - Dùng lại doanh thu, chi phí, lợi nhuận, biên của báo cáo tài chính và lấp đầy/lượt đặt của tháng.
+  - Top 5: xếp chỉ tiêu giảm dần, lấy 5 cơ sở đầu có giá trị, hòa thì xếp tên tiếng Việt.
+  - Chiều dài thanh = ABS(chỉ tiêu) / MAX(1, các ABS(chỉ tiêu) trong Top 5) * 100%.
+  - Bảng: chọn lấp đầy thì tăng dần; các chỉ tiêu tiền thì giảm dần; giá trị thiếu xuống cuối.
+
+Cơ cấu doanh thu
+  - Mỗi phương thức = SUM(payment.amount), purpose BILL, bill SETTLED hoàn tất trong kỳ.
+  - Cọc tịch thu = SUM(deposit_entry.amount), kind FORFEIT, phát sinh trong kỳ.
+  - Chỉ giữ nhóm > 0. Tổng = SUM(các nhóm dương).
+  - Tỷ trọng/chiều dài thanh = tiền nhóm / tổng các nhóm dương * 100%.
+  - Không cộng cọc áp dụng vào bill từ nguồn deposit_entry APPLY; vì vậy tổng cơ cấu có thể
+    khác doanh thu KPI (KPI lấy bill.net_amount + FORFEIT).
+
+Công suất phòng theo khung giờ (heatmap)
+  - SQL xét giờ 08..19 của từng ngày trong tháng. Mỗi lượt OCCUPIED/FINISHED có
+    starts_at < cuối giờ và COALESCE(actual_end, ends_at) > đầu giờ được tính 1 lượt.
+  - COUNT theo thứ ISO (T2=1..CN=7) và giờ; giao một phần giờ cũng tính 1.
+  - UI gom 3 giờ: giờ đầu = 8 + FLOOR((giờ - 8)/3)*3, thành 08–11, 11–14, 14–17, 17–20.
+  - Ô = SUM(lượt từng giờ cùng thứ/cùng khung, qua mọi tuần trong tháng).
+  - Màu = CEIL(giá trị ô / MAX(1, các giá trị ô) * 4), mức 0..4.
+  - Không phải phần trăm lấp đầy hoặc giờ sử dụng chính xác; khác KPI, không lọc operating_status.
+
+Hiệu quả theo loại phòng
+  - Lượt = COUNT(DISTINCT allocation.id) FINISHED, ngày kết thúc trong tháng.
+  - Tiền = SUM(bill_line.amount) không có order_line_id, charge gắn đúng allocation,
+    bill SETTLED hoàn tất trong tháng. Có thể gồm ROOM/OVERTIME/phụ phí khác;
+    không phân bổ giảm giá chung của hóa đơn vào từng loại phòng.
+  - Thanh (%) = MAX(0, tiền loại phòng) / MAX(1, các doanh thu loại phòng) * 100.
+  - API còn trả minutes = AVG((COALESCE(actual_end, ends_at)-COALESCE(actual_start, starts_at))
+    quy đổi phút), trên các dòng sau JOIN. Nhiều bill_line có thể làm thay đổi trọng số trung bình.
+    UI hiện chưa hiển thị minutes.
+
+Nguồn khách
+  - COUNT booking không CANCELLED theo planned_start địa phương và kênh FACEBOOK/ZALO/TIKTOK/INSTAGRAM.
+  - Kênh thiếu = 0. Tổng = tổng 4 kênh, không gồm kênh khác hoặc số khách duy nhất.
+  - Xếp lượt giảm dần; thanh = lượt kênh / MAX(1, lượt kênh cao nhất) * 100%.
+
+Ưu tiên điều hành / chuông thông báo
+  - Lợi nhuận âm: critical. Nếu không âm nhưng giảm >= 20%: warning lợi nhuận giảm.
+    Doanh thu giảm >= 20%: thêm warning độc lập.
+  - Cảnh báo vận hành hiện tại: cơ sở không ACTIVE; sự cố REPORTED/WAITING_APPROVAL/ASSESSED/IN_PROGRESS;
+    mặt hàng active có tồn < minimum_quantity và minimum_quantity > 0; phòng UNDER_MAINTENANCE.
+  - SQL lấy tối đa 24 cảnh báo vận hành theo ưu tiên rồi mới nhất; ghép thêm cảnh báo tài chính ở UI.
+    Tổng cảnh báo = số phần tử sau ghép. Khối ưu tiên đưa critical lên trước.
+  - Chuông = số cảnh báo có khóa nội dung chưa nằm trong tập đã đọc của tài khoản;
+    khác tổng cảnh báo ở khối ưu tiên. Tập đọc lưu tối đa 500 khóa.
+
+Đề nghị chi chờ duyệt
+  - Backend lấy các request có status WAITING_HEAD_OFFICE/WAITING_APPROVAL/WAITING_MANAGER.
+  - UI kiểm tra lại trạng thái, lọc branch_id nếu chọn cơ sở; số chờ duyệt = số phần tử sau lọc.
+  - Không lọc theo kỳ tài chính. Tiền từng dòng lấy nguyên amount, không tính lại.
+
+Định dạng
+  - Tiền: vi-VN, tối đa 0 số lẻ; ABS(tiền) >= 1.000.000 thì KPI rút gọn tiền/1.000.000,
+    tối đa 1 số lẻ và nhãn tr ₫. Trục biểu đồ cũng chia 1.000.000.
+  - Tỷ lệ hiện tối đa 1 số lẻ. Badge tăng/giảm có 0 < ABS(change) < 0,05 thì hiện <0,1%.
+  - Làm tròn khi hiển thị không thay đổi số gốc API.
+
+5. FILE CẤP DỮ LIỆU / ĐỊNH TUYẾN / XUẤT BÁO CÁO LIÊN QUAN
+
+- frontend/src/features/auth/components/HeadOfficeDashboard.js — HeadOfficeDashboard:
+  mở ExecutiveDashboard khi chọn Tổng quan; không tự tính KPI.
+- frontend/src/features/finance/services/financeApi.js — financeApi.financialOverview(),
+  exportFinancialOverview(): gọi /accounting/reports/financial-overview và /export.
+- backend/src/main/java/com/gcmb/backend/dashboard/controller/FinancialController.java
+  — FinancialController.financialOverview(), exportFinancialOverview(): chuyển bộ lọc cho service,
+  kiểm tra quyền, xuất cùng số liệu tài chính.
+- backend/src/main/java/com/gcmb/backend/dashboard/controller/DashboardController.java
+  — DashboardController.chain(): /api/v1/head-office/dashboard, báo cáo tháng vận hành;
+  chainRevenueMix(): cơ cấu thu theo kỳ; chainCustomerSources()/customerSourceRange():
+  nguồn khách và cận ngày riêng. Không có công thức lợi nhuận riêng trong controller.
+- backend/src/main/java/com/gcmb/backend/finance/controller/FinanceController.java
+  — FinanceController.headOfficePending(): API đề nghị chi chờ duyệt.
+- backend/src/main/java/com/gcmb/backend/finance/service/FinanceService.java
+  — FinanceService.headOfficePendingRequests(): lọc tập trạng thái chờ.
+- backend/src/main/java/com/gcmb/backend/finance/repository/FinanceRepository.java
+  — FinanceRepository.findRequests(): đọc amount/status/branch và thông tin request.
+- backend/src/main/java/com/gcmb/backend/dashboard/export/MonthlyPerformanceExport.java
+  — MonthlyPerformanceExport.overviewCsv(), overviewRows(), overviewValues(): xuất dòng cơ sở
+  cùng dòng Toàn phạm vi từ totals, không tính lại KPI cho CSV của màn này.
+- backend/src/main/resources/db/migration/V57__expense_categories_and_allocations.sql:
+  định nghĩa ban đầu của view gcmb.v_expense_recognition.
+- backend/src/main/resources/db/migration/V58__recurring_expenses.sql:
+  định nghĩa cập nhật trong mã nguồn: chi IMMEDIATE theo đầu tháng expense_on,
+  chi định kỳ theo period_month; chi ALLOCATED theo allocation.period_month và amount đã lưu,
+  allocation.status SCHEDULED, request PAID. View loại bản ghi định kỳ đã PAID khỏi nhánh
+  IMMEDIATE thông thường để tránh cộng hai lần. Không sửa migration đã có.
+- backend/src/main/java/com/gcmb/backend/dashboard/cache/ReportCache.java — ReportCache.get():
+  cache truy vấn, mặc định 300 giây (có thể cấu hình), không đổi công thức.
+- frontend/src/shared/utils/staleCache.js — readStale()/writeStale(): hiển thị phản hồi cũ trong tab
+  trước khi thay bằng phản hồi mới; không tự tính lại số liệu.
+
+6. ĐỐI CHIẾU TÀI LIỆU / BÀN GIAO
+
+- Report 3, V. Requirement Appendix: đã đối chiếu BR-102..BR-109 và BR-211.
+  Chỉ gắn BR tại nơi thực sự tương ứng với công thức hiện hành.
+- Điểm cần thống nhất: BR-211 định nghĩa Operating Income từ hóa đơn hoàn tất,
+  nhưng code, README và docs/Business Assistant.md hiện cộng cả FORFEIT.
+  Comment mới nêu rõ sai khác, không gắn BR-211 như xác nhận cho phép cộng FORFEIT.
+- BR-103 mô tả chi phí thực trả trong kỳ, trong khi nguồn v_expense_recognition
+  có khoản ghi nhận theo kỳ phân bổ. Ngày giữa tháng không tự nhận một phần chi phí tháng;
+  cần thống nhất cách diễn giải khi đối chiếu báo cáo ngày với thực chi.
+- Đã rà System Messages của Report 3 liên quan dữ liệu rỗng/quyền/ngày lọc.
+  Một số chuỗi hiện hành dùng câu riêng thay cho mẫu MSG01 (rỗng) và MSG106 (ngày không hợp lệ).
+  Công việc chỉ chú thích công thức nên giữ nguyên các chuỗi hiện hành; không có thông báo mới.
+- Đã rà Project Structure và Module Ownership trong README: tác vụ không đổi cấu trúc hay
+  trách nhiệm module nên không cần sửa. README và docs giữ nguyên.
+- Không thay đổi BookingService.java và FoodOrderService.java vốn đã có sửa đổi từ trước tác vụ.
+
+7. KIỂM TRA HOÀN TẤT
+
+- 99 test hiện có thuộc MonthlyPerformanceServiceTest, BranchDashboardComparisonTest,
+  FinancialReportingContractTest chạy thành công bằng Maven cài sẵn.
+- 6 file frontend parse thành công; AST giống HEAD khi bỏ comment và metadata vị trí.
+- Diff của 9 file nguồn chỉ thêm/đổi comment Java/JavaScript/SQL, không đổi dòng lệnh.
+- git diff --check đạt; không tạo file test mới.
