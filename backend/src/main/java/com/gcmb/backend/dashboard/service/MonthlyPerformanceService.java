@@ -16,6 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class MonthlyPerformanceService {
+  // Báo cáo tháng dùng hai danh sách khóa để ghép số liệu kỳ trước và cộng tổng theo đúng kiểu.
+  // Các khoản tiền dùng BigDecimal, các chỉ số đếm dùng số nguyên.
   static final int MAX_REPORT_BRANCH_IDS = 50;
   private static final List<String> MONEY_METRICS = List.of("revenue", "billRevenue", "roomRevenue", "fnbRevenue", "overtimeRevenue", "otherRevenue", "expenses", "operatingExpense", "salary", "investment", "profit", "netCashFlow", "forfeitedDeposits");
   private static final List<String> COUNT_METRICS = List.of("billCount", "bookingCount", "completedBookings", "cancelledNoShowBookings", "expenseCount");
@@ -28,18 +30,26 @@ public class MonthlyPerformanceService {
   @Transactional(readOnly = true)
   // Báo cáo hiệu quả tháng tổng hợp kết quả theo cơ sở và đối chiếu với tháng trước.
   public Map<String, Object> report(Identity actor, LocalDate month, UUID branchId) {
+    // Kiểm tra phạm vi trước khi lấy dữ liệu, kể cả khi truy vấn đã có trong bộ nhớ đệm.
+    // Với Tổng quan cơ sở, month là ngày đầu của tháng chứa mốc bắt đầu báo cáo.
     requireScope(actor, branchId);
     if (YearMonth.from(month).isAfter(YearMonth.now(FinancialPeriodService.ZONE)))
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không thể xem báo cáo của tháng chưa diễn ra.");
+    // Đọc cùng phạm vi cơ sở ở hai tháng liên tiếp. Đây là đối chiếu theo tháng của result.
+    // Ba thẻ tài chính dùng reportComparison do controller tính theo kỳ người dùng chọn.
     var current = monthlyPerformanceRepository.monthlyRows(month, branchId);
     var priorRows = monthlyPerformanceRepository.monthlyRows(month.minusMonths(1), branchId);
+    // Tra theo UUID để ghép đúng cơ sở ngay cả khi thứ tự hoặc số lượng dòng giữa hai tháng khác nhau.
     Map<UUID, Map<String, Object>> priorByBranch = new HashMap<>();
     for (var row : priorRows) priorByBranch.put((UUID) row.get("id"), row);
     for (var row : current) {
       var prior = priorByBranch.get((UUID) row.get("id"));
+      // Ví dụ revenue sinh thêm previousRevenue. Nếu kỳ trước thiếu cả dòng cơ sở, điền 0 theo kiểu từng chỉ số.
       for (String key : MONEY_METRICS) row.put("previous" + cap(key), prior == null ? BigDecimal.ZERO : prior.get(key));
       for (String key : COUNT_METRICS) row.put("previous" + cap(key), prior == null ? 0L : prior.get(key));
     }
+    // Báo cáo tháng dùng chung còn trả tổng, mức thay đổi và các nhóm thu chi.
+    // DashboardController.branch chỉ lấy dòng cơ sở trong results để đặt vào result.
     var totals = totals(current);
     var previousTotals = totals(priorRows);
     var changes = changes(totals, previousTotals);
@@ -111,21 +121,30 @@ public class MonthlyPerformanceService {
     );
   }
 
+  /**
+   * Tìm kỳ đối chiếu cho khoảng báo cáo tính cả ngày đầu và ngày cuối.
+   * Tổng quan cơ sở gọi trực tiếp phương thức này từ ReportRange.previous() để so sánh các kỳ cùng cơ sở.
+   */
   public static DateRange comparisonRange(LocalDate from, LocalDate to, String comparison) {
     // Kỳ so sánh: prev lùi đúng số ngày của kỳ; previous-day/month/year lùi 1 ngày/tháng/năm.
     // Nếu kỳ hiện tại trọn tháng thì kỳ trước cũng lấy đến cuối tháng; kỳ đang dở giữ ngày kết thúc đã lùi.
     return switch (comparison) {
       case "prev" -> {
+        // Với RANGE, cộng 1 để tính đủ ngày đầu. Ví dụ kỳ 10–12/03 có ba ngày, đối chiếu với 07–09/03.
         long days = java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1;
         yield new DateRange(from.minusDays(days), from.minusDays(1));
       }
+      // Khi xem một ngày, lùi cả hai mốc một ngày. LocalDate tự xử lý giao tháng, giao năm và năm nhuận.
       case "previous-day" -> new DateRange(from.minusDays(1), to.minusDays(1));
       case "previous-month" -> {
+        // Lùi hai đầu theo tháng lịch để kỳ đang diễn ra chỉ so với phần tương ứng của tháng trước.
         LocalDate start = from.minusMonths(1);
         LocalDate end = to.minusMonths(1);
+        // Nếu người dùng xem trọn tháng, lấy hết tháng trước dù dài hơn. Ví dụ tháng 2 đủ kỳ sẽ so đến 31/01.
         if (from.getDayOfMonth() == 1 && to.getDayOfMonth() == to.lengthOfMonth()) end = end.withDayOfMonth(end.lengthOfMonth());
         yield new DateRange(start, end);
       }
+      // Lùi theo năm lịch. Nếu mốc là 29/02 mà năm trước không nhuận, LocalDate chọn 28/02.
       case "previous-year", "yoy" -> new DateRange(from.minusYears(1), to.minusYears(1));
       default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kỳ so sánh không hợp lệ.");
     };
@@ -320,6 +339,8 @@ public class MonthlyPerformanceService {
     return monthlyPerformanceRepository.accountingEntries(month, branchIds);
   }
 
+  // Các lần đọc cho biểu đồ, thẻ tài chính và kỳ đối chiếu đều đi qua hàm ba tham số này.
+  // Controller đã kiểm tra quyền và truyền cùng mã cơ sở cho từng khoảng.
   // Doanh thu theo ngày lấy từ MonthlyPerformanceRepository. Ngày start được tính, ngày end được loại trừ.
   public List<Map<String,Object>> dailyRevenue(LocalDate start, LocalDate end, UUID branchId) {
     return monthlyPerformanceRepository.dailyRevenue(start, end, branchId);
@@ -329,6 +350,7 @@ public class MonthlyPerformanceService {
     return dailyRevenue(start, start.plusMonths(1), branchId);
   }
 
+  // Khởi tạo đủ khóa ngay cả khi không có dòng. Cộng riêng số tiền, số lượt và số giờ của từng cơ sở.
   Map<String,Object> totals(List<Map<String,Object>> rows) {
     // Tổng tiền và lượt đặt = cộng các cơ sở; cộng riêng giờ phòng đã dùng và giờ phòng có thể bán.
     // Lấp đầy toàn phạm vi (%) = tổng giờ đã dùng / tổng giờ có thể bán * 100 (bình quân có trọng số).
@@ -343,6 +365,8 @@ public class MonthlyPerformanceService {
       occupiedHours=occupiedHours.add((BigDecimal)row.get("occupiedRoomHours"));
       sellableHours=sellableHours.add((BigDecimal)row.get("sellableRoomHours"));
     }
+    // Tính biên lợi nhuận và công suất từ tổng tử số và mẫu số để mỗi cơ sở đóng góp đúng quy mô.
+    // Nếu thiếu doanh thu hoặc số giờ có thể bán, tỷ lệ tương ứng để null.
     BigDecimal revenue=(BigDecimal)result.get("revenue"), profit=(BigDecimal)result.get("profit");
     result.put("margin", revenue.signum()>0 ? profit.multiply(BigDecimal.valueOf(100)).divide(revenue,2,RoundingMode.HALF_UP) : null);
     result.put("occupancyRate", sellableHours.signum()>0 ? occupiedHours.multiply(BigDecimal.valueOf(100)).divide(sellableHours,2,RoundingMode.HALF_UP) : null);
@@ -351,6 +375,7 @@ public class MonthlyPerformanceService {
     return result;
   }
 
+  // Tính biến động của tổng tháng theo từng khóa. Khi kỳ trước bằng 0, trả null vì không có mẫu số hợp lệ.
   private Map<String,Object> changes(Map<String,Object> current, Map<String,Object> previous) {
     var result = new LinkedHashMap<String,Object>();
     var keys = new ArrayList<String>(); keys.addAll(MONEY_METRICS); keys.addAll(COUNT_METRICS); keys.addAll(List.of("margin","occupancyRate"));
@@ -362,11 +387,14 @@ public class MonthlyPerformanceService {
     return result;
   }
 
+  // Báo cáo tháng dùng chung cho ba vai trò. Quản lý cơ sở cần mã trùng với Identity và còn phân công,
+  // nên không thể truyền null để yêu cầu kết quả của toàn chuỗi.
   private void requireScope(Identity actor, UUID branchId) {
     if (actor == null || !List.of("ACCOUNTANT","HEAD_OFFICE_MANAGER","BRANCH_MANAGER").contains(actor.role())) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Bạn không có quyền xem báo cáo hiệu quả kinh doanh.");
     if ("BRANCH_MANAGER".equals(actor.role()) && (actor.branchId()==null || !actor.branchId().equals(branchId)
       || !monthlyPerformanceRepository.isBranchManagerOf(actor.id(),actor.branchId())))
       throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Bạn không có quyền xem đối với cơ sở này.");
+    // Với yêu cầu có mã cơ sở, kiểm tra thêm trạng thái ACTIVE trước khi đọc các dòng báo cáo tháng.
     if (branchId!=null && !monthlyPerformanceRepository.activeBranchExists(branchId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Cơ sở đang chọn không hoạt động hoặc không tồn tại.");
   }
 
