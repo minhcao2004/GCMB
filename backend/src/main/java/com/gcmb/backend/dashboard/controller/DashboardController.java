@@ -25,24 +25,46 @@ public class DashboardController {
         this.monthlyPerformanceService = monthlyPerformanceService;
     }
 
+    public Map<String, Object> chain(Identity actor, String month, UUID branchId) {
+        return chain(actor, month, branchId, null, null, null);
+    }
+
     // Nguồn dữ liệu dashboard cấp cao cho công suất phòng, booking và cảnh báo vận hành. KPI tài chính đi qua FinancialController.financialOverview().
     @GetMapping("/api/v1/head-office/dashboard")
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")
-    public Map<String, Object> chain(@AuthenticationPrincipal Identity actor, @RequestParam String month, @RequestParam(required = false) UUID branchId) {
+    public Map<String, Object> chain(@AuthenticationPrincipal Identity actor, @RequestParam String month,
+                                     @RequestParam(required = false) UUID branchId,
+                                     @RequestParam(required = false) String period,
+                                     @RequestParam(required = false) String from,
+                                     @RequestParam(required = false) String to) {
         requireRole(actor, "HEAD_OFFICE_MANAGER");
         LocalDate start = month(month);
+        ReportRange selectedReport = null;
+        if (period != null || from != null || to != null) {
+            LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+            selectedReport = reportRange(period, from, to, start, today);
+            if (selectedReport.to().isAfter(today))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không thể xem báo cáo đến ngày trong tương lai.");
+        }
         List<Map<String, Object>> options = dashboardRepository.findActiveBranchOptions();
         Map<String, Object> report = monthlyPerformanceService.report(actor,start,branchId);
         List<Map<String,Object>> rows = (List<Map<String,Object>>) report.get("results");
-        return Map.ofEntries(Map.entry("month",month),Map.entry("branches",options),Map.entry("results",rows),
+        Map<String, Object> result = new LinkedHashMap<>(Map.ofEntries(Map.entry("month",month),Map.entry("branches",options),Map.entry("results",rows),
             Map.entry("totals",report.get("totals")),Map.entry("previousTotals",report.get("previousTotals")),
             Map.entry("changes",report.get("changes")),Map.entry("revenueGroups",report.get("revenueGroups")),
             Map.entry("expenseGroups",report.get("expenseGroups")),Map.entry("dailyRevenue",dailyRevenue(start,branchId)),
             Map.entry("revenueMix",revenueMix(start,branchId)),Map.entry("occupancyByBranch",rows),
             Map.entry("hourlyOccupancy",dashboardRepository.hourlyOccupancy(start,start.plusMonths(1),branchId)),
             Map.entry("roomTypePerformance",dashboardRepository.roomTypePerformance(start,start.plusMonths(1),branchId)),
-            Map.entry("warnings",dashboardRepository.operationalWarnings(branchId)));
+            Map.entry("warnings",dashboardRepository.operationalWarnings(branchId))));
+        // Giữ các thẻ vận hành theo tháng; biểu đồ dùng đúng kỳ ngày/tháng/năm đang chọn.
+        if (selectedReport != null) {
+            ReportRange previousReport = selectedReport.previous();
+            result.put("periodTotals", dashboardRepository.operatingSummary(selectedReport.from(), selectedReport.toExclusive(), branchId));
+            result.put("comparisonPeriodTotals", dashboardRepository.operatingSummary(previousReport.from(), previousReport.toExclusive(), branchId));
+        }
+        return result;
     }
 
     // Tổng quan Quản lý cơ sở trả các thẻ KPI và biểu đồ từ hai bộ lọc độc lập.

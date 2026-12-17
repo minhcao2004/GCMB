@@ -285,7 +285,8 @@ public class MonthlyPerformanceRepository {
            greatest(a.starts_at,((d.day::date+time '08:00') AT TIME ZONE br.timezone))))/3600)),0) occupied_hours
         FROM gcmb.branch br CROSS JOIN generate_series(?::date,(?::date-1),interval '1 day') d(day)
         -- Lọc trước theo cả tháng để không ghép mọi lượt phân phòng với từng ngày; điều kiện theo ngày bên dưới vẫn quyết định kết quả.
-        LEFT JOIN (SELECT a.* FROM gcmb.room_allocation a JOIN gcmb.branch ab ON ab.id=a.branch_id
+        -- Chỉ cộng giờ khi có lượt phân phòng. Dòng rỗng khiến LEAST/GREATEST tính đủ 12 giờ.
+        JOIN (SELECT a.* FROM gcmb.room_allocation a JOIN gcmb.branch ab ON ab.id=a.branch_id
           WHERE a.state IN ('OCCUPIED','FINISHED')
             AND a.starts_at<(((?::date-1)+time '20:00') AT TIME ZONE ab.timezone)
             AND COALESCE(a.actual_end,a.ends_at)>((?::date+time '08:00') AT TIME ZONE ab.timezone)) a ON a.branch_id=br.id

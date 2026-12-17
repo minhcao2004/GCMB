@@ -34,6 +34,49 @@ public class DashboardRepository {
             Boolean.class, userId, branchId));
     }
 
+    public Map<String, Object> operatingSummary(LocalDate from, LocalDate toExclusive, UUID branchId) {
+        return reportCache.get("DashboardRepository.operatingSummary", () -> operatingSummaryQuery(from, toExclusive, branchId), from, toExclusive, branchId);
+    }
+
+    // Cùng định nghĩa báo cáo tháng: bỏ booking đã hủy, công suất theo giờ phòng bán được từ 08:00 đến 20:00.
+    private Map<String, Object> operatingSummaryQuery(LocalDate from, LocalDate toExclusive, UUID branchId) {
+        long days = java.time.temporal.ChronoUnit.DAYS.between(from, toExclusive);
+        return jdbcTemplate.queryForMap("""
+            WITH selected_branches AS (
+                SELECT id,timezone FROM gcmb.branch WHERE (CAST(? AS uuid) IS NULL OR id=?)
+            ), bookings AS (
+                SELECT count(*) AS booking_count
+                FROM gcmb.booking b JOIN selected_branches br ON br.id=b.branch_id
+                WHERE b.status<>'CANCELLED'
+                  AND b.planned_start >= (?::date::timestamp AT TIME ZONE br.timezone)
+                  AND b.planned_start < (?::date::timestamp AT TIME ZONE br.timezone)
+            ), occupied AS (
+                SELECT COALESCE(sum(greatest(0,extract(epoch FROM
+                    (least(COALESCE(a.actual_end,a.ends_at),((d.day::date+time '20:00') AT TIME ZONE br.timezone))-
+                     greatest(a.starts_at,((d.day::date+time '08:00') AT TIME ZONE br.timezone))))/3600)),0) occupied_hours
+                FROM selected_branches br CROSS JOIN generate_series(?::date,(?::date-1),interval '1 day') d(day)
+                -- Chỉ cộng giờ khi có lượt phân phòng. Dòng rỗng khiến LEAST/GREATEST tính đủ 12 giờ.
+                JOIN (SELECT a.* FROM gcmb.room_allocation a JOIN selected_branches ab ON ab.id=a.branch_id
+                    WHERE a.state IN ('OCCUPIED','FINISHED')
+                      AND a.starts_at<(((?::date-1)+time '20:00') AT TIME ZONE ab.timezone)
+                      AND COALESCE(a.actual_end,a.ends_at)>((?::date+time '08:00') AT TIME ZONE ab.timezone)) a ON a.branch_id=br.id
+                    AND a.starts_at<((d.day::date+time '20:00') AT TIME ZONE br.timezone)
+                    AND COALESCE(a.actual_end,a.ends_at)>((d.day::date+time '08:00') AT TIME ZONE br.timezone)
+                    AND EXISTS (SELECT 1 FROM gcmb.room r WHERE r.id=a.room_id
+                        AND r.operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE'))
+            ), capacity AS (
+                SELECT count(*)*?::numeric*12 AS sellable_hours
+                FROM gcmb.room r JOIN selected_branches br ON br.id=r.branch_id
+                WHERE r.operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE')
+            )
+            SELECT bookings.booking_count AS "bookingCount",occupied.occupied_hours AS "occupiedRoomHours",
+                capacity.sellable_hours AS "sellableRoomHours",
+                CASE WHEN capacity.sellable_hours>0
+                    THEN round(occupied.occupied_hours*100/capacity.sellable_hours,2) END AS "occupancyRate"
+            FROM bookings CROSS JOIN occupied CROSS JOIN capacity
+            """, branchId, branchId, from, toExclusive, from, toExclusive, toExclusive, from, days);
+    }
+
     // Nguồn dữ liệu dashboard cơ sở cho Phòng đang sử dụng, Mặt hàng tồn thấp và Nhân viên đi làm hôm nay.
     public Map<String, Object> branchOperations(UUID branchId) {
         Map<String, Object> operational = jdbcTemplate.queryForMap("""
