@@ -109,6 +109,7 @@ export default function AttendancePage({
 
   const closed = data?.period.status === 'CLOSED';
   const readonly = readOnly || data?.readOnly || closed;
+  const templates = Array.isArray(data?.templates) ? data.templates : [];
   const matches = (row) =>
     matchesSearch(`${row.code} ${row.fullName}`, search);
   const scopedRows = dailyEmployee
@@ -213,7 +214,7 @@ export default function AttendancePage({
               onChange={(e) => setTemplate(e.target.value)}
             >
               <option value="">Tất cả ca</option>
-              {data?.templates.map((templateItem, i) => (
+              {templates.map((templateItem, i) => (
                 <option key={templateItem.id} value={templateItem.id}>
                   Ca {i + 1}
                 </option>

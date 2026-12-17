@@ -12,6 +12,7 @@ function kindLabel(kind) {
 }
 
 export default function FinanceAttachments({ rows = [], compact = false }) {
+  const attachments = Array.isArray(rows) ? rows : [];
   const [preview, setPreview] = useState(null);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState('');
@@ -25,7 +26,7 @@ export default function FinanceAttachments({ rows = [], compact = false }) {
     };
   }, [preview]);
 
-  if (!rows.length) return <small>Chưa có chứng từ đính kèm</small>;
+  if (!attachments.length) return <small>Chưa có chứng từ đính kèm</small>;
 
   async function openAttachment(item, path, label) {
     setOpening(true);
@@ -47,7 +48,7 @@ export default function FinanceAttachments({ rows = [], compact = false }) {
 
   return <>
     <div className={compact ? 'finance-files finance-files-compact' : 'finance-files'}>
-      {rows.map((item) => {
+      {attachments.map((item) => {
         const path = '/finance/attachments/' + item.id;
         const label = kindLabel(item.kind);
         const image = isImageAttachment(item.mime_type ?? item.mimeType, item.original_name ?? item.name);

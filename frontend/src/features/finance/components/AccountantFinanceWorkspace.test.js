@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import '@testing-library/jest-dom';
 import CashClosingRegister from './CashClosingRegister';
 import DrawerFundingPanel from './DrawerFundingPanel';
+import ShiftCashHandoverPanel from './ShiftCashHandoverPanel';
 import DirectExpenseDialog from './DirectExpenseDialog';
 import RecurringExpensesTab from './RecurringExpensesTab';
 import { financeApi } from '../services/financeApi';
@@ -90,6 +91,31 @@ test('retries when both reconciliation reports and notifications are unavailable
   fireEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
   expect(await screen.findByText('Không có báo cáo phù hợp.')).toBeInTheDocument();
   expect(screen.getByText('Chưa có thông báo gửi báo cáo.')).toBeInTheDocument();
+});
+
+test.each([undefined, null, {}])('keeps reconciliation usable when the notification list is missing (%s)', async (notifications) => {
+  financeApi.get.mockImplementation((path) => Promise.resolve(path.endsWith('/notifications') ? notifications : []));
+  render(<CashClosingRegister onOpen={jest.fn()} refresh={0} />);
+  expect(await screen.findByText('Không có báo cáo phù hợp.')).toBeInTheDocument();
+  expect(await screen.findByText('Chưa có thông báo gửi báo cáo.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Tải lại' })).toBeEnabled();
+});
+
+test.each([undefined, null, {}])('keeps drawer funding usable when the branch list is missing (%s)', async (branchList) => {
+  financeApi.get.mockResolvedValue({ fundBalance: 2000000, branches: branchList, requests: [] });
+  render(<DrawerFundingPanel user={{ role: 'ACCOUNTANT' }} />);
+  expect(await screen.findByRole('option', { name: 'Tất cả cơ sở' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Tải lại yêu cầu' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Thanh toán cấp két' })).not.toBeInTheDocument();
+});
+
+test.each([undefined, null, {}])('handles missing cash handover collections (%s)', async (missingList) => {
+  financeApi.get.mockResolvedValue({ pending: missingList, shifts: missingList });
+  render(<ShiftCashHandoverPanel user={{ branchId: 'a' }} manager />);
+  await waitFor(() => expect(screen.queryByText('Đang tải bàn giao ca…')).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: 'Tải lại' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Xử lý chênh lệch' })).not.toBeInTheDocument();
+  expect(financeApi.post).not.toHaveBeenCalled();
 });
 
 test('filters recurring templates by creation day in Vietnam and by branch', async () => {

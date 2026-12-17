@@ -111,6 +111,8 @@ export default function ShiftCashHandoverPanel({ user, manager = false, readOnly
     finally { setBusy(false); }
   };
   const different = selected && actual !== '' && Number(actual) !== Number(selected.expected);
+  const pendingRecords = Array.isArray(data?.pending) ? data.pending : [];
+  const shifts = Array.isArray(data?.shifts) ? data.shifts : [];
 
   return <section className="cash-handover" aria-label="Bàn giao tiền mặt chuyển ca">
     <header className="cash-handover-heading">
@@ -123,9 +125,9 @@ export default function ShiftCashHandoverPanel({ user, manager = false, readOnly
     </header>
     <ToastStack error={!selected ? error : ''} notice={notice} onCloseError={() => setError('')} onCloseNotice={() => setNotice('')} />
     {loading ? <p role="status">Đang tải bàn giao ca…</p> : data && <>
-      {data.pending.length > 0 && <section className="finance-card cash-handover-pending">
-        <h3>{data.pending.length} bàn giao chênh lệch cần QLCS xử lý</h3>
-        {<PaginatedList pageSize={5}>{data.pending.map((record) => <div className="cash-handover-pending-row" key={record.id}>
+      {pendingRecords.length > 0 && <section className="finance-card cash-handover-pending">
+        <h3>{pendingRecords.length} bàn giao chênh lệch cần QLCS xử lý</h3>
+        {<PaginatedList pageSize={5}>{pendingRecords.map((record) => <div className="cash-handover-pending-row" key={record.id}>
           <div><strong>{displayDate(record.business_date)} · Ca {record.shift_number} · {record.stage === 'DISPATCH' ? 'Giao tiền' : 'Nhận tiền'}</strong>
             <p>Thực đếm {vnd(record.actual_amount)} · Chênh lệch {vnd(record.variance)}</p>
             <p>{record.actor_name}: {record.note}</p></div>
@@ -142,7 +144,7 @@ export default function ShiftCashHandoverPanel({ user, manager = false, readOnly
         </form>}
       </section>}
       <div className="cash-handover-grid">
-        {data.shifts.map((shift) => {
+        {shifts.map((shift) => {
           const record = shift.record;
           const dispatch = shift.dispatch;
           return <article className={`finance-card cash-handover-shift${selected?.shift === shift.shift ? ' is-selected' : ''}`} key={shift.shift}>

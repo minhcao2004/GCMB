@@ -76,7 +76,7 @@ export default function CashClosingRegister({ refresh, busy, onOpen }) {
     let active = true;
     setNotificationError('');
     setLoadingNotices(true);
-    api.get(path + '/notifications').then((result) => { if (active) setNotifications(result); })
+    api.get(path + '/notifications').then((result) => { if (active) setNotifications(Array.isArray(result) ? result : []); })
       .catch((failure) => { if (active) setNotificationError(errorText(failure)); })
       .finally(() => { if (active) setLoadingNotices(false); });
     return () => { active = false; };

@@ -32,7 +32,10 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
   const [to, setTo] = useState(initialQuery.get('to') || today());
   const [status, setStatus] = useState(initialQuery.get('status') || '');
   const [search, setSearch] = useState('');
-  const [preview, setPreview] = useState(null);
+  const previewKey = `${base}:${branch || ''}:${tab}:${tab === 'remit' ? remittanceDate : date}`;
+  const [previewState, setPreviewState] = useState(null);
+  // Hai API xem trước có cấu trúc khác nhau; chỉ render dữ liệu đúng tab, ngày và cơ sở hiện tại.
+  const preview = previewState?.key === previewKey ? previewState.data : null;
   const [saved, setSaved] = useState(null);
   const [rows, setRows] = useState([]);
   const [detail, setDetail] = useState(null);
@@ -59,7 +62,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     setError('');
     setDetail(null);
     setSaved(null);
-    setPreview(null);
+    setPreviewState(null);
     setConfirm(false);
     if (tab === 'handover') { setLoading(false); return () => { active = false; }; }
     const load = async () => {
@@ -67,12 +70,12 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
         if (tab === 'remit') {
           // [Nộp tiền khỏi két] Tải số có thể nộp theo ngày nguồn để giới hạn số tiền ở biểu mẫu.
           const data = await api.get(base + '/remittances/preview', { date: remittanceDate }, branch);
-          if (active) setPreview(data);
+          if (active) setPreviewState({ key: previewKey, data });
         } else if (tab === 'create') {
           // [Chốt quỹ cuối ngày] Gửi ngày nghiệp vụ của cơ sở để tải tiền đầu ngày, thu, chi và số tiền dự kiến còn trong két.
           const data = await api.get(base + '/preview', { date }, branch);
           if (!active) return;
-          setPreview(data);
+          setPreviewState({ key: previewKey, data });
           if (data.existing.length) {
             // [Chốt quỹ cuối ngày] Nếu ngày đó đã có báo cáo, lấy chi tiết theo ID để hiện số thực đếm và thông tin đã lưu.
             const report = await api.get(base + '/' + data.existing[0].id, {}, branch);
@@ -97,7 +100,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     };
     load();
     return () => { active = false; };
-  }, [accounting, base, branch, tab, date, remittanceDate, from, to, status, refresh]);
+  }, [accounting, base, branch, tab, date, remittanceDate, from, to, status, refresh, previewKey]);
 
   // Giữ cửa sổ Chi tiết từ nhánh hiện tại cùng luồng chốt/cấp két mới.
   useEffect(() => {
@@ -209,10 +212,13 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     } catch (e) { setError(message(e)); }
     finally { setBusy(false); }
   };
+  // BR-96: chênh lệch = thực đếm - dự kiến, dùng nguồn của đúng tab/ngày/cơ sở đang xem.
   const cashVariance = preview && actual !== '' ? Number(actual) - Number(preview.expected) : null;
   const needsExplanation = cashVariance !== null && cashVariance !== 0;
   const shown = rows.filter((row) => matchesSearch(`${row.branchName} ${row.business_date} ${row.explanation || ''}`, search));
   const canCorrect = saved?.status === 'NEEDS_EXPLANATION';
+  const detailEvidence = Array.isArray(detail?.evidence) ? detail.evidence : [];
+  const detailReviews = Array.isArray(detail?.reviews) ? detail.reviews : [];
 
   return <section className={`finance-page cash-closing-page${accounting ? ' cash-closing-accountant' : ''}`}>
     <h1>{accounting ? 'Đối soát quỹ' : 'Chốt quỹ cuối ngày'}</h1>
@@ -312,7 +318,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
         <Line label="Tiền mặt thực đếm" value={detail.actual_closing} />
         <Difference label="Chênh lệch tiền mặt" value={detail.variance} />
         <p>Giải trình: {detail.explanation || 'Không có.'}</p>
-        {detail.evidence.map((evidenceFile) => <AttachmentAction label={"Tải minh chứng phiên bản " + (evidenceFile.revision || "cũ")} filename={evidenceFile.name} path={!branch ? base + "/" + detail.id + "/evidence?revision=" + evidenceFile.revision : undefined} key={evidenceFile.revision} onClick={async () => {
+        {detailEvidence.map((evidenceFile) => <AttachmentAction label={"Tải minh chứng phiên bản " + (evidenceFile.revision || "cũ")} filename={evidenceFile.name} path={!branch ? base + "/" + detail.id + "/evidence?revision=" + evidenceFile.revision : undefined} key={evidenceFile.revision} onClick={async () => {
           try { await api.download(base + '/' + detail.id + '/evidence?revision=' + evidenceFile.revision, evidenceFile.name, branch); }
           catch (e) { setError(message(e)); }
         }} />)}
@@ -322,7 +328,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
           <p>Thực đếm {vnd(version.payload.actual_closing)} · Chênh lệch {vnd(version.payload.variance)}</p>
           <p>{version.payload.explanation || 'Không có giải trình.'}</p>
         </div>)}</PaginatedList>}</details>}
-        {<PaginatedList pageSize={5}>{detail.reviews.map((reviewItem) => <div className="finance-info" key={reviewItem.id}><strong>{reviewItem.decision === 'RECONCILED' ? 'Kết luận đối soát' : 'Yêu cầu bổ sung'} · {reviewItem.username}</strong><p>{reviewItem.note}</p></div>)}</PaginatedList>}
+        {<PaginatedList pageSize={5}>{detailReviews.map((reviewItem) => <div className="finance-info" key={reviewItem.id}><strong>{reviewItem.decision === 'RECONCILED' ? 'Kết luận đối soát' : 'Yêu cầu bổ sung'} · {reviewItem.username}</strong><p>{reviewItem.note}</p></div>)}</PaginatedList>}
         {!accounting && detail.status === 'NEEDS_EXPLANATION' && !readOnly && <button className="finance-primary" onClick={() => edit(detail)}>Bổ sung báo cáo</button>}
         {accounting && detail.status === 'SUBMITTED' && <form onSubmit={(e) => { e.preventDefault(); review(false); }}>
           <label>Kết luận / nội dung cần bổ sung (không bắt buộc)<textarea maxLength={2000} value={conclusion} onChange={(e) => setConclusion(e.target.value)} /></label>
@@ -363,8 +369,9 @@ function ReportSummary({ source }) {
   </>;
 }
 function MovementTable({ rows }) {
+  const movements = Array.isArray(rows) ? rows : [];
   return <div className="finance-table-wrap cash-closing-movements"><PaginatedTable pageSize={5}>
     <thead><tr><th>Giao dịch</th><th>Số tiền</th></tr></thead>
-    <tbody>{rows.map((r) => <tr key={r.id}><td>{r.description?.replace(/\s+BK-[A-Z0-9-]+$/i, '')}<small>{new Date(r.time).toLocaleString('vi-VN')}</small></td><td>{vnd(r.amount)}</td></tr>)}</tbody>
-  </PaginatedTable>{!rows.length && <p>Không có giao dịch tiền mặt trong ngày.</p>}</div>;
+    <tbody>{movements.map((r) => <tr key={r.id}><td>{r.description?.replace(/\s+BK-[A-Z0-9-]+$/i, '')}<small>{new Date(r.time).toLocaleString('vi-VN')}</small></td><td>{vnd(r.amount)}</td></tr>)}</tbody>
+  </PaginatedTable>{!movements.length && <p>Không có giao dịch tiền mặt trong ngày.</p>}</div>;
 }

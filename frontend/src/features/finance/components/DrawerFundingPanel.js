@@ -138,7 +138,8 @@ export default function DrawerFundingPanel({ user, refreshKey = 0, onChange }) {
     finally { setBusy(false); }
   };
 
-  const rows = data?.requests || [];
+  const rows = Array.isArray(data?.requests) ? data.requests : [];
+  const branches = Array.isArray(data?.branches) ? data.branches : [];
   const visibleRows = rows.filter((row) => !statusFilter || row.status === statusFilter);
   const pending = rows.some((row) => row.status === 'REQUESTED' && row.account_id === data?.accountId);
   const validAmount = /^\d+$/.test(amount) && Number(amount) >= 500000 && Number(amount) <= 1000000;
@@ -158,7 +159,7 @@ export default function DrawerFundingPanel({ user, refreshKey = 0, onChange }) {
         <div className="finance-workspace-filters" role="group" aria-label="Lọc yêu cầu cấp tiền két">
           <label>Cơ sở<select value={filter} onChange={(event) => setFilter(event.target.value)}>
             <option value="">Tất cả cơ sở</option>
-            {data.branches.map((branchItem) => <option key={branchItem.id} value={branchItem.id}>{branchItem.name}</option>)}
+            {branches.map((branchItem) => <option key={branchItem.id} value={branchItem.id}>{branchItem.name}</option>)}
           </select></label>
           <label>Trạng thái<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
             <option value="">Tất cả trạng thái</option>

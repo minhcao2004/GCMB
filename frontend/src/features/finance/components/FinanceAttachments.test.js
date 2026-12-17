@@ -20,6 +20,12 @@ afterEach(() => {
   URL.revokeObjectURL = originalRevoke;
 });
 
+test.each([undefined, null, {}])('handles an absent or invalid attachment list (%s)', (rows) => {
+  render(<FinanceAttachments rows={rows} />);
+  expect(screen.getByText('Chưa có chứng từ đính kèm')).toBeInTheDocument();
+  expect(apiClient.get).not.toHaveBeenCalled();
+});
+
 test('opens a PDF receipt through the authenticated endpoint and releases it when closed', async () => {
   const file = new Blob(['receipt'], { type: 'application/pdf' });
   apiClient.get.mockResolvedValue({ data: file });

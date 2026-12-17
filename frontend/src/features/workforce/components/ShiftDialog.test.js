@@ -1,9 +1,15 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { shiftApi } from '../services/shiftApi';
 import ShiftDialog from './ShiftDialog';
+import AttendancePage from '../pages/AttendancePage';
+import { attendanceApi } from '../services/attendanceApi';
 
 jest.mock('../../../api/client', () => ({}));
+jest.mock('../services/attendanceApi', () => ({
+  ...jest.requireActual('../services/attendanceApi'),
+  attendanceApi: { daily: jest.fn() },
+}));
 jest.mock('../../auth/services/authApi', () => ({ apiErrors: (error) => error.errors }));
 jest.mock('../services/shiftApi', () => ({
   ...jest.requireActual('../services/shiftApi'),
@@ -49,6 +55,14 @@ function show(type, overrides = {}) {
   render(<ShiftDialog dialog={{ type, data, shift, assignment, ...overrides }} manager scope={scope} {...callbacks} />);
   return callbacks;
 }
+
+test.each([undefined, null, {}])('renders daily attendance when shift filter options are missing (%s)', async (templates) => {
+  attendanceApi.daily.mockResolvedValue({ period: { status: 'OPEN' }, rows: [], templates, timezone: 'Asia/Ho_Chi_Minh' });
+  render(<AttendancePage branchScope="branch-a" view="daily" />);
+  await waitFor(() => expect(screen.queryByText('Đang tải bảng công…')).not.toBeInTheDocument());
+  expect(screen.getByRole('combobox', { name: 'Lọc ca chấm công' }).options).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Ghi nhận chấm công' })).toBeDisabled();
+});
 
 test('keeps the signup count as a lower bound and only publishes editable changed slots', async () => {
   const result = { shifts: [] };
