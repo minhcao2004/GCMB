@@ -119,7 +119,7 @@ export default function BusinessAssistant({ user }) {
     if (!open || user?.role !== 'HEAD_OFFICE_MANAGER') return undefined;
     let active = true;
     setError('');
-    // Hiện ngay ngữ cảnh lần trước (nếu có) trong lúc tải bản mới ở nền.
+    // [AI-01] Mở chat: dùng tạm cache rồi GET /context để lấy dữ liệu nền và cờ configured; bước này chưa gọi Gemini.
     const cacheKey = staleKey('assistant-context', month);
     const cached = readStale(cacheKey);
     if (cached) { setContext(cached); setLoading(false); } else setLoading(true);
@@ -178,7 +178,7 @@ export default function BusinessAssistant({ user }) {
     setSize({ width: Math.max(320, Math.min(window.innerWidth - (window.innerWidth - rect.right) - 12, width)),
       height: Math.max(360, Math.min(window.innerHeight - (window.innerHeight - rect.bottom) - 12, height)) });
   };
-  // Nút gửi và phím Enter đều đi qua submit. Hiển thị câu hỏi ngay trong lúc chờ backend.
+  // [AI-02] Gửi/Enter -> submit(): chuẩn bị câu hỏi và lịch sử gần nhất, hiển thị câu hỏi trong lúc đợi backend.
   const submit = async (event) => {
     event.preventDefault();
     const question = draft.trim();
@@ -196,18 +196,18 @@ export default function BusinessAssistant({ user }) {
     const pending = [...messages, { role: 'user', content: question }];
     setMessages(pending);
     try {
-      // Lấy CSRF trước khi POST câu hỏi tới backend GCMB. Backend mới dùng khóa API để gọi Gemini.
+      // [AI-02] Lấy CSRF cho POST /chat; API key Gemini chỉ được dùng ở backend.
       const { data: csrf } = await api.get('/auth/csrf');
-      // [Hỏi trợ lý AI] Gửi câu hỏi, tháng và lịch sử cần dùng để backend tạo câu trả lời trong đúng phạm vi.
+      // [AI-03] POST /chat -> Security -> BusinessAssistantController.chat(); branchId=null lấy nền toàn chuỗi.
       const { data } = await api.post(`${base}/chat`, { month, branchId: null, message: question, history }, {
         headers: { [csrf.headerName]: csrf.token }, timeout: 60000,
       });
       if (mounted.current) {
-        // Lưu câu trả lời và cuộc chat sau khi backend phản hồi thành công.
+        // [AI-09] Nhận answer/context và displayAnswer nếu có; lưu cả phần hiển thị nhưng lượt sau chỉ gửi content.
         setContext(data.context);
         const completed = savedMessages([...pending, { role: 'assistant', content: data.answer, displayAnswer: data.displayAnswer }]);
         const id = threadId || window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        // [Hỏi trợ lý AI] Đưa câu trả lời vào cuộc trò chuyện đang mở và cập nhật khung chat.
+        // [AI-09] Cập nhật React và localStorage theo tài khoản; lịch sử chat không được lưu lên server.
         setThreadId(id); setMessages(completed);
         saveThreads([{ id, updatedAt: new Date().toISOString(), messages: savedMessages(completed) }, ...threads.filter((thread) => thread.id !== id)]);
       }

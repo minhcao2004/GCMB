@@ -27,6 +27,7 @@ public class BusinessAssistantContext {
   }
 
   public void authorize(Identity actor) {
+    // [AI-04/07] Kiểm tra lại vai trò và trạng thái trong database cả khi gửi chat lẫn khi chạy công cụ.
     if (actor == null || !"HEAD_OFFICE_MANAGER".equals(actor.role()) || !businessAssistantRepository.isActiveHeadOfficeManager(actor.id()))
       throw new AuthFailure(403, "form", "Chỉ quản lý cấp cao đang hoạt động được sử dụng trợ lý kinh doanh.");
   }
@@ -37,6 +38,7 @@ public class BusinessAssistantContext {
     return staffService.headcount(actor, branchId);
   }
 
+  // [AI-07] Tạo nội dung thâm niên tại backend để chỉ frontend GCMB nhận chi tiết tên/ngày vào làm.
   public String staffTenureAnswer(Identity actor, UUID branchId) {
     authorize(actor);
     var today = LocalDate.now(FinancialPeriodService.ZONE);
@@ -78,7 +80,7 @@ public class BusinessAssistantContext {
     return staffService.workforceActivity(actor, branchId, from, through);
   }
 
-  // Dùng báo cáo tài chính sẵn có và thống kê vận hành để tạo dữ liệu nền theo tháng cho trợ lý.
+  // [AI-05] snapshot() -> MonthlyPerformanceService.report() + BusinessAssistantRepository: ghép dữ liệu nền theo tháng.
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   @SuppressWarnings("unchecked")
   public Map<String, Object> snapshot(Identity actor, String value, UUID branchId) {
@@ -135,7 +137,7 @@ public class BusinessAssistantContext {
     return result;
   }
 
-  // Đưa tên, UUID và tháng có hoạt động vào danh mục để Gemini tra đúng cơ sở và kỳ báo cáo.
+  // [AI-05] catalog() -> activityMonthsByBranch(): chỉ lấy tên/UUID/trạng thái/các tháng, chưa tải mọi báo cáo lịch sử.
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 30)
   public List<Map<String, Object>> catalog(Identity actor) {
     authorize(actor);
@@ -210,7 +212,7 @@ public class BusinessAssistantContext {
     if (branchId != null && !businessAssistantRepository.branchExists(branchId))
       throw new AuthFailure(400, "branchId", "Không tìm thấy cơ sở cần tra cứu.");
 
-    // Ghép chỉ tiêu tài chính với tiền phòng, F&B và số hóa đơn. dailyRevenue dùng mốc cuối loại trừ nên cộng một ngày.
+    // [AI-07] Báo cáo ngày tái dùng MonthlyPerformanceService; dailyRevenue có mốc cuối loại trừ nên cộng một ngày.
     var report = performance.overview(actor, from, to, branchId == null ? List.of() : List.of(branchId), "prev", "day");
     var revenueRows = performance.dailyRevenue(from, to.plusDays(1), branchId);
     var revenueByDay = new HashMap<String, Map<String, Object>>();
