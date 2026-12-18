@@ -93,6 +93,7 @@ export default function BookingEditDialog({ bookingId, timezone, onClose, onUpda
     : phoneFormatError(form.contactPhone);
   const currentCombo = detail?.charges?.find((charge) => charge.status === 'ACTIVE' && charge.comboId);
 
+  // BR-07: Kiểm tra lại phòng trống và báo giá khi đổi hạng phòng hoặc thời gian thuê.
   useEffect(() => {
     if (!bookingId || !formReady || !periodValid) {
       setLoadingRooms(false);
@@ -127,7 +128,8 @@ export default function BookingEditDialog({ bookingId, timezone, onClose, onUpda
       }).finally(() => { if (active) setLoadingRooms(false); });
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [bookingId, formReady, form?.startDate, form?.startTime, form?.endDate, form?.endTime, form?.pricingMode, form?.comboId, plannedStart, plannedEnd, periodValid]);
+  }, [bookingId, formReady, form?.startDate, form?.startTime, form?.endDate, form?.endTime,
+    form?.roomTypeId, form?.pricingMode, form?.comboId, plannedStart, plannedEnd, periodValid]);
 
   // Cập nhật trường vừa sửa và xóa lỗi biểu mẫu cũ.
   const change = (event) => {
@@ -178,7 +180,6 @@ if (!periodValid) return setFormError(
   };
 
   const canEdit = booking?.status === 'CONFIRMED' && new Date(booking.plannedStart) > new Date();
-  // BR-03, BR-04, BR-07: hạng đã chọn phải còn đủ phòng cho toàn bộ thời gian booking.
   const displayedCombos = currentCombo && !combos.some((combo) => combo.id === currentCombo.comboId)
     ? [{ id: currentCombo.comboId, name: currentCombo.description, durationMinutes: currentCombo.pricingSnapshot?.durationMinutes, price: currentCombo.unitPrice }, ...combos]
     : combos;
