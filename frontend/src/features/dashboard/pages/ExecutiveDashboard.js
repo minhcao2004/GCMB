@@ -53,6 +53,29 @@ function overviewParams(type, value, branchId) {
   return { ...range, compare: `previous-${type.toLowerCase()}`, granularity: type === 'YEAR' ? 'month' : 'day', ...(branchId ? { branchIds: [branchId] } : {}) };
 }
 
+function coversCalendarMonth(from, to, month) {
+  if (from !== `${month}-01` || !to?.startsWith(`${month}-`)) return false;
+  const nextDay = new Date(`${to}T00:00:00Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  return nextDay.getUTCDate() === 1;
+}
+
+function chartOperatingTotals(report, finance, periodType, operationsMonth, { from, to }) {
+  // Backend versions without range totals only provide full calendar months.
+  const previousMonth = new Date(`${operationsMonth}-01T00:00:00Z`);
+  previousMonth.setUTCMonth(previousMonth.getUTCMonth() - 1);
+  return {
+    periodTotals: report.periodTotals ?? (
+      periodType === 'MONTH' && coversCalendarMonth(from, to, operationsMonth) ? report.totals : null
+    ),
+    comparisonPeriodTotals: report.comparisonPeriodTotals ?? (
+      periodType === 'MONTH' && coversCalendarMonth(
+        finance.comparisonFrom, finance.comparisonTo, previousMonth.toISOString().slice(0, 7),
+      ) ? report.previousTotals : null
+    ),
+  };
+}
+
 function sortBranches(rows, metric, direction = -1) {
   // direction = -1 xếp giảm dần, = 1 xếp tăng dần; giá trị thiếu xuống cuối, bằng nhau xếp theo tên.
   return [...rows].sort((left, right) => {
@@ -179,7 +202,7 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
   const [mixState, setMixState] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
-  const queryKey = staleKey('executive-business-columns', periodType, periodValue, branchId);
+  const queryKey = staleKey('executive-business-columns-v2', periodType, periodValue, branchId);
   const overview = reportState?.key === queryKey ? reportState.data : null;
   const loading = reportState?.key !== queryKey;
   const mix = mixState?.key === queryKey ? mixState : null;
@@ -226,7 +249,7 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
         ...finance, scopeLabel, rows, warnings, approvals,
         approvalsAvailable: financeResult.status === 'fulfilled',
         occupancy: report.totals?.occupancyRate, bookings: report.totals?.bookingCount,
-        periodTotals: report.periodTotals, comparisonPeriodTotals: report.comparisonPeriodTotals,
+        ...chartOperatingTotals(report, finance, periodType, operationsMonth, params),
         hourlyOccupancy: report.hourlyOccupancy, roomTypePerformance: report.roomTypePerformance,
       } });
     };

@@ -85,7 +85,7 @@ test('combines finance, operations and pending requests on the executive dashboa
   expect(navigate).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getAllByRole('button', { name: /Xem chi tiết/ })[0]);
   expect(openAlert).toHaveBeenCalledWith(expect.objectContaining({ id: 'finance-profit-loss', level: 'critical' }));
-  const chart = within(screen.getByRole('heading', { name: 'Xu hướng kinh doanh' }).closest('article'));
+  const chart = within(screen.getByRole('heading', { name: 'So sánh hiệu quả kinh doanh' }).closest('article'));
   const compare = chart.getByRole('button', { name: 'So với kỳ trước' });
   expect(compare).toHaveAttribute('aria-pressed', 'false');
   expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(6);
@@ -109,6 +109,9 @@ test('combines finance, operations and pending requests on the executive dashboa
   const margin = within(table.getByRole('row', { name: /Biên lợi nhuận/ }));
   expect(margin.getByText('-20%')).toBeInTheDocument();
   expect(margin.getByText('16,7%')).toBeInTheDocument();
+  expect(margin.getAllByRole('cell')[2]).toHaveTextContent('Giảm 36,7 điểm %');
+  expect(bookings.getAllByRole('cell')[2]).toHaveTextContent('Tăng 3 lượt');
+  expect(profit.getAllByRole('cell')[2]).toHaveTextContent('Giảm 1.000.000 ₫');
   fireEvent.click(compare);
   expect(compare).toHaveAttribute('aria-pressed', 'false');
   expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(6);
@@ -165,7 +168,7 @@ test('keeps zero metrics visible and distinguishes missing occupancy from an act
     periodTotals: { occupancyRate: null, bookingCount: 0 },
     comparisonPeriodTotals: { occupancyRate: 0, bookingCount: 0 } };
   const { rerender } = render(<ExecutiveBusinessChart overview={report} emptyMessage="Chưa có báo cáo" />);
-  const chart = within(screen.getByRole('heading', { name: 'Xu hướng kinh doanh' }).closest('article'));
+  const chart = within(screen.getByRole('heading', { name: 'So sánh hiệu quả kinh doanh' }).closest('article'));
   expect(chart.queryByText('Chưa có báo cáo')).not.toBeInTheDocument();
   expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(5);
   expect(chart.getAllByTestId('executive-business-bar').every((bar) => bar.dataset.value === '0')).toBe(true);
@@ -179,10 +182,42 @@ test('keeps zero metrics visible and distinguishes missing occupancy from an act
   let occupancy = within(table.getByRole('row', { name: /Tỷ lệ lấp đầy/ })).getAllByRole('cell');
   expect(occupancy[0]).toHaveTextContent('—');
   expect(occupancy[1]).toHaveTextContent('0%');
+  expect(occupancy[2]).toHaveTextContent('—');
   rerender(<ExecutiveBusinessChart overview={{ ...report, periodTotals: { occupancyRate: 0, bookingCount: 0 } }} />);
   table = within(chart.getByRole('table'));
   occupancy = within(table.getByRole('row', { name: /Tỷ lệ lấp đầy/ })).getAllByRole('cell');
   expect(occupancy[0]).toHaveTextContent('0%');
+  expect(occupancy[2]).toHaveTextContent('Không đổi');
   expect(occupancy[1]).toHaveTextContent('0%');
   expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(12);
+});
+
+test('uses legacy monthly totals only when the selected date range matches the whole month', async () => {
+  const legacyOperations = {
+    ...operations, periodTotals: undefined, comparisonPeriodTotals: undefined,
+    previousTotals: { occupancyRate: 51, bookingCount: 8 },
+  };
+  api.get.mockImplementation((url) => Promise.resolve({
+    data: url === '/head-office/dashboard' ? legacyOperations : [],
+  }));
+  financeApi.financialOverview.mockResolvedValue({
+    ...overview, from: '2026-11-01', to: '2026-11-30',
+    comparisonFrom: '2026-10-01', comparisonTo: '2026-10-31',
+  });
+  render(<ExecutiveDashboard />);
+  fireEvent.change(screen.getByLabelText('Tháng tổng quan'), { target: { value: '2026-11' } });
+  const chart = within(screen.getByRole('article', { name: 'So sánh hiệu quả kinh doanh' }));
+  const compare = chart.getByRole('button', { name: 'So với kỳ trước' });
+  await waitFor(() => expect(compare).toBeEnabled());
+  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(6);
+  fireEvent.click(compare);
+  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(12);
+  fireEvent.click(chart.getByText('Xem số liệu chi tiết'));
+  const bookings = within(chart.getByRole('row', { name: /Lượt đặt không hủy/ }));
+  expect(bookings.getByText('12 lượt')).toBeInTheDocument();
+  expect(bookings.getByText('8 lượt')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText('Loại kỳ tổng quan'), { target: { value: 'YEAR' } });
+  expect(await chart.findByRole('status')).toHaveTextContent('Chưa có số liệu lượt đặt và tỷ lệ lấp đầy');
+  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(8);
 });

@@ -91,8 +91,7 @@ The backend is deployed as one application. Its ten peer feature packages are `a
 ## Project Structure
 
 
-The tree below reflects the current repositcd D:\DO_AN_2026\GCMB\frontend
-npm.cmd startory structure. Dashboard reporting, financial transaction adjustments, financial-period closing, cash closing, payroll, funds, expenses, approvals, and reimbursements are active capabilities.
+The tree below reflects the current repository structure. Dashboard reporting, financial transaction adjustments, financial-period closing, cash closing, payroll, funds, expenses, approvals, and reimbursements are active capabilities.
 
 ```text
 GCMB/
@@ -118,7 +117,8 @@ GCMB/
 │   │   ├── db/migration-notifications-first/
 │   │   ├── db/migration-checkout-first/
 │   │   ├── db/migration-salary-first/
-│   │   └── db/migration-store39/
+│   │   ├── db/migration-store39/
+│   │   └── db/migration-wide39/
 │   ├── src/test/
 │   ├── .mvn/wrapper/
 │   ├── pom.xml
@@ -169,7 +169,7 @@ GCMB/
 | `booking` | Reservations by room type with the physical room selected at check-in, walk-in check-in, room sessions, deposits and deposit refund processing, checkout bills, customer payments, and tax invoice request tracking. |
 | `inventory` | F&B catalog, guest QR menu and orders, reception order handling and service assignment, inventory items, stock receipts with supplier and item expiry dates, adjustments, movement history, equipment assets, incidents, repair outcomes and evidence, and transfers. |
 | `workforce` | Staff records, branch assignments and transfers, shift schedules, attendance, and payroll. |
-| `dashboard` | Head-office chain overview with day/month/year controls, KPIs, six operating-metric columns grouped by currency/percentage/booking units with optional previous-day/month/year comparison and a detailed data table, branch ranking, pending approvals, and a draggable notification bell for unread operational alerts linked to the relevant reports or branch/equipment screens; accountant finance reports with month/year/date-range/branch filters, income and expense charts, payment methods, source-import and paid-expense detail, category and branch drill-down, and CSV/XLSX export; branch-manager performance summaries with revenue, bill and F&B totals, room and attendance indicators, low-stock and incident summaries; financial-period operations and accountant Excel export with UC-123 performance summary and UC-125 recorded-ledger detail. |
+| `dashboard` | Head-office chain overview with day/month/year controls, KPIs, six operating metrics with previous-period differences, loss labels, independent margin and occupancy scales, and a data table, branch ranking, pending approvals, and a draggable notification bell for unread operational alerts linked to the relevant reports or branch/equipment screens; accountant finance reports with month/year/date-range/branch filters, income and expense charts, payment methods, source-import and paid-expense detail, category and branch drill-down, and CSV/XLSX export; branch-manager performance summaries with revenue, bill and F&B totals, room and attendance indicators, low-stock and incident summaries; financial-period operations and accountant Excel export with UC-123 performance summary and UC-125 recorded-ledger detail. |
 | `finance` (frontend) | Accountant fund and expense workflows with cash or bank payment selection, receipt-linked reimbursements, configurable expense categories, one-time direct expenses, recurring expense templates and idempotent monthly payment cycles with in-app reminders, allocation schedules, cash closing, payroll, financial-period closing, transaction adjustments, tax-accounting export screens, and head-office operating-policy configuration. |
 | `finance` (backend) | Chain-wide funds, configurable expense categories, direct and approved expenses with recorded payment methods, receipt-linked reimbursements, recurring templates and idempotent payment periods, daily in-app reminders, allocated recognition, approvals, cash reconciliation, financial transactions, period closing, and effective-dated operating-policy history for night premiums and branch payment approval limits. |
 
