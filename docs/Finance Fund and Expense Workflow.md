@@ -32,6 +32,7 @@ Accountant creates and updates shared categories such as food purchases, beverag
 
 ## Nộp tiền khỏi két và bàn giao ca
 
+- Khi chuyển từ **Nộp tiền khỏi két** về **Báo cáo cuối ngày**, màn hình tải lại báo cáo theo ngày đang chọn. Số dư và hạn mức nộp chỉ dùng cho tab nộp tiền. Việc chuyển tab không ghi nhận giao dịch.
 - Quản lý cơ sở vào **Chốt quỹ cuối ngày → Nộp tiền khỏi két** và chọn ngày nguồn từ hôm qua trở về trước theo giờ của cơ sở. Có thể chọn ngày đã chốt quỹ. Quy tắc nhắc nộp theo chu kỳ 5 ngày đã được bỏ.
 - Số có thể nộp là số tiền còn trong két đến hết ngày nguồn, trừ các khoản tiền ra sau ngày đó, tối đa bằng số dư két hiện tại. Tiền thu hoặc cấp vào két sau ngày nguồn chỉ đủ điều kiện khi chọn một ngày nguồn bao gồm các khoản đó và ngày đã kết thúc.
 - Khoản nộp được ghi ở thời điểm tiền thực sự rời két, làm giảm số dư hiện tại và xuất hiện trong báo cáo của ngày ghi nhận. Kỳ tài chính của thời điểm ghi nhận phải đang mở. Báo cáo đã gửi của ngày nguồn giữ số liệu đã lưu.
@@ -65,6 +66,13 @@ API nhập kho nhận và trả về `receiptName`. Yêu cầu từ phiên bản
 - Quản lý cấp cao vào **Chính sách vận hành → Thưởng theo giờ công** để đặt số tiền thưởng, ngưỡng giờ công theo tháng và chọn **Có hiệu lực từ ngày**. Cấu hình mặc định thưởng 100.000 ₫ khi tổng giờ công đã ghi nhận vượt 100 giờ. Số tiền 0 ₫ tắt khoản thưởng từ ngày hiệu lực.
 - Ngưỡng là số nguyên từ 1 đến 744 giờ. Nhân viên đúng bằng ngưỡng chưa được thưởng. Hệ thống tính một khoản thưởng cho mỗi nhân viên trong tháng, cộng giờ công ở tất cả cơ sở. Xem trước, tổng hợp lương và hạn mức ứng dùng cùng chính sách theo tháng. Các bảng lương đã gửi tiếp tục dùng kết quả đã lưu.
 - Mỗi thay đổi có hiệu lực từ ngày đầu tháng sau hoặc một tháng về sau và được lưu vào lịch sử cùng lý do. `GET /api/v1/head-office/operating-policies` trả thêm `thresholdHours`. `PUT /api/v1/head-office/operating-policies/ATTENDANCE_REWARD` nhận `thresholdHours` cùng các trường `amount`, `effectiveFrom`, `reason`, `expectedLatestId`. Migration dùng chung `V75__configurable_attendance_reward.sql` bổ sung cấu hình mặc định cho cả hai bộ lịch sử Flyway.
+
+### Tiền phạt đi muộn
+
+- Flyway chạy `V87__attendance_late_penalty.sql` khi backend khởi động. Trên store39, cột `gcmb_store.shift_record.attendance__late_penalty` được đưa ra view `gcmb.attendance` với tên `late_penalty`. Với cấu trúc dùng bảng `gcmb.attendance`, migration thêm cột trực tiếp. Các ghi chú cũ được giữ nguyên và không tạo khoản phạt.
+- `POST /api/v1/branch-management/attendance/{assignmentId}/record` nhận `latePenalty` cho từng ca. Giá trị null hoặc thiếu trường nghĩa là không đánh dấu đi muộn. Số nguyên từ 0 đến 15 chữ số biểu thị đi muộn với số tiền tương ứng bằng đồng, chỉ áp dụng khi `status` là `WORKED`. Bảng công ngày và tháng trả lại trường này trên từng dòng. Ghi lại cùng phân công thay thế số tiền cũ.
+- `GET /api/v1/branch-management/payroll/{month}/summary` cộng các khoản theo nhân viên tại cơ sở đang chọn vào `penalty`, điền sẵn `reason` khi có phạt và trừ một lần vào `net`. Ví dụ hai ca phạt 20.000đ và 30.000đ thì ô **Tiền phạt** hiện 50.000đ. Nếu quản lý sửa thành 10.000đ, lương chỉ trừ 10.000đ.
+- Chốt công khóa các ca. Số tiền chỉnh ở **Thưởng / phạt** chỉ lưu khi gửi kế toán. API `preview` và `submit` dùng `penalty` làm tổng phạt cuối cùng, kể cả khi sửa về 0. Phần lương đã gửi dùng số đã lưu. Vẫn có thể điều chỉnh khi chờ cơ sở khác theo quy tắc hiện hành.
 
 ## Evidence storage and access
 

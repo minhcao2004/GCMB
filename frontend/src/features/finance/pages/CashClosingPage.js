@@ -32,7 +32,9 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
   const [to, setTo] = useState(initialQuery.get('to') || today());
   const [status, setStatus] = useState(initialQuery.get('status') || '');
   const [search, setSearch] = useState('');
-  const [preview, setPreview] = useState(null);
+  const [loadedPreview, setLoadedPreview] = useState(null);
+  // Tab mới được render trước khi effect xóa dữ liệu của tab cũ.
+  const preview = loadedPreview?.tab === tab ? loadedPreview.data : null;
   const [saved, setSaved] = useState(null);
   const [rows, setRows] = useState([]);
   const [detail, setDetail] = useState(null);
@@ -59,7 +61,7 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
     setError('');
     setDetail(null);
     setSaved(null);
-    setPreview(null);
+    setLoadedPreview(null);
     setConfirm(false);
     if (tab === 'handover') { setLoading(false); return () => { active = false; }; }
     const load = async () => {
@@ -67,12 +69,12 @@ export default function CashClosingPage({ user, accounting = false, readOnly = f
         if (tab === 'remit') {
           // [Nộp tiền khỏi két] Tải số có thể nộp theo ngày nguồn để giới hạn số tiền ở biểu mẫu.
           const data = await api.get(base + '/remittances/preview', { date: remittanceDate }, branch);
-          if (active) setPreview(data);
+          if (active) setLoadedPreview({ tab, data });
         } else if (tab === 'create') {
           // [Chốt quỹ cuối ngày] Gửi ngày nghiệp vụ của cơ sở để tải tiền đầu ngày, thu, chi và số tiền dự kiến còn trong két.
           const data = await api.get(base + '/preview', { date }, branch);
           if (!active) return;
-          setPreview(data);
+          setLoadedPreview({ tab, data });
           if (data.existing.length) {
             // [Chốt quỹ cuối ngày] Nếu ngày đó đã có báo cáo, lấy chi tiết theo ID để hiện số thực đếm và thông tin đã lưu.
             const report = await api.get(base + '/' + data.existing[0].id, {}, branch);

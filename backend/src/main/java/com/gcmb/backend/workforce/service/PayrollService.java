@@ -112,10 +112,10 @@ public class PayrollService {
       item.put("ready", saved != null && Boolean.TRUE.equals(saved.get("ready")));
       item.put("paid", saved != null && Boolean.TRUE.equals(saved.get("paid")));
       item.put("bonus", saved == null ? BigDecimal.ZERO : saved.get("bonus"));
-      item.put("penalty", saved == null ? BigDecimal.ZERO : saved.get("penalty"));
-      item.put("reason", saved == null ? "" : Objects.toString(saved.get("reason"), ""));
       try {
         if (saved != null) {
+          item.put("penalty", saved.get("penalty"));
+          item.put("reason", Objects.toString(saved.get("reason"), ""));
           // [Tính lương tháng] Đọc ảnh chụp số liệu đã chốt, giữ mức lương đã xác nhận khi chính sách sau đó thay đổi.
           var calculations = payrollRepository.findSubmittedCalculation(branch, id, monthStart);
           var calculation = calculations.isEmpty() ? Map.<String, Object>of() : calculations.get(0);
@@ -129,6 +129,12 @@ public class PayrollService {
               : Objects.requireNonNullElse(calculation.get("net"), saved.get("branch_amount")));
         } else {
           var rows = work(id, monthStart, false).stream().filter(r -> branch.equals(r.get("branch_id"))).toList();
+          BigDecimal penalty = rows.stream()
+              .map(row -> (BigDecimal) row.get("late_penalty"))
+              .filter(Objects::nonNull)
+              .reduce(BigDecimal.ZERO, BigDecimal::add);
+          item.put("penalty", penalty);
+          item.put("reason", penalty.signum() > 0 ? "Phạt đi muộn theo chấm công" : "");
           var earnings = branchEarnings(id, rows, false);
           boolean multiple = payrollRepository.workedAtMultipleBranches(id, monthStart);
           BigDecimal wage = (BigDecimal) earnings.get("wage");
@@ -139,7 +145,7 @@ public class PayrollService {
           item.put("reward", reward);
           item.put("advance", advance);
           item.put("multipleBranches", multiple);
-          item.put("net", wage.add(reward).subtract(advance));
+          item.put("net", wage.add(reward).subtract(penalty).subtract(advance));
         }
       } catch (AuthFailure failure) {
         // Một nhân viên thiếu đơn giá không được làm mất bảng công của cả cơ sở.

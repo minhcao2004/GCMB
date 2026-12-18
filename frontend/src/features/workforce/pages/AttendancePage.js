@@ -285,7 +285,7 @@ export default function AttendancePage({
                   <tbody>
                     {employees.map((e) => {
                       const pay = payroll.find((item) => item.employeeId === e.employeeId);
-                      const adjustment = drafts[e.employeeId] || pay;
+                      const adjustment = pay?.ready ? pay : { ...pay, ...drafts[e.employeeId] };
                       const net = pay?.net == null ? null : Number(pay.net)
                         + Number(adjustment?.bonus || 0) - Number(pay.bonus || 0)
                         - Number(adjustment?.penalty || 0) + Number(pay.penalty || 0);
@@ -389,6 +389,9 @@ export default function AttendancePage({
                             <>
                               {dateTimeLabel(row.actualIn, data.timezone)}
                               <small>→ {dateTimeLabel(row.actualOut, data.timezone)}</small>
+                              {row.latePenalty != null && (
+                                <small>Đi muộn{row.latePenalty > 0 && ` · Phạt ${vnd(row.latePenalty)}`}</small>
+                              )}
                             </>
                           )}
                         </td>

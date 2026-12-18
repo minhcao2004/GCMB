@@ -43,6 +43,27 @@ class PayrollLifecycleReportContractTest {
     @Test @DisplayName("PAY-006 | Chốt 660 phút công thành 440.000đ và lưu nguồn")
     void submitsClosedAttendancePayroll(){branch();earnings(true,"CLOSED");when(repo.findPayrollPeriod(MONTH)).thenReturn(List.of(payroll("DRAFT",1)));var part=new HashMap<String,Object>(Map.of("branch_id",BRANCH,"minutes",660L,"wage",WAGE,"bonus",ZERO,"penalty",ZERO,"source_snapshot","{}"));when(repo.findSubmissions(PERIOD,EMPLOYEE)).thenReturn(List.of(part));when(repo.upsertSubmittedEntry(PERIOD,EMPLOYEE,WAGE,ZERO,WAGE,BRANCH)).thenReturn(ENTRY);var preview=service.branchSettlement(manager,"2026-11",new PayrollService.BranchSettlement(EMPLOYEE,ZERO,ZERO,"Đối chiếu đủ công tháng 11",null,null),false);assertEquals(660L,preview.get("minutes"));assertEquals(WAGE,preview.get("net"));var result=service.branchSettlement(manager,"2026-11",new PayrollService.BranchSettlement(EMPLOYEE,ZERO,ZERO,"Đối chiếu đủ công tháng 11",WAGE,(String)preview.get("revision")),true);assertEquals("Đã chốt lương và gửi kế toán.",result.get("message"));verify(repo).upsertBranchSubmission(eq(PERIOD),eq(EMPLOYEE),eq(BRANCH),eq(660L),eq(WAGE),eq(ZERO),eq(ZERO),eq("Đối chiếu đủ công tháng 11"),anyString(),eq(manager.id()));verify(repo).upsertSubmittedEntry(PERIOD,EMPLOYEE,WAGE,ZERO,WAGE,BRANCH);verify(repo).applyPaidAdvances(ENTRY,EMPLOYEE,PERIOD);verify(repo,never()).insertPayrollOutflow(any(),any(),any(),anyBoolean(),any(),any(),any(),any(),any());}
 
+    @Test
+    void latePenaltiesDefaultToBranchTotalAndCanBeOverridden() {
+        branch();
+        earnings(true, "CLOSED");
+        var first = work(DAY, 7, 12, "CLOSED");
+        var second = work(DAY.plusDays(1), 12, 18, "CLOSED");
+        first.put("late_penalty", new BigDecimal("20000"));
+        second.put("late_penalty", new BigDecimal("30000"));
+        when(repo.findMonthAttendance(EMPLOYEE, MONTH)).thenReturn(List.of(first, second));
+
+        var summary = service.branchSummary(manager, "2026-11").get(0);
+        assertEquals(new BigDecimal("50000"), summary.get("penalty"));
+        assertEquals(new BigDecimal("390000"), summary.get("net"));
+        for (var amount : List.of(new BigDecimal("50000"), new BigDecimal("10000"), ZERO)) {
+            var request = new PayrollService.BranchSettlement(
+                EMPLOYEE, ZERO, amount, (String) summary.get("reason"), null, null);
+            var preview = service.branchSettlement(manager, "2026-11", request, false);
+            assertEquals(WAGE.subtract(amount), preview.get("net"));
+        }
+    }
+
     @Test @DisplayName("PAY-007 | Công mở chỉ được xem, chưa sẵn sàng chốt")
     void readsUnsubmittedBranchSummary(){branch();earnings(false,"OPEN");var r=service.branchSummary(manager,"2026-11");assertEquals(1,r.size());assertEquals(new BigDecimal("200000"),r.get(0).get("wage"));assertEquals(new BigDecimal("200000"),r.get(0).get("net"));for(String key:List.of("submitted","ready","paid"))assertEquals(false,r.get(0).get(key));verify(repo,never()).upsertSubmittedEntry(any(),any(),any(),any(),any(),any());}
 

@@ -5,6 +5,7 @@
  */
 package com.gcmb.backend.workforce.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -18,6 +19,7 @@ public final class AttendanceDtos {
         LocalDateTime actualIn,
         LocalDateTime actualOut,
         String note,
+        BigDecimal latePenalty,
         Long version,
         List<UUID> resolvedIssueIds,
         String resolution
