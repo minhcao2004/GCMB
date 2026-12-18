@@ -20,15 +20,23 @@ class CheckoutVatSettlementTest {
     private static final LocalDate DATE = LocalDate.of(2026, 11, 1);
 
     @Test
+    @SuppressWarnings("unchecked")
     void extractsIncludedVatAndKeepsCompensationOutsideInvoice() {
-        var items = List.of(line("ROOM", "", "room", 108000), line("FNB", "", "food", 10800),
-            line("FNB", "FNB_EXCLUDED", "drink", 11000), line("SURCHARGE", "FEE_SERVICE", "overtime", 1080),
+        // BR-232: Giá đã gồm VAT. Hai món này sẽ lệch 1 đồng nếu tách thuế từng món trước khi cộng.
+        var items = List.of(line("ROOM", "", "room", 108000), line("FNB", "", "food", 10805),
+            line("FNB", "FNB_EXCLUDED", "drink", 10995), line("SURCHARGE", "FEE_SERVICE", "overtime", 1080),
             line("SURCHARGE", "FEE_COMPENSATION", "damage", 5000));
         var snapshot = policy.calculate(items, BigDecimal.ZERO, Map.of("food", "FNB_STANDARD"), DATE);
         assertThat(snapshot).containsEntry("totalAmount", new BigDecimal("135880"))
-            .containsEntry("totalVatAmount", new BigDecimal("9880")).containsEntry("vatAmount", BigDecimal.ZERO)
+            .containsEntry("totalVatAmount", new BigDecimal("9695")).containsEntry("vatAmount", BigDecimal.ZERO)
             .containsEntry("nonInvoiceAmount", new BigDecimal("5000"));
-        assertThat(snapshot.get("lines").toString()).contains("invoiceEligible=false", "OUTSIDE_VAT", "rate=10", "rate=8");
+        assertThat((Map<String, Object>) snapshot.get("fnb"))
+            .containsEntry("amount", new BigDecimal("21800")).containsEntry("rate", 8)
+            .containsEntry("base", new BigDecimal("20185")).containsEntry("vat", new BigDecimal("1615"));
+        var lines = (List<Map<String, Object>>) snapshot.get("lines");
+        assertThat(lines).extracting(row -> row.get("category")).containsExactlyInAnyOrder("ROOM", "SURCHARGE", "SURCHARGE");
+        assertThat(lines).filteredOn(row -> "damage".equals(row.get("sourceKey"))).singleElement()
+            .satisfies(row -> assertThat(row).containsEntry("invoiceEligible", false).containsEntry("priceBasis", "OUTSIDE_VAT"));
         assertThat(items.get(0)).doesNotContainKey("discount");
     }
 
@@ -56,7 +64,8 @@ class CheckoutVatSettlementTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"FNB,ROOM_ENTERTAINMENT,100,1,Phân loại VAT", "SURCHARGE,FNB_STANDARD,100,1,Phân loại VAT",
+    @CsvSource({"SURCHARGE,ROOM_ENTERTAINMENT,100,1,Phân loại VAT", "SURCHARGE,FNB_STANDARD,100,1,Phân loại VAT",
+        "FNB,'',100,0,Dòng thanh toán",
         "ROOM,'',-1,1,Dòng thanh toán", "ROOM,'',1,0,Dòng thanh toán"})
     void rejectsWrongTaxProfilesAndInvalidInputs(String category, String profile, int amount, int quantity, String message) {
         var row = new LinkedHashMap<>(line(category, profile, "charge", amount));

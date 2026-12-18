@@ -99,6 +99,7 @@ class EquipmentIncidentLifecycleTest {
         when(repository.latestRepair(ASSET)).thenReturn(
             new EquipmentIncidentRepository.SavedRepair(OTHER, invoice, transfer, version),
             new EquipmentIncidentRepository.SavedRepair(OTHER, invoice, transfer, updatedVersion));
+        when(repository.updateRepair(OTHER, manager.id(), command, invoice, transfer)).thenReturn(1);
         when(repository.updateAssetCondition(BRANCH, ASSET, "REPAIRING")).thenReturn(1);
 
         assertEquals(new RepairOutcomeState(updatedVersion, true, true),
