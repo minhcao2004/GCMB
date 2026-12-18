@@ -56,6 +56,7 @@ public class BusinessAssistantRepository {
     this.reportCache = reportCache;
   }
 
+  // [AI-04/07] JdbcTemplate đọc quyền hiện tại từ PostgreSQL; không dùng cache báo cáo cho bước xác thực này.
   public boolean isActiveHeadOfficeManager(UUID userId) {
     return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
       "SELECT EXISTS(SELECT 1 FROM gcmb.user_account u JOIN gcmb.role r ON r.id=u.role_id "
@@ -81,6 +82,7 @@ public class BusinessAssistantRepository {
   }
 
   public List<Map<String, Object>> roomUsage(LocalDate from, LocalDate to, UUID branchId) {
+    // [AI-05/07] Cache hit trả bản sao số liệu; chỉ chạy SQL trong loader khi chưa có dữ liệu hoặc cache hết hạn.
     return reportCache.get("BusinessAssistantRepository.roomUsage", () -> roomUsageQuery(from, to, branchId), from, to, branchId);
   }
 
@@ -130,7 +132,7 @@ public class BusinessAssistantRepository {
       """, branchId, branchId);
   }
 
-  // Liệt kê các tháng có hoạt động ghi nhận của từng cơ sở, tính đến ngày asOf.
+  // [AI-05] Nguồn của reportCatalog: SQL liệt kê tháng có hoạt động theo cơ sở, có dùng ReportCache.
   public List<Map<String, Object>> activityMonthsByBranch(LocalDate asOf) {
     return reportCache.get("BusinessAssistantRepository.activityMonthsByBranch", () -> activityMonthsByBranchQuery(asOf), asOf);
   }

@@ -2,6 +2,44 @@
 
 Cập nhật local ngày 26/11/2026. Trợ lý Gemini hỗ trợ báo cáo theo ngày, nhân sự và tra cứu thâm niên. Cần khởi động lại backend để nạp công cụ mới và tải lại trang để cập nhật khung chat. Các lượt chat thâm niên sử dụng thêm trường `displayAnswer` trong phản hồi của API chat hiện có.
 
+## Luồng code và các comment AI-01 đến AI-09
+
+Các comment `[AI-xx]` trong code đánh dấu cùng các bước dưới đây. Đây là chú thích luồng hiện có, không thêm hành vi, endpoint hoặc quyền truy cập.
+
+1. **AI-01 — Mở khung chat.** `frontend/src/features/dashboard/pages/BusinessAssistant.js` dùng tháng hiện tại theo giờ Việt Nam, hiển thị tạm context đã cache nếu có rồi gọi `GET /api/v1/head-office/business-assistant/context`. `BusinessAssistantController.context()` gọi `BusinessAssistantService.overview()` rồi `BusinessAssistantContext.snapshot()`. API trả dữ liệu nền và `configured`; chưa gọi Gemini. `configured` chỉ thể hiện tính năng đã bật và khóa không trống, chưa xác minh khóa dùng được với Google.
+2. **AI-02 — Chuẩn bị câu hỏi.** Nút gửi hoặc Enter gọi `submit()`. Frontend chặn gửi trùng, hiện câu hỏi trong khi chờ, chọn tối đa 8 tin gần nhất với tổng nội dung tối đa 12.000 ký tự, rồi lấy token qua `GET /api/v1/auth/csrf`. `displayAnswer` không được đưa vào lịch sử gửi cho Gemini.
+3. **AI-03 — Gửi vào backend.** Frontend POST `/chat` với `{month, branchId: null, message, history}` và CSRF header. Request đi qua `SessionFilter`/Spring Security/CSRF trước Controller. `@AuthenticationPrincipal Identity actor` lấy danh tính từ phiên đã được xác thực; JSON câu hỏi không cấp quyền. `branchId: null` nghĩa là dữ liệu nền toàn chuỗi; cơ sở cụ thể trong câu hỏi được Gemini chọn bằng UUID trong danh mục khi gọi công cụ.
+4. **AI-04 — Kiểm tra tại Service.** `BusinessAssistantController.chat()` gọi `BusinessAssistantService.chat(actor, input)`. `Context.authorize()` dùng repository kiểm tra lại vai trò QLCC và tài khoản ACTIVE. Service kiểm tra bật AI/API key/tên model, câu hỏi tối đa 2.000 ký tự và lịch sử hợp lệ. Mỗi instance backend có một semaphore chung chỉ cho một lượt chat đang xử lý; mốc giữa các lần bắt đầu gọi Gemini tối thiểu 5 giây, không phải hạn mức riêng từng tài khoản.
+5. **AI-05 — Lấy dữ liệu nền trên server.** Service gọi lại `overview()` cho từng câu hỏi, không lấy số liệu từ bản context đang hiển thị ở frontend. `Context.snapshot()` ghép báo cáo tài chính hiện có với danh mục phòng, giờ sử dụng, tiền phòng và sự cố từ repository. `Context.catalog()` lấy tên/UUID/trạng thái cơ sở và các tháng có hoạt động; không tải toàn bộ báo cáo lịch sử ở bước này. Các truy vấn tổng hợp có thể dùng `ReportCache`: cache hit trả bản sao, còn cache miss/hết hạn chạy loader SQL bằng `JdbcTemplate` vào PostgreSQL. TTL mặc định của cache báo cáo là 300 giây, có thể đổi qua cấu hình. Kiểm tra tài khoản đang hoạt động đọc trực tiếp database.
+6. **AI-06 — Gọi Gemini lần đầu.** Service đổi nhãn dữ liệu sang tiếng Việt qua `businessData()`, bỏ các trường giao diện không cần thiết, ghép system prompt `INSTRUCTIONS`, lịch sử, dữ liệu nền, câu hỏi và `FUNCTIONS`. `send()` POST tới `generativelanguage.googleapis.com/...:generateContent` bằng API key ở header `x-goog-api-key`. Sau khi chuẩn bị dữ liệu nền, các lần gọi Gemini dùng chung deadline 45 giây và một lần retry tổng cộng cho HTTP 500/502/503/504; không retry lỗi khóa/quyền/quota. Không có stream từng token: frontend đợi phản hồi JSON cuối cùng.
+7. **AI-07 — Tra cứu bổ sung khi Gemini yêu cầu.** Nếu phản hồi có `functionCall`, backend đọc tên công cụ và tham số. `readTool()` kiểm tra allowlist, xác minh quyền và chuyển sang hàm Context tương ứng; Context kiểm tra kỳ/cơ sở rồi gọi service nghiệp vụ/repository. Dữ liệu tổng hợp được đổi nhãn và gửi lại cho Gemini bằng `functionResponse`. Giữ nguyên model content và thought signatures để nối đúng cuộc hội thoại. Tối đa 3 vòng thực thi và 6 lần gọi công cụ trong một lượt chat. Nhánh thâm niên được xử lý riêng để chi tiết nhân viên không đi qua Gemini.
+8. **AI-08 — Hoàn tất ở backend.** Khi Gemini trả text, `answerText()` yêu cầu phản hồi hoàn tất (`STOP`), không bị chặn và không rỗng; bỏ các phần `thought`. Nếu câu hỏi nghiệp vụ chỉ nhận lời chào chung, Service yêu cầu trả lời lại một lần trong deadline còn lại. `businessText()` chuẩn hóa nhãn rồi trả `{answer, context}`, thêm `displayAnswer` nếu có nội dung thâm niên. Lỗi timeout/kết nối/quota/cấu hình được đổi thành thông báo API; semaphore được nhả trong `finally`.
+9. **AI-09 — Hiển thị và lưu lịch sử.** Frontend đưa `answer` vào `content`, giữ `displayAnswer` để hiển thị chi tiết nếu có, rồi `Answer` định dạng đoạn văn/in đậm/danh sách. `saveThreads()` ghi `localStorage` theo tài khoản, tối đa 20 cuộc chat và 60 tin mỗi cuộc; đây không phải lịch sử đồng bộ lên backend. Nếu gọi API thất bại, giao diện khôi phục câu hỏi vào ô nhập để gửi lại. Lượt hỏi sau chỉ gửi lịch sử gần nhất, không gửi toàn bộ các cuộc chat đã lưu.
+
+### Các nhánh đọc dữ liệu của AI-05 và AI-07
+
+```text
+BusinessAssistantService.chat()
+  -> BusinessAssistantContext.snapshot()/catalog()   (dữ liệu nền)
+  -> Gemini                                         (hiểu câu hỏi/chọn công cụ)
+  -> readTool() hoặc nhánh read_staff_tenure
+  -> BusinessAssistantContext
+  -> Service nghiệp vụ / Repository
+  -> JdbcTemplate -> PostgreSQL                     (khi cần đọc database)
+  -> functionResponse -> Gemini                     (kết quả tổng hợp)
+  -> answerText()/businessText() -> Controller -> frontend
+```
+
+- `read_business_snapshot` -> `Context.snapshot()` -> `MonthlyPerformanceService.report()`/`MonthlyPerformanceRepository` và `BusinessAssistantRepository`.
+- `read_business_reports` -> `Context.reports()` -> `MonthlyPerformanceService.assistantReport()` -> `MonthlyPerformanceRepository`, đọc các tháng trong phạm vi và tổng hợp theo tháng/cơ sở.
+- `read_daily_business_report` -> `Context.dailyReport()` -> `MonthlyPerformanceService.overview()` và `dailyRevenue()` -> repository báo cáo, tối đa 31 ngày mỗi lần.
+- `read_popularity` -> `Context.popularity()` -> `BusinessAssistantRepository`, chọn `ROOM_COMBO`, `FNB_ITEM` hoặc `BOOKING_CHANNEL`.
+- `read_staff_headcount` -> `Context.staffHeadcount()` -> `StaffService.headcount()` -> `StaffRepository`.
+- `read_workforce_activity` -> `Context.workforceActivity()` -> `StaffService.workforceActivity()` -> `AttendanceRepository`.
+- `read_staff_tenure` -> nhánh riêng trong `chat()` -> `Context.staffTenureAnswer()` -> `StaffService.longestServingEmployees()` -> `StaffRepository`. Nếu đây là công cụ duy nhất ở lần tra cứu đầu, backend trả ngay `displayAnswer` cho frontend. Nếu còn công cụ khác, Gemini chỉ nhận thông báo trung tính; phần chi tiết vẫn chỉ trả về GCMB.
+
+Ví dụ: “Doanh thu hôm qua của Hoa Bằng bao nhiêu?” đi qua AI-01–06; Gemini chọn `read_daily_business_report` với ngày hôm qua theo giờ server và UUID Hoa Bằng; backend kiểm tra phạm vi, lấy báo cáo ngày, trả kết quả cho Gemini diễn giải rồi đi qua AI-08–09. `FUNCTIONS` mô tả công cụ cho Gemini, còn `readTool()` và Context mới thực hiện truy vấn; Gemini không kết nối trực tiếp PostgreSQL hoặc tự chạy SQL.
+
 ## Cách sử dụng
 
 QLCC có tài khoản đang hoạt động có thể hỏi trực tiếp, ví dụ:
@@ -69,8 +107,8 @@ Tái sử dụng `MonthlyPerformanceService.overview(..., "prev", "day")` và `d
 
 ## File thay đổi và kiểm tra
 
-- `backend/src/main/java/com/gcmb/backend/dashboard/BusinessAssistantContext.java`: ngày giờ server, kiểm tra phạm vi ngày, tổng hợp báo cáo ngày từ service hiện có, giới hạn trường được trả về.
-- `backend/src/main/java/com/gcmb/backend/dashboard/BusinessAssistantService.java`: khai báo/điều phối công cụ, nhãn tiếng Việt, hướng dẫn dùng đúng ngày và cách so sánh.
+- `backend/src/main/java/com/gcmb/backend/dashboard/service/BusinessAssistantContext.java`: ngày giờ server, kiểm tra phạm vi ngày, tổng hợp báo cáo ngày từ service hiện có, giới hạn trường được trả về.
+- `backend/src/main/java/com/gcmb/backend/dashboard/service/BusinessAssistantService.java`: khai báo/điều phối công cụ, nhãn tiếng Việt, hướng dẫn dùng đúng ngày và cách so sánh.
 - `README.md` và tài liệu này: hướng dẫn bàn giao.
 
 Đã kiểm tra:

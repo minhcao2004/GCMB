@@ -14,16 +14,16 @@ public class BusinessAssistantController {
   private final BusinessAssistantService service;
   public BusinessAssistantController(BusinessAssistantService service) { this.service = service; }
 
-  // Khi mở trợ lý, frontend lấy số liệu nền và cờ configured để quyết định bật nút gửi.
+  // [AI-01] GET /context -> overview() -> Context.snapshot(): lấy dữ liệu nền và cờ configured, chưa gọi Gemini.
   @GetMapping("/context")
   public ResponseEntity<Map<String, Object>> context(@AuthenticationPrincipal Identity actor,
       @RequestParam String month, @RequestParam(required = false) UUID branchId) {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.overview(actor, month, branchId));
   }
 
-  // POST của frontend đi vào đây. Spring lấy actor từ phiên và chuyển JSON câu hỏi thành record Question.
+  // [AI-03] Request đã qua Security/CSRF; actor lấy từ phiên đăng nhập, không nhận danh tính từ JSON câu hỏi.
   @PostMapping("/chat")
-  // [Hỏi trợ lý AI] Nhận câu hỏi cùng danh tính trong phiên rồi chuyển sang BusinessAssistantService.
+  // [AI-04] Chuyển Question sang Service.chat() để kiểm tra đầu vào, lấy dữ liệu và điều phối Gemini.
   public ResponseEntity<Map<String, Object>> chat(@AuthenticationPrincipal Identity actor,
       @RequestBody BusinessAssistantService.Question input) {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.chat(actor, input));
