@@ -42,6 +42,8 @@ export default function OperationalAlerts({ accountId, warnings, onAlertNavigate
   const drag = useRef(null);
   const moved = useRef(false);
   const panelId = useId();
+  // Số trên chuông = số cảnh báo có readKey chưa nằm trong tập đã đọc của tài khoản (unread.length).
+  // Khác tổng cảnh báo ở khối Ưu tiên điều hành: khối đó vẫn đếm cả cảnh báo đã đọc.
   const unread = warnings.map((alert) => ({ ...alert, readKey: alertKey(alert) }))
     .filter((alert) => !readKeys.has(alert.readKey));
   const expanded = openedAlerts !== null;

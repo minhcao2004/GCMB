@@ -5,6 +5,7 @@
  */
 package com.gcmb.backend.workforce.repository;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -129,7 +130,7 @@ public class AttendanceRepository {
               a.id AS "attendanceId",a.status,COALESCE(a.version,0) AS version,
               a.actual_in AS "actualIn",a.actual_out AS "actualOut",
               COALESCE(a.worked_minutes,0) AS "workedMinutes",COALESCE(a.break_minutes,0) AS "breakMinutes",
-              COALESCE(a.exception_note,'') AS note,
+              COALESCE(a.exception_note,'') AS note,a.late_penalty AS "latePenalty",
               (SELECT count(*) FROM gcmb.attendance_issue i WHERE i.attendance_id=a.id AND i.status='OPEN') AS "openIssues"
             FROM gcmb.shift_assignment sa JOIN gcmb.scheduled_shift s ON s.id=sa.shift_id
             JOIN gcmb.employee e ON e.id=sa.employee_id
@@ -196,16 +197,18 @@ public class AttendanceRepository {
         Instant out,
         int minutes,
         String note,
+        BigDecimal latePenalty,
         UUID actor
     ) {
         return jdbcTemplate.queryForObject(
             """
             INSERT INTO gcmb.attendance(assignment_id,period_id,status,actual_in,actual_out,
-              break_minutes,worked_minutes,exception_note,recorded_by)
-            VALUES (?,?,?,?,?,0,?,?,?)
+              break_minutes,worked_minutes,exception_note,late_penalty,recorded_by)
+            VALUES (?,?,?,?,?,0,?,?,?,?)
             ON CONFLICT(assignment_id) DO UPDATE SET status=EXCLUDED.status,
               actual_in=EXCLUDED.actual_in,actual_out=EXCLUDED.actual_out,break_minutes=0,
               worked_minutes=EXCLUDED.worked_minutes,exception_note=EXCLUDED.exception_note,
+              late_penalty=EXCLUDED.late_penalty,
               recorded_by=EXCLUDED.recorded_by,version=gcmb.attendance.version+1
             RETURNING id
             """,
@@ -217,6 +220,7 @@ public class AttendanceRepository {
             timestamp(out),
             minutes,
             note,
+            latePenalty,
             actor
         );
     }

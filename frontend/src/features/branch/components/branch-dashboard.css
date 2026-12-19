@@ -1,36 +1,46 @@
+/* Các biến --bm-* chỉ áp dụng trong trang Tổng quan. Các khối phía sau ghi đè một số giá trị theo thứ tự khai báo. */
 .bm-dashboard { --bm-ink:var(--gcmb-color-ink); --bm-copy:var(--gcmb-color-text); --bm-muted:var(--gcmb-color-muted); --bm-line:var(--gcmb-color-line); --bm-panel:var(--gcmb-color-panel); --bm-accent:var(--gcmb-color-primary); color:var(--bm-ink); width:100%; min-width:0; max-width:1700px; align-self:stretch; padding:20px; font-family:var(--gcmb-font-family); font-size:var(--gcmb-font-size-base); line-height:var(--gcmb-line-height); }
 .bm-dashboard * { box-sizing:border-box; }
+/* Giữ độ tương phản khi bôi đen văn bản và hiển thị viền khi di chuyển bằng bàn phím. */
 .bm-dashboard ::selection { color:var(--bm-ink); background:var(--gcmb-color-primary-soft); }
 .bm-dashboard :focus-visible { outline:2px solid var(--gcmb-color-info); outline-offset:2px; }
+/* Phần đầu trang chứa tên báo cáo, tên cơ sở và kỳ đang xem. */
 .bm-heading { display:flex; align-items:center; margin-bottom:16px; }
 .bm-heading h1 { margin:0 0 6px; font-size:var(--gcmb-font-size-2xl); line-height:1.25; letter-spacing:-.02em; }
 .bm-heading p { margin:0; color:var(--bm-copy); font-size:14px; }
+/* Kiểu cơ bản của dãy KPI. Quy tắc .bm-kpis ở phần sáu chỉ số bên dưới quyết định số cột cuối cùng. */
 .bm-kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); margin-bottom:16px; border:1px solid var(--bm-line); border-radius:var(--gcmb-radius-panel); background:var(--bm-panel); overflow:hidden; }
 .bm-kpi { min-width:0; min-height:108px; display:flex; flex-direction:column; justify-content:center; gap:8px; padding:15px 16px; border-right:1px solid var(--bm-line); }
 .bm-kpi:last-child { border-right:0; }
 .bm-kpi>span { color:var(--bm-copy); font-size:12px; font-weight:650; }
 .bm-kpi strong { overflow-wrap:anywhere; font-size:clamp(19px,1.55vw,25px); font-variant-numeric:tabular-nums; letter-spacing:-.025em; }
 .bm-kpi small { color:var(--bm-muted); font-size:11px; }
+/* Lưới 12 cột cho phép mỗi khối chiếm nửa hàng trên màn hình rộng. minmax(0,1fr) cho phép cột co theo vùng chứa. */
 .bm-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:14px; margin-bottom:14px; }
 .bm-panel { min-width:0; border:1px solid var(--bm-line); border-radius:var(--gcmb-radius-panel); background:var(--bm-panel); overflow:hidden; }
+/* Tiêu đề khối có thể xuống dòng để nhường chỗ cho số lượng ở bên phải khi chiều rộng hạn chế. */
 .bm-panel-head { display:flex; min-width:0; width:100%; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:6px 12px; padding:17px 18px 12px; }
 .bm-dashboard .bm-panel-head { padding:17px 18px 12px !important; }
 .bm-panel-head h2 { min-width:0; margin:0; overflow-wrap:anywhere; font-size:16px; font-weight:700; line-height:1.35; }
 .bm-panel-head p { margin:4px 0 0; color:var(--bm-muted); font-size:12px; }
 .bm-room-panel,.bm-revenue-panel,.bm-heat-panel { grid-column:span 6; min-height:276px; }
 .bm-room-content { display:flex; align-items:center; justify-content:center; gap:clamp(20px,4vw,60px); min-height:196px; padding:8px 18px 20px; }
+/* React truyền conic-gradient qua --bm-donut. Hình tròn nhỏ cùng màu nền che tâm và chứa tỷ lệ phòng đang dùng. */
 .bm-donut { display:grid; flex:0 0 172px; width:172px; height:172px; place-items:center; border-radius:50%; background:var(--bm-donut); }
 .bm-donut>div { display:flex; width:118px; height:118px; flex-direction:column; align-items:center; justify-content:center; border-radius:50%; background:var(--bm-panel); }
 .bm-donut strong { font-size:28px; font-variant-numeric:tabular-nums; }
 .bm-donut span { color:var(--bm-muted); font-size:12px; }
+/* Mỗi hàng chú giải gồm dấu màu, tên trạng thái và số phòng căn theo cột. */
 .bm-legend { display:grid; width:min(100%,250px); gap:13px; margin:0; padding:0; list-style:none; }
 .bm-legend li { display:grid; grid-template-columns:10px 1fr auto; align-items:center; gap:9px; font-size:13px; }
 .bm-legend li>i { width:9px; height:9px; border-radius:2px; background:var(--gcmb-color-muted); }
 .bm-legend .is-vacant { background:var(--gcmb-color-success); }.bm-legend .is-booked { background:var(--gcmb-color-info); }.bm-legend .is-occupied { background:var(--gcmb-color-primary); }.bm-legend .is-maintenance { background:var(--gcmb-color-danger); }
 .bm-legend li>span { color:var(--bm-copy); }.bm-legend li>strong { font-variant-numeric:tabular-nums; }
+/* Kiểu của nhóm nút chọn kỳ. Bộ lọc dùng ô chọn hiện tại có quy tắc riêng ở .bm-period-controls. */
 .bm-period { display:flex; justify-content:flex-end; gap:3px; margin:0 17px 4px; padding:3px; border-radius:var(--gcmb-radius-control); background:var(--gcmb-color-bg); }
 .bm-period button { min-height:29px; border:0; border-radius:6px; padding:0 11px; background:transparent; color:var(--bm-copy); font:inherit; font-size:12px; cursor:pointer; }
 .bm-period button.is-active { background:var(--bm-panel); color:var(--bm-accent); box-shadow:var(--gcmb-shadow-sm); font-weight:700; }
+/* Các quy tắc biểu đồ ban đầu có vạch nền và trục riêng. Phần Recharts cuối tệp đặt lại vị trí SVG và ẩn vạch nền. */
 .bm-revenue-chart { position:relative; height:205px; margin:3px 20px 14px 74px; color:var(--bm-accent); }
 .bm-revenue-chart:before,.bm-revenue-chart:after { position:absolute; right:0; left:0; height:1px; background:var(--bm-line); content:""; }
 .bm-revenue-chart:before { top:18%; }.bm-revenue-chart:after { top:53%; }
@@ -38,12 +48,15 @@
 .bm-revenue-chart circle { fill:#fff; stroke:currentColor; stroke-width:1.5; vector-effect:non-scaling-stroke; }
 .bm-chart-y { position:absolute; top:0; bottom:24px; left:-69px; display:flex; flex-direction:column; justify-content:space-between; color:var(--bm-muted); font-size:10px; }
 .bm-chart-x { position:absolute; right:0; bottom:0; left:0; display:flex; justify-content:space-between; color:var(--bm-muted); font-size:10px; }
+/* Cột đầu ghi giờ, bảy cột còn lại tương ứng thứ Hai đến Chủ nhật. display:contents đưa các ô vào cùng lưới. */
 .bm-heatmap { display:grid; grid-template-columns:40px repeat(7,minmax(14px,1fr)); align-items:center; gap:5px; padding:2px 18px 0; }
 .bm-heat-empty { grid-column:1; grid-row:1; }.bm-heat-day { grid-row:1; color:var(--bm-muted); text-align:center; font-size:10px; font-weight:700; }
 .bm-heat-row { display:contents; }.bm-heat-row>span { color:var(--bm-muted); text-align:right; font-size:10px; font-variant-numeric:tabular-nums; }
+/* Mức 0 dùng nền mặc định. Bốn sắc độ tiếp theo áp dụng cho cả ô dữ liệu và thang chú giải. */
 .bm-heat-row>i,.bm-heat-foot>i { display:block; height:14px; border-radius:3px; background:var(--gcmb-color-bg); }
 .bm-heat-row .heat-1,.bm-heat-foot .heat-1 { background:#d4eeea; }.bm-heat-row .heat-2,.bm-heat-foot .heat-2 { background:#a1d9d0; }.bm-heat-row .heat-3,.bm-heat-foot .heat-3 { background:#58afa4; }.bm-heat-row .heat-4,.bm-heat-foot .heat-4 { background:#147d79; }
 .bm-heat-foot { display:flex; align-items:center; justify-content:flex-end; gap:5px; margin:10px 18px 16px; color:var(--bm-muted); font-size:10px; }.bm-heat-foot>i { width:14px; height:12px; }
+/* Cho phép bảng hạng phòng cuộn ngang trong khối khi tên hạng và các cột số vượt chiều rộng màn hình. */
 .bm-grid-tables>.bm-panel { grid-column:span 6; }
 .bm-table-wrap { width:100%; overflow-x:auto; }
 .bm-table { width:100%; border-collapse:collapse; text-align:left; font-size:12px; }
@@ -51,12 +64,15 @@
 .bm-table td { padding:11px 13px; border-top:1px solid var(--bm-line); color:var(--bm-copy); vertical-align:middle; }
 .bm-table td:first-child { color:var(--bm-ink); font-weight:600; }
 .bm-table td strong { font-variant-numeric:tabular-nums; }
+/* Các nhãn trạng thái trong bảng dùng màu nền nhẹ và giữ nội dung trên một dòng. */
 .bm-low-stock { color:var(--gcmb-color-warning); }.bm-state-warning,.bm-state-open,.bm-attendance { display:inline-flex; align-items:center; border-radius:var(--gcmb-radius-control); padding:4px 7px; background:var(--gcmb-color-warning-soft); color:var(--bm-ink); font-size:var(--gcmb-font-size-xs); font-weight:700; white-space:nowrap; }
 .bm-state-open { background:var(--gcmb-color-info-soft); color:var(--gcmb-color-info); }.bm-day-tag { color:var(--bm-copy); font-size:var(--gcmb-font-size-xs); font-weight:700; white-space:nowrap; }.bm-attendance { background:var(--gcmb-color-success-soft); color:var(--gcmb-color-success); }.bm-attendance.is-missing { background:var(--gcmb-color-warning-soft); color:var(--bm-ink); }
 .bm-disclaimer { margin:1px 0 12px; color:var(--bm-muted); font-size:11px; }
+/* Thu gọn dãy chỉ số theo chiều rộng màn hình. Từ 850px trở xuống, biểu đồ và bảng chính chiếm cả hàng. */
 @media(max-width:1280px) { .bm-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }.bm-kpi:nth-child(3) { border-right:0; }.bm-kpi:nth-child(-n+3) { border-bottom:1px solid var(--bm-line); } }
 @media(max-width:850px) { .bm-dashboard { padding:18px; }.bm-room-panel,.bm-revenue-panel,.bm-heat-panel,.bm-grid-tables>.bm-panel { grid-column:span 12; }.bm-room-content { gap:30px; }.bm-kpi { padding:14px; } }
 @media(max-width:600px) { .bm-dashboard { padding:16px 12px; }.bm-heading { align-items:flex-start; }.bm-heading h1 { font-size:var(--gcmb-font-size-xl); }.bm-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }.bm-kpi:nth-child(odd) { border-right:1px solid var(--bm-line); }.bm-kpi:nth-child(even) { border-right:0; }.bm-kpi:nth-child(4) { border-bottom:1px solid var(--bm-line); }.bm-kpi strong { font-size:19px; }.bm-room-content { flex-direction:column; gap:18px; padding-bottom:20px; }.bm-legend { width:100%; }.bm-heatmap { gap:4px; padding:2px 11px 0; grid-template-columns:36px repeat(7,minmax(10px,1fr)); }.bm-heat-row>i { height:13px; }.bm-table { min-width:520px; }.bm-panel-head,.bm-dashboard .bm-panel-head { padding:14px 13px 11px !important; } }
+/* Tôn trọng tùy chọn giảm chuyển động của hệ điều hành trong phạm vi trang Tổng quan. */
 @media(prefers-reduced-motion:reduce) { .bm-dashboard *, .bm-dashboard *:before, .bm-dashboard *:after { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }
 
 /* Branch overview refresh, aligned with the executive analytics workspace. */
@@ -68,6 +84,7 @@
   padding:8px 2px 28px;
   color:#172b3d;
 }
+/* Nền chuyển màu tách tiêu đề của cơ sở khỏi thanh lọc kỳ ngay bên dưới. */
 .bm-heading {
   min-height:112px;
   margin-bottom:16px;
@@ -79,6 +96,7 @@
 }
 .bm-heading h1 { margin-bottom:7px; font-size:clamp(24px,2vw,30px); letter-spacing:-.035em; }
 .bm-heading p { color:#586879; }
+/* Tách các chỉ số thành từng thẻ có đường viền riêng và bỏ đường viền chung của cả dãy. */
 .bm-kpis { gap:11px; margin-bottom:16px; border:0; border-radius:0; background:transparent; overflow:visible; }
 .bm-kpi {
   min-height:122px;
@@ -93,6 +111,7 @@
 .bm-kpi>span { color:#607184; font-size:12px; }
 .bm-kpi strong { color:#172b3d; font-size:clamp(19px,1.65vw,25px); letter-spacing:-.025em; }
 .bm-kpi small { color:#68798a; }
+/* Đồng bộ khoảng cách, khung và tiêu đề giữa biểu đồ với bảng. Đổi màu nền khi trỏ vào hàng để dễ dò số. */
 .bm-grid { gap:16px; margin-bottom:16px; }
 .bm-panel { border-color:var(--bm-line); border-radius:14px; box-shadow:0 3px 14px rgba(24,46,69,.035); }
 .bm-panel-head,.bm-dashboard .bm-panel-head { padding:19px 20px 13px !important; }
@@ -106,6 +125,7 @@
 .bm-table td { color:#526273; }
 .bm-table td:first-child { color:#172b3d; }
 .bm-disclaimer { color:#68798a; }
+/* Thu hẹp khoảng đệm và giảm chiều cao tối thiểu của phần đầu trang và thẻ trên thiết bị nhỏ. */
 @media(max-width:1280px) {
   .bm-kpis { gap:9px; }
   .bm-kpi { min-height:114px; }
@@ -125,12 +145,15 @@
 }
 
 /* Overview content refresh: keep operational alerts and shifts easy to scan. */
+/* Nguồn khách chiếm nửa hàng cạnh Khung giờ cao điểm trên màn hình rộng và một hàng riêng khi thu hẹp. */
 .bm-sources-panel { grid-column:span 6; padding:19px 20px; }
 @media(max-width:850px) { .bm-sources-panel { grid-column:1 / -1; padding:16px; } }
 .bm-grid-tables>.bm-shifts-panel { grid-column:span 6; }
 .bm-panel-head { align-items:center; }
+/* Bộ đếm bám cạnh tiêu đề. Lớp is-attention làm nổi bật số sự cố khi còn mục cần theo dõi. */
 .bm-panel-count { display:inline-flex; align-items:center; flex:0 0 auto; min-height:28px; padding:0 9px; border:1px solid #dfe7ed; border-radius:999px; background:#f7f9fb; color:#56697b; font-size:11px; font-weight:700; white-space:nowrap; }
 .bm-panel-count.is-attention { border-color:#f1d5d1; background:#fff4f2; color:#a5443d; }
+/* Danh sách kho, sự cố và ca làm dùng chung khoảng đệm. Mỗi mục tồn kho dành hai bên cho biểu tượng và nhãn. */
 .bm-attention-list,.bm-incident-list,.bm-shift-list { display:grid; margin:0; padding:0 18px 14px; list-style:none; }
 .bm-attention-list { gap:8px; }
 .bm-attention-list li { display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:11px; min-height:70px; padding:10px 11px; border:1px solid #e9edf2; border-radius:11px; background:#fff; }
@@ -139,9 +162,11 @@
 .bm-attention-content { display:grid; min-width:0; gap:4px; }
 .bm-attention-content strong,.bm-incident-copy strong { overflow:hidden; color:#24394b; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
 .bm-attention-content>span,.bm-incident-copy>span { color:#68798a; font-size:11px; }
+/* React đặt chiều rộng phần tô màu theo tỷ lệ tồn kho so với định mức. Khung ngoài cắt phần thừa theo góc bo. */
 .bm-stock-track { height:5px; margin-top:3px; overflow:hidden; border-radius:99px; background:#f3e8df; }
 .bm-stock-track i { display:block; height:100%; border-radius:inherit; background:#d68a37; }
 .bm-attention-badge { padding:5px 7px; border-radius:7px; background:#fff4e7; color:#8b5114; font-size:10px; font-weight:750; white-space:nowrap; }
+/* Từng sự cố có biểu tượng, thông tin thiết bị và trạng thái. Tên dài thu gọn để giữ chỗ cho nhãn. */
 .bm-incident-list { padding-bottom:8px; }
 .bm-incident-list li { display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:11px; min-height:68px; border-top:1px solid #edf0f4; }
 .bm-incident-list li:first-child { border-top:0; }
@@ -150,12 +175,14 @@
 .bm-incident-mark.is-info { background:#eaf4f8; color:#24718b; }
 .bm-incident-mark.is-danger { background:#fff0ef; color:#a63d38; }
 .bm-incident-copy { display:grid; min-width:0; gap:4px; }
+/* Các lớp is-* ứng với kết quả của incidentTone và attendanceTone trong BranchOverviewDashboard. */
 .bm-incident-status,.bm-attendance-status { display:inline-flex; align-items:center; justify-content:center; min-height:26px; padding:4px 8px; border:1px solid transparent; border-radius:999px; font-size:10px; font-weight:750; line-height:1.25; text-align:center; white-space:nowrap; }
 .bm-incident-status.is-warning,.bm-attendance-status.is-warning { border-color:#f0dfc5; background:#fff8eb; color:#81521b; }
 .bm-incident-status.is-info { border-color:#d3e8ef; background:#eff8fb; color:#246b82; }
 .bm-incident-status.is-danger,.bm-attendance-status.is-danger { border-color:#f0d6d3; background:#fff3f1; color:#9d3e38; }
 .bm-incident-status.is-neutral { border-color:#e1e7ed; background:#f6f8fa; color:#536476; }
 .bm-attendance-status.is-success { border-color:#d3e9de; background:#eff9f3; color:#276b4a; }
+/* Ba cột hiển thị giờ, nhân viên và chấm công. Khi nội dung cao hơn giới hạn, chỉ danh sách ca cuộn dọc. */
 .bm-shift-list { max-height:460px; gap:8px; overflow-y:auto; scrollbar-width:thin; }
 .bm-shift-list li { display:grid; grid-template-columns:minmax(130px,.8fr) minmax(140px,1fr) auto; align-items:center; gap:14px; min-height:76px; padding:10px 12px; border:1px solid #e9edf2; border-radius:11px; background:#fff; }
 .bm-shift-time,.bm-shift-person { display:grid; min-width:0; gap:4px; }
@@ -165,9 +192,11 @@
 .bm-shift-time>small { color:#748393; font-size:10px; }
 .bm-shift-person>strong { overflow:hidden; color:#24394b; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
 .bm-shift-person>span { color:#68798a; font-size:11px; }
+/* Giữ khoảng đệm khi danh sách rỗng. Trạng thái không có sự cố mở dùng màu xanh. */
 .bm-panel-empty { margin:0; padding:18px 20px 22px; color:#68798a; font-size:12px; }
 .bm-panel-empty.is-success { color:#276b4a; }
 .bm-kpi:nth-child(n) { border:1px solid var(--bm-line); }
+/* Ưu tiên nguyên hàng cho lịch ca ở màn hình hẹp. Trên điện thoại, đưa nhãn sang hàng dưới để tên dễ đọc. */
 @media(max-width:1280px) {
   .bm-grid-tables>.bm-shifts-panel { grid-column:span 12; }
   .bm-shift-list { max-height:420px; }
@@ -189,23 +218,28 @@
 }
 
 /* Six compact indicators and accessible revenue range filters. */
+/* Bố cục sáu thẻ trên màn hình rộng. Mỗi thẻ giữ một cột cho biểu tượng và một cột linh hoạt cho số liệu. */
 .bm-kpis { grid-template-columns:repeat(6,minmax(0,1fr)); }
 .bm-kpi { display:grid; grid-template-columns:36px minmax(0,1fr); align-items:center; gap:11px; }
 .bm-kpi-icon { display:grid; width:36px; height:36px; place-items:center; border-radius:11px; background:#eef5f5; color:#176b68; }
 .bm-kpi-icon svg { width:19px; height:19px; }
+/* Tên lớp lấy từ tone của từng KPI. Doanh thu và F&B dùng chung màu vì đều biểu diễn số tiền thu được. */
 .bm-kpi.is-revenue .bm-kpi-icon,.bm-kpi.is-fnb .bm-kpi-icon { background:#eaf6f2; color:#187554; }
 .bm-kpi.is-transactions .bm-kpi-icon { background:#eef3fb; color:#426a9a; }
 .bm-kpi.is-rooms .bm-kpi-icon { background:#f4effb; color:#7157a3; }
 .bm-kpi.is-inventory .bm-kpi-icon { background:#fff5e9; color:#a96b20; }
 .bm-kpi.is-staff .bm-kpi-icon { background:#edf5fa; color:#39718e; }
+/* Giới hạn nhãn dài bằng dấu ba chấm và cho cỡ chữ của số liệu thay đổi theo chiều rộng cửa sổ. */
 .bm-kpi-copy { display:grid; min-width:0; gap:5px; }
 .bm-kpi-copy>span { overflow:hidden; color:#607184; font-size:11px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
 .bm-kpi-copy>strong { color:#172b3d; font-size:clamp(17px,1.35vw,22px); line-height:1.15; }
 .bm-kpi-copy>small { overflow:hidden; color:#68798a; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+/* Các ô chọn kỳ doanh thu có thể xuống hàng và có viền riêng khi nhận tiêu điểm bàn phím. */
 .bm-revenue-controls { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding:0 20px 12px; }
 .bm-revenue-controls label { display:grid; gap:5px; color:#607184; font-size:11px; font-weight:700; }
 .bm-revenue-controls select,.bm-revenue-controls input { min-width:130px; height:38px; padding:0 10px; border:1px solid #dce4eb; border-radius:9px; background:#fff; color:#24394b; font:inherit; font-size:12px; }
 .bm-revenue-controls select:focus-visible,.bm-revenue-controls input:focus-visible { outline:2px solid #2586a0; outline-offset:2px; }
+/* Từ sáu cột giảm còn ba rồi hai. Trên điện thoại, trả thẻ cuối về một ô để sáu chỉ số xếp thành ba hàng. */
 @media(max-width:1280px) { .bm-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:600px) {
   .bm-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -221,6 +255,7 @@
 }
 
 /* Reporting scope and revenue trend controls. */
+/* Thanh phạm vi báo cáo đặt nhãn kỳ ở đầu hàng, nhóm ô chọn chiếm phần chiều rộng còn lại. */
 .bm-report-filter {
   display:flex;
   align-items:center;
@@ -236,6 +271,7 @@
 .bm-filter-summary { display:grid; flex:0 0 auto; gap:5px; }
 .bm-filter-summary>span { color:#788797; font-size:9px; font-weight:800; letter-spacing:.09em; }
 .bm-filter-summary>strong { color:#20384b; font-size:14px; font-variant-numeric:tabular-nums; }
+/* Hai bộ lọc dùng chung kích thước điều khiển. flex-wrap cho phép thêm ô năm hoặc cặp ngày khi đổi loại kỳ. */
 .bm-period-controls { display:flex; flex:1 1 auto; flex-wrap:wrap; align-items:end; justify-content:flex-end; gap:9px; }
 .bm-period-controls label { display:grid; min-width:116px; gap:5px; color:#657587; font-size:10px; font-weight:750; }
 .bm-period-controls select,.bm-period-controls input {
@@ -243,23 +279,28 @@
   background:#fff; color:#24394b; font:inherit; font-size:12px; font-weight:600;
 }
 .bm-period-controls select:focus-visible,.bm-period-controls input:focus-visible { outline:2px solid #2586a0; outline-offset:2px; }
+/* Riêng bộ lọc trong biểu đồ doanh thu căn trái và dùng nhãn hẹp hơn để vừa khung nửa trang. */
 .bm-revenue-controls { padding:0 18px 11px; }
 .bm-revenue-controls .bm-period-controls { justify-content:flex-start; gap:8px; }
 .bm-revenue-controls .bm-period-controls label { min-width:108px; }
+/* Tổng tiền bám theo nhãn bên trái. Đẩy kỳ của biểu đồ sang phải khi còn đủ chỗ. */
 .bm-revenue-total { display:flex; align-items:baseline; flex-wrap:wrap; gap:7px; margin:0 18px 3px; }
 .bm-revenue-total>span { color:#667789; font-size:10px; font-weight:700; }
 .bm-revenue-total>strong { color:#17384b; font-size:15px; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
 .bm-revenue-total>small { margin-left:auto; color:#8391a0; font-size:10px; }
+/* ResponsiveContainer cần chiều cao xác định ở phần tử cha. Recharts tự vẽ lưới và trục trong SVG. */
 .bm-revenue-chart {
   position:relative; height:218px; margin:2px 13px 13px 8px; color:#176b68;
 }
 .bm-revenue-chart:before,.bm-revenue-chart:after { display:none; }
 .bm-revenue-chart>div { position:relative; }
 .bm-revenue-chart svg { position:relative; inset:auto; width:100%; height:100%; overflow:visible; }
+/* Hộp thông tin khi trỏ vào điểm dữ liệu tách nhãn thời gian và số tiền thành hai dòng. */
 .bm-chart-tooltip { display:grid; min-width:132px; gap:5px; padding:9px 11px; border:1px solid #e1e9ed; border-radius:10px; background:rgba(255,255,255,.97); box-shadow:0 8px 24px rgba(23,43,61,.12); }
 .bm-chart-tooltip>span { color:#6c7d8c; font-size:10px; }
 .bm-chart-tooltip>strong { color:#17384b; font-size:13px; font-variant-numeric:tabular-nums; }
 .bm-chart-empty { margin:12px 18px 22px; color:#718191; font-size:12px; }
+/* Trên máy tính bảng, đặt bộ lọc dưới nhãn kỳ. Trên điện thoại, chia các ô thành hai cột và giảm lề biểu đồ. */
 @media(max-width:850px) {
   .bm-report-filter { align-items:stretch; flex-direction:column; gap:12px; }
   .bm-period-controls { justify-content:flex-start; }

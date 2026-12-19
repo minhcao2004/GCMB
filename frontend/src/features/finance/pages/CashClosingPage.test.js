@@ -79,6 +79,22 @@ test('sends cash counted and the source revision after explaining the variance a
   expect(financeApi.get).toHaveBeenLastCalledWith(branchPath, { from: date, to: date, status: '' }, 'branch-a');
 });
 
+test('reloads daily movements after opening the remittance tab', async () => {
+  const movement = { id: 'm1', description: 'Thu tiền mặt tại quầy', amount: 80000, time: '2026-12-17T02:00:00Z' };
+  financeApi.get
+    .mockResolvedValueOnce({ ...source, existing: [] })
+    .mockResolvedValueOnce({ availableAmount: 500000, currentBalance: 500000 })
+    .mockResolvedValueOnce({ ...source, existing: [], movements: [movement] });
+  render(<CashClosingPage user={branchUser} />);
+  await screen.findByText('Không có giao dịch tiền mặt trong ngày.');
+  fireEvent.click(screen.getByRole('button', { name: 'Nộp tiền khỏi két' }));
+  await screen.findByText('Số dư két hiện tại');
+  fireEvent.click(screen.getByRole('button', { name: 'Báo cáo cuối ngày' }));
+
+  expect(await screen.findByText(movement.description)).toBeInTheDocument();
+  expect(financeApi.post).not.toHaveBeenCalled();
+});
+
 test('enforces the available amount and asks for confirmation before recording remittance', async () => {
   financeApi.get.mockImplementation(async (path) => path.endsWith('/remittances/preview')
     ? { availableAmount: 120000, currentBalance: 180000 } : { ...source, existing: [] });

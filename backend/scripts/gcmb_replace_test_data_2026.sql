@@ -3,7 +3,7 @@
 -- The old gcmb database and its append-only history are never modified.
 -- Marker: TST-GCMB-EXCEL-2026. All individual bookings, room allocations, payments and expenses are GIẢ LẬP.
 -- September aggregates for nine confirmed branches are from Excel; Tan Binh and other months are GIẢ LẬP.
--- Excel refunds are kept as reference amounts, not inserted as OPEX: GCMB operating profit differs by refunds.
+-- Các khoản hoàn tiền trong Excel chỉ dùng để tham chiếu, không ghi vào chi phí vận hành. Lợi nhuận vận hành của GCMB chênh lệch do các khoản hoàn tiền.
 -- Excel deposit usage, cash/bank mix, hotel service mix and F&B detail cannot be reconstructed from aggregates.
 -- Settlement is modelled as GIẢ LẬP cash bills. No deposit, refund or F&B source record is invented.
 -- Confirmed by user: Excel 'Cinema Hồ Tây' maps to HO_TAY; 'Hotel Hoàng Công Chất' maps to HN_HOANG_CONG_CHAT.

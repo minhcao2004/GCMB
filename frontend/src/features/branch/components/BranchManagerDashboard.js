@@ -37,6 +37,7 @@ const groups = [
   { id: 'operations', title: 'Vận hành', short: 'VH', items: ['Phòng', 'Thực đơn F&B', 'Kho hàng', 'Thiết bị & sự cố'] },
   { id: 'people', title: 'Nhân sự & tài khoản', short: 'NS', items: ['Nhân sự', 'Ca làm & chấm công', 'Tài khoản'] },
 ];
+// screenIds và branchNav dùng chung chỉ số. Mục đầu tiên ghép tham số screen=overview với nhãn “Tổng quan”.
 const screenIds = ['overview', 'rooms', 'menu', 'inventory', 'equipment', 'staff', 'attendance', 'cash-closing', 'expenses', 'accounts'];
 const icons = [
   'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -56,6 +57,8 @@ export default function BranchManagerDashboard({ user, busy, onLogout, onProfile
   const contentRef = useRef(null);
   const [recentReceipt, setRecentReceipt] = useState(null);
   const [menuSeedId, setMenuSeedId] = useState(null);
+  // Đọc lại màn hình từ URL khi tải trang hoặc bấm Quay lại. Logo mở đường dẫn không có screen,
+  // nên trường hợp thiếu hoặc không nhận ra screen đều đưa người dùng về Tổng quan.
   const activeIndex = screenIds.indexOf(searchParams.get('screen'));
   const active = branchNav[activeIndex] || 'Tổng quan';
   const activeGroup = groups.find((group) => group.items.includes(active))?.id;
@@ -73,11 +76,14 @@ export default function BranchManagerDashboard({ user, busy, onLogout, onProfile
   const [switching, setSwitching] = useState(false);
   const [branchError, setBranchError] = useState('');
   useEffect(() => { setRecentReceipt(null); setMenuSeedId(null); }, [user.branchId]);
+  // Cảnh báo chỉ đọc có thể đến từ phiên hoặc danh sách cơ sở mới tải. Backend vẫn kiểm tra quyền từng API.
   const readOnly = user.readOnly || branches.some((branch) => branch.id === user.branchId && branch.status === 'SUSPENDED');
   useEffect(() => {
     document.body.classList.add('branch-manager-open');
     return () => document.body.classList.remove('branch-manager-open');
   }, []);
+  // Cập nhật danh sách được phân công khi đổi tài khoản, đổi cơ sở hoặc quay lại tab.
+  // Khi rời màn hình, gỡ sự kiện focus và bỏ qua phản hồi còn đang chờ.
   useEffect(() => {
     let active = true;
     const load = () => {
@@ -98,12 +104,15 @@ export default function BranchManagerDashboard({ user, busy, onLogout, onProfile
     setSwitching(true);
     setBranchError('');
     try {
+      // RoleHomePage nhận Identity qua onBranchChange. Tổng quan dùng branchId và branchName
+      // trong cùng phản hồi để lấy số liệu và ghi tên cơ sở lên tiêu đề.
       const identity = await authApi.switchBranch(branchId);
       setSearch('');
       onBranchChange(identity);
     } catch (error) { setBranchError(Object.values(apiErrors(error))[0]); }
     finally { setSwitching(false); }
   };
+  // Đưa lựa chọn vào URL và bỏ bộ lọc sự cố khi quay về Tổng quan để có thể mở lại đúng màn hình.
   const selectScreen = (label, equipmentTab) => {
     if (label === 'Tổng quan') setOpenGroups({});
     const screen = screenIds[branchNav.indexOf(label)];
@@ -126,10 +135,13 @@ export default function BranchManagerDashboard({ user, busy, onLogout, onProfile
     aria-current={active === label ? 'page' : undefined} onClick={() => selectScreen(label)}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[branchNav.indexOf(label)]} /></svg><span>{label}</span>
   </button>;
+  // Vùng nội dung cuộn độc lập với thanh điều hướng. Khi trở về Tổng quan, đưa tiêu đề và bộ lọc lên đầu.
   useLayoutEffect(() => {
     contentRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [active]);
 
+  // AppShell dùng mainKey làm key của vùng nội dung. Đổi mục hoặc cơ sở sẽ tạo lại trang con,
+  // đặt lại các bộ lọc và chạy lại yêu cầu lấy dữ liệu cho cơ sở vừa chọn.
   return <AppShell
     audience="branch-manager"
     className={`branch-manager-dashboard${active === 'Thực đơn F&B' ? ' has-menu-items' : ''}${active === 'Kho hàng' ? ' has-inventory' : ''}`}
@@ -165,6 +177,7 @@ export default function BranchManagerDashboard({ user, busy, onLogout, onProfile
   >
         {readOnly && <p className="br-warning" role="status">Cơ sở {user.branchName} đang tạm ngừng hoạt động. Bạn có thể xem dữ liệu nhưng không thể thực hiện thay đổi.</p>}
         {branchError && <p className="br-error" role="alert">{branchError}</p>}
+        {/* Trong lúc đổi cơ sở, tạm gỡ trang cũ để tránh hiện số liệu cũ dưới tên cơ sở mới. */}
         {switching ? <p role="status">Đang chuyển cơ sở…</p>
           : active === 'Tổng quan' ? <BranchOverviewDashboard user={user} onNavigate={selectScreen} />
           : active === 'Chốt quỹ' ? <CashClosingPage user={user} readOnly={readOnly} />

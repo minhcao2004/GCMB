@@ -5,6 +5,7 @@ import { PaginatedTable, PaginatedList } from '../../../shared/components/Pagina
  * Description: UC-87/89, ghi nhận công thực tế, xác nhận chốt và khóa tháng.
  */
 import { useEffect, useRef, useState } from 'react';
+import MoneyInput from '../../../shared/components/MoneyInput';
 import { apiErrors } from '../../auth/services/authApi';
 import { dateLabel } from '../services/shiftApi';
 import {
@@ -20,6 +21,7 @@ const attendanceOptions = [['WORKED', 'Đi làm'], ['ABSENT', 'Vắng mặt']];
 const makeEntry = (row) => ({
   row,
   status: row.status || '',
+  latePenalty: row.latePenalty == null ? null : String(row.latePenalty),
   note: row.note || '',
   resolved: [],
   resolution: '',
@@ -55,14 +57,17 @@ export default function AttendanceDialog({
   const locked = readOnly || (recording && entries.every(({ row }) => row.periodStatus === 'CLOSED'));
   const closingEmployees = (data.employees || []).filter((e) => dialog.periodOnly || !dialog.employeeIds || dialog.employeeIds.includes(e.employeeId));
   const editableEntries = entries.filter(({ row }) => !readOnly && row.periodStatus !== 'CLOSED' && !isFuture(row));
+  const showPenalty = entries.some(({ latePenalty }) => latePenalty != null);
   const pendingEntries = editableEntries
-    .filter(({ row, status, note, resolved }) =>
-      status !== (row.status || '') || note.trim() !== (row.note || '').trim() || resolved.length > 0)
     .map((entry) => ({
       ...entry,
+      latePenalty: entry.latePenalty == null ? null : Number(entry.latePenalty),
       actualIn: entry.status === 'WORKED' ? localInput(entry.row.startsAt, data.timezone) : null,
       actualOut: entry.status === 'WORKED' ? localInput(entry.row.endsAt, data.timezone) : null,
-    }));
+    }))
+    .filter(({ row, status, latePenalty, note, resolved }) =>
+      status !== (row.status || '') || latePenalty !== (row.latePenalty ?? null)
+      || note.trim() !== (row.note || '').trim() || resolved.length > 0);
   const sameShift = entries.length > 0 && entries.every(({ row }) => row.shiftId === entries[0].row.shiftId);
   const futureShift = entries.length > 0 && entries.every(({ row }) => isFuture(row));
   const closeDialog = () => onClose(savedCount > 0);
@@ -107,7 +112,7 @@ export default function AttendanceDialog({
       if (!confirmed)
         found.confirmedCorrect = 'Vui lòng xác nhận không còn bản ghi chấm công chưa đúng.';
     } else {
-      if (!pendingEntries.length) found.form = 'Chọn Đi làm hoặc Vắng mặt, hoặc sửa một bản ghi để lưu.';
+      if (!pendingEntries.length) found.form = 'Chọn Đi làm, Đi muộn, Vắng mặt hoặc sửa một bản ghi để lưu.';
       for (const { row, status, actualIn, actualOut, resolved, resolution } of pendingEntries) {
         let message;
         if (!status) message = 'Vui lòng chọn Đi làm hoặc Vắng mặt.';
@@ -138,7 +143,7 @@ export default function AttendanceDialog({
         );
       } else {
         // shortcut: mỗi phân ca lưu riêng, thêm API giao dịch chung nếu cần lưu cả ca cùng thành công hoặc cùng thất bại.
-        for (const { row, status, actualIn, actualOut, note, resolved, resolution } of pendingEntries) {
+        for (const { row, status, actualIn, actualOut, latePenalty, note, resolved, resolution } of pendingEntries) {
           savingRow = row;
           // [Ghi chấm công] Gửi từng assignmentId và trạng thái đi làm hoặc vắng mặt vào API.
           result = await attendanceApi.record(
@@ -147,6 +152,7 @@ export default function AttendanceDialog({
               status,
               actualIn,
               actualOut,
+              latePenalty,
               note,
               version: row.version,
               resolvedIssueIds: resolved,
@@ -318,7 +324,8 @@ export default function AttendanceDialog({
                   <table className="attendance-table attendance-entry-table">
                     <colgroup>
                       <col className="attendance-entry-person" />
-                      <col className="attendance-entry-status" span={2} />
+                      <col className="attendance-entry-status" span={3} />
+                      {showPenalty && <col className="attendance-entry-penalty" />}
                       <col />
                     </colgroup>
                     <thead>
@@ -326,11 +333,13 @@ export default function AttendanceDialog({
                         <th scope="col">Nhân viên</th>
                         <th scope="col" className="attendance-entry-choice">Đi làm</th>
                         <th scope="col" className="attendance-entry-choice">Vắng mặt</th>
+                        <th scope="col" className="attendance-entry-choice">Đi muộn</th>
+                        {showPenalty && <th scope="col">Tiền phạt (đ)</th>}
                         <th scope="col">Ghi chú</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {entries.map(({ row, status, note, resolved, resolution }) => {
+                      {entries.map(({ row, status, latePenalty, note, resolved, resolution }) => {
                         const { assignmentId, code, fullName } = row;
                         const closed = row.periodStatus === 'CLOSED';
                         const future = isFuture(row);
@@ -352,10 +361,26 @@ export default function AttendanceDialog({
                                     aria-label={`${label} · ${rowLabel}`}
                                     aria-describedby={errors[assignmentId] ? `attendance-error-${assignmentId}` : undefined}
                                     checked={status === value} disabled={closed || future}
-                                    onChange={() => edit({ status: value })} />
+                                    onChange={() => edit({ status: value, latePenalty: value === 'ABSENT' ? null : latePenalty })} />
                                 </label>
                               </td>
                             ))}
+                            <td className="attendance-entry-choice">
+                              <label>
+                                <input type="checkbox" aria-label={`Đi muộn · ${rowLabel}`}
+                                  disabled={closed || future} checked={latePenalty != null}
+                                  onChange={(event) => edit({ status: 'WORKED', latePenalty: event.target.checked ? '' : null })} />
+                              </label>
+                            </td>
+                            {showPenalty && (
+                              <td>
+                                {latePenalty != null && (
+                                  <MoneyInput aria-label={`Tiền phạt · ${rowLabel}`} placeholder="0"
+                                    disabled={closed || future} value={latePenalty} maxDigits={15}
+                                    onValueChange={(value) => edit({ latePenalty: value })} />
+                                )}
+                              </td>
+                            )}
                             <td>
                               <textarea aria-label={`Ghi chú · ${rowLabel}`} maxLength={2000} rows={2}
                                 placeholder="Nhập ghi chú…" value={note} disabled={closed || future}

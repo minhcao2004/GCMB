@@ -141,7 +141,7 @@ public class PayrollController {
     @PathVariable UUID employee
   ) {
     // [Ghi nhận trả tiền ứng lương] Dùng tháng và ID nhân viên trên URL để trả hạn mức tạm ứng.
-    return payrollService.available(actor, month, employee);
+    return payrollService.advanceDetails(actor, month, employee);
   }
 
   @PostMapping("/accounting/payroll/{month}/advance")

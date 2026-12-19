@@ -8,6 +8,7 @@ package com.gcmb.backend.workforce.service;
 import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.auth.exception.AuthFailure;
 import com.gcmb.backend.auth.service.AuthValidation;
+import com.gcmb.backend.finance.service.FinanceAccess;
 import com.gcmb.backend.workforce.dto.AttendanceDtos.*;
 import com.gcmb.backend.workforce.repository.AttendanceRepository;
 import com.gcmb.backend.workforce.repository.ShiftRepository;
@@ -155,6 +156,12 @@ public class AttendanceService {
             "Chưa thể chấm công cho ngày làm việc trong tương lai."
         );
         String note = input.note() == null ? "" : input.note().trim();
+        if (input.latePenalty() != null) {
+            if (!"WORKED".equals(input.status())) {
+                throw bad("latePenalty", "Không thể ghi đi muộn cho nhân viên vắng mặt.");
+            }
+            FinanceAccess.money(input.latePenalty(), "Tiền phạt đi muộn", false);
+        }
         if (note.length() > 2000) throw bad("note", "Ghi chú chỉ được chứa tối đa 2000 ký tự."); // MSG03
         var selected =
             input.resolvedIssueIds() == null
@@ -185,6 +192,7 @@ public class AttendanceService {
             out,
             minutes,
             note,
+            input.latePenalty(),
             actor.id()
         );
         for (UUID issue : selected) {
@@ -198,6 +206,7 @@ public class AttendanceService {
         after.put("actualOut", out == null ? null : out.toString());
         after.put("workedMinutes", minutes);
         after.put("note", note);
+        after.put("latePenalty", input.latePenalty());
         after.put("resolvedIssueIds", selected);
         after.put("resolution", resolution);
         attendanceRepository.audit(actor.id(), actor.branchId(), id, "RECORD_DAILY_ATTENDANCE", row, after);
@@ -441,6 +450,7 @@ public class AttendanceService {
                     time(row, "actualOut")
                 ).toMinutes();
                 if (late > 0) exceptions.add("Đi muộn " + late + " phút");
+                else if (row.get("latePenalty") != null) exceptions.add("Đi muộn");
                 if (early > 0) exceptions.add("Về sớm " + early + " phút");
                 if (overtime > 0) exceptions.add("Làm thêm " + overtime + " phút");
             }

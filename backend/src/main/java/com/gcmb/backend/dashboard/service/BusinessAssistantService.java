@@ -40,14 +40,14 @@ public class BusinessAssistantService {
     this.key = key.trim(); this.model = model.trim();
   }
 
-  // configured báo backend đã bật tính năng và có khóa. Hiệu lực của khóa được xác nhận khi gọi Gemini.
+  // [AI-01/05] overview() chỉ lấy snapshot; configured báo đã bật/có khóa, không xác nhận khóa gọi Gemini thành công.
   public Map<String, Object> overview(Identity actor, String month, UUID branchId) {
     var result = context.snapshot(actor, month, branchId);
     result.put("configured", enabled && !key.isBlank());
     return result;
   }
 
-  // [Hỏi trợ lý AI] Kiểm tra quyền và độ dài đầu vào, rồi điều phối các lượt tra cứu và gọi Gemini.
+  // [AI-04] Điểm điều phối: xác minh QLCC đang hoạt động, cấu hình Gemini, đầu vào và giới hạn một lượt mỗi instance.
   public Map<String, Object> chat(Identity actor, Question question) {
     context.authorize(actor);
     if (!enabled || key.isBlank()) throw new AuthFailure(503, "form", "Trợ lý chưa được cấu hình Gemini API. Vui lòng cấu hình trên máy chủ.");
@@ -65,14 +65,15 @@ public class BusinessAssistantService {
       if (System.currentTimeMillis() - lastRequestAt < 5000)
         throw new AuthFailure(429, "form", "Vui lòng đợi vài giây trước khi gửi câu tiếp theo.");
       // BR-251 (UC-144) lấy lại dữ liệu theo kỳ và cơ sở trên server để dùng làm căn cứ trả lời.
-      // [Hỏi trợ lý AI] Lấy lại dữ liệu báo cáo từ server theo kỳ và cơ sở để làm căn cứ trả lời.
+      // [AI-05] Lấy nền từ Context/Repository (có cache báo cáo), không nhận snapshot số liệu từ frontend.
       var snapshot = overview(actor, question.month(), question.branchId());
       var facts = new LinkedHashMap<>(snapshot);
       facts.remove("branches"); facts.remove("branchId"); facts.remove("configured"); facts.remove("sources");
+      // [AI-05] Danh mục chỉ cho biết cơ sở/tháng có dữ liệu; báo cáo lịch sử chi tiết sẽ được lấy khi công cụ yêu cầu.
       facts.put("reportCatalog", context.catalog(actor));
       String source = json.writeValueAsString(businessData(facts));
       if (source.length() > 60000) throw new AuthFailure(400, "form", "Phạm vi dữ liệu quá lớn. Hãy chọn một cơ sở để phân tích.");
-      // Đổi role của trợ lý thành model theo định dạng Gemini, rồi nối dữ liệu nền và câu hỏi mới vào cuối lịch sử.
+      // [AI-06] Ghép system prompt, lịch sử, dữ liệu nền, câu hỏi và khai báo công cụ; assistant đổi thành role model.
       var input = new ArrayList<Map<String, Object>>();
       history.forEach(t -> input.add(Map.of("role", "assistant".equals(t.role()) ? "model" : "user",
           "parts", List.of(Map.of("text", t.content())))));
@@ -89,11 +90,11 @@ public class BusinessAssistantService {
       lastRequestAt = System.currentTimeMillis();
       long deadline = System.nanoTime() + Duration.ofSeconds(45).toNanos();
       int[] retries = { 1 };
-      // [Hỏi trợ lý AI] Gửi yêu cầu đến Gemini sau khi chuẩn bị câu hỏi và dữ liệu nền.
+      // [AI-06] send() gọi Google; các lần HTTP dùng chung deadline 45 giây và một lần retry cho lỗi dịch vụ tạm thời.
       var response = send(request, deadline, retries);
       int toolCalls = 0;
       String tenureAnswer = null;
-      // Gemini có thể yêu cầu tra cứu qua functionCall. Backend chạy hàm được phép và gửi kết quả lại bằng functionResponse.
+      // [AI-07] functionCall -> backend tra cứu -> functionResponse -> Gemini; tối đa 3 vòng thực thi, tổng 6 lần gọi công cụ.
       for (int round = 0; round < 4; round++) {
         var content = json.readTree(response.body()).path("candidates").path(0).path("content");
         var calls = new ArrayList<tools.jackson.databind.JsonNode>();
@@ -114,14 +115,14 @@ public class BusinessAssistantService {
           if (call.has("id")) function.put("id", call.path("id").asText());
           try {
             if (STAFF_TENURE_TOOL.equals(name)) {
-              // Chi tiết cá nhân chỉ đi trong displayAnswer gửi về GCMB. Gemini nhận thông báo trung tính nếu còn tra cứu tiếp.
+              // [AI-07] Thâm niên là nhánh riêng: chi tiết nhân viên đi thẳng vào displayAnswer, không gửi kết quả đó cho Gemini.
               tenureAnswer = context.staffTenureAnswer(actor, branchArgument(arguments));
               if (calls.size() == 1 && toolCalls == 1) {
                 return Map.of("answer", STAFF_TENURE_READY, "displayAnswer", tenureAnswer, "context", snapshot);
               }
               function.put("response", Map.of("result", STAFF_TENURE_READY));
             } else {
-              // [Hỏi trợ lý AI] Chạy công cụ báo cáo chỉ đọc được cho phép rồi trả dữ liệu tra cứu cho Gemini.
+              // [AI-07] readTool() kiểm tra allowlist/tham số rồi gọi Context -> Service nghiệp vụ/Repository -> PostgreSQL.
               function.put("response", Map.of("result", businessData(readTool(actor, name, arguments))));
             }
           } catch (AuthFailure failure) {
@@ -139,8 +140,9 @@ public class BusinessAssistantService {
             .POST(HttpRequest.BodyPublishers.ofString(nextBody)).build();
         response = send(next, deadline, retries);
       }
+      // [AI-08] Chỉ lấy phần text của phản hồi hoàn tất; từ chối phản hồi bị chặn, bị cắt hoặc rỗng.
       String answer = answerText(response.body());
-      // A generic greeting is not a completed answer to a business question. Repair once within the same deadline.
+      // [AI-08] Nếu Gemini chỉ chào khi đang được hỏi nghiệp vụ, yêu cầu trả lời lại một lần trong deadline còn lại.
       if (!greetingQuestion(question.message()) && genericGreeting(answer)) {
         long remaining = deadline - System.nanoTime();
         if (remaining <= 0) throw new HttpTimeoutException("Gemini request deadline exceeded");
@@ -153,7 +155,7 @@ public class BusinessAssistantService {
         answer = answerText(response.body());
         if (genericGreeting(answer)) throw new AuthFailure(502, "form", "Gemini chưa trả lời đúng câu hỏi. Vui lòng thử lại sau.");
       }
-      // [Hỏi trợ lý AI] Chuẩn hóa câu trả lời trước khi trả cho frontend.
+      // [AI-08] Đổi nhãn kỹ thuật thành từ nghiệp vụ rồi trả answer/context, kèm displayAnswer khi có nhánh thâm niên.
       String safeAnswer = businessText(answer);
       if (tenureAnswer != null) {
         return Map.of("answer", safeAnswer, "displayAnswer", tenureAnswer + "\n\n" + safeAnswer, "context", snapshot);
@@ -200,6 +202,7 @@ public class BusinessAssistantService {
   }
 
   // BR-250 (UC-144): chỉ điều phối các truy vấn báo cáo cho tài khoản đã được phân quyền.
+  // [AI-07] Chỉ sáu công cụ tổng hợp đi qua đây; read_staff_tenure được xử lý riêng ngay trong chat().
   private Map<String, Object> readTool(Identity actor, String name, tools.jackson.databind.JsonNode args) {
     context.authorize(actor);
     if (!Set.of("read_business_reports", "read_business_snapshot", "read_daily_business_report", "read_popularity",

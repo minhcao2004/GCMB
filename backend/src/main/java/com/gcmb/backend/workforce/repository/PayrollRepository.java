@@ -257,8 +257,26 @@ public class PayrollRepository {
 
   // ---- Màn hình kế toán ----
 
+  private static final String CURRENT_ASSIGNMENT = """
+      FROM gcmb.employee e
+      JOIN LATERAL (
+        SELECT branch_id FROM gcmb.employee_assignment
+        WHERE employee_id=e.id AND valid_from<=CURRENT_TIMESTAMP
+          AND (valid_to IS NULL OR valid_to>CURRENT_TIMESTAMP)
+        ORDER BY valid_from DESC,id LIMIT 1
+      ) a ON true
+      WHERE e.status='ACTIVE'
+      """;
+
   public List<Map<String, Object>> findEmployeeOptions() {
-    return jdbcTemplate.queryForList("SELECT id,code,full_name AS name,status FROM gcmb.employee ORDER BY code");
+    return jdbcTemplate.queryForList("SELECT e.id,e.code,e.full_name AS name,e.status,a.branch_id "
+      + CURRENT_ASSIGNMENT + " ORDER BY e.code");
+  }
+
+  public Map<String, Object> findAdvanceRecipient(UUID employeeId) {
+    var rows = jdbcTemplate.queryForList("SELECT a.branch_id,e.bank_name,e.bank_account,e.bank_holder "
+      + CURRENT_ASSIGNMENT + " AND e.id=?", employeeId);
+    return rows.isEmpty() ? Map.of() : rows.get(0);
   }
 
   public List<Map<String, Object>> findBranchOptions() {
@@ -355,9 +373,7 @@ public class PayrollRepository {
   }
 
   public List<UUID> findCurrentBranch(UUID employeeId) {
-    return jdbcTemplate.queryForList(
-      "SELECT branch_id FROM gcmb.employee_assignment WHERE employee_id=? AND valid_from<=CURRENT_TIMESTAMP AND (valid_to IS NULL OR valid_to>CURRENT_TIMESTAMP) ORDER BY valid_from DESC LIMIT 1",
-      UUID.class, employeeId);
+    return jdbcTemplate.queryForList("SELECT a.branch_id " + CURRENT_ASSIGNMENT + " AND e.id=?", UUID.class, employeeId);
   }
 
   // [Ghi nhận trả tiền ứng lương] Ghi khoản ứng thực trả riêng theo kỳ và nhân viên, gắn mã yêu cầu để đối chiếu gửi lặp.

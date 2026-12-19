@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api from '../../../api/client';
 import { PaginatedList, PaginatedTable } from '../../../shared/components/Pagination';
 import { formatDateLabel } from '../../../shared/utils/dateLabel';
@@ -11,24 +10,19 @@ import PeriodControls, { initialPeriodValue, periodRange, vietnamToday } from '.
 import KpiComparison from '../components/KpiComparison';
 import OperationalAlerts from '../components/OperationalAlerts';
 import ExecutiveOperations from '../components/ExecutiveOperations';
+import ExecutiveBusinessChart from '../components/ExecutiveBusinessChart';
 import '../styles/executive-dashboard.css';
 
 const counts = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 const decimals = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+// Tiền hiển thị làm tròn đến đồng; từ 1 triệu (theo trị tuyệt đối) chia 1.000.000 và hiện tối đa 1 số lẻ.
+// Tỷ lệ % cũng hiện tối đa 1 số lẻ; đây là định dạng hiển thị, không tính lại giá trị gốc từ backend.
 const money = (value) => value == null ? '—' : `${counts.format(value)} ₫`;
 const compactMoney = (value) => Math.abs(value) >= 1_000_000 ? `${decimals.format(value / 1_000_000)} tr ₫` : money(value);
 const percent = (value) => value == null ? '—' : `${decimals.format(value)}%`;
-const axisMoney = (value) => decimals.format(value / 1_000_000);
 const formatCount = (value) => value == null ? '—' : counts.format(value);
 const emptyRows = [];
 const pendingStatuses = ['WAITING_HEAD_OFFICE', 'WAITING_APPROVAL', 'WAITING_MANAGER'];
-const trendSeries = [
-  { key: 'revenue', label: 'Doanh thu', color: '#176b68' },
-  { key: 'expenses', label: 'Chi phí', color: '#a16620' },
-  { key: 'profit', label: 'Lợi nhuận', color: '#6a3ee8' },
-  { key: 'comparisonRevenue', label: 'Doanh thu kỳ trước', color: '#8bb7b3', dashed: true },
-  { key: 'comparisonProfit', label: 'Lợi nhuận kỳ trước', color: '#b7a7e2', dashed: true },
-];
 const rankOptions = { revenue: 'Doanh thu', profit: 'Lợi nhuận', occupancy: 'Lấp đầy' };
 const mixColors = ['#176b68', '#6a3ee8', '#cf8d25'];
 
@@ -46,6 +40,8 @@ function financialWarnings(overview, type, value, scope, branchId) {
   const warnings = [];
   const revenueChange = Number(changes.revenue);
   const profitChange = Number(changes.profit);
+  // Cảnh báo tài chính: lợi nhuận < 0 là nghiêm trọng; nếu không lỗ nhưng giảm >= 20% thì cảnh báo giảm.
+  // Doanh thu giảm >= 20% tạo thêm một cảnh báo độc lập; tỷ lệ lấy từ overviewChanges() ở backend.
   if (Number(totals.profit) < 0) warnings.push({ ...context, id: 'finance-profit-loss', kind: `Lợi nhuận âm · ${period}`, detail: `Lỗ ${money(Math.abs(Number(totals.profit)))} trong kỳ.`, level: 'critical' });
   else if (Number.isFinite(profitChange) && profitChange <= -20) warnings.push({ ...context, id: 'finance-profit-drop', kind: `Lợi nhuận giảm ${Math.abs(profitChange).toFixed(0)}% · ${period}`, detail: `Còn ${money(totals.profit)} trong kỳ.`, level: 'warning' });
   if (Number.isFinite(revenueChange) && revenueChange <= -20) warnings.push({ ...context, id: 'finance-revenue-drop', kind: `Doanh thu giảm ${Math.abs(revenueChange).toFixed(0)}% · ${period}`, detail: `Đạt ${money(totals.revenue)} trong kỳ.`, level: 'warning' });
@@ -57,20 +53,37 @@ function overviewParams(type, value, branchId) {
   return { ...range, compare: `previous-${type.toLowerCase()}`, granularity: type === 'YEAR' ? 'month' : 'day', ...(branchId ? { branchIds: [branchId] } : {}) };
 }
 
+function coversCalendarMonth(from, to, month) {
+  if (from !== `${month}-01` || !to?.startsWith(`${month}-`)) return false;
+  const nextDay = new Date(`${to}T00:00:00Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  return nextDay.getUTCDate() === 1;
+}
+
+function chartOperatingTotals(report, finance, periodType, operationsMonth, { from, to }) {
+  // Backend versions without range totals only provide full calendar months.
+  const previousMonth = new Date(`${operationsMonth}-01T00:00:00Z`);
+  previousMonth.setUTCMonth(previousMonth.getUTCMonth() - 1);
+  return {
+    periodTotals: report.periodTotals ?? (
+      periodType === 'MONTH' && coversCalendarMonth(from, to, operationsMonth) ? report.totals : null
+    ),
+    comparisonPeriodTotals: report.comparisonPeriodTotals ?? (
+      periodType === 'MONTH' && coversCalendarMonth(
+        finance.comparisonFrom, finance.comparisonTo, previousMonth.toISOString().slice(0, 7),
+      ) ? report.previousTotals : null
+    ),
+  };
+}
+
 function sortBranches(rows, metric, direction = -1) {
+  // direction = -1 xếp giảm dần, = 1 xếp tăng dần; giá trị thiếu xuống cuối, bằng nhau xếp theo tên.
   return [...rows].sort((left, right) => {
     if (left[metric] == null || right[metric] == null) {
       return Number(left[metric] == null) - Number(right[metric] == null);
     }
     return direction * (left[metric] - right[metric]) || left.name.localeCompare(right.name, 'vi');
   });
-}
-
-function ChartTooltip({ active, payload, label }) {
-  if (!active || !payload?.length) return null;
-  return <div className="executive-tooltip"><strong>{label}</strong>{payload.map((item) => <div key={item.dataKey}>
-    <span><i style={{ background: item.color }} />{item.name}</span><b>{money(item.value)}</b>
-  </div>)}</div>;
 }
 
 function PanelHeading({ title, description, children }) {
@@ -86,38 +99,8 @@ function Metric({ label, value, exactValue, footnote, comparison, negative = fal
   </article>;
 }
 
-function TrendPanel({ rows, emptyMessage }) {
-  const [showComparison, setShowComparison] = useState(false);
-  const visibleSeries = showComparison ? trendSeries : trendSeries.slice(0, 3);
-  return <article className="executive-panel executive-panel--trend">
-    <PanelHeading title="Xu hướng kinh doanh" description="Doanh thu, chi phí và lợi nhuận · triệu ₫">
-      {rows.length > 0 && <label className="executive-comparison-toggle">
-        <input type="checkbox" checked={showComparison} onChange={(event) => setShowComparison(event.target.checked)} />
-        So sánh kỳ trước
-      </label>}
-    </PanelHeading>
-    {rows.length ? <>
-      <ul className="executive-legend" aria-label="Chú giải biểu đồ">
-        {visibleSeries.map(({ key, label, color, dashed }) => <li key={key}><i style={{ '--series-color': color }} className={dashed ? 'is-dashed' : ''} aria-hidden="true" />{label}</li>)}
-      </ul>
-      <div className="executive-trend-chart" role="group" aria-label="Biểu đồ xu hướng kinh doanh">
-        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <LineChart data={rows} margin={{ top: 10, right: 14, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="#e8eaf1" strokeDasharray="3 5" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={18} tick={{ fill: '#758096', fontSize: 11 }} />
-            <YAxis tickFormatter={axisMoney} tickLine={false} axisLine={false} width={48} tick={{ fill: '#758096', fontSize: 11 }} />
-            <Tooltip content={<ChartTooltip />} />
-            {visibleSeries.map(({ key, label, color, dashed }) => <Line key={key} type="monotone" dataKey={key}
-              name={label} stroke={color} strokeWidth={dashed ? 1.7 : 2.6} strokeDasharray={dashed ? '5 4' : undefined}
-              dot={dashed ? false : { r: 2.5, fill: color, strokeWidth: 0 }} activeDot={{ r: 5 }} isAnimationActive={false} />)}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </> : <p className="executive-empty">{emptyMessage}</p>}
-  </article>;
-}
-
 function PrioritiesPanel({ warnings, emptyMessage, onAlertNavigate }) {
+  // Số cảnh báo hiển thị = độ dài danh sách tài chính + vận hành; critical được xếp trước warning.
   const ordered = [...warnings].sort((left, right) => Number(right.level === 'critical') - Number(left.level === 'critical'));
   return <article className="executive-panel">
     <PanelHeading title="Ưu tiên điều hành" description="Cảnh báo tài chính và vận hành">
@@ -133,6 +116,8 @@ function PrioritiesPanel({ warnings, emptyMessage, onAlertNavigate }) {
 }
 
 function TopBranches({ rows, metric, onMetricChange, onSelect, branchId, scopeLabel, emptyMessage }) {
+  // Top 5 = 5 cơ sở có chỉ tiêu cao nhất trong phạm vi, bỏ giá trị thiếu.
+  // Chiều dài thanh (%) = |chỉ tiêu cơ sở| / MAX(1, các trị tuyệt đối của chỉ tiêu trong Top 5) * 100.
   const top = sortBranches(rows.filter((row) => row[metric] != null), metric).slice(0, 5);
   const max = Math.max(1, ...top.map((row) => Math.abs(row[metric])));
   const format = metric === 'occupancy' ? percent : money;
@@ -151,6 +136,8 @@ function TopBranches({ rows, metric, onMetricChange, onSelect, branchId, scopeLa
 }
 
 function RevenueMix({ state }) {
+  // Chỉ lấy nhóm thu > 0; tổng cơ cấu = tổng tiền các nhóm đó.
+  // Tỷ trọng (%) và chiều rộng thanh = tiền nhóm / tổng cơ cấu * 100, không chia cho KPI doanh thu vận hành.
   const rows = (state?.rows || emptyRows).filter((row) => Number(row.value) > 0);
   const total = rows.reduce((sum, row) => sum + Number(row.value), 0);
   return <article className="executive-panel">
@@ -173,6 +160,7 @@ function BranchTable({ rows, loading, operationsLabel, onSelect, selectedBranch 
   const [sortBy, setSortBy] = useState('revenue');
   const query = normalizeSearch(search);
   const filtered = rows.filter((row) => normalizeSearch(`${row.name} ${row.code}`).includes(query));
+  // Bảng tái sử dụng số liệu backend; riêng cách xếp lấp đầy tăng dần, các chỉ tiêu tiền giảm dần.
   const ranked = sortBranches(filtered, sortBy, sortBy === 'occupancy' ? 1 : -1);
   const emptyMessage = loading ? 'Đang tải báo cáo…' : query ? 'Không tìm thấy cơ sở phù hợp.' : 'Chưa có dữ liệu cơ sở.';
   return <article className="executive-panel">
@@ -214,7 +202,7 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
   const [mixState, setMixState] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
-  const queryKey = staleKey('executive', periodType, periodValue, branchId);
+  const queryKey = staleKey('executive-business-columns-v2', periodType, periodValue, branchId);
   const overview = reportState?.key === queryKey ? reportState.data : null;
   const loading = reportState?.key !== queryKey;
   const mix = mixState?.key === queryKey ? mixState : null;
@@ -222,6 +210,8 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
   const scopeLabel = selectedBranch?.name || overview?.scopeLabel || 'Toàn chuỗi';
   const { from, to } = periodRange(periodType, periodValue);
   const today = vietnamToday();
+  // Lượt đặt/lấp đầy/phân tích phòng luôn dùng cả tháng vận hành: ngày/tháng lấy tháng chứa from;
+  // xem năm nay lấy tháng hiện tại, xem năm cũ lấy tháng 12, không cộng toàn năm cho các chỉ tiêu này.
   const operationsMonth = periodType === 'YEAR'
     ? `${periodValue}-${periodValue === today.slice(0, 4) ? today.slice(5, 7) : '12'}`
     : from.slice(0, 7);
@@ -243,11 +233,15 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
       const options = finance.branchOptions || report.branches || emptyRows;
       if (!branchId) setBranchOptions(options);
       const scopeLabel = options.find((row) => String(row.id) === branchId)?.name || monthlyRows.get(branchId)?.name || 'Toàn chuỗi';
+      // Ghép theo ID cơ sở: doanh thu/chi phí/lợi nhuận/biên lấy từ báo cáo tài chính theo kỳ đã chọn;
+      // occupancy/bookings lấy từ báo cáo tháng vận hành, không lấy trung bình hoặc tính lại tại giao diện.
       const rows = (finance.branches || emptyRows).map((row) => ({
         ...row, id: String(row.id), cost: row.expenses,
         occupancy: monthlyRows.get(String(row.id))?.occupancyRate,
         bookings: monthlyRows.get(String(row.id))?.bookingCount,
       }));
+      // Số đề nghị chờ duyệt = số bản ghi API hiện tại thỏa trạng thái chờ và cơ sở đang chọn.
+      // Không giới hạn theo ngày/tháng/năm báo cáo; số tiền mỗi dòng dùng nguyên amount của đề nghị.
       const approvals = financeResult.status === 'fulfilled' ? (financeResult.value.data || emptyRows)
         .filter((row) => pendingStatuses.includes(row.status) && (!branchId || String(row.branch_id) === branchId)) : emptyRows;
       const warnings = [...financialWarnings(finance, periodType, periodValue, scopeLabel, branchId), ...(report.warnings || emptyRows)];
@@ -255,14 +249,15 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
         ...finance, scopeLabel, rows, warnings, approvals,
         approvalsAvailable: financeResult.status === 'fulfilled',
         occupancy: report.totals?.occupancyRate, bookings: report.totals?.bookingCount,
+        ...chartOperatingTotals(report, finance, periodType, operationsMonth, params),
         hourlyOccupancy: report.hourlyOccupancy, roomTypePerformance: report.roomTypePerformance,
       } });
     };
     const cached = readStale(queryKey);
     if (cached) apply(cached);
-    // Hai nguồn báo cáo giữ nguyên cách tính tài chính và số liệu vận hành theo tháng.
+    // Biểu đồ nhận số liệu vận hành đúng kỳ; các bảng vận hành vẫn dùng tháng đang xem.
     Promise.allSettled([
-      api.get('/head-office/dashboard', { params: { month: operationsMonth, ...scope } }),
+      api.get('/head-office/dashboard', { params: { month: operationsMonth, period: periodType, from: params.from, to: params.to, ...scope } }),
       api.get('/head-office/finance/requests/pending'),
       financeApi.financialOverview(params),
     ]).then((results) => {
@@ -362,7 +357,7 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
     </div>
 
     <div className="executive-panel-grid">
-      <TrendPanel rows={overview?.series || emptyRows} emptyMessage={noReportMessage} />
+      <ExecutiveBusinessChart overview={overview} emptyMessage={noReportMessage} />
       <PrioritiesPanel warnings={warnings} emptyMessage={overview ? 'Không có cảnh báo cần xử lý.' : noReportMessage} onAlertNavigate={onAlertNavigate} />
       <TopBranches rows={rows} metric={rankMetric} onMetricChange={setRankMetric} onSelect={drillDown} branchId={branchId}
         scopeLabel={rankMetric === 'occupancy' ? `${scopeLabel} · ${operationsLabel}` : scopeLabel}

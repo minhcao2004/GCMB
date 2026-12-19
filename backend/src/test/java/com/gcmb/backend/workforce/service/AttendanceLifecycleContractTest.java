@@ -45,14 +45,14 @@ class AttendanceLifecycleContractTest {
     void recordsOnlyValidAttendance(String id,int scenario){allowed(false);LocalDate date=scenario==36?LocalDate.now(ZONE).plusDays(1):DAY;
         int start=scenario==33?1080:420,end=scenario==33?1440:720;var record=row(date,start,end,false);
         if(scenario==37)record.put("periodStatus","CLOSED");when(repo.row(BRANCH,ASSIGNMENT)).thenReturn(scenario==38?null:record);
-        when(repo.ensurePeriod(BRANCH,date.withDayOfMonth(1))).thenReturn(period("OPEN"));when(repo.save(any(),any(),any(),nullable(Instant.class),nullable(Instant.class),anyInt(),any(),any())).thenReturn(ATTENDANCE);
+        when(repo.ensurePeriod(BRANCH,date.withDayOfMonth(1))).thenReturn(period("OPEN"));when(repo.save(any(),any(),any(),nullable(Instant.class),nullable(Instant.class),anyInt(),any(),any(),any())).thenReturn(ATTENDANCE);
         String status=scenario==35?null:scenario==34?"ABSENT":"WORKED",note=scenario==34?"Nghỉ ốm có thông báo":"Đã làm đủ thời gian ca";
-        var command=new RecordCommand(status,null,null,note,0L,List.of(),"");
+        var command=new RecordCommand(status,null,null,note,null,0L,List.of(),"");
         if(scenario<=34){service.record(actor,ASSIGNMENT,command);Instant in=scenario==34?null:((Timestamp)record.get("startsAt")).toInstant(),out=scenario==34?null:((Timestamp)record.get("endsAt")).toInstant();
-            verify(repo).save(ASSIGNMENT,PERIOD,status,in,out,scenario==34?0:end-start,note,ACTOR);verify(repo).changed(PERIOD);
+            verify(repo).save(ASSIGNMENT,PERIOD,status,in,out,scenario==34?0:end-start,note,null,ACTOR);verify(repo).changed(PERIOD);
             verify(repo).audit(eq(ACTOR),eq(BRANCH),eq(ATTENDANCE),eq("RECORD_DAILY_ATTENDANCE"),eq(record),argThat(value->value instanceof Map<?,?> m&&Objects.equals(m.get("workedMinutes"),scenario==34?0:end-start)&&status.equals(m.get("status"))));}
         else {var failure=assertThrows(AuthFailure.class,()->service.record(actor,ASSIGNMENT,command));assertEquals(switch(scenario){case 35->"Vui lòng bổ sung tình trạng chấm công.";case 36->"Chưa đến giờ bắt đầu ca, chưa thể chấm công.";case 37->"Công tháng 11/2026 đã được chốt nên không thể sửa trực tiếp bản ghi chấm công này.";default->"Không tìm thấy phân ca tại cơ sở đang quản lý.";},failure.getMessage());
-            verify(repo,never()).save(any(),any(),any(),nullable(Instant.class),nullable(Instant.class),anyInt(),any(),any());}}
+            verify(repo,never()).save(any(),any(),any(),nullable(Instant.class),nullable(Instant.class),anyInt(),any(),any(),any());}}
 
     static Stream<Arguments> reads(){return Stream.of(Arguments.of("SHM-040",40),Arguments.of("SHM-041",41),Arguments.of("SHM-042",42),Arguments.of("SHM-043",43));}
     @ParameterizedTest(name="{0}") @MethodSource("reads")

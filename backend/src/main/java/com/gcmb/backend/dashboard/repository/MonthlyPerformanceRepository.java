@@ -27,10 +27,12 @@ public class MonthlyPerformanceRepository {
     return Boolean.TRUE.equals(jdbcTemplate.queryForObject("SELECT EXISTS(SELECT 1 FROM gcmb.branch WHERE id=?)", Boolean.class, branchId));
   }
 
+  // Báo cáo tháng của một cơ sở yêu cầu trạng thái ACTIVE. Kiểm tra này tách khỏi bước xác nhận người quản lý.
   public boolean activeBranchExists(UUID branchId) {
     return Boolean.TRUE.equals(jdbcTemplate.queryForObject("SELECT EXISTS(SELECT 1 FROM gcmb.branch WHERE id=? AND status='ACTIVE')", Boolean.class, branchId));
   }
 
+  // Đọc phân công trực tiếp để requireScope kiểm tra tài khoản trước khi dùng kết quả báo cáo đã lưu.
   public boolean isBranchManagerOf(UUID userId, UUID branchId) {
     return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
       "SELECT EXISTS(SELECT 1 FROM gcmb.branch_manager_assignment WHERE user_id=? AND branch_id=?)", Boolean.class, userId, branchId));
@@ -54,6 +56,8 @@ public class MonthlyPerformanceRepository {
   }
 
   private List<Map<String, Object>> overviewBranchRowsQuery(LocalDate from, LocalDate to, List<UUID> branchIds) {
+    // Tổng từng cơ sở cộng các phát sinh trong overviewCtes(), gồm hóa đơn, cọc FORFEIT, chi phí vận hành, lương và chi phí đầu tư.
+    // Không có phát sinh thì COALESCE về 0; lợi nhuận và biên được tính tiếp tại decorateOverviewBranch().
     List<Object> args = new ArrayList<>();
     String ctes = overviewCtes(from, to, branchIds, args);
     return jdbcTemplate.queryForList(ctes + """
@@ -97,6 +101,9 @@ public class MonthlyPerformanceRepository {
   }
 
   private List<Map<String, Object>> overviewSeriesQuery(LocalDate from, LocalDate to, List<UUID> branchIds, String granularity) {
+    // Sinh đủ ngày từ from đến to, ngày trống có giá trị 0; date_trunc gom theo ngày/tuần/tháng.
+    // Mỗi nhóm tính doanh thu = SUM(hóa đơn + cọc FORFEIT), chi phí = SUM(chi phí vận hành + lương),
+    // lợi nhuận = SUM(hóa đơn + cọc FORFEIT - chi phí vận hành - lương). Chi phí đầu tư trình bày riêng (BR-104, BR-107).
     List<Object> args = new ArrayList<>();
     String ctes = overviewCtes(from, to, branchIds, args);
     args.add(from); args.add(to); args.add(granularity);
@@ -193,6 +200,8 @@ public class MonthlyPerformanceRepository {
       """ + branchFilter + " ORDER BY t.booking_date,t.occurred_at,t.id,e.id", args.toArray());
   }
 
+  // Ba lần đọc dữ liệu ngày cho Tổng quan cơ sở có thể trùng kỳ. Khóa chứa cả hai mốc và branchId,
+  // nên khi trùng đủ tham số, ReportCache có thể trả lại kết quả mà không cần truy vấn lần nữa.
   public List<Map<String,Object>> dailyRevenue(LocalDate start, LocalDate end, UUID branchId) {
     return reportCache.get("MonthlyPerformanceRepository.dailyRevenue", () -> dailyRevenueQuery(start, end, branchId), start, end, branchId);
   }
@@ -200,6 +209,15 @@ public class MonthlyPerformanceRepository {
   // Doanh thu từng ngày = tổng net_amount của hóa đơn SETTLED + cọc FORFEIT, theo múi giờ của cơ sở.
   // Tổng giao dịch đếm hóa đơn SETTLED. Doanh thu F&B cộng các dòng món trong những hóa đơn đó.
   private List<Map<String,Object>> dailyRevenueQuery(LocalDate start, LocalDate end, UUID branchId) {
+    // Cả hai phần hóa đơn và cọc đều tính từ ngày start đến trước ngày end. Mỗi phần nhận branchId hai lần
+    // để kiểm tra phạm vi toàn chuỗi (null) và lọc theo mã cơ sở. Quản lý cơ sở luôn có mã cụ thể.
+    // 1. bills gom các dòng theo id hóa đơn trước khi đếm. Một hóa đơn có nhiều món vẫn chỉ đóng góp
+    //    một lần vào billCount và net_amount. Dòng có order_line_id là F&B, các dòng ROOM và OVERTIME
+    //    được phân loại qua booking_charge. otherRevenue là phần còn lại của net_amount sau khi trừ ba nhóm.
+    // 2. forfeitures cộng riêng cọc bị tịch thu theo ngày ghi nhận để không nhân số tiền theo số dòng hóa đơn.
+    // 3. Mỗi ngày có hóa đơn được cộng cọc cùng ngày một lần. UNION ALL bổ sung ngày chỉ phát sinh cọc,
+    //    với billCount và fnbRevenue bằng 0. NOT EXISTS tránh trả hai dòng cho ngày đã có hóa đơn.
+    // Ngày không có hóa đơn lẫn cọc tịch thu sẽ vắng trong kết quả. Giao diện tự điền số 0 trên trục thời gian.
     return jdbcTemplate.queryForList("""
       WITH bills AS (SELECT b.id,b.branch_id,(b.completed_at AT TIME ZONE br.timezone)::date AS report_date,b.net_amount,
         COALESCE(sum(l.amount) FILTER (WHERE l.order_line_id IS NULL AND c.kind='ROOM'),0) room,
@@ -228,10 +246,31 @@ public class MonthlyPerformanceRepository {
       """,start,end,branchId,branchId,start,end,branchId,branchId);
   }
 
+  // MonthlyPerformanceService.report gọi hàm này cho tháng đã chọn và tháng liền trước.
+  // Khi selected là mã cơ sở của quản lý, dòng kết quả tháng đã chọn được trả về trong trường result.
   public List<Map<String, Object>> monthlyRows(LocalDate start, UUID selected) {
     return reportCache.get("MonthlyPerformanceRepository.monthlyRows", () -> monthlyRowsQuery(start, selected), start, selected);
   }
 
+  /**
+   * Truy vấn tháng tổng hợp từng nhóm theo cơ sở trước khi nối để tránh nhân số tiền giữa các nhóm.
+   *
+   * <p>bill_lines và revenue gom dòng hàng về từng hóa đơn SETTLED, sau đó cộng tiền và đếm hóa đơn theo cơ sở.
+   * expense_rows gộp khoản đã trả và chi phí ghi nhận theo kỳ. cost tách chi phí vận hành và chi phí đầu tư.
+   * bookings xếp lượt đặt theo ngày nhận phòng dự kiến. Lượt hoàn tất cần có hóa đơn đã tất toán.
+   *
+   * <p>occupied lấy phần thời gian giao giữa mỗi lượt sử dụng và khung 08:00–20:00 của từng ngày, đổi giây ra giờ.
+   * room_capacity đếm phòng có thể phục vụ. Số giờ có thể bán bằng số phòng nhân số ngày trong tháng nhân 12.
+   * Đây là công suất theo tháng. Vòng tròn Trạng thái phòng lấy số phòng tại thời điểm xem từ branchOperations.
+   *
+   * <p>salary đổi dấu các bút toán chi lương và ứng lương để tính chi phí. cash_movements và cash giữ dấu thu, chi
+   * khi tính dòng tiền ròng. Các điều kiện NOT EXISTS loại khoản thanh toán nguồn đã được ghi sổ tương ứng.
+   * forfeiture cộng cọc tịch thu theo ngày ghi nhận. Doanh thu gồm tiền ròng hóa đơn và khoản cọc này.
+   *
+   * <p>SELECT cuối lấy cơ sở làm gốc để vẫn có dòng khi tháng không phát sinh. Lợi nhuận bằng doanh thu trừ chi phí vận hành và lương.
+   * Chi phí đầu tư được trả về riêng. Biên lợi nhuận và công suất chỉ có giá trị khi mẫu số tương ứng dương.
+   * Các cặp ngày truyền vào theo thứ tự dấu hỏi. Riêng điều kiện lọc lượt phân phòng nhận mốc cuối trước mốc đầu.
+   */
   private List<Map<String, Object>> monthlyRowsQuery(LocalDate start, UUID selected) {
     return jdbcTemplate.queryForList("""
       WITH bill_lines AS (
@@ -263,6 +302,8 @@ public class MonthlyPerformanceRepository {
         SELECT branch_id,sum(amount) FILTER (WHERE class='OPEX') opex,sum(amount) FILTER (WHERE class='CAPEX') capex,count(*) payments
         FROM expense_rows GROUP BY branch_id
       ), bookings AS (
+        -- Lượt đặt không hủy = COUNT booking có status <> CANCELLED theo planned_start trong tháng địa phương.
+        -- NO_SHOW vẫn thuộc lượt không hủy; đây là số booking, không phải số khách hay số hóa đơn.
         SELECT b.branch_id,count(*) FILTER (WHERE b.status<>'CANCELLED') booking_count,
           count(*) FILTER (WHERE b.status<>'CANCELLED' AND EXISTS (SELECT 1 FROM gcmb.bill x WHERE x.booking_id=b.id AND x.status='SETTLED')) completed,
           count(*) FILTER (WHERE b.status IN ('CANCELLED','NO_SHOW')) cancelled_no_show
@@ -270,12 +311,16 @@ public class MonthlyPerformanceRepository {
         WHERE (b.planned_start AT TIME ZONE br.timezone)::date>=? AND (b.planned_start AT TIME ZONE br.timezone)::date<?
         GROUP BY b.branch_id
       ), occupied AS (
+        -- Mỗi lượt phòng/ngày: giờ dùng = MAX(0, MIN(kết thúc, 20h) - MAX(starts_at, 08h)) / 3600 giây.
+        -- Kết thúc dùng actual_end nếu có, nếu không dùng ends_at; chỉ tính OCCUPIED/FINISHED.
+        -- Chỉ cộng lượt thuộc phòng hiện không INACTIVE/UNDER_MAINTENANCE; cộng mọi ngày trong tháng.
         SELECT br.id branch_id,COALESCE(sum(greatest(0,extract(epoch FROM
           (least(COALESCE(a.actual_end,a.ends_at),((d.day::date+time '20:00') AT TIME ZONE br.timezone))-
            greatest(a.starts_at,((d.day::date+time '08:00') AT TIME ZONE br.timezone))))/3600)),0) occupied_hours
         FROM gcmb.branch br CROSS JOIN generate_series(?::date,(?::date-1),interval '1 day') d(day)
         -- Lọc trước theo cả tháng để không ghép mọi lượt phân phòng với từng ngày; điều kiện theo ngày bên dưới vẫn quyết định kết quả.
-        LEFT JOIN (SELECT a.* FROM gcmb.room_allocation a JOIN gcmb.branch ab ON ab.id=a.branch_id
+        -- Chỉ cộng giờ khi có lượt phân phòng. Dòng rỗng khiến LEAST/GREATEST tính đủ 12 giờ.
+        JOIN (SELECT a.* FROM gcmb.room_allocation a JOIN gcmb.branch ab ON ab.id=a.branch_id
           WHERE a.state IN ('OCCUPIED','FINISHED')
             AND a.starts_at<(((?::date-1)+time '20:00') AT TIME ZONE ab.timezone)
             AND COALESCE(a.actual_end,a.ends_at)>((?::date+time '08:00') AT TIME ZONE ab.timezone)) a ON a.branch_id=br.id
@@ -284,6 +329,8 @@ public class MonthlyPerformanceRepository {
           AND EXISTS (SELECT 1 FROM gcmb.room r WHERE r.id=a.room_id AND r.operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE'))
         GROUP BY br.id
       ), room_capacity AS (
+        -- Sức chứa tháng = số phòng hiện không INACTIVE/UNDER_MAINTENANCE * số ngày trong tháng * 12 giờ.
+        -- Lấp đầy cơ sở (%) = tổng giờ dùng / sức chứa tháng * 100; không có phòng thì trả NULL.
         SELECT branch_id,count(*) FILTER (WHERE operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE')) rooms
         FROM gcmb.room GROUP BY branch_id
       ), salary AS (
@@ -357,11 +404,14 @@ public class MonthlyPerformanceRepository {
       start.withDayOfMonth(1), selected, selected);
   }
 
+  // Nhóm thu là phần chi tiết dùng chung của báo cáo tháng. Các thẻ theo kỳ tự chọn lấy số từ dailyRevenue.
   public List<Map<String,Object>> revenueGroups(LocalDate start, UUID branchId) {
     return reportCache.get("MonthlyPerformanceRepository.revenueGroups", () -> revenueGroupsQuery(start, branchId), start, branchId);
   }
 
   private List<Map<String,Object>> revenueGroupsQuery(LocalDate start, UUID branchId) {
+    // lines tính thành phần từng hóa đơn. LATERAL chuyển các cột thành từng dòng theo nhóm thu.
+    // Phần khác giữ cả chênh lệch do phụ phí hoặc giảm giá. Cọc tịch thu được ghép riêng trước khi cộng theo nhóm.
     return jdbcTemplate.queryForList("""
       WITH lines AS (SELECT b.id,b.branch_id,b.net_amount,
         COALESCE(sum(l.amount) FILTER (WHERE l.order_line_id IS NULL AND c.kind='ROOM'),0) room,
@@ -386,11 +436,14 @@ public class MonthlyPerformanceRepository {
       """, start,start.plusMonths(1),branchId,branchId,start,start.plusMonths(1),branchId,branchId);
   }
 
+  // Lấy nhóm chi trong cùng tháng và cùng phạm vi để hoàn thiện báo cáo tháng dùng chung.
   public List<Map<String,Object>> expenseGroups(LocalDate start, UUID branchId) {
     return reportCache.get("MonthlyPerformanceRepository.expenseGroups", () -> expenseGroupsQuery(start, branchId), start, branchId);
   }
 
   private List<Map<String,Object>> expenseGroupsQuery(LocalDate start, UUID branchId) {
+    // Gộp chi đã thanh toán theo ngày trả và chi phân bổ theo tháng ghi nhận. Lọc cơ sở trước khi tính tổng tiền
+    // và số dòng ghi nhận của từng danh mục.
     return jdbcTemplate.queryForList("""
       SELECT category,sum(amount) amount,count(*) count FROM (
         SELECT e.branch_id,c.name category,p.amount FROM gcmb.expense_payment p JOIN gcmb.expense e ON e.id=p.expense_id
@@ -415,20 +468,25 @@ public class MonthlyPerformanceRepository {
     for (int i = 0; i < 5; i++) { args.add(from); args.add(end); }
     return """
       WITH selected_branches AS (SELECT id,code,name,status,timezone FROM gcmb.branch%s),
-      -- BR-102/108/211: completed bill net amounts and forfeited deposits form operating income; held deposits are excluded.
+      -- BR-102: doanh thu hóa đơn = SUM(net_amount) của bill SETTLED, theo ngày completed_at tại múi giờ cơ sở.
       bill_daily AS (
         SELECT b.branch_id,(b.completed_at AT TIME ZONE br.timezone)::date report_date,sum(b.net_amount) amount
         FROM gcmb.bill b JOIN selected_branches br ON br.id=b.branch_id
         WHERE b.status='SETTLED' AND (b.completed_at AT TIME ZONE br.timezone)::date>=?
           AND (b.completed_at AT TIME ZONE br.timezone)::date<? GROUP BY b.branch_id,report_date
       ), forfeiture_daily AS (
+        -- BR-108: cọc tịch thu = SUM(deposit_entry.amount) với kind FORFEIT, theo ngày created_at địa phương.
+        -- Cọc đang giữ không nằm trong nguồn này; service hiện cộng khoản FORFEIT vào doanh thu vận hành.
         SELECT bk.branch_id,(de.created_at AT TIME ZONE br.timezone)::date report_date,sum(de.amount) amount
         FROM gcmb.deposit_entry de JOIN gcmb.deposit d ON d.id=de.deposit_id
         JOIN gcmb.booking bk ON bk.id=d.booking_id JOIN selected_branches br ON br.id=bk.branch_id
         WHERE de.kind='FORFEIT' AND (de.created_at AT TIME ZONE br.timezone)::date>=?
           AND (de.created_at AT TIME ZONE br.timezone)::date<? GROUP BY bk.branch_id,report_date
       ), paid_expenses AS (
-        -- BR-103/107: use allocated recognition for business performance; CAPEX remains separate from OPEX.
+        -- Nguồn chi = expense_payment PAID theo ngày paid_at + v_expense_recognition theo period_month.
+        -- View gồm chi ghi nhận ngay, chi định kỳ và các kỳ phân bổ; chỉ cộng ngày ghi nhận nằm trong bộ lọc.
+        -- Khoản phân bổ tháng nằm tại ngày đầu kỳ, không tự chia đều cho từng ngày (khác cơ sở thực chi BR-103).
+        -- BR-107 tách chi phí vận hành và chi phí đầu tư. Chỉ chi phí vận hành được trừ khi tính lợi nhuận.
         SELECT e.branch_id,(p.paid_at AT TIME ZONE br.timezone)::date report_date,e.class_snapshot cost_type,
           e.category_id::text category_id,c.name category_name,p.amount
         FROM gcmb.expense_payment p JOIN gcmb.expense e ON e.id=p.expense_id
@@ -441,6 +499,8 @@ public class MonthlyPerformanceRepository {
         JOIN selected_branches br ON br.id=v.branch_id
         WHERE v.period_month>=? AND v.period_month<?
       ), salary_daily AS (
+        -- Lương/ứng lương = SUM(-amount_signed) của bút toán âm thuộc SALARY/ADVANCE,
+        -- theo ngày occurred_at tại múi giờ cơ sở; không tính lại lương từ chấm công ở dashboard.
         SELECT fe.branch_id,(ft.occurred_at AT TIME ZONE br.timezone)::date report_date,sum(-fe.amount_signed) amount
         FROM gcmb.financial_transaction ft JOIN gcmb.financial_entry fe ON fe.transaction_id=ft.id
         JOIN selected_branches br ON br.id=fe.branch_id

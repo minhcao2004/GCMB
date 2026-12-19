@@ -354,7 +354,7 @@
   width: min(1050px, calc(100vw - 28px));
 }
 .attendance-dialog-record {
-  width: min(860px, calc(100vw - 28px));
+  width: min(960px, calc(100vw - 28px));
 }
 .attendance-dialog .shift-dialog-body {
   max-height: 65dvh;
@@ -392,14 +392,21 @@
   border-radius: var(--gcmb-radius-control);
 }
 .attendance-entry-table {
-  min-width: 320px;
+  min-width: 680px;
   table-layout: fixed;
 }
 .attendance-entry-person {
-  width: 34%;
+  width: 23%;
+}
+.attendance-entry-penalty {
+  width: clamp(136px, 18vw, 168px);
+}
+.attendance-entry-table input[inputmode='numeric'] {
+  width: 100%;
+  min-width: 0;
 }
 .attendance-entry-status {
-  width: clamp(56px, 12vw, 88px);
+  width: clamp(68px, 9vw, 80px);
 }
 .attendance-entry-table :is(th, td) {
   padding: 12px clamp(8px, 2vw, 16px);
@@ -434,7 +441,7 @@
 .attendance-entry-choice label:has(input:disabled) {
   cursor: default;
 }
-.attendance-entry-table input[type='radio'] {
+.attendance-entry-choice input:is([type='radio'], [type='checkbox']) {
   width: 18px;
   height: 18px;
   padding: 0;

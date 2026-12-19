@@ -184,19 +184,91 @@
   min-width: 0;
 }
 
-.executive-comparison-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  color: var(--ed-copy);
-  font-size: 12px;
-  cursor: pointer;
+/* Ba chỉ số tiền dùng chung trục. Biên lợi nhuận, lấp đầy và lượt đặt dùng trục riêng. */
+.executive-panel--business {
+  --ed-comparison: #70539d;
+  --ed-comparison-soft: #e4dbf3;
+  grid-column: 1 / -1;
 }
-
-.executive-comparison-toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--ed-primary); }
-.executive-panel--trend { display: flex; flex-direction: column; }
-.executive-trend-chart { width: 100%; min-width: 0; flex: 1 0 238px; }
+.executive-business-toggle { min-height: 44px; }
+.executive-business-toggle.is-selected { border-color: var(--ed-primary); background: #edf6f5; color: var(--ed-primary); }
+.executive-business-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--ed-copy); font-size: 12px; }
+.executive-business-legend > span { display: inline-flex; align-items: center; gap: 7px; }
+.executive-business-legend i { width: 12px; height: 12px; flex: none; background: var(--ed-primary); border: 1px solid var(--ed-primary); border-radius: 2px; }
+.executive-business-legend i.is-previous { background: var(--ed-comparison-soft); border: 1.5px dashed var(--ed-comparison); }
+.executive-business-notice { margin: 8px 0; color: var(--ed-copy); font-size: 13px; font-weight: 650; }
+.executive-business-note { margin: 8px 0 16px; color: var(--ed-copy); font-size: 12px; }
+.executive-business-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.executive-business-group { min-width: 0; }
+.executive-business-group + .executive-business-group { border-top: 1px solid var(--ed-line); padding-top: 16px; }
+/* Căn nhãn theo chiều rộng trục Y và lề phải của biểu đồ. */
+.executive-business-headings {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 0 12px 0 56px;
+  text-align: center;
+}
+.executive-business-headings h3 {
+  display: grid;
+  align-content: end;
+  min-height: 2.7em;
+  padding-inline: 3px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ed-ink);
+  text-wrap: balance;
+}
+.executive-business-change {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ed-copy);
+  font-variant-numeric: tabular-nums;
+}
+.executive-change-direction {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.executive-panel--business .is-favorable { color: #13724f; }
+.executive-panel--business :is(.is-unfavorable, .is-negative) { color: var(--ed-danger); }
+.executive-business-plot { width: 100%; height: 242px; min-width: 0; }
+.executive-business-value { fill: var(--ed-ink); font-size: 12px; font-variant-numeric: tabular-nums; }
+.executive-business-value.is-negative { fill: var(--ed-danger); font-weight: 700; }
+@container executive (max-width: 420px) {
+  .executive-business-group--finance .executive-business-headings h3 { font-size: 12px; }
+  .executive-business-group--finance .executive-business-value {
+    stroke: var(--ed-panel);
+    stroke-width: 3px;
+    paint-order: stroke;
+  }
+}
+.executive-business-details { margin-top: 12px; border-top: 1px solid var(--ed-line); }
+.executive-business-details summary { display: list-item; width: fit-content; min-height: 44px; padding: 12px 0; color: var(--ed-primary); font-size: 13px; font-weight: 650; cursor: pointer; }
+.executive-business-table { min-width: 380px; }
+.executive-business-table caption { padding: 8px 10px 12px; text-align: left; color: var(--ed-copy); }
+@container executive (min-width: 630px) {
+  .executive-business-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .executive-business-group--finance { grid-column: 1 / -1; }
+  .executive-business-group + .executive-business-group { padding-top: 8px; }
+  .executive-business-group:is(.executive-business-group--occupancy, .executive-business-group--bookings) {
+    border-left: 1px solid var(--ed-line);
+    padding-left: 8px;
+  }
+}
+@container executive (min-width: 1080px) {
+  .executive-business-groups { grid-template-columns: minmax(0, 2.4fr) repeat(3, minmax(0, 1fr)); }
+  .executive-business-group--finance { grid-column: auto; }
+  .executive-business-group + .executive-business-group {
+    border-top: 0;
+    border-left: 1px solid var(--ed-line);
+    padding: 0 0 0 8px;
+  }
+}
 .executive-tooltip {
   min-width: 152px;
   padding: 10px;
@@ -364,7 +436,6 @@
   .executive-period-controls > label:last-child { flex: 1; }
   .executive-compact-filter :is(input, select), .executive-field, .executive-button { min-height: 44px; }
   .executive-bar-list li { gap: 6px; }
-  .executive-trend-chart { flex-basis: 208px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

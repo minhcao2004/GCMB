@@ -112,10 +112,10 @@ public class PayrollService {
       item.put("ready", saved != null && Boolean.TRUE.equals(saved.get("ready")));
       item.put("paid", saved != null && Boolean.TRUE.equals(saved.get("paid")));
       item.put("bonus", saved == null ? BigDecimal.ZERO : saved.get("bonus"));
-      item.put("penalty", saved == null ? BigDecimal.ZERO : saved.get("penalty"));
-      item.put("reason", saved == null ? "" : Objects.toString(saved.get("reason"), ""));
       try {
         if (saved != null) {
+          item.put("penalty", saved.get("penalty"));
+          item.put("reason", Objects.toString(saved.get("reason"), ""));
           // [Tính lương tháng] Đọc ảnh chụp số liệu đã chốt, giữ mức lương đã xác nhận khi chính sách sau đó thay đổi.
           var calculations = payrollRepository.findSubmittedCalculation(branch, id, monthStart);
           var calculation = calculations.isEmpty() ? Map.<String, Object>of() : calculations.get(0);
@@ -129,6 +129,12 @@ public class PayrollService {
               : Objects.requireNonNullElse(calculation.get("net"), saved.get("branch_amount")));
         } else {
           var rows = work(id, monthStart, false).stream().filter(r -> branch.equals(r.get("branch_id"))).toList();
+          BigDecimal penalty = rows.stream()
+              .map(row -> (BigDecimal) row.get("late_penalty"))
+              .filter(Objects::nonNull)
+              .reduce(BigDecimal.ZERO, BigDecimal::add);
+          item.put("penalty", penalty);
+          item.put("reason", penalty.signum() > 0 ? "Phạt đi muộn theo chấm công" : "");
           var earnings = branchEarnings(id, rows, false);
           boolean multiple = payrollRepository.workedAtMultipleBranches(id, monthStart);
           BigDecimal wage = (BigDecimal) earnings.get("wage");
@@ -139,7 +145,7 @@ public class PayrollService {
           item.put("reward", reward);
           item.put("advance", advance);
           item.put("multipleBranches", multiple);
-          item.put("net", wage.add(reward).subtract(advance));
+          item.put("net", wage.add(reward).subtract(penalty).subtract(advance));
         }
       } catch (AuthFailure failure) {
         // Một nhân viên thiếu đơn giá không được làm mất bảng công của cả cơ sở.
@@ -366,8 +372,13 @@ public class PayrollService {
     BigDecimal amount,
     String result,
     String reference,
-    String requestId
-  ) {}
+    String requestId,
+    UUID branchId
+  ) {
+    public Pay(UUID employeeId, UUID accountId, BigDecimal amount, String result, String reference, String requestId) {
+      this(employeeId, accountId, amount, result, reference, requestId, null);
+    }
+  }
 
   public record Payments(long version, List<Pay> payments) {}
 
@@ -528,6 +539,14 @@ public class PayrollService {
         "QLCS đặt đơn giá và chốt lương tại cơ sở. Kế toán chỉ tiếp nhận bảng lương đã gửi, xuất và ghi nhận thanh toán.");
   }
 
+  public Map<String, Object> advanceDetails(Identity actor, String value, UUID employee) {
+    var details = new HashMap<>(available(actor, value, employee));
+    var recipient = payrollRepository.findAdvanceRecipient(employee);
+    if (recipient.isEmpty()) throw conflict("Phân công nhân viên đã thay đổi. Vui lòng tải lại bảng lương.");
+    details.put("recipient", recipient);
+    return details;
+  }
+
   // Số tiền có thể ứng lương dựa trên tiền công đã tích lũy và khoản đã ứng trong kỳ.
   // [Ghi nhận trả tiền ứng lương] Tính lương đã tích lũy từ các ca đã hoàn thành, cộng khoản đủ điều kiện và trừ ứng đã trả.
   public Map<String, Object> available(Identity actor, String value, UUID employee) {
@@ -583,6 +602,8 @@ public class PayrollService {
     );
     var assignments = payrollRepository.findCurrentBranch(input.employeeId());
     if (assignments.isEmpty()) throw bad("Nhân viên chưa có cơ sở phân công.");
+    if (input.branchId() != null && !input.branchId().equals(assignments.get(0)))
+      throw conflict("Nhân viên đã đổi cơ sở. Vui lòng tải lại bảng lương.");
     var entries = payrollRepository.findEntryNetAmount(payrollPeriod.get("id"), input.employeeId());
     var entry = entries.isEmpty() ? null : entries.get(0);
     if (entry != null && ((BigDecimal) entry.get("net_amount")).compareTo(amount) < 0)
