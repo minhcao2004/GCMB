@@ -325,6 +325,7 @@ export default function CheckoutPage() {
         ? Math.min(Number(cashTendered || 0), paymentDue)
         : paymentDue;
   const bankDue = method === 'CASH' ? 0 : Math.max(0, paymentDue - cashDue);
+  //Hiện tiền thừa ngay khi nhập
   const change = Math.max(0, Number(cashTendered || 0) - cashDue);
   if (!user)
     return (
