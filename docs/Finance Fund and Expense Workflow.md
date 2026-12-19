@@ -57,6 +57,8 @@ API nhập kho nhận và trả về `receiptName`. Yêu cầu từ phiên bản
 
 ## Ứng lương và thanh toán cuối kỳ
 
+- **Lương nhân viên → Ghi nhận ứng lương** mở theo cơ sở đang lọc trên bảng lương. Kế toán có thể đổi cơ sở hoặc xem tất cả. Danh sách chỉ gồm nhân viên đang hoạt động có phân công hiện hành. Khi chọn người, form hiển thị ngân hàng, số tài khoản và chủ tài khoản trong hồ sơ cùng hạn mức có thể ứng. Thông tin còn thiếu hiện “Chưa cập nhật”. Đổi cơ sở sẽ bỏ chọn nhân viên. Đổi người nhận sẽ xóa số tiền, kết quả, mã tham chiếu và thông tin nhận lương cũ.
+- API Kế toán `GET /api/v1/accounting/payroll/options` trả thêm `employees[].branch_id`. Chỉ khi chọn nhân viên, `GET /api/v1/accounting/payroll/{month}/available/{employee}` mới trả thêm `recipient` gồm `branch_id`, `bank_name`, `bank_account`, `bank_holder`. Form gửi thêm `branchId` trong `POST /api/v1/accounting/payroll/{month}/advance`. Khi ghi khoản đã chi, backend kiểm tra cơ sở này với phân công hiện hành. Yêu cầu cũ thiếu `branchId` vẫn dùng cơ sở hiện hành.
 - Sau khi Quản lý cơ sở gửi bảng lương, kế toán vẫn có thể ghi nhận ứng lương nếu nhân viên chưa nhận lương cuối kỳ của tháng đó. Khoản ứng phải nằm trong số lương còn có thể ứng và số còn phải trả.
 - Khoản ứng đã chi được ghi riêng, trừ quỹ một lần và khấu trừ vào số lương còn phải trả. Lương gốc giữ nguyên. Ví dụ lương 440.000đ đã ứng 100.000đ thì còn phải trả 340.000đ.
 - Khi lương cuối kỳ đã được ghi nhận thanh toán thành công, hệ thống chặn ứng thêm cho nhân viên đó trong cùng kỳ.

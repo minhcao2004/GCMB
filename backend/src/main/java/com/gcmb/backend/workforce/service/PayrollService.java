@@ -372,8 +372,13 @@ public class PayrollService {
     BigDecimal amount,
     String result,
     String reference,
-    String requestId
-  ) {}
+    String requestId,
+    UUID branchId
+  ) {
+    public Pay(UUID employeeId, UUID accountId, BigDecimal amount, String result, String reference, String requestId) {
+      this(employeeId, accountId, amount, result, reference, requestId, null);
+    }
+  }
 
   public record Payments(long version, List<Pay> payments) {}
 
@@ -534,6 +539,14 @@ public class PayrollService {
         "QLCS đặt đơn giá và chốt lương tại cơ sở. Kế toán chỉ tiếp nhận bảng lương đã gửi, xuất và ghi nhận thanh toán.");
   }
 
+  public Map<String, Object> advanceDetails(Identity actor, String value, UUID employee) {
+    var details = new HashMap<>(available(actor, value, employee));
+    var recipient = payrollRepository.findAdvanceRecipient(employee);
+    if (recipient.isEmpty()) throw conflict("Phân công nhân viên đã thay đổi. Vui lòng tải lại bảng lương.");
+    details.put("recipient", recipient);
+    return details;
+  }
+
   // Số tiền có thể ứng lương dựa trên tiền công đã tích lũy và khoản đã ứng trong kỳ.
   // [Ghi nhận trả tiền ứng lương] Tính lương đã tích lũy từ các ca đã hoàn thành, cộng khoản đủ điều kiện và trừ ứng đã trả.
   public Map<String, Object> available(Identity actor, String value, UUID employee) {
@@ -589,6 +602,8 @@ public class PayrollService {
     );
     var assignments = payrollRepository.findCurrentBranch(input.employeeId());
     if (assignments.isEmpty()) throw bad("Nhân viên chưa có cơ sở phân công.");
+    if (input.branchId() != null && !input.branchId().equals(assignments.get(0)))
+      throw conflict("Nhân viên đã đổi cơ sở. Vui lòng tải lại bảng lương.");
     var entries = payrollRepository.findEntryNetAmount(payrollPeriod.get("id"), input.employeeId());
     var entry = entries.isEmpty() ? null : entries.get(0);
     if (entry != null && ((BigDecimal) entry.get("net_amount")).compareTo(amount) < 0)

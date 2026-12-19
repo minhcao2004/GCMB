@@ -138,8 +138,20 @@ export function PayrollBatchDialog({ month, branch, rows, version, onClose, onRe
   </Modal>;
 }
 
-export function PayrollResultDialog({ entry, employees, month, version, onClose, onRecorded }) {
+function AdvanceRecipient({ recipient }) {
+  return <dl className="accountant-payroll-recipient">
+    {[['Ngân hàng', recipient?.bank_name], ['Số tài khoản', recipient?.bank_account], ['Chủ tài khoản', recipient?.bank_holder]]
+      .map(([label, value]) => <div key={label}>
+        <dt>{label}</dt>
+        <dd>{value?.trim() || <span className="accountant-payroll-warning">Chưa cập nhật</span>}</dd>
+      </div>)}
+  </dl>;
+}
+
+export function PayrollResultDialog({ entry, employees = [], branches = [], initialBranchId = '', month, version, onClose, onRecorded }) {
   const isAdvance = !entry;
+  const [branchId, setBranchId] = useState(initialBranchId);
+  const candidates = branchId ? employees.filter((employee) => employee.branch_id === branchId) : employees;
   const [payment, setPayment] = useState(() => ({
     employeeId: entry?.employee_id || '', amount: '', result: 'PENDING', reference: '', requestId: window.crypto.randomUUID(),
   }));
@@ -148,16 +160,30 @@ export function PayrollResultDialog({ entry, employees, month, version, onClose,
   const [reviewed, setReviewed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const employeeBranch = candidates.find((employee) => employee.id === payment.employeeId)?.branch_id;
+
+  function selectEmployee(employeeId) {
+    setAvailable(null);
+    setError('');
+    setPayment({ employeeId, amount: '', result: 'PENDING', reference: '', requestId: window.crypto.randomUUID() });
+  }
 
   useEffect(() => {
     if (!isAdvance || !payment.employeeId) return undefined;
     let active = true;
     // [Ghi nhận trả tiền ứng lương] Lấy số lương còn có thể ứng của nhân viên đang chọn và hiển thị giới hạn nhập.
     api.get(`${payrollApiPath}/${month}/available/${payment.employeeId}`)
-      .then((result) => { if (active) setAvailable(result); })
+      .then((result) => {
+        if (!active) return;
+        if (employeeBranch && result.recipient?.branch_id !== employeeBranch) {
+          setError('Nhân viên đã đổi cơ sở. Vui lòng tải lại bảng lương.');
+          return;
+        }
+        setAvailable(result);
+      })
       .catch((failure) => { if (active) setError(payrollError(failure)); });
     return () => { active = false; };
-  }, [isAdvance, month, payment.employeeId]);
+  }, [isAdvance, month, payment.employeeId, employeeBranch]);
 
   function update(field, value) {
     setPayment((current) => ({ ...current, [field]: value }));
@@ -167,13 +193,13 @@ export function PayrollResultDialog({ entry, employees, month, version, onClose,
   // Thanh toán lương từng nhân viên gửi kết quả và chứng từ qua payments. Ghi nhận ứng lương gửi qua advance.
   async function submit(event) {
     event.preventDefault();
-    if (busy || (!isAdvance && !reviewed)) return;
+    if (busy || (isAdvance ? !available : !reviewed)) return;
     setBusy(true);
     setError('');
     try {
       const { amount, ...result } = payment;
       // [Ghi nhận trả tiền ứng lương] Ở nhánh ứng lương, gửi số tiền đã ứng cùng kết quả và mã yêu cầu. Nhánh trả cuối tháng dùng phiên bản bảng lương.
-      let body = isAdvance ? { ...result, amount: Number(amount) } : { version, payments: [result] };
+      let body = isAdvance ? { ...result, branchId: employeeBranch, amount: Number(amount) } : { version, payments: [result] };
       // [Ghi nhận kết quả trả lương cuối tháng] Gắn chứng từ với ID nhân viên để Service biết tệp thuộc khoản chi nào.
       if (proof) {
         const form = new FormData();
@@ -202,16 +228,24 @@ export function PayrollResultDialog({ entry, employees, month, version, onClose,
       <div><strong>{entry.name}</strong><PayrollBankDetails entry={entry}/></div><strong>{vnd(entry.net_amount)}</strong>
     </div>}
     <form id="payroll-result-form" className="accountant-payroll-dialog-form" onSubmit={submit}>
+      {isAdvance && <fieldset disabled={busy} className="accountant-payroll-advance">
+        <label>Cơ sở<select value={branchId} onChange={(event) => {
+          setBranchId(event.target.value);
+          selectEmployee('');
+        }}>
+          <option value="">Tất cả cơ sở</option>
+          {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+        </select></label>
+        <label>Nhân viên<select required value={payment.employeeId} disabled={!candidates.length}
+          onChange={(event) => selectEmployee(event.target.value)}>
+          <option value="">{candidates.length ? 'Chọn nhân viên' : 'Cơ sở chưa có nhân viên'}</option>
+          {candidates.map((employee) => <option key={employee.id} value={employee.id}>{employee.code} · {employee.name}</option>)}
+        </select></label>
+        {payment.employeeId && !error && !available && <span role="status">Đang tải thông tin nhận lương…</span>}
+        {available && <AdvanceRecipient recipient={available.recipient}/>}
+      </fieldset>}
       <fieldset disabled={busy}>
-        {isAdvance && <>
-          <label>Nhân viên<select required value={payment.employeeId} onChange={(event) => {
-            setAvailable(null); setError(''); update('employeeId', event.target.value);
-          }}>
-            <option value="">Chọn nhân viên</option>
-            {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.code} · {employee.name}</option>)}
-          </select></label>
-          <label>Số tiền ứng<MoneyInput required value={payment.amount} onValueChange={(value) => update('amount', value)}/></label>
-        </>}
+        {isAdvance && <label>Số tiền ứng<MoneyInput required value={payment.amount} onValueChange={(value) => update('amount', value)}/></label>}
         <label>Kết quả thực tế<select value={payment.result} onChange={(event) => update('result', event.target.value)}>
           <option value="PENDING">Chờ xác nhận</option><option value="PAID">Đã trả thành công</option><option value="FAILED">Không thành công</option>
         </select></label>
