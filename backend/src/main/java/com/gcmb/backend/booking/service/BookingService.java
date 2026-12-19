@@ -596,7 +596,7 @@ public class BookingService {
         RoomTypeRow roomType = bookingRepository.lockRoomType(request.roomTypeId());
         if (roomType == null) throw new BookingFailure(409, "roomTypeId", "Hạng phòng không còn hoạt động. Vui lòng chọn lại hạng phòng.");
         int guestCount = validateGuestCount(roomType, request.guestCount());
-        // shortcut: sức chứa khác nhau trong cùng hạng có thể làm kiểm tra tồn phòng thận trọng; dùng ghép phòng theo sức chứa khi cần tối ưu nhận booking.
+
         long suitableRooms = bookingRepository.availableRooms(branch.id(), roomType.id(), request.plannedStart(), request.plannedEnd()).stream()
             .filter(candidate -> candidate.capacity() >= guestCount).count();
         int held = bookingRepository.unassignedBookings(branch.id(), roomType.id(), request.plannedStart(), request.plannedEnd(), null);
