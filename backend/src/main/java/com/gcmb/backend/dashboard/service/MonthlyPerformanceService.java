@@ -176,7 +176,6 @@ public class MonthlyPerformanceService {
   private static void decorateOverviewBranch(Map<String, Object> row) {
     // BR-102, BR-108: doanh thu hóa đơn = tổng net_amount của bill SETTLED; cọc FORFEIT được lấy riêng.
     // Công thức hiện hành: doanh thu vận hành = doanh thu hóa đơn + cọc tịch thu (không cộng cọc đang giữ).
-    // Lưu ý đối chiếu Report 3 BR-211: phụ lục chỉ định nghĩa thu nhập vận hành từ hóa đơn hoàn tất.
     BigDecimal bill = decimal(row.get("billRevenue"));
     BigDecimal forfeited = decimal(row.get("forfeitedDeposits"));
     BigDecimal income = bill.add(forfeited);
@@ -206,7 +205,7 @@ public class MonthlyPerformanceService {
   // BR-109: lợi nhuận vận hành toàn chuỗi là tổng lợi nhuận từng cơ sở trong kỳ.
   private static Map<String, Object> totalsForOverview(List<Map<String, Object>> rows) {
     // Cộng từng chỉ tiêu tiền của các cơ sở trong phạm vi lọc.
-    // BR-105: biên toàn phạm vi = tổng lợi nhuận / tổng doanh thu * 100, không lấy trung bình biên từng cơ sở.
+    // BR-105: biên toàn phạm vi = tổng lợi nhuận / tổng doanh thu * 100.
     Map<String, BigDecimal> sums = new LinkedHashMap<>();
     for (String key : List.of("billRevenue","forfeitedDeposits","revenue","operatingExpense","salary","expenses","investment","profit")) sums.put(key, BigDecimal.ZERO);
     for (Map<String, Object> row : rows) for (String key : sums.keySet()) sums.put(key, sums.get(key).add(decimal(row.get(key))));
