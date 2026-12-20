@@ -55,6 +55,11 @@ Khi lập phiếu trong **Kho hàng → Ghi nhận nhập hàng**, Quản lý c�
 
 API nhập kho nhận và trả về `receiptName`. Yêu cầu từ phiên bản cũ không gửi trường này nhận tên mặc định **Phiếu nhập kho**. API hoàn ứng trả về `receipt_name` cho các phiếu có thể chọn và các phiếu đã liên kết. Migration `V78__stock_receipt_names.sql` bổ sung tên cho phiếu cũ từ tối đa hai mặt hàng trong phiếu, kèm số mặt hàng còn lại khi có. Phiếu thiếu thông tin mặt hàng dùng tên mặc định.
 
+## Đơn giá giờ tại cơ sở
+
+- Trong **Ca làm và chấm công → Đơn giá giờ**, chọn nhân viên để tự điền mức đang áp dụng vào ô **Đơn giá (đ/giờ)** theo **Ngày hiệu lực** trên form. Đổi ngày sẽ tải mức áp dụng cho ngày mới. Nếu ngày đó chưa có mức giá, ô để trống để quản lý nhập.
+- `GET /api/v1/branch-management/payroll/hourly-rates` nhận `employeeId` và `effectiveFrom` (`YYYY-MM-DD`), đọc theo cơ sở trong phiên và trả `{ "amount": ... }` hoặc `{}` nếu chưa có mức giá áp dụng. Chỉ khi bấm **Lưu đơn giá** thì form mới gửi yêu cầu ghi.
+
 ## Ứng lương và thanh toán cuối kỳ
 
 - **Lương nhân viên → Ghi nhận ứng lương** mở theo cơ sở đang lọc trên bảng lương. Kế toán có thể đổi cơ sở hoặc xem tất cả. Danh sách chỉ gồm nhân viên đang hoạt động có phân công hiện hành. Khi chọn người, form hiển thị ngân hàng, số tài khoản và chủ tài khoản trong hồ sơ cùng hạn mức có thể ứng. Thông tin còn thiếu hiện “Chưa cập nhật”. Đổi cơ sở sẽ bỏ chọn nhân viên. Đổi người nhận sẽ xóa số tiền, kết quả, mã tham chiếu và thông tin nhận lương cũ.

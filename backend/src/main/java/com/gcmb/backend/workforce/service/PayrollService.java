@@ -49,6 +49,13 @@ public class PayrollService {
     return payrollRepository.findPayableBranchEmployees(branch);
   }
 
+  @Transactional(readOnly = true)
+  public Map<String, BigDecimal> branchHourlyRate(Identity actor, UUID employeeId, LocalDate effectiveFrom) {
+    UUID branch = financeAccess.branch(actor, false);
+    var rates = payrollRepository.findBranchHourlyRate(branch, employeeId, effectiveFrom);
+    return rates.isEmpty() ? Map.of() : Map.of("amount", rates.get(0));
+  }
+
   // Cập nhật đơn giá lương theo giờ từ ngày hiệu lực. Chặn thay đổi nếu ảnh hưởng bảng lương đã gửi.
   public void branchHourly(Identity actor, Hourly input) {
     financeAccess.lock();
