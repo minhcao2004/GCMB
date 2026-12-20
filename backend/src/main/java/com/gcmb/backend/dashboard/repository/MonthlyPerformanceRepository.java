@@ -57,8 +57,9 @@ public class MonthlyPerformanceRepository {
   }
 
   private List<Map<String, Object>> overviewBranchRowsQuery(LocalDate from, LocalDate to, List<UUID> branchIds) {
-    // Tổng từng cơ sở cộng các phát sinh trong overviewCtes(), gồm hóa đơn, cọc FORFEIT, chi phí vận hành, lương và chi phí đầu tư.
-    // Không có phát sinh thì COALESCE về 0; lợi nhuận và biên được tính tiếp tại decorateOverviewBranch().
+    // SQL tổng hợp các phát sinh từ overviewCtes() theo cơ sở trong khoảng ngày đã chọn.
+    // operatingExpense lấy tổng OPEX, salary lấy tổng lương và ứng lương. COALESCE điền 0 khi thiếu phát sinh.
+    // MonthlyPerformanceService.decorateOverviewBranch() dùng hai cột đó để tính expenses.
     List<Object> args = new ArrayList<>();
     String ctes = overviewCtes(from, to, branchIds, args);
     return jdbcTemplate.queryForList(ctes + """

@@ -55,7 +55,7 @@ public class FinancialReportRepository {
         this.reportCache = reportCache;
     }
 
-   
+    // Đọc source_import_record và source_import_batch. Hóa đơn KiotViet lấy paidAmount từ payload "Khách đã trả".
     public List<Map<String, Object>> sourceImportRows(LocalDate start, LocalDate end, UUID branchId, String syntheticFilter) {
         return reportCache.get("FinancialReportRepository.sourceImportRows", () -> sourceImportRowsQuery(start, end, branchId, syntheticFilter), start, end, branchId, syntheticFilter);
     }
@@ -92,6 +92,8 @@ public class FinancialReportRepository {
           COALESCE(NULLIF(payload->>'PHÒNG ĐÃ ĐẶT',''), '') room,
           COALESCE(NULLIF(payload->>'PHƯƠNG THỨC THANH TOÁN',''), '') "paymentMethod",
           CASE WHEN "recordType"='KIOT_INVOICE' THEN invoice_revenue ELSE booking_bill END amount,
+          -- paidAmount là tên trường trả về frontend. Hóa đơn KiotViet lấy invoice_paid từ cột "Khách đã trả".
+          -- Booking lấy booking_paid từ cột "TIỀN KHÁCH TT".
           CASE WHEN "recordType"='KIOT_INVOICE' THEN invoice_paid ELSE booking_paid END "paidAmount",
           cash_amount "cashAmount",bank_amount "bankAmount"
         FROM imported
@@ -99,7 +101,9 @@ public class FinancialReportRepository {
         """, start, end, branchId, branchId, syntheticFilter, syntheticFilter, syntheticFilter);
     }
 
-    // Bill vận hành đã tất toán của các cơ sở chưa có dữ liệu KiotViet nhập trong khoảng ngày.
+    // Hóa đơn vận hành đã tất toán của cơ sở chưa có hóa đơn nhập trong khoảng ngày.
+    // paidAmount là tổng payment.amount theo bill_id với purpose = 'BILL'.
+    // Trả recordType KIOT_INVOICE và sourceSystem OPERATIONAL để frontend cộng chung vào ô Thu khách hàng.
     public List<Map<String, Object>> operationalBillRows(LocalDate start, LocalDate end, UUID branchId) {
         return reportCache.get("FinancialReportRepository.operationalBillRows", () -> operationalBillRowsQuery(start, end, branchId), start, end, branchId);
     }
@@ -287,6 +291,7 @@ public class FinancialReportRepository {
         return reportCache.get("FinancialReportRepository.transactionRows", () -> transactionRowsQuery(monthStart, branchId, kind, search), monthStart, branchId, kind, search);
     }
 
+    // amount gồm tiền từ financial_entry và điều chỉnh. Đề nghị chi PAID được ghép thêm với amount âm.
     private List<Map<String, Object>> transactionRowsQuery(LocalDate monthStart, UUID branchId, String kind, String search) {
         LocalDate monthEnd = monthStart.plusMonths(1);
         return jdbcTemplate.queryForList("""

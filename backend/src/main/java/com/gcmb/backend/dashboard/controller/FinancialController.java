@@ -71,7 +71,7 @@ public class FinancialController {
 
     @GetMapping("/reports/source-imports")
     @Transactional(readOnly = true)
-    // Báo cáo kinh doanh theo nguồn trả dữ liệu nhập và, khi xem tất cả nguồn, hóa đơn vận hành đủ điều kiện bổ sung.
+    // Nguồn dữ liệu cho ô Thu khách hàng. Ghép dòng import và hóa đơn vận hành đủ điều kiện khi source=ALL.
     public Map<String, Object> sourceImportReport(@AuthenticationPrincipal Identity actor,
                                                    @RequestParam String from,
                                                    @RequestParam String to,
@@ -95,6 +95,7 @@ public class FinancialController {
             List<Map<String, Object>> operationalBills = financialReportRepository.operationalBillRows(start, end, branchId);
             rows.addAll(operationalBills);
         }
+        // Cộng paidAmount của hóa đơn khi yêu cầu số tổng. FE tự cộng từ rows khi tải báo cáo chi tiết.
         if (summaryOnly) {
             BigDecimal receipts = rows.stream().filter(row -> "KIOT_INVOICE".equals(row.get("recordType")))
                 .map(row -> (BigDecimal) row.get("paidAmount")).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -107,7 +108,6 @@ public class FinancialController {
             "branchOptions", branches, "rows", rows);
     }
 
-    // Nguồn dữ liệu dashboard cấp cao cho KPI và biểu đồ doanh thu, chi phí, lợi nhuận theo kỳ.
     @GetMapping("/reports/financial-overview")
     @Transactional(readOnly = true)
     public Map<String, Object> financialOverview(@AuthenticationPrincipal Identity actor,
@@ -116,6 +116,8 @@ public class FinancialController {
                                                   @RequestParam(defaultValue = "prev") String compare,
                                                   @RequestParam(defaultValue = "day") String granularity) {
         requireOverviewRole(actor);
+        // Chuyển bộ lọc ngày và cơ sở vào MonthlyPerformanceService.overview().
+        // Spring trả Map từ service dưới dạng JSON, trong đó totals.expenses là số trên ô Chi vận hành.
         return monthlyPerformanceService.overview(actor, date(from), date(to), branchIds, compare, granularity);
     }
 
@@ -293,7 +295,7 @@ public class FinancialController {
 
     @GetMapping("/transactions")
     @Transactional(readOnly = true)
-    // Danh sách giao dịch kế toán tải các bút toán theo tháng và phạm vi cơ sở.
+    // Danh sách theo tháng và cơ sở. ImportedSourceReport dùng các dòng amount âm để đếm vào ô Giao dịch.
     public List<Map<String, Object>> transactions(@AuthenticationPrincipal Identity actor, @RequestParam String month,
                                                   @RequestParam(required=false) UUID branchId,
                                                   @RequestParam(defaultValue="") String kind,

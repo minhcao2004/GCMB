@@ -134,6 +134,8 @@ export default function ImportedSourceReport({ range, branchId, reportTotals, fi
   useEffect(() => { setPage(1); }, [sourceKey]);
   useEffect(() => {
     let active = true;
+    // Gửi from/to và branchId (nếu chọn cơ sở) tới FinancialController.sourceImportReport.
+    // API trả rows gồm dòng nhập và hóa đơn vận hành được bổ sung theo phạm vi lọc.
     api.get('/accounting/reports/source-imports', { params: { from, to, ...(branchId ? { branchId } : {}) } })
       .then(({ data }) => { if (active) setSource({ key: sourceKey, data }); })
       .catch((cause) => {
@@ -159,7 +161,10 @@ export default function ImportedSourceReport({ range, branchId, reportTotals, fi
   const incomeAvailable = currentSource?.data != null;
   const allRows = currentSource?.data?.rows || [];
   const invoices = allRows.filter((row) => row.recordType === 'KIOT_INVOICE');
+  // Thu khách hàng cộng paidAmount của KIOT_INVOICE, gồm cả hóa đơn vận hành mang cùng recordType.
   const receipts = invoices.reduce((sum, row) => sum + Number(row.paidAmount || 0), 0);
+  // Trang cha truyền phản hồi financial-overview qua financialReport. Chi vận hành đọc totals.expenses của kỳ đang xem.
+  // Khi thiếu trường này, dùng totals.expenses từ báo cáo tháng được truyền qua reportTotals.
   const expenses = Number(financialReport?.totals?.expenses ?? reportTotals?.expenses ?? 0);
   const expenseAvailable = financialReport?.totals?.expenses != null || reportTotals?.expenses != null;
   const ledgerExpenses = operationalTransactions.filter((row) => Number(row.amount) < 0).map((row) => ({
@@ -167,9 +172,12 @@ export default function ImportedSourceReport({ range, branchId, reportTotals, fi
     branchName: row.branchName || 'Toàn chuỗi', recordType: 'OPERATING_EXPENSE', paymentMethod: row.method || '—',
     paidAmount: row.amount, amount: row.amount, sourceSystem: 'LEDGER', reason: row.reason,
   }));
+  // Thuần vận hành = thu khách hàng trừ chi vận hành.
   const profit = incomeAvailable && expenseAvailable ? receipts - expenses : null;
   const previousExpenses = financialReport?.comparisonTotals?.expenses;
   const previousProfit = previous?.receipts != null && previousExpenses != null ? previous.receipts - previousExpenses : null;
+  // Giao dịch đếm tất cả rows của source-imports và các dòng amount < 0 từ transactions theo tháng.
+  // Chú thích dưới thẻ chỉ đếm booking và hóa đơn. Bảng chi tiết lọc ngày và từ khóa riêng.
   const transactionCount = incomeAvailable ? allRows.length + ledgerExpenses.length : null;
   const comparison = { periodType, from: comparisonFrom, to: comparisonTo };
   const rowsByType = reportType === 'revenue' || reportType === 'branch'
