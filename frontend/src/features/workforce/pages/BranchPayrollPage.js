@@ -22,6 +22,7 @@ export default function BranchPayrollPage({ branchScope, readOnly }) {
   const [month, setMonth] = useState(today().slice(0, 7));
   const [effectiveFrom, setEffectiveFrom] = useState(today());
   const [amount, setAmount] = useState('');
+  const [rateLoading, setRateLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -40,6 +41,24 @@ export default function BranchPayrollPage({ branchScope, readOnly }) {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [branchScope, month, revision]);
+
+  useEffect(() => {
+    setAmount('');
+    if (!employeeId || !effectiveFrom) {
+      setRateLoading(false);
+      return;
+    }
+    let active = true;
+    setRateLoading(true);
+    financeApi.get(base + '/hourly-rates', { employeeId, effectiveFrom }, branchScope)
+      .then(({ amount: configuredAmount }) => {
+        if (active && configuredAmount != null) setAmount(String(configuredAmount));
+      })
+      .catch((e) => { if (active) setError(Object.values(apiErrors(e)).join(' ')); })
+      .finally(() => { if (active) setRateLoading(false); });
+    return () => { active = false; };
+  }, [branchScope, employeeId, effectiveFrom]);
+
   const choices = historicalRates ? monthlyEmployees : employees;
 
   async function save(path, body, message) {
@@ -104,6 +123,7 @@ export default function BranchPayrollPage({ branchScope, readOnly }) {
       </label>
       <form onSubmit={(event) => {
         event.preventDefault();
+        if (rateLoading) return;
         if (historicalRates && (!effectiveFrom.startsWith(month) || month >= today().slice(0, 7))) {
           setError('Vui lòng chọn tháng đã kết thúc và ngày hiệu lực trong tháng công cũ đã chọn.');
           return;
@@ -117,9 +137,10 @@ export default function BranchPayrollPage({ branchScope, readOnly }) {
             min={historicalRates ? month + '-01' : undefined}
             max={historicalRates ? monthEnd(month) : undefined} /></label>
           <label>Đơn giá (đ/giờ)
-            <MoneyInput required value={amount} onValueChange={setAmount} />
+            <MoneyInput required value={amount} onValueChange={setAmount} disabled={rateLoading}
+              placeholder={rateLoading ? 'Đang tải đơn giá…' : undefined} />
           </label>
-          <button type="submit">Lưu đơn giá</button>
+          <button type="submit" disabled={rateLoading}>Lưu đơn giá</button>
         </fieldset>
       </form>
     </section>
