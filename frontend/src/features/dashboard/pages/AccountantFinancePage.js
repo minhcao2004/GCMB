@@ -114,6 +114,7 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
   const periodDialogRef = useRef(null);
   const adjustmentFormRef = useRef(null);
   const reportKey = `${reportPeriod}/${reportRange.from}/${reportRange.to}/${branchId}`;
+  // Nhận JSON từ RevenueExpenseOverview và giữ theo bộ lọc để truyền totals.expenses vào ImportedSourceReport.
   const handleOperatingReport = useCallback((report) => {
     setOperatingReport({ key: reportKey, report });
     if (reportsOnly && report) setBranchOptions(report.branchOptions || []);
@@ -195,6 +196,7 @@ export default function AccountantFinancePage({ reportsOnly = false }) {
   useEffect(() => {
     if (tab !== 'report' || reportsOnly) { setSourceTransactions([]); return undefined; }
     let live = true;
+    // FinancialController.transactions nhận month và branchId. ImportedSourceReport lấy các dòng amount âm.
     api.get('/accounting/transactions', { params: { month, ...(branchId ? { branchId } : {}) } })
       .then(({ data: result }) => { if (live) setSourceTransactions(result || []); })
       .catch(() => { if (live) setSourceTransactions([]); });
