@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useId } from 'react';
+import { Bar, BarChart, CartesianGrid, LabelList, Rectangle, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatDateLabel } from '../../../shared/utils/dateLabel';
 
 const numbers = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
@@ -8,7 +8,6 @@ const decimals = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 const money = (value) => value == null ? '—' : `${numbers.format(value)} ₫`;
 const percent = (value) => value == null ? '—' : `${decimals.format(value)}%`;
 const points = (value) => `${decimals.format(value)} điểm %`;
-const count = (value) => value == null ? '—' : `${numbers.format(value)} lượt`;
 const dateRange = (from, to) => !from || !to ? '—'
   : from === to ? formatDateLabel(from) : `${formatDateLabel(from)} – ${formatDateLabel(to)}`;
 
@@ -32,6 +31,9 @@ function MetricChange({ row, format }) {
     <span className="executive-change-direction">{increased ? 'Tăng' : 'Giảm'}</span> {format(Math.abs(difference))}
   </span>;
 }
+
+// Recharts bỏ cột cao 0 trước khi tạo LabelList nếu không truyền shape.
+const barShape = <Rectangle />;
 
 function MetricValueLabel({ x, y, width, height, value, format, index, pairs, previous = false }) {
   if (value == null) return null;
@@ -60,33 +62,38 @@ function MetricTooltip({ active, payload, format, currentPeriod, previousPeriod 
   </div>;
 }
 
-function MetricColumns({ group, showComparison, currentPeriod, previousPeriod }) {
+function MetricColumns({ group, currentPeriod, previousPeriod }) {
+  // Neo tooltip của hai biểu đồ hẹp vào mép trong thẻ, kể cả khi chúng nằm cạnh nhau.
+  const isFinance = group.key === 'finance';
   return <div className={`executive-business-group executive-business-group--${group.key}`}>
     <div className="executive-business-headings">
       {group.rows.map((row) => <div key={row.label}>
         <h3>{row.label}</h3>
-        {showComparison && <div className="executive-business-change">
+        <div className="executive-business-change">
           <MetricChange row={row} format={group.changeFormat} />
-        </div>}
+        </div>
       </div>)}
     </div>
     <div className="executive-business-plot" role="group" aria-label={group.title}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-        <BarChart data={group.rows} margin={{ top: 40, right: 12, left: 0, bottom: 8 }} barGap={8} barCategoryGap="24%" accessibilityLayer>
+        <BarChart data={group.rows} margin={{ top: 40, right: 12, left: 0, bottom: 8 }} barGap={6} barCategoryGap="14%" accessibilityLayer>
           <CartesianGrid vertical={false} stroke="var(--ed-line)" strokeDasharray="3 5" />
           <XAxis dataKey="label" hide />
-          <YAxis tickFormatter={group.axisFormat ?? group.shortFormat} allowDecimals={group.key !== 'bookings'}
+          <YAxis tickFormatter={group.shortFormat} allowDecimals={!isFinance}
             domain={([min, max]) => [Math.min(0, min), Math.max(max, min < 0 ? 0 : 1)]}
             tickLine={false} axisLine={false} width={56} tick={{ fill: 'var(--ed-copy)', fontSize: 12 }} />
           <ReferenceLine y={0} stroke="var(--ed-copy)" />
-          <Tooltip cursor={{ fill: 'var(--ed-canvas)' }} content={<MetricTooltip format={group.format} currentPeriod={currentPeriod} previousPeriod={previousPeriod} />} />
-          <Bar dataKey="current" name="Kỳ đang chọn" fill="var(--ed-primary)" maxBarSize={42} isAnimationActive={false}>
-            <LabelList dataKey="current" content={<MetricValueLabel format={group.shortFormat} pairs={showComparison ? group.rows : null} />} />
+          <Tooltip filterNull={false} cursor={{ fill: 'var(--ed-canvas)' }}
+            position={isFinance ? undefined : { x: 0 }}
+            wrapperStyle={isFinance ? undefined : { width: '100%', display: 'flex', justifyContent: group.key === 'occupancy' ? 'flex-end' : 'flex-start' }}
+            content={<MetricTooltip format={group.format} currentPeriod={currentPeriod} previousPeriod={previousPeriod} />} />
+          <Bar dataKey="current" name="Kỳ đang chọn" shape={barShape} fill="var(--ed-primary)" maxBarSize={42} isAnimationActive={false}>
+            <LabelList dataKey="current" content={<MetricValueLabel format={group.shortFormat} pairs={group.rows} />} />
           </Bar>
-          {showComparison && <Bar dataKey="previous" name="Kỳ trước" fill="var(--ed-comparison-soft)" stroke="var(--ed-comparison)"
+          <Bar dataKey="previous" name="Kỳ trước" shape={barShape} fill="var(--ed-comparison-soft)" stroke="var(--ed-comparison)"
             strokeWidth={1.5} strokeDasharray="4 2" maxBarSize={42} isAnimationActive={false}>
             <LabelList dataKey="previous" content={<MetricValueLabel format={group.shortFormat} pairs={group.rows} previous />} />
-          </Bar>}
+          </Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -94,19 +101,19 @@ function MetricColumns({ group, showComparison, currentPeriod, previousPeriod })
 }
 
 export default function ExecutiveBusinessChart({ overview, emptyMessage }) {
-  const [showComparison, setShowComparison] = useState(false);
   const id = useId();
+  // BR-102–BR-105: dùng trực tiếp doanh thu, chi phí, lợi nhuận và biên của từng kỳ từ báo cáo tài chính.
   const current = overview?.totals || {};
   const previous = overview?.comparisonTotals || {};
   const operations = overview?.periodTotals || {};
   const priorOperations = overview?.comparisonPeriodTotals || {};
-  const missingOperatingData = operations.bookingCount == null || (showComparison && priorOperations.bookingCount == null);
+  const missingOccupancy = operations.occupancyRate == null || priorOperations.occupancyRate == null;
   const currentPeriod = dateRange(overview?.from, overview?.to);
   const previousPeriod = dateRange(overview?.comparisonFrom, overview?.comparisonTo);
   const groups = [
     {
-      key: 'finance', title: 'Tài chính', format: money, shortFormat: shortMoney, changeFormat: shortMoney,
-      axisFormat: (value) => shortMoney(value).replace(' nghìn', 'k'),
+      key: 'finance', title: 'Tài chính', format: money, changeFormat: shortMoney,
+      shortFormat: (value) => shortMoney(value).replace(' nghìn', 'k'),
       rows: [
         { label: 'Doanh thu vận hành', current: current.revenue, previous: previous.revenue },
         { label: 'Chi phí vận hành', current: current.expenses, previous: previous.expenses, lowerIsBetter: true },
@@ -121,52 +128,40 @@ export default function ExecutiveBusinessChart({ overview, emptyMessage }) {
       key: 'occupancy', title: 'Tỷ lệ lấp đầy', format: percent, shortFormat: percent, changeFormat: points,
       rows: [{ label: 'Tỷ lệ lấp đầy', current: operations.occupancyRate, previous: priorOperations.occupancyRate }],
     },
-    {
-      key: 'bookings', title: 'Lượt đặt không hủy', format: count, shortFormat: numbers.format, changeFormat: count,
-      rows: [{ label: 'Lượt đặt không hủy', current: operations.bookingCount, previous: priorOperations.bookingCount }],
-    },
   ];
   return <article className="executive-panel executive-panel--business" aria-labelledby={`${id}-title`}>
     <header className="executive-panel-heading">
       <h2 id={`${id}-title`}>So sánh hiệu quả kinh doanh</h2>
-      <button type="button" className={`executive-button executive-business-toggle${showComparison ? ' is-selected' : ''}`}
-        aria-pressed={showComparison} aria-controls={`${id}-chart`} disabled={!overview}
-        onClick={() => setShowComparison((visible) => !visible)}>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4" />
-        </svg>So với kỳ trước
-      </button>
+      {overview && <div className="executive-business-legend">
+        <span><i aria-hidden="true" />Kỳ đang chọn · {currentPeriod}</span>
+        <span><i className="is-previous" aria-hidden="true" />Kỳ trước · {previousPeriod}</span>
+      </div>}
     </header>
     {overview ? <>
-      <div className="executive-business-legend">
-        <span><i aria-hidden="true" />Kỳ đang chọn · {currentPeriod}</span>
-        {showComparison && <span><i className="is-previous" aria-hidden="true" />Kỳ trước · {previousPeriod}</span>}
-      </div>
-      {missingOperatingData && <p className="executive-business-notice" role="status">
-        Chưa có số liệu lượt đặt và tỷ lệ lấp đầy cho một hoặc nhiều kỳ đang xem.
+      {missingOccupancy && <p className="executive-business-notice" role="status">
+        Chưa có số liệu tỷ lệ lấp đầy cho một hoặc cả hai kỳ.
       </p>}
       <p className="executive-business-note" id={`${id}-note`}>Ba chỉ số tài chính dùng chung thang đo. Mỗi chỉ số còn lại có thang đo riêng.</p>
-      <div className="executive-business-groups" id={`${id}-chart`} aria-describedby={`${id}-note`}>
-        {groups.map((group) => <MetricColumns key={group.key} group={group} showComparison={showComparison}
+      <div className="executive-business-groups" aria-describedby={`${id}-note`}>
+        {groups.map((group) => <MetricColumns key={group.key} group={group}
           currentPeriod={currentPeriod} previousPeriod={previousPeriod} />)}
       </div>
       <details className="executive-business-details">
         <summary>Xem số liệu chi tiết</summary>
         <div className="executive-table-scroll" role="region" aria-label="Số liệu so sánh hiệu quả kinh doanh" tabIndex={0}>
           <table className="executive-ranking-table executive-business-table">
-            <caption>6 chỉ số kinh doanh · {currentPeriod}{showComparison ? ` · So với ${previousPeriod}` : ''}</caption>
+            <caption>5 chỉ số kinh doanh · {currentPeriod} · So với {previousPeriod}</caption>
             <thead><tr>
               <th scope="col">Chỉ số</th>
               <th scope="col">Kỳ đang chọn</th>
-              {showComparison && <><th scope="col">Kỳ trước</th><th scope="col">Chênh lệch</th></>}
+              <th scope="col">Kỳ trước</th>
+              <th scope="col">Chênh lệch</th>
             </tr></thead>
             <tbody>{groups.flatMap((group) => group.rows.map((row) => <tr key={row.label}>
               <th scope="row">{row.label}</th>
               <td className={row.current < 0 ? 'is-negative' : undefined}>{group.format(row.current)}</td>
-              {showComparison && <>
-                <td className={row.previous < 0 ? 'is-negative' : undefined}>{group.format(row.previous)}</td>
-                <td><MetricChange row={row} format={group.key === 'finance' ? money : group.changeFormat} /></td>
-              </>}
+              <td className={row.previous < 0 ? 'is-negative' : undefined}>{group.format(row.previous)}</td>
+              <td><MetricChange row={row} format={group.key === 'finance' ? money : group.changeFormat} /></td>
             </tr>))}</tbody>
           </table>
         </div>
