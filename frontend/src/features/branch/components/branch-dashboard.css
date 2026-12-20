@@ -8,13 +8,6 @@
 .bm-heading { display:flex; align-items:center; margin-bottom:16px; }
 .bm-heading h1 { margin:0 0 6px; font-size:var(--gcmb-font-size-2xl); line-height:1.25; letter-spacing:-.02em; }
 .bm-heading p { margin:0; color:var(--bm-copy); font-size:14px; }
-/* Kiểu cơ bản của dãy KPI. Quy tắc .bm-kpis ở phần sáu chỉ số bên dưới quyết định số cột cuối cùng. */
-.bm-kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); margin-bottom:16px; border:1px solid var(--bm-line); border-radius:var(--gcmb-radius-panel); background:var(--bm-panel); overflow:hidden; }
-.bm-kpi { min-width:0; min-height:108px; display:flex; flex-direction:column; justify-content:center; gap:8px; padding:15px 16px; border-right:1px solid var(--bm-line); }
-.bm-kpi:last-child { border-right:0; }
-.bm-kpi>span { color:var(--bm-copy); font-size:12px; font-weight:650; }
-.bm-kpi strong { overflow-wrap:anywhere; font-size:clamp(19px,1.55vw,25px); font-variant-numeric:tabular-nums; letter-spacing:-.025em; }
-.bm-kpi small { color:var(--bm-muted); font-size:11px; }
 /* Lưới 12 cột cho phép mỗi khối chiếm nửa hàng trên màn hình rộng. minmax(0,1fr) cho phép cột co theo vùng chứa. */
 .bm-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:14px; margin-bottom:14px; }
 .bm-panel { min-width:0; border:1px solid var(--bm-line); border-radius:var(--gcmb-radius-panel); background:var(--bm-panel); overflow:hidden; }
@@ -68,10 +61,9 @@
 .bm-low-stock { color:var(--gcmb-color-warning); }.bm-state-warning,.bm-state-open,.bm-attendance { display:inline-flex; align-items:center; border-radius:var(--gcmb-radius-control); padding:4px 7px; background:var(--gcmb-color-warning-soft); color:var(--bm-ink); font-size:var(--gcmb-font-size-xs); font-weight:700; white-space:nowrap; }
 .bm-state-open { background:var(--gcmb-color-info-soft); color:var(--gcmb-color-info); }.bm-day-tag { color:var(--bm-copy); font-size:var(--gcmb-font-size-xs); font-weight:700; white-space:nowrap; }.bm-attendance { background:var(--gcmb-color-success-soft); color:var(--gcmb-color-success); }.bm-attendance.is-missing { background:var(--gcmb-color-warning-soft); color:var(--bm-ink); }
 .bm-disclaimer { margin:1px 0 12px; color:var(--bm-muted); font-size:11px; }
-/* Thu gọn dãy chỉ số theo chiều rộng màn hình. Từ 850px trở xuống, biểu đồ và bảng chính chiếm cả hàng. */
-@media(max-width:1280px) { .bm-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }.bm-kpi:nth-child(3) { border-right:0; }.bm-kpi:nth-child(-n+3) { border-bottom:1px solid var(--bm-line); } }
-@media(max-width:850px) { .bm-dashboard { padding:18px; }.bm-room-panel,.bm-revenue-panel,.bm-heat-panel,.bm-grid-tables>.bm-panel { grid-column:span 12; }.bm-room-content { gap:30px; }.bm-kpi { padding:14px; } }
-@media(max-width:600px) { .bm-dashboard { padding:16px 12px; }.bm-heading { align-items:flex-start; }.bm-heading h1 { font-size:var(--gcmb-font-size-xl); }.bm-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }.bm-kpi:nth-child(odd) { border-right:1px solid var(--bm-line); }.bm-kpi:nth-child(even) { border-right:0; }.bm-kpi:nth-child(4) { border-bottom:1px solid var(--bm-line); }.bm-kpi strong { font-size:19px; }.bm-room-content { flex-direction:column; gap:18px; padding-bottom:20px; }.bm-legend { width:100%; }.bm-heatmap { gap:4px; padding:2px 11px 0; grid-template-columns:36px repeat(7,minmax(10px,1fr)); }.bm-heat-row>i { height:13px; }.bm-table { min-width:520px; }.bm-panel-head,.bm-dashboard .bm-panel-head { padding:14px 13px 11px !important; } }
+/* Từ 850px trở xuống, biểu đồ và bảng chính chiếm cả hàng. */
+@media(max-width:850px) { .bm-dashboard { padding:18px; }.bm-room-panel,.bm-revenue-panel,.bm-heat-panel,.bm-grid-tables>.bm-panel { grid-column:span 12; }.bm-room-content { gap:30px; } }
+@media(max-width:600px) { .bm-dashboard { padding:16px 12px; }.bm-heading { align-items:flex-start; }.bm-heading h1 { font-size:var(--gcmb-font-size-xl); }.bm-room-content { flex-direction:column; gap:18px; padding-bottom:20px; }.bm-legend { width:100%; }.bm-heatmap { gap:4px; padding:2px 11px 0; grid-template-columns:36px repeat(7,minmax(10px,1fr)); }.bm-heat-row>i { height:13px; }.bm-table { min-width:520px; }.bm-panel-head,.bm-dashboard .bm-panel-head { padding:14px 13px 11px !important; } }
 /* Tôn trọng tùy chọn giảm chuyển động của hệ điều hành trong phạm vi trang Tổng quan. */
 @media(prefers-reduced-motion:reduce) { .bm-dashboard *, .bm-dashboard *:before, .bm-dashboard *:after { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }
 
@@ -96,21 +88,25 @@
 }
 .bm-heading h1 { margin-bottom:7px; font-size:clamp(24px,2vw,30px); letter-spacing:-.035em; }
 .bm-heading p { color:#586879; }
-/* Tách các chỉ số thành từng thẻ có đường viền riêng và bỏ đường viền chung của cả dãy. */
-.bm-kpis { gap:11px; margin-bottom:16px; border:0; border-radius:0; background:transparent; overflow:visible; }
+/* Các thẻ chia đều chiều rộng từng hàng, kể cả khi menu bên thay đổi kích thước. */
+.bm-kpis { display:flex; flex-wrap:wrap; container-type:inline-size; gap:11px; margin-bottom:16px; }
 .bm-kpi {
+  flex:1 1 0;
+  min-width:0;
   min-height:122px;
-  gap:9px;
+  display:grid;
+  grid-template-columns:36px minmax(0,1fr);
+  align-items:center;
+  gap:11px;
   padding:16px 17px;
   border:1px solid var(--bm-line);
   border-radius:13px;
   background:#fff;
   box-shadow:0 3px 12px rgba(24,46,69,.035);
 }
-.bm-kpi:last-child { border-right:1px solid var(--bm-line); }
-.bm-kpi>span { color:#607184; font-size:12px; }
-.bm-kpi strong { color:#172b3d; font-size:clamp(19px,1.65vw,25px); letter-spacing:-.025em; }
-.bm-kpi small { color:#68798a; }
+@container (max-width:1100px) { .bm-kpi { flex-basis:30%; } }
+@container (max-width:660px) { .bm-kpi { flex-basis:45%; } }
+@container (max-width:360px) { .bm-kpi { flex-basis:100%; } }
 /* Đồng bộ khoảng cách, khung và tiêu đề giữa biểu đồ với bảng. Đổi màu nền khi trỏ vào hàng để dễ dò số. */
 .bm-grid { gap:16px; margin-bottom:16px; }
 .bm-panel { border-color:var(--bm-line); border-radius:14px; box-shadow:0 3px 14px rgba(24,46,69,.035); }
@@ -139,8 +135,7 @@
   .bm-heading { padding:16px; border-radius:12px; }
   .bm-heading h1 { font-size:23px; }
   .bm-kpis { gap:8px; }
-  .bm-kpi { min-height:108px; padding:12px; border-radius:11px; }
-  .bm-kpi:last-child { border-right:1px solid var(--bm-line); }
+  .bm-kpi { border-radius:11px; }
   .bm-panel { border-radius:12px; }
 }
 
@@ -195,7 +190,6 @@
 /* Giữ khoảng đệm khi danh sách rỗng. Trạng thái không có sự cố mở dùng màu xanh. */
 .bm-panel-empty { margin:0; padding:18px 20px 22px; color:#68798a; font-size:12px; }
 .bm-panel-empty.is-success { color:#276b4a; }
-.bm-kpi:nth-child(n) { border:1px solid var(--bm-line); }
 /* Ưu tiên nguyên hàng cho lịch ca ở màn hình hẹp. Trên điện thoại, đưa nhãn sang hàng dưới để tên dễ đọc. */
 @media(max-width:1280px) {
   .bm-grid-tables>.bm-shifts-panel { grid-column:span 12; }
@@ -214,13 +208,8 @@
   .bm-shift-list li { grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:10px; }
   .bm-shift-time>strong { font-size:13px; }
   .bm-attendance-status { grid-column:1 / -1; justify-self:start; }
-  .bm-kpi:last-child { grid-column:1 / -1; }
 }
 
-/* Six compact indicators and accessible revenue range filters. */
-/* Bố cục sáu thẻ trên màn hình rộng. Mỗi thẻ giữ một cột cho biểu tượng và một cột linh hoạt cho số liệu. */
-.bm-kpis { grid-template-columns:repeat(6,minmax(0,1fr)); }
-.bm-kpi { display:grid; grid-template-columns:36px minmax(0,1fr); align-items:center; gap:11px; }
 .bm-kpi-icon { display:grid; width:36px; height:36px; place-items:center; border-radius:11px; background:#eef5f5; color:#176b68; }
 .bm-kpi-icon svg { width:19px; height:19px; }
 /* Tên lớp lấy từ tone của từng KPI. Doanh thu và F&B dùng chung màu vì đều biểu diễn số tiền thu được. */
@@ -228,28 +217,23 @@
 .bm-kpi.is-transactions .bm-kpi-icon { background:#eef3fb; color:#426a9a; }
 .bm-kpi.is-rooms .bm-kpi-icon { background:#f4effb; color:#7157a3; }
 .bm-kpi.is-inventory .bm-kpi-icon { background:#fff5e9; color:#a96b20; }
-.bm-kpi.is-staff .bm-kpi-icon { background:#edf5fa; color:#39718e; }
 /* Giới hạn nhãn dài bằng dấu ba chấm và cho cỡ chữ của số liệu thay đổi theo chiều rộng cửa sổ. */
-.bm-kpi-copy { display:grid; min-width:0; gap:5px; }
+.bm-kpi-copy { display:grid; align-self:start; min-width:0; gap:5px; }
 .bm-kpi-copy>span { overflow:hidden; color:#607184; font-size:11px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
-.bm-kpi-copy>strong { color:#172b3d; font-size:clamp(17px,1.35vw,22px); line-height:1.15; }
+.bm-kpi-copy>strong { color:#172b3d; font-size:clamp(17px,1.35vw,22px); line-height:1.15; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; letter-spacing:-.025em; }
 .bm-kpi-copy>small { overflow:hidden; color:#68798a; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
 /* Các ô chọn kỳ doanh thu có thể xuống hàng và có viền riêng khi nhận tiêu điểm bàn phím. */
 .bm-revenue-controls { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding:0 20px 12px; }
 .bm-revenue-controls label { display:grid; gap:5px; color:#607184; font-size:11px; font-weight:700; }
 .bm-revenue-controls select,.bm-revenue-controls input { min-width:130px; height:38px; padding:0 10px; border:1px solid #dce4eb; border-radius:9px; background:#fff; color:#24394b; font:inherit; font-size:12px; }
 .bm-revenue-controls select:focus-visible,.bm-revenue-controls input:focus-visible { outline:2px solid #2586a0; outline-offset:2px; }
-/* Từ sáu cột giảm còn ba rồi hai. Trên điện thoại, trả thẻ cuối về một ô để sáu chỉ số xếp thành ba hàng. */
-@media(max-width:1280px) { .bm-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:600px) {
-  .bm-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .bm-kpi { min-height:102px; grid-template-columns:30px minmax(0,1fr); gap:8px; padding:10px; }
   .bm-kpi-icon { width:30px; height:30px; border-radius:9px; }
   .bm-kpi-icon svg { width:16px; height:16px; }
   .bm-kpi-copy>span { font-size:10px; }
   .bm-kpi-copy>strong { font-size:16px; }
   .bm-kpi-copy>small { white-space:normal; }
-  .bm-kpi:last-child { grid-column:auto; }
   .bm-revenue-controls { display:grid; grid-template-columns:1fr 1fr; padding:0 13px 12px; }
   .bm-revenue-controls select,.bm-revenue-controls input { min-width:0; width:100%; }
 }

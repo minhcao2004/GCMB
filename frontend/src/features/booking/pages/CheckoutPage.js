@@ -659,7 +659,7 @@ export default function CheckoutPage() {
             </div>
             <div className="co-grid">
               <section className="co-card">
-                <h2>{settled ? 'Thanh toán hoàn tất' : 'Phương thức thanh toán'}</h2>
+                <h2>{settled ? 'Thanh toán hoàn tất' : 'Phương thức'}</h2>
                 {settled ? (
                   <>
                     <div className="co-success">
@@ -679,6 +679,7 @@ export default function CheckoutPage() {
                         <button type="button" onClick={() => navigate(`/le-tan/hoa-don-thue?booking=${data.bookingId}`)}>
                           Yêu cầu hóa đơn thuế
                         </button>
+                        // Án nút yêu cầu hóa đơn thuế gọi hàm navigate chuyển sang trang hóa đơn thuế kèm dữ liệu lấy từ bookingID (chuyển sang TaxInvoicePage.js)
                       )}
                     </div>
                     <p>Yêu cầu xuất hóa đơn thuế được chuyển đến kế toán để kiểm tra và xử lý.</p>

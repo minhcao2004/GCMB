@@ -297,7 +297,8 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
      <input type="checkbox" checked={form.roomUnusable} onChange={e => setForm({ ...form, roomUnusable: e.target.checked })} />
      Sự cố khiến phòng không thể phục vụ
    </label>
-</div>{error&&<p className="ei-error" role="alert">{error}</p>}<footer><button type="button" onClick={()=>setMode('')}>Quay lại</button><button className="ei-primary" disabled={busy||assetsLoading||!assets.length}>{busy?'Đang lưu…':'Gửi báo cáo'}</button></footer></form></aside></div>}
+</div>{error&&<p className="ei-error" role="alert">{error}</p>}<footer><button type="button" onClick={()=>setMode('')}>Quay lại</button>
+<button className="ei-primary" disabled={busy||assetsLoading||!assets.length}>{busy?'Đang lưu…':'Gửi báo cáo'}</button></footer></form></aside></div>}
 
 
  {selected && !mode && <Drawer

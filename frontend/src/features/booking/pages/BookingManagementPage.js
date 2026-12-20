@@ -21,7 +21,7 @@ import ComboGiftPicker from '../components/ComboGiftPicker';
 import { formatVnd, isLocalDateInput, toLocalDateInput } from '../data/bookingData';
 import '../styles/booking.css';
 import EquipmentIncidentsPage from '../../inventory/pages/EquipmentIncidentsPage';
-
+// các nút mở ở thanh navbar, khai báo menu
 const receptionBookingPath = '/le-tan/bookings';
 const navigation = [
   ['Phòng', 'rooms'], ['Booking', 'booking'],
@@ -285,7 +285,7 @@ export function AppShell({
   function selectTab(icon) {
     if (icon === 'handover') navigate('/le-tan/ban-giao-tien');
     if (icon === 'shifts') navigate('/le-tan/ca-lam');
-    if (icon === 'tax') navigate('/le-tan/hoa-don-thue');
+    if (icon === 'tax') navigate('/le-tan/hoa-don-thue'); //chuyển sang màn letan qua approuter 
     if (icon === 'booking') {
       navigate(readBookingDraft(user) ? `${receptionBookingPath}/new` : receptionBookingPath);
     } else if (icon === 'rooms') {
@@ -320,6 +320,7 @@ export function AppShell({
                   aria-disabled={!['booking', 'rooms', 'orders', 'payments', 'deposit', 'tax', 'shifts', 'issues', 'handover'].includes(icon)}
                   onClick={() => selectTab(icon)}
                 >
+            
                   <Icon name={icon} /><span>{label}</span>
                 </button>
               ))}

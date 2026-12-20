@@ -104,7 +104,7 @@ public class MeInvoiceService {
             throw new AuthFailure(502, "form", error.getMessage());
         }
     }
-
+//kiểm tra quyền của người dùng, lấy dữ liệu
     public Map<String,Object> preview(Identity actor,UUID id,MeInvoicePayload.Command input) {
         settings.requireReady();
         return transaction.execute(status->{
@@ -250,7 +250,7 @@ public class MeInvoiceService {
         });
         return invoices.detail(actor,id);
     }
-
+// kiểm tra quyền của người dùndùng, cấu hình, đọc dữ liệu ở db
     public Map<String,Object> synchronize(Identity actor,UUID id) {
         requireInvoiceConfiguration();
         var snapshot=transaction.execute(status->{

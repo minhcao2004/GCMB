@@ -16,7 +16,7 @@ const icons = {
 export function percentChange(current, previous) {
   if (current == null || previous == null || Number(previous) === 0) return null;
   return ((Number(current) - Number(previous)) / Math.abs(Number(previous))) * 100;
-}
+}// current là doanh thu hiện tại, previous là tháng trước.
 
 // Tổng quan cơ sở dùng thành phần này cho doanh thu, số hóa đơn và F&B. RANGE dùng nhãn chung “kỳ trước”.
 export default function KpiComparison({ change, periodType, from, to, lowerIsBetter = false }) {

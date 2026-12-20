@@ -15,7 +15,9 @@ const detail = { bookingId: 'booking', customer: 'Người đặt thử', reques
   bill: { status: 'SETTLED', vatSnapshot: { nonInvoiceAmount: 0, lines: [{ sourceKey: 'ROOM:charge', base: 100000, vat: 8000, rate: 8, invoiceEligible: true }] },
     lines: [{ id: 'line', taxKey: 'ROOM:charge', description: 'Tiền phòng', amount: 100000 }] } };
 const preview = { previewHash: 'hash', notice: 'MÔ PHỎNG KHÔNG CÓ GIÁ TRỊ HÓA ĐƠN THUẾ', payload: {
-  BuyerLegalName: 'Khách thử', TotalAmountWithoutVATOC: 100000, TotalVATAmountOC: 8000,
+  BuyerLegalName: detail.request.buyerName, BuyerTaxCode: detail.request.taxCode,
+  BuyerAddress: detail.request.buyerAddress, BuyerEmail: detail.request.contactEmail,
+  TotalAmountWithoutVATOC: 100000, TotalVATAmountOC: 8000,
   TotalAmountOC: 108000, InvoiceDetail: [{ LineNumber: 1, ItemName: 'Tiền phòng', AmountWithoutVATOC: 100000, VATRateName: '8%', VATAmountOC: 8000 }],
 } };
 
@@ -34,15 +36,19 @@ test('loads a preview and issues only after accounting clicks the SePay action',
   render(<MeInvoicePanel detail={detail} accounting onUpdated={updated} />);
   expect(screen.queryByRole('button', { name: 'Phát hành thử qua SePay' })).not.toBeInTheDocument();
   const issue = await screen.findByRole('button', { name: 'Phát hành thử qua SePay' });
+  expect(screen.getByRole('checkbox')).toBeChecked();
+  for (const value of [detail.request.buyerName, detail.request.taxCode, detail.request.buyerAddress, detail.request.contactEmail]) {
+    expect(screen.getByText(value)).toBeInTheDocument();
+  }
   expect(screen.getByRole('row', { name: /Tiền phòng/ })).toBeInTheDocument();
   expect(taxInvoiceApi.meInvoicePreview).toHaveBeenCalledWith('booking', expect.objectContaining({
-    version: 1, series: 'C26TAT', useSandboxBuyer: false,
+    version: 1, series: 'C26TAT', useSandboxBuyer: true,
   }), expect.any(AbortSignal));
   expect(taxInvoiceApi.meInvoiceIssue).not.toHaveBeenCalled();
   fireEvent.click(issue);
   await waitFor(() => expect(updated).toHaveBeenCalledWith(detail));
   expect(taxInvoiceApi.meInvoiceIssue).toHaveBeenCalledWith('booking', expect.objectContaining({
-    confirmed: true, previewHash: 'hash', series: 'C26TAT', useSandboxBuyer: false,
+    confirmed: true, previewHash: 'hash', series: 'C26TAT', useSandboxBuyer: true,
   }));
 });
 

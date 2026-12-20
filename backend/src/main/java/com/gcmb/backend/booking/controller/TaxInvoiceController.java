@@ -37,29 +37,40 @@ public class TaxInvoiceController {
         return taxInvoiceService.list(actor);
     }
 
+    // Nhận GET chi tiết theo UUID booking để trang có dữ liệu ban đầu.
     @GetMapping({ "/api/v1/reception/tax-invoices/{id}", "/api/v1/accounting/tax-invoices/{id}" })
     public Map<String, Object> detail(
         @AuthenticationPrincipal Identity actor,
         @PathVariable UUID id
     ) {
+        // Chuyển cho service kiểm tra phạm vi truy cập và dựng phản hồi gồm bill, request và history.
         return taxInvoiceService.detail(actor, id);
     }
 
+    // Lễ tân xác nhận gửi kế toán bằng POST tới booking đang mở trên form.
     @PostMapping("/api/v1/reception/tax-invoices/{id}")
     public Map<String, Object> create(
+        // Spring lấy người thực hiện từ phiên đăng nhập.
         @AuthenticationPrincipal Identity actor,
+        // Đọc UUID booking từ đường dẫn dù giao diện hiển thị mã BK cho người dùng.
         @PathVariable UUID id,
+        // Ánh xạ JSON thành DTO chứa buyerName, taxCode, buyerAddress, contactEmail và note.
         @RequestBody TaxInvoiceService.Request input
     ) {
+        // Spring đưa chi tiết vừa tạo do service trả về vào HTTP response cho React.
         return taxInvoiceService.create(actor, id, input);
     }
 
+    // Body tra cứu chỉ cần mã số thuế do người dùng nhập.
     public record TaxCodeLookup(String taxCode) {}
 
+    // Nhận POST tra cứu từ TaxCodeLookupField của lễ tân.
     @PostMapping("/api/v1/reception/tax-invoices/{id}/tax-code-lookup")
     public VietQrTaxLookupClient.Business lookupTaxCode(@AuthenticationPrincipal Identity actor,
             @PathVariable UUID id, @RequestBody TaxCodeLookup input) {
+        // Kiểm tra quyền lễ tân, cơ sở và điều kiện tạo yêu cầu cho booking.
         taxInvoiceService.requireTaxLookupAccess(actor, id);
+        // Gọi VietQR qua client rồi trả taxCode, buyerName và buyerAddress dưới dạng JSON.
         return taxLookup.findBusiness(input.taxCode());
     }
 

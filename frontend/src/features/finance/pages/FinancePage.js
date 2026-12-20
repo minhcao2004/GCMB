@@ -272,7 +272,9 @@ async function createFund(event){event.preventDefault();const formElement=event.
 async function uploadFundProof(event,id){event.preventDefault();const proof=fundFiles[id]?.proof;if(!proof){setError('Chọn chứng từ chuyển khoản trước khi tải lên.');return;}await act(()=>financeApi.uploadFundProof(id,proof),'Đã lưu chứng từ trên hệ thống.');setFundFiles({...fundFiles,[id]:{proof:null}});}
   function requestFundReceiptConfirmation(item){setError('');setNotice('');setFundReceiptConfirmation(item);}
   // [Xác nhận tiền vào quỹ] Khi kế toán xác nhận đã nhận, gửi ID giao dịch và tải lại số dư.
-  async function closeFundReceiptConfirmation(event){const item=fundReceiptConfirmation;setFundReceiptConfirmation(null);if(event.currentTarget.returnValue!=='confirm'||!item)return;/* BR-82/83: chỉ ghi nhận quỹ nội bộ và cập nhật số dư sau khi Kế toán xác nhận đã nhận tiền. */await act(()=>financeApi.confirmFund(item.id),'Đã xác nhận nhận tiền; số dư quỹ đã cập nhật.');}
+  async function closeFundReceiptConfirmation(event){const item=fundReceiptConfirmation;setFundReceiptConfirmation(null);
+    if(event.currentTarget.returnValue!=='confirm'||!item)return;
+    await act(()=>financeApi.confirmFund(item.id),'Đã xác nhận nhận tiền; số dư quỹ đã cập nhật.');}
   // Tạo đề nghị thanh toán hoặc hoàn ứng trước, rồi tải chứng từ lên theo mã đề nghị vừa nhận.
   // GCMB-FLOW: REIMBURSEMENT [FE 1] — form Hoàn ứng tiền đã chi dùng kind=REIMBURSEMENT, có thể kèm receiptIds.
   // Gọi financeApi.createRequest để lưu đề nghị trước, sau đó upload chứng từ theo ID; tệp lỗi có thể bổ sung.
@@ -355,7 +357,30 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
   // Sau khi xét duyệt xong, tải lại hàng đợi để các đề nghị chuyển sang đúng nhóm trạng thái.
   // GCMB-FLOW: REIMBURSEMENT [FE duyệt] — quản lý cấp cao gọi review; kế toán có thể approveAndPay kèm minh chứng.
   // Duyệt và chi là hai mốc khác nhau; thông báo/quỹ chỉ cập nhật theo kết quả API, sau đó reload.
-  async function confirmReview(event){event.preventDefault();if(!reviewDialog)return;if(!reviewDialog.approve&&!reviewDialog.note.trim()){setError('Vui lòng nhập lý do từ chối.');return;}setBusy(true);setError('');setNotice('');try{if(reviewDialog.approve&&role==='ACCOUNTANT'){const form=reviewDialog.payment;if(!form.proof){setError('Vui lòng tải lên chứng từ thanh toán thực tế.');return;}const row=reviewDialog.row;const allocated=row.recognition_mode==='ALLOCATED';const months=allocated?form.allocationMonths:null;const startMonth=allocated?form.allocationStart:null;if(allocated){const preview=calculateExpenseAllocation(row.amount,months,startMonth);if(preview.error){setError(preview.error);return;}}await financeApi.approveAndPay(reviewDialog.id,reviewDialog.note,form.reference||'',form.proof,form.paymentMethod,form.bankAccount,form.bankName,months,startMonth?`${startMonth}-01`:null);setNotice('Đã duyệt và ghi nhận thanh toán, quỹ đã được cập nhật.');}else{await financeApi.review(role,reviewDialog.id,reviewDialog.approve,reviewDialog.note);setNotice(reviewDialog.approve?'Đã duyệt đề nghị.':'Đã từ chối đề nghị.');}setReviewDialog(null);await reload();}catch(e){setError(message(e));}finally{setBusy(false);}}
+  async function confirmReview(event){event.preventDefault();if(!reviewDialog)return;
+    if(!reviewDialog.approve&&!reviewDialog.note.trim()){setError('Vui lòng nhập lý do từ chối.');
+      return;}
+      setBusy(true);setError('');setNotice('');try{if(reviewDialog.approve&&role==='ACCOUNTANT')
+        {
+          const form=reviewDialog.payment;if(!form.proof){setError('Vui lòng tải lên chứng từ thanh toán thực tế.');return;
+          }const row=reviewDialog.row;const allocated=row.recognition_mode==='ALLOCATED';const months=allocated?form.allocationMonths:null;const startMonth=allocated?form.allocationStart:null;
+          if(allocated){
+            const preview=calculateExpenseAllocation(row.amount,months,startMonth);
+            if(preview.error){setError(preview.error);return;}
+          }
+          // goiij approveAndPay của kế toán để duyệt chi 
+          await financeApi.approveAndPay(reviewDialog.id,reviewDialog.note,form.reference||'',form.proof,form.paymentMethod,form.bankAccount,form.bankName,months,startMonth?`${startMonth}-01`:null);
+          setNotice('Đã duyệt và ghi nhận thanh toán, quỹ đã được cập nhật.');}
+  else{
+    await financeApi.review(role,reviewDialog.id,reviewDialog.approve,reviewDialog.note);
+    setNotice(reviewDialog.approve?'Đã duyệt đề nghị.':'Đã từ chối đề nghị.');
+  }
+  setReviewDialog(null);
+  await reload();
+}catch(e)
+{setError(message(e));
+
+}finally{setBusy(false);}}
   // Thanh toán đề nghị chi đã duyệt gửi phương thức thanh toán, chứng từ và kỳ phân bổ nếu áp dụng.
   // GCMB-FLOW: REIMBURSEMENT [FE thanh toán] — kế toán chọn cách chi thực tế và chứng từ rồi gọi financeApi.pay.
   async function pay(event,id){event.preventDefault();const form=paymentForms[id]||{};const row=requests.find((item)=>item.id===id);const paymentMethod=form.paymentMethod;if(!paymentMethod){setError('Vui lòng chọn tiền mặt hoặc tiền tài khoản.');return false;}const proof=form.proof;if(!proof){setError('Vui lòng tải lên chứng từ thanh toán thực tế.');return false;}const allocated=row?.recognition_mode==='ALLOCATED';const months=allocated?(form.allocationMonths??row.allocation_months):null;const startMonth=allocated?(form.allocationStart??monthValue(row.expense_on)):null;if(allocated){const preview=calculateExpenseAllocation(row.amount,months,startMonth);if(preview.error){setError(preview.error);return false;}}return act(()=>financeApi.pay(id,form.reference||'',proof,paymentMethod,form.bankAccount??row?.bank_account??'',form.bankName??row?.bank_name??'',months,startMonth?`${startMonth}-01`:null),'Đã ghi nhận thanh toán và trừ quỹ.');}
@@ -428,7 +453,15 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
       </section>}
       {accountTab==='recurring'&&<RecurringExpensesTab branches={branches} categories={categories} busy={busy} revision={recurringRevision} actionError={error} onSave={saveRecurringExpense} onTerminate={terminateRecurringExpense} onSkip={skipRecurringPeriod} onPay={(period)=>{setRecurringPayPeriod(period);setDirectDialogOpen(true);}}/>}
       {accountTab==='drawer'&&<DrawerFundingPanel user={user} onChange={reload}/>}
-      {accountTab==='history'&&<section className="finance-panel finance-workspace-panel finance-history-panel"><div className="finance-section-heading"><div><h2>Lịch sử thanh toán và hoàn ứng</h2></div><div className="finance-mini-total"><span>Đang hiển thị</span><strong>{historyRequests.length} đề nghị</strong></div></div><search className="finance-request-filters" aria-label="Lọc lịch sử thanh toán và hoàn ứng"><BranchFilter id="finance-history-branch-filter" branches={branches} value={selectedBranch} onChange={setSelectedBranch}/><label className="finance-branch-filter" htmlFor="finance-history-status-filter">Trạng thái<select id="finance-history-status-filter" value={historyStatus} onChange={(event)=>setHistoryStatus(event.target.value)}><option value="ALL">Tất cả trạng thái</option><option value="PAID">Đã thanh toán</option><option value="REJECTED">Từ chối</option></select></label><label className="finance-branch-filter" htmlFor="finance-history-from-filter">Từ ngày<input id="finance-history-from-filter" type="date" value={historyFrom} onChange={(event)=>setHistoryFrom(event.target.value)}/></label><label className="finance-branch-filter" htmlFor="finance-history-to-filter">Đến ngày<input id="finance-history-to-filter" type="date" value={historyTo} onChange={(event)=>setHistoryTo(event.target.value)}/></label></search>{historyDateError&&<p className="finance-error" role="alert">{historyDateError}</p>}
+      {accountTab==='history'&&<section className="finance-panel finance-workspace-panel finance-history-panel">
+        <div className="finance-section-heading"><div><h2>Lịch sử thanh toán và hoàn ứng</h2>
+        </div><div className="finance-mini-total"><span>Đang hiển thị</span><strong>{historyRequests.length} đề nghị</strong>
+        </div></div><search className="finance-request-filters" aria-label="Lọc lịch sử thanh toán và hoàn ứng">
+          <BranchFilter id="finance-history-branch-filter" branches={branches} value={selectedBranch} onChange={setSelectedBranch}/>
+          <label className="finance-branch-filter" htmlFor="finance-history-status-filter">Trạng thái<select id="finance-history-status-filter" value={historyStatus} onChange={(event)=>setHistoryStatus(event.target.value)}>
+            <option value="ALL">Tất cả trạng thái</option><option value="PAID">Đã thanh toán</option><option value="REJECTED">Từ chối</option></select></label>
+            <label className="finance-branch-filter" htmlFor="finance-history-from-filter">Từ ngày<input id="finance-history-from-filter" type="date" value={historyFrom} onChange={(event)=>setHistoryFrom(event.target.value)}/></label>
+            <label className="finance-branch-filter" htmlFor="finance-history-to-filter">Đến ngày<input id="finance-history-to-filter" type="date" value={historyTo} onChange={(event)=>setHistoryTo(event.target.value)}/></label></search>{historyDateError&&<p className="finance-error" role="alert">{historyDateError}</p>}
         <RequestTable rows={historyRequests} role={role} busy={busy} onReview={review} onPay={pay} paymentForms={paymentForms} setPaymentForms={setPaymentForms} requestFiles={requestFiles} setRequestFiles={setRequestFiles} onUploadRequestFile={uploadRequestDoc} historyLabel="Lịch sử thanh toán và hoàn ứng"/>
       </section>}
       {accountTab==='categories'&&<ExpenseCategoriesTab categories={categories} busy={busy} error={error} onSave={saveCategory} onSetActive={setCategoryActive} onDelete={deleteCategory}/>}
@@ -445,7 +478,13 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
         <search className="finance-request-filters" aria-label="Lọc yêu cầu cấp quỹ"><div className="finance-filter-intro"><strong>Lịch sử chuyển quỹ</strong><span>Lọc theo ngày gửi để tìm nhanh giao dịch.</span></div><label className="finance-branch-filter">Từ ngày<input type="date" value={headOfficeFundFrom} onChange={(event)=>setHeadOfficeFundFrom(event.target.value)}/></label><label className="finance-branch-filter">Đến ngày<input type="date" value={headOfficeFundTo} onChange={(event)=>setHeadOfficeFundTo(event.target.value)}/></label><button className="finance-filter-reset" type="button" onClick={()=>{setHeadOfficeFundFrom('');setHeadOfficeFundTo('');}}>Xóa ngày lọc</button></search>
         <FundTransferTable rows={transfers.filter((item)=>!headOfficeFundFrom||String(item.sent_on).slice(0,10)>=headOfficeFundFrom).filter((item)=>!headOfficeFundTo||String(item.sent_on).slice(0,10)<=headOfficeFundTo)} busy={busy} fundFiles={fundFiles} setFundFiles={setFundFiles} onUpload={uploadFundProof}/>
       </section>}
-      {headOfficeTab==='expense_requests'&&<section className="finance-panel finance-accountant-request-panel finance-approval-workspace"><div className="finance-section-heading"><div><span className="finance-section-eyebrow">QUẢN TRỊ TÀI CHÍNH · TOÀN CHUỖI</span><h2>Đề nghị thanh toán và hoàn ứng</h2><p>Rà soát đề nghị theo cơ sở, trạng thái và thời gian. Khoản vượt ngưỡng hiện hành cần quản lý cấp cao duyệt.</p>{onPolicies&&<button type="button" className="finance-filter-reset" onClick={onPolicies}>Xem chính sách ngưỡng duyệt</button>}</div><div className="finance-mini-total pending"><span>Kết quả phù hợp</span><strong>{headOfficeRequests.length} đề nghị</strong></div></div><search className="finance-request-filters" aria-label="Lọc đề nghị thanh toán và hoàn ứng"><BranchFilter id="finance-head-office-request-branch-filter" branches={branches} value={selectedBranch} onChange={setSelectedBranch}/><label className="finance-branch-filter" htmlFor="finance-head-office-request-status-filter">Trạng thái<select id="finance-head-office-request-status-filter" value={selectedRequestStatus} onChange={(event)=>setSelectedRequestStatus(event.target.value)}><option value="ALL">Tất cả trạng thái</option>{headOfficeRequestStatusOptions.map((status)=><option key={status} value={status}>{statusName[status]}</option>)}</select></label><label className="finance-branch-filter">Từ ngày<input type="date" value={headOfficeRequestFrom} onChange={(event)=>setHeadOfficeRequestFrom(event.target.value)}/></label><label className="finance-branch-filter">Đến ngày<input type="date" value={headOfficeRequestTo} onChange={(event)=>setHeadOfficeRequestTo(event.target.value)}/></label><button className="finance-filter-reset" type="button" onClick={()=>{setSelectedBranch('');setSelectedRequestStatus('ALL');setHeadOfficeRequestFrom('');setHeadOfficeRequestTo('');}}>Xóa bộ lọc</button></search><RequestTable rows={headOfficeRequests} role={role} busy={busy} onReview={review} onPay={pay} paymentForms={paymentForms} setPaymentForms={setPaymentForms} requestFiles={requestFiles} setRequestFiles={setRequestFiles} onUploadRequestFile={uploadRequestDoc} compact pageSize={9999}/></section>}
+      {headOfficeTab==='expense_requests'&&<section className="finance-panel finance-accountant-request-panel finance-approval-workspace"><div className="finance-section-heading"><div><span className="finance-section-eyebrow">QUẢN TRỊ TÀI CHÍNH · TOÀN CHUỖI</span><h2>Đề nghị thanh toán và hoàn ứng</h2><p>Rà soát đề nghị theo cơ sở, trạng thái và thời gian. Khoản vượt ngưỡng hiện hành cần quản lý cấp cao duyệt.</p>{onPolicies&&<button type="button" className="finance-filter-reset" onClick={onPolicies}>Xem chính sách ngưỡng duyệt</button>}
+      </div><div className="finance-mini-total pending"><span>Kết quả phù hợp</span><strong>{headOfficeRequests.length} đề nghị</strong></div></div><search className="finance-request-filters" aria-label="Lọc đề nghị thanh toán và hoàn ứng">
+        //lọc theo cơ sở.
+        <BranchFilter id="finance-head-office-request-branch-filter" branches={branches} value={selectedBranch} onChange={setSelectedBranch}/>
+      <label className="finance-branch-filter" htmlFor="finance-head-office-request-status-filter">Trạng thái<select id="finance-head-office-request-status-filter" value={selectedRequestStatus} onChange={(event)=>setSelectedRequestStatus(event.target.value)}><option value="ALL">Tất cả trạng thái</option>{headOfficeRequestStatusOptions.map((status)=><option key={status} value={status}>{statusName[status]}</option>)}</select></label>
+      <label className="finance-branch-filter">Từ ngày<input type="date" value={headOfficeRequestFrom} onChange={(event)=>setHeadOfficeRequestFrom(event.target.value)}/></label>
+      <label className="finance-branch-filter">Đến ngày<input type="date" value={headOfficeRequestTo} onChange={(event)=>setHeadOfficeRequestTo(event.target.value)}/></label><button className="finance-filter-reset" type="button" onClick={()=>{setSelectedBranch('');setSelectedRequestStatus('ALL');setHeadOfficeRequestFrom('');setHeadOfficeRequestTo('');}}>Xóa bộ lọc</button></search><RequestTable rows={headOfficeRequests} role={role} busy={busy} onReview={review} onPay={pay} paymentForms={paymentForms} setPaymentForms={setPaymentForms} requestFiles={requestFiles} setRequestFiles={setRequestFiles} onUploadRequestFile={uploadRequestDoc} compact pageSize={9999}/></section>}
     </>}
 
     {fundDialogOpen&&<div className="finance-confirm-backdrop" role="presentation" onMouseDown={(event)=>{if(event.target===event.currentTarget&&!busy)setFundDialogOpen(false);}}>
@@ -537,6 +576,7 @@ async function uploadFundProof(event,id){event.preventDefault();const proof=fund
             <div className="finance-branch-request-route" aria-live="polite">
               {reimbursementNeedsApproval && <p>Khoản hoàn ứng trên {money(reimbursementApprovalLimit)} sẽ được gửi Quản lý cấp cao duyệt trước khi kế toán thanh toán.</p>}
             </div>
+            // Nút Gửi đề nghị thanh toán
             <button type="submit" className="finance-primary-action" disabled={busy||loading}>Gửi {isReimbursement?'đề nghị hoàn ứng':'đề nghị thanh toán'}</button>
           </div>
         </form>

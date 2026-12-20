@@ -326,11 +326,13 @@ public class FinanceService {
         String decision=approve?"APPROVED_TO_PAY":"REJECTED";
         if("HEAD_OFFICE_MANAGER".equals(role)) {
             if(!"WAITING_HEAD_OFFICE".equals(status)) conflict("Đề nghị này không chờ quản lý cấp cao xét duyệt.");
+            // qlcc duyệt
             if(financeRepository.reviewAsHeadOffice(requestId,decision,actor.id())==0)
                 conflict("Đề nghị vừa được xử lý ở phiên khác. Vui lòng tải lại.");
         } else if("ACCOUNTANT".equals(role)) {
             if(!"WAITING_ACCOUNTANT".equals(status)) conflict("Đề nghị này không chờ kế toán xét duyệt.");
             if(approve) requireHeadOfficeApprovalForReimbursement(expenseRequest);
+            // kế toán duyệt
             if(financeRepository.reviewAsAccountant(requestId,decision,actor.id())==0)
                 conflict("Đề nghị vừa được xử lý ở phiên khác. Vui lòng tải lại.");
         } else forbidden("Bạn không có quyền xét duyệt đề nghị chi.");

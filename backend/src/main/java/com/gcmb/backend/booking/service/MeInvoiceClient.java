@@ -58,16 +58,22 @@ public class MeInvoiceClient {
         return result;
     }
 
+    // Gửi dữ liệu hóa đơn qua POST /v1/invoices/create và trả mã tracking_code để tra cứu kết quả.
     String publishSePay(Map<String,Object> payload) { return sePay.publish(payload); }
 
+    // Đọc tài khoản phát hành đã cấu hình. Nếu tài khoản ngừng hoạt động hoặc không được hỗ trợ, hàm ném lỗi.
     void requireSePayAccount() { sePay.supportedAccount(); }
 
+    // Dùng tracking_code do SePay cấp để tra trạng thái của lần phát hành và trả kết quả dưới dạng JSON.
     JsonNode sePayStatus(String tracking) { return sePay.status(tracking); }
 
+    // Tra chi tiết hóa đơn bằng reference_code mà GCMB đã gửi cho SePay (UUID của booking).
     JsonNode sePayInvoice(String reference) { return sePay.invoice(reference); }
 
+    // Đọc lịch sử email, chọn lượt gửi mới nhất khớp mã tham chiếu và địa chỉ người nhận.
     Map<String,String> sePayEmailStatus(String reference, String recipient) { return sePay.emailStatus(reference, recipient); }
 
+    // Tải nội dung PDF/XML dưới dạng byte[]. Trong Sandbox, ưu tiên đường dẫn tệp hợp lệ do SePay trả về.
     byte[] sePayFile(String tracking, String type, String downloadUrl) {
         return sePay.download(tracking, type, downloadUrl);
     }

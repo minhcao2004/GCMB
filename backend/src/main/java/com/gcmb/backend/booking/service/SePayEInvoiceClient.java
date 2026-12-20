@@ -88,8 +88,10 @@ final class SePayEInvoiceClient {
             throw new MeInvoiceClient.Failure(false, "Ký hiệu GTGT đã chọn không còn khả dụng trên SePay eInvoice.");
         }
         String authorization = "Bearer " + accessToken();
+        //truyền nội dung hóa đơn cho SePay.
         var data = request("POST", "/invoices/create", authorization, createBody(invoice), true,
                 API_TIMEOUT, "gửi yêu cầu phát hành");
+                //SePay đã tiếp nhận yêu cầu và trả tracking_code. Backend lưu mã này, đặt trạng thái chờ rồi trả kết quả cho React.
         String tracking = data.path("tracking_code").asText();
         if (!validReference(tracking)) throw failure(true);
         return tracking;
@@ -285,7 +287,7 @@ final class SePayEInvoiceClient {
         tokenExpiry = Instant.now().plusSeconds(Math.max(0, data.path("expires_in").asLong(0) - 60));
         return token;
     }
-
+// hàm nhận 
     private JsonNode request(String method, String path, String authorization, Object body, boolean publication,
                              Duration timeout, String action) {
         var call = HttpRequest.newBuilder(base.resolve("/v1" + path)).timeout(timeout)
@@ -295,6 +297,7 @@ final class SePayEInvoiceClient {
                 HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)));
         HttpResponse<String> response;
         try {
+        // hàm gửi dữ liệu sang sepay và nhận dữ liệu từ sepay.
             response = http.send(call.build(), HttpResponse.BodyHandlers.ofString());
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();

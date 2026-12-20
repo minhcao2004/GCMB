@@ -5,16 +5,22 @@
  * Description: UC-127/BR-125, API theo dõi yêu cầu hóa đơn ngoài GCMB.
  */
 import api from '../../../api/client';
+// Khi accounting là false, mọi đường dẫn của màn hình lễ tân bắt đầu từ /reception/tax-invoices.
 const base = (accounting) => `/${accounting ? 'accounting' : 'reception'}/tax-invoices`;
 const documentTypes = { pdf: 'application/pdf', xml: 'application/xml' };
 async function write(path, body, method = 'post', options = {}) {
+  // Lấy token CSRF theo phiên trước mỗi thao tác ghi hoặc tra cứu bằng POST.
   const { data: csrf } = await api.get('/auth/csrf', { signal: options.signal });
+  // Gửi body JSON kèm header CSRF và trả phần data của phản hồi Axios cho trang.
   return (await api[method](path, body, { ...options, headers: { [csrf.headerName]: csrf.token } })).data;
 }
 export const taxInvoiceApi = {
   list: async (accounting) => (await api.get(base(accounting))).data,
+  // GET theo UUID booking để tải dữ liệu ban đầu của form.
   detail: async (id, accounting) => (await api.get(`${base(accounting)}/${id}`)).data,
+  // POST chỉ gửi taxCode trong body. Tín hiệu signal cho phép hủy khi người dùng sửa mã.
   lookupTaxCode: (id, taxCode, signal) => write(`${base(false)}/${id}/tax-code-lookup`, { taxCode }, 'post', { timeout: 30000, signal }),
+  // POST dữ liệu form sau lần xác nhận thứ hai. write mặc định dùng phương thức post.
   create: (id, body) => write(`${base(false)}/${id}`, body),
   updateBuyer: (id, body) => write(`${base(true)}/${id}/buyer`, body, 'put'),
   update: (id, body) => write(`${base(true)}/${id}`, body, 'put'),

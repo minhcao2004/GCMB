@@ -49,7 +49,8 @@ public class EquipmentIncidentService {
     }
 
     // UC-72: Trả tiến độ sự cố theo branch, tìm theo mã/tên thiết bị hoặc mô tả.
-    public List<IncidentView> incidents(Identity actor, UUID branch, String search, String status) { return equipmentIncidentRepository.incidents(branch(actor,branch),search==null?"":search.trim(),status==null?"":status); }
+    public List<IncidentView> incidents(Identity actor, UUID branch, String search, String status) {
+         return equipmentIncidentRepository.incidents(branch(actor,branch),search==null?"":search.trim(),status==null?"":status); }
     // UC-70: Danh sách thiết bị báo cáo trong phạm vi được cấp.
     public List<AssetOption> assets(Identity actor, UUID requested) { return equipmentIncidentRepository.assets(branch(actor,requested)); }
     // UC-70/BR-111: Tạo báo cáo đủ mô tả, trong đúng chi nhánh và gắn với tài sản đang hoạt động.
@@ -106,6 +107,7 @@ public class EquipmentIncidentService {
         if (!command.approved() && (command.note() == null || command.note().isBlank())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng bổ sung lý do từ chối.");
         }
+        // cập nhật trang thái duyệt.
         if(!equipmentIncidentRepository.review(branchId,actor.id(),id,command)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Sự cố không còn chờ duyệt hoặc không thuộc cơ sở này");
         if (command.approved()) {
             String plan = equipmentIncidentRepository.incidentPlan(branchId, id);

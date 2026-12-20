@@ -9,6 +9,19 @@ jest.mock('recharts', () => ({}));
 
 const user = { branchId: 'branch-1', branchName: 'Cơ sở A' };
 
+test('shows five overview cards and keeps attendance in the shift panel', async () => {
+  api.get.mockResolvedValueOnce({ data: {
+    operations: { occupiedRooms: 2, roomCount: 6, staffPresent: 3, staffTotal: 4 },
+  } });
+  render(<BranchOverviewDashboard user={{ ...user, branchId: 'branch-2' }} />);
+
+  const cards = within(await screen.findByRole('group', { name: 'Các chỉ số vận hành chính' }));
+  expect(cards.getByText('2 / 6')).toBeInTheDocument();
+  expect(cards.getAllByRole('article')).toHaveLength(5);
+  expect(cards.queryByText('Nhân viên đi làm hôm nay')).not.toBeInTheDocument();
+  expect(screen.getByText('Ca làm hôm nay & ngày mai')).toBeInTheDocument();
+});
+
 test('compares the three financial KPIs using the overview period', async () => {
   api.get.mockImplementation((path, { params }) => Promise.resolve({ data: {
     result: { id: user.branchId },

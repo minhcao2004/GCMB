@@ -28,11 +28,17 @@ public class TaxInvoiceService {
         this.objectMapper = objectMapper;
     }
 
+    // Hợp đồng dữ liệu của API tạo mới. Trạng thái ban đầu do cơ sở dữ liệu cấp.
     public record Request(
+        // Tên người mua hoặc tên đơn vị xuất hóa đơn.
         String buyerName,
+        // MST doanh nghiệp, mã chi nhánh hoặc số định danh cá nhân.
         String taxCode,
+        // Địa chỉ ghi trên yêu cầu hóa đơn.
         String buyerAddress,
+        // Địa chỉ email nhận hóa đơn do lễ tân nhập.
         String contactEmail,
+        // Yêu cầu bổ sung của khách, có thể để trống.
         String note
     ) {}
 
@@ -100,6 +106,7 @@ public class TaxInvoiceService {
     }
 
     @Transactional(readOnly = true)
+    // Dựng cùng một cấu trúc chi tiết khi mở form và sau khi POST thành công.
     public Map<String, Object> detail(Identity actor, UUID bookingId) {
         var bookingRow = booking(actor, bookingId, false);
         var requests = taxInvoiceRepository.findRequest(bookingId);
@@ -107,6 +114,7 @@ public class TaxInvoiceService {
         var result = new LinkedHashMap<String, Object>();
         result.put("bookingId", bookingId);
         result.put("bookingCode", bookingRow.get("code"));
+        // Tên khách từ booking là giá trị gợi ý ban đầu cho buyerName.
         result.put("customer", bookingRow.get("contact_name"));
         // UC-127: the booking already uniquely identifies its checkout bill.
         var bills = taxInvoiceRepository.findBillsForBooking(bookingId);
@@ -124,47 +132,65 @@ public class TaxInvoiceService {
             }
             result.put("bill", bill);
         }
+        // Cho frontend biết nên dựng form tạo mới hay hiển thị yêu cầu đã lưu.
         result.put("request", requests.isEmpty() ? null : requests.get(0));
         result.put("history", taxInvoiceRepository.findHistory(bookingId));
         return result;
     }
 
     public Map<String, Object> create(Identity actor, UUID bookingId, Request input) {
+        // Chỉ tài khoản lễ tân đang hoạt động và đúng phạm vi được tạo yêu cầu.
         authorize(actor, true); // Lễ tân tiếp nhận yêu cầu của khách và gửi kế toán.
+        // Kiểm tra cơ sở và lấy khóa trên booking cho giao dịch ghi hiện tại.
         var bookingRow = booking(actor, bookingId, true);
         // Nút yêu cầu hóa đơn thuế trên CheckoutPage chỉ dùng được sau khi bill đã tất toán. API kiểm tra lại tại đây.
+        // Kiểm tra lại bill trong database, kể cả khi người dùng gửi POST trực tiếp.
         if (!taxInvoiceRepository.hasSettledBill(bookingId)) throw new AuthFailure(
             409,
             "form",
             "Chỉ gửi được yêu cầu hóa đơn thuế sau khi thanh toán hoàn tất."
         );
+        // Báo dữ liệu thiếu khi service nhận đầu vào rỗng.
         if (input == null) throw new AuthFailure(
             400,
             "form",
             "Vui lòng bổ sung thông tin yêu cầu hóa đơn."
         );
         // BR-111/113; MSG02/03/05. Request snapshot is retained for external handling.
+        // Chuẩn hóa bốn trường bắt buộc và kiểm tra định dạng trước khi ghi.
         BuyerDetails buyer = validateBuyer(input.buyerName(), input.taxCode(), input.buyerAddress(), input.contactEmail());
+        // Trả 409 nếu booking đã có yêu cầu, kể cả khi một lượt gửi trước vừa tạo xong.
         if (taxInvoiceRepository.requestExists(bookingId)) throw new AuthFailure(
             409,
             "form",
             "Booking đã có yêu cầu hóa đơn. Vui lòng xem yêu cầu hiện có."
         );
+        // Chỉ ghi sau khi điều kiện booking và dữ liệu người mua đều hợp lệ.
         taxInvoiceRepository.insertRequest(
+            // Gắn yêu cầu với đúng booking đang mở trên form.
             bookingId,
+            // Dùng các giá trị đã kiểm tra thay cho dữ liệu nhập thô.
             buyer.name(), buyer.taxCode(), buyer.address(), buyer.email(),
+            // Ghi chú trống được lưu thành chuỗi rỗng, ghi chú có nội dung được kiểm tra tối đa 2.000 ký tự.
             optional(input.note(), "note", "Ghi chú", 2000),
+            // Lưu tài khoản lễ tân đã thực hiện thao tác.
             actor.id()
         );
+        // Ghi sự kiện tạo yêu cầu để hiển thị trong lịch sử.
         audit(actor, bookingId, bookingRow, "CREATE_TAX_INVOICE_REQUEST");
+        // Đọc lại dữ liệu vừa lưu cho React đồng bộ detail và form trong cùng phản hồi.
         return detail(actor, bookingId); // Yêu cầu mới đồng thời xuất hiện trong hộp thông báo của kế toán.
     }
 
     @Transactional(readOnly = true)
     public void requireTaxLookupAccess(Identity actor, UUID bookingId) {
+        // Chỉ lễ tân có quyền ghi mới được dùng chức năng tra cứu.
         if (actor == null || !"RECEPTIONIST".equals(actor.role()) || actor.readOnly()) throw denied();
+        // booking kiểm tra phạm vi cơ sở của lễ tân. Cơ sở phải đang hoạt động để tra.
         if (!"ACTIVE".equals(booking(actor, bookingId, false).get("status"))) throw denied();
+        // Chỉ cho phép tra mã khi có bill tất toán và booking chưa có yêu cầu.
         if (!taxInvoiceRepository.hasSettledBill(bookingId) || taxInvoiceRepository.requestExists(bookingId)) {
+            // Báo xung đột nghiệp vụ ngay tại trường taxCode.
             throw new AuthFailure(409, "taxCode", "Tra cứu mã số thuế khi tạo yêu cầu mới cho booking đã tất toán.");
         }
     }
@@ -192,17 +218,26 @@ public class TaxInvoiceService {
     }
 
     static BuyerDetails validateBuyer(String name, String taxCode, String address, String email) {
+        // Kiểm tra và lấy tên người mua, tối đa 200 ký tự.
         String buyerName = AuthValidation.required(name, "buyerName", "tên người mua / đơn vị", 200, true);
+        // Kiểm tra mã bắt buộc, dành tối đa 14 ký tự cho cả dấu gạch chi nhánh.
         String code = AuthValidation.required(taxCode, "taxCode", "mã số thuế hoặc số định danh cá nhân", 14, true);
+        // Chấp nhận MST doanh nghiệp hoặc chi nhánh, hoặc định danh cá nhân 12 chữ số.
         if (!BUSINESS_TAX_CODE.matcher(code).matches() && !code.matches("[0-9]{12}")) {
+            // Trả lỗi 400 gắn với trường taxCode để frontend hiển thị.
             throw new AuthFailure(400, "taxCode", "Nhập mã số thuế 10 hoặc 13 chữ số, hoặc số định danh cá nhân 12 chữ số.");
         }
+        // Chuẩn hóa mã chi nhánh liền 13 số sang dạng 10 số, dấu gạch và 3 số cuối.
         code = normalizeTaxCode(code);
+        // Kiểm tra địa chỉ bắt buộc và giới hạn 2.000 ký tự.
         String buyerAddress = AuthValidation.required(address, "buyerAddress", "địa chỉ người mua", 2000, true);
+        // Kiểm tra email bắt buộc và giới hạn 254 ký tự.
         String receiverEmail = AuthValidation.required(email, "contactEmail", "email nhận hóa đơn", 254, true);
         try {
+            // Kiểm tra cú pháp email rồi gom các giá trị hợp lệ vào BuyerDetails.
             return new BuyerDetails(buyerName, code, buyerAddress, AuthValidation.email(receiverEmail));
         } catch (AuthFailure invalidEmail) {
+            // Gắn lỗi email với contactEmail tương ứng trong form lễ tân.
             throw new AuthFailure(400, "contactEmail", invalidEmail.getMessage());
         }
     }

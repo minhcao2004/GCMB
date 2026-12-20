@@ -45,7 +45,7 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
   const [config, setConfig] = useState(null);
   const [templateLookup, setTemplateLookup] = useState(null);
   const [selectedSeries, setSelectedSeries] = useState('');
-  const [sandboxBuyer, setSandboxBuyer] = useState(false);
+  const [sandboxBuyer, setSandboxBuyer] = useState(true);
   const [preview, setPreview] = useState(null);
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [action, setAction] = useState('');
@@ -159,7 +159,7 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
       }
     }
   }
-
+// 
   async function issue(signal) {
     let result = await taxInvoiceApi.meInvoiceIssue(id, {
       version, series, invoiceDate: date, useSandboxBuyer, confirmed: true, previewHash: currentPreview.result.previewHash,
@@ -228,7 +228,7 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
           <div><span>Ngày lập</span><strong>{date.split('-').reverse().join('/')}</strong></div>
           {preparingSandbox && <label className="meinvoice-confirm">
             <input type="checkbox" checked={sandboxBuyer} onChange={(event) => setSandboxBuyer(event.target.checked)} />
-            <span>Dùng thông tin người mua giả đã lưu trên yêu cầu. Chỉ chọn khi thông tin người mua là dữ liệu thử.</span>
+            <span>Dùng tên, mã số thuế/CCCD và địa chỉ trên yêu cầu của lễ tân khi phát hành thử.</span>
           </label>}
         </fieldset>}
         {payload && <div className="tax-issue-action">

@@ -36,12 +36,14 @@ public class TaxInvoiceRepository {
     public List<Map<String, Object>> findBookingWithBranch(UUID bookingId, boolean lockForWrite) {
         return jdbcTemplate.queryForList(
             "SELECT b.id,b.code,b.branch_id,b.contact_name,br.name,br.status FROM gcmb.booking b JOIN gcmb.branch br ON br.id=b.branch_id WHERE b.id=?" +
+                // Khi tạo yêu cầu, khóa booking và giữ khóa chia sẻ trên cơ sở trong giao dịch.
                 (lockForWrite ? " FOR UPDATE OF b FOR SHARE OF br" : ""),
             bookingId);
     }
 
     public List<Map<String, Object>> findRequestsInScope(String roleCode, UUID branchId) {
         return jdbcTemplate.queryForList(
+            // Tham số roleCode và branchId giới hạn danh sách theo người đang xem.
             REQUEST_VIEW + " WHERE (?='ACCOUNTANT' OR b.branch_id=?) ORDER BY t.updated_at DESC,t.booking_id",
             roleCode, branchId);
     }
@@ -112,19 +114,24 @@ public class TaxInvoiceRepository {
 
     public boolean requestExists(UUID bookingId) {
         return !jdbcTemplate.queryForList(
+            // Tìm yêu cầu theo booking để service phát hiện gửi trùng.
             "SELECT booking_id FROM gcmb.tax_invoice_request WHERE booking_id=?", bookingId).isEmpty();
     }
 
     public boolean hasSettledBill(UUID bookingId) {
         return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+            // Kiểm tra điều kiện SETTLED trực tiếp trên hóa đơn thanh toán của booking.
             "SELECT EXISTS(SELECT 1 FROM gcmb.bill WHERE booking_id=? AND status='SETTLED')",
             Boolean.class, bookingId));
     }
 
     public void insertRequest(UUID bookingId, String buyerName, String taxCode, String buyerAddress,
                               String contactEmail, String note, UUID actorId) {
+        // Thực hiện lệnh INSERT bằng tham số JDBC theo đúng thứ tự cột.
         jdbcTemplate.update(
+            // Ghi yêu cầu vào view gcmb.tax_invoice_request. Database mặc định status là REQUESTED và version là 0.
             "INSERT INTO gcmb.tax_invoice_request(booking_id,buyer_name,tax_code,buyer_address,contact_email,note,created_by,updated_by) VALUES (?,?,?,?,?,?,?,?)",
+            // Gán tài khoản lễ tân cho cả created_by và updated_by ở lần tạo mới.
             bookingId, buyerName, taxCode, buyerAddress, contactEmail, note, actorId, actorId);
     }
 
@@ -167,6 +174,7 @@ public class TaxInvoiceRepository {
 
     public Long countUnread(UUID userId) {
         return jdbcTemplate.queryForObject(
+            // Mỗi tài khoản kế toán thấy yêu cầu mới trong bộ đếm đến khi có bản ghi đã đọc tương ứng.
             "SELECT count(*) FROM gcmb.tax_invoice_request t WHERE NOT EXISTS(SELECT 1 FROM gcmb.tax_invoice_read r WHERE r.booking_id=t.booking_id AND r.user_id=?)",
             Long.class, userId);
     }
@@ -179,6 +187,7 @@ public class TaxInvoiceRepository {
 
     public void insertAudit(UUID actorId, Object branchId, String action, UUID bookingId, String afterJson) {
         jdbcTemplate.update(
+            // Ghi lịch sử theo booking, loại thực thể, người thao tác và dữ liệu sau khi tạo.
             "INSERT INTO gcmb.audit_event(actor_id,branch_id,action,entity_type,entity_id,after_data) VALUES (?,?,?,'TAX_INVOICE_REQUEST',?,CAST(? AS jsonb))",
             actorId, branchId, action, bookingId, afterJson);
     }

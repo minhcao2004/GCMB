@@ -23,12 +23,17 @@ import org.springframework.web.multipart.MultipartFile;
 public class FinanceController {
     private final FinanceService financeService;
     private final MutationAudit mutationAudit;
-    public FinanceController(FinanceService financeService, MutationAudit mutationAudit) { this.financeService=financeService; this.mutationAudit=mutationAudit; }
+    public FinanceController(FinanceService financeService, MutationAudit mutationAudit) 
+    { this.financeService=financeService; this.mutationAudit=mutationAudit; }
 
     @GetMapping("/head-office/finance")
-    public Map<String,Object> headOffice(@AuthenticationPrincipal Identity who) { return financeService.headOfficeSummary(who); }
+    public Map<String,Object> headOffice(@AuthenticationPrincipal Identity who) 
+    { return financeService.headOfficeSummary(who); }
+
     @GetMapping("/head-office/finance/requests/pending")
-    public List<Map<String,Object>> headOfficePending(@AuthenticationPrincipal Identity who) { return financeService.headOfficePendingRequests(who); }
+    public List<Map<String,Object>> headOfficePending(@AuthenticationPrincipal Identity who)
+     { return financeService.headOfficePendingRequests(who); }
+
     @PostMapping("/head-office/finance/fund-transfers")
     // [Xác nhận tiền vào quỹ] Nhận khoản chuyển từ trụ sở và lưu vào hàng chờ xác nhận.
     public Map<String,Object> sendFund(@AuthenticationPrincipal Identity who,@RequestBody FundTransfer body) {
@@ -37,6 +42,7 @@ public class FinanceController {
     @PostMapping(value="/head-office/finance/fund-transfers/{id}/proof",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String,Object> fundProof(@AuthenticationPrincipal Identity who,@PathVariable UUID id,
             @RequestPart("proof") MultipartFile proof) { return financeService.addFundTransferProof(who,id,proof); }
+            
     @PostMapping("/head-office/finance/requests/{id}/review")
     public Map<String,Object> headOfficeReview(@AuthenticationPrincipal Identity who,@PathVariable UUID id,@RequestBody Review body) {
         return financeService.review(who,id,body.approve(),body.note());
@@ -47,7 +53,8 @@ public class FinanceController {
     public Map<String,Object> accounting(@AuthenticationPrincipal Identity who) { return financeService.summary(who); }
     @PostMapping("/accounting/finance/fund-transfers/{id}/confirm")
     // [Xác nhận tiền vào quỹ] Nhận ID khoản chuyển để FinanceService ghi nhận đã nhận tiền.
-    public Map<String,Object> confirmFund(@AuthenticationPrincipal Identity who,@PathVariable UUID id) { return financeService.confirmFundTransfer(who,id); }
+    public Map<String,Object> confirmFund(@AuthenticationPrincipal Identity who,@PathVariable UUID id) { 
+        return financeService.confirmFundTransfer(who,id); }
     @GetMapping("/accounting/finance/categories")
     public Object categories(@AuthenticationPrincipal Identity who) { return financeService.accountantCategories(who); }
     @PostMapping("/accounting/finance/categories")
@@ -111,7 +118,9 @@ public class FinanceController {
     }
 
     @GetMapping("/branch-management/finance")
-    public Map<String,Object> branch(@AuthenticationPrincipal Identity who) { return financeService.branchSummary(who); }
+    public Map<String,Object> branch(@AuthenticationPrincipal Identity who) { 
+        return financeService.branchSummary(who); 
+    }
     // GCMB-FLOW: REIMBURSEMENT [BE 1] — nhận đề nghị JSON; danh tính quản lý lấy từ phiên, chuyển createRequest.
     @PostMapping("/branch-management/finance/requests")
     public Map<String,Object> createRequest(@AuthenticationPrincipal Identity who,@RequestBody ExpenseRequest body) {
@@ -129,7 +138,9 @@ public class FinanceController {
         return financeService.addRequestAttachment(who,id,kind,file);
     }
     @GetMapping("/branch-management/finance/requests")
-    public Object branchRequests(@AuthenticationPrincipal Identity who) { return financeService.listRequests(who); }
+    public Object branchRequests(@AuthenticationPrincipal Identity who) {
+         return financeService.listRequests(who);
+        }
 
     @GetMapping("/finance/attachments/{id}")
     public ResponseEntity<byte[]> attachment(@AuthenticationPrincipal Identity who,@PathVariable UUID id) {

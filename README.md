@@ -525,6 +525,7 @@ Checkout sớm và đặt lại phòng (24/10/2026): V17__release_finished_room_
 ### Bộ lọc tổng quan quản lý cơ sở (23/11/2026)
 
 - Phần tiêu đề **Tổng quan cơ sở** hiển thị tên cơ sở và kỳ báo cáo.
+- Năm thẻ **Doanh thu**, **Tổng giao dịch**, **Phòng đang sử dụng**, **Doanh thu F&B** và **Mặt hàng tồn thấp** chia đều chiều rộng mỗi hàng và tự xuống hàng khi thiếu chỗ. Quản lý xem tình trạng chấm công trong mục **Ca làm hôm nay & ngày mai**.
 - Trang Tổng quan có phạm vi báo cáo theo ngày, tháng (Tháng 1–12 và năm), năm hoặc khoảng ngày. Doanh thu, giao dịch, F&B, hiệu suất hạng phòng và khung giờ cao điểm bám theo phạm vi này.
 - Các thẻ **Doanh thu**, **Tổng giao dịch** và **Doanh thu F&B** hiển thị phần trăm tăng giảm so với ngày, tháng hoặc năm liền trước của cùng cơ sở. Kỳ tháng hoặc năm đang diễn ra đối chiếu theo thời gian tương ứng của kỳ trước. Khoảng ngày tùy chọn đối chiếu với khoảng ngay trước đó có cùng số ngày. Dấu **—** biểu thị kỳ trước thiếu giá trị gốc hoặc có giá trị bằng 0.
 - Biểu đồ xu hướng doanh thu có bộ lọc riêng theo tháng, năm hoặc khoảng ngày. Biểu đồ vùng có tooltip theo ngày/tháng; khoảng ngày dài được gom theo tháng để dễ đọc. Khoảng ngày tùy chọn tối đa 366 ngày.

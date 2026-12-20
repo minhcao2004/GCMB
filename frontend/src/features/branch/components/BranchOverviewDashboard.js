@@ -227,7 +227,7 @@ export default function BranchOverviewDashboard({ user }) {
     // React chạy hàm dọn dẹp trước lần gọi kế tiếp hoặc khi rời trang. Yêu cầu HTTP cũ vẫn có thể hoàn tất.
     return () => { active = false; };
   }, [user.branchId, scopePeriod, reportRange.from, reportRange.to, chartPeriod, chartRange.from, chartRange.to, revenueDate]);
-  // result là dòng báo cáo tháng của cơ sở. operations chứa số phòng, số mặt hàng tồn thấp và nhân sự hôm nay.
+  // Các thẻ phòng và tồn kho lấy số liệu hiện tại từ operations.
   const result = data?.result || {};
   const ops = data?.operations || {};
   // Đưa số lượng về kiểu số trước khi cộng trừ, tránh nối chuỗi khi API trả giá trị dạng văn bản.
@@ -336,17 +336,16 @@ export default function BranchOverviewDashboard({ user }) {
         onToChange={(value) => adjustRangeEnd(value, scopeFrom, setScopeFrom, setScopeTo)} years={availableYears} today={today} />
     </section>
     {/* Mỗi thẻ khai báo kiểu màu, nhãn, giá trị, ghi chú và khóa so sánh nếu có.
-        Ba thẻ vận hành lấy số liệu hiện tại, không có khóa so sánh theo kỳ. */}
+        Hai thẻ phòng và tồn kho lấy số liệu hiện tại, không có khóa so sánh theo kỳ. */}
     <div className="bm-kpis" role="group" aria-label="Các chỉ số vận hành chính">{[
       ['revenue', 'Doanh thu', reportMatchesScope ? money(kpis.revenue) : '—', reportRangeLabel, 'revenue'],
       ['transactions', 'Tổng giao dịch', reportMatchesScope ? new Intl.NumberFormat('vi-VN').format(kpis.transactions) : '—', 'Hóa đơn đã hoàn tất', 'billCount'],
       ['rooms', 'Phòng đang sử dụng', `${kpis.occupied} / ${kpis.roomTotal}`, 'Trạng thái phòng hiện tại'],
       ['fnb', 'Doanh thu F&B', reportMatchesScope ? money(kpis.fnbRevenue) : '—', reportRangeLabel, 'fnbRevenue'],
       ['inventory', 'Mặt hàng tồn thấp', new Intl.NumberFormat('vi-VN').format(ops.lowStockItems ?? 0), 'Dưới định mức tối thiểu'],
-      ['staff', 'Nhân viên đi làm hôm nay', `${ops.staffPresent ?? '—'} / ${ops.staffTotal ?? '—'}`, 'Đã vào ca / được phân ca'],
     ].map(([tone, label, value, note, summaryKey]) => <article className={`bm-kpi is-${tone}`} key={label}>
       {/* Chọn biểu tượng theo tone. Trình đọc màn hình dùng tên chỉ số ở phần chữ bên cạnh. */}
-      <span className="bm-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{tone === 'revenue' ? <><path d="M4 19V5m0 14h16"/><path d="m7 15 4-4 3 2 5-6"/></> : tone === 'transactions' ? <><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M10 13h6m-6 4h6"/></> : tone === 'rooms' ? <><path d="M3 20V8l9-5 9 5v12"/><path d="M7 20v-6h10v6M8 9h.01M12 9h.01M16 9h.01"/></> : tone === 'fnb' ? <><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18m8-18v18m0-18c3 2 4 5 4 9h-4"/></> : tone === 'inventory' ? <><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7m-9 4v10"/></> : <><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2m3-13a4 4 0 0 1 0 8m3 5v-2a7 7 0 0 0-3-5.7"/></>}</svg></span>
+      <span className="bm-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{tone === 'revenue' ? <><path d="M4 19V5m0 14h16"/><path d="m7 15 4-4 3 2 5-6"/></> : tone === 'transactions' ? <><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M10 13h6m-6 4h6"/></> : tone === 'rooms' ? <><path d="M3 20V8l9-5 9 5v12"/><path d="M7 20v-6h10v6M8 9h.01M12 9h.01M16 9h.01"/></> : tone === 'fnb' ? <><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18m8-18v18m0-18c3 2 4 5 4 9h-4"/></> : <><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7m-9 4v10"/></>}</svg></span>
       <div className="bm-kpi-copy">
         <span>{label}</span><strong>{value}</strong><small>{note}</small>
         {/* Dùng cùng một khóa cho hai kỳ. Thẻ Tổng giao dịch so sánh billCount hiện tại với billCount kỳ trước. */}
@@ -405,8 +404,7 @@ export default function BranchOverviewDashboard({ user }) {
           <span className={`bm-incident-status is-${incidentTone(incident.status)}`}>{incidentStatus(incident.status)}</span>
         </li>)}</PaginatedList> : <p className="bm-panel-empty is-success">Không có sự cố nào đang mở.</p>}
       </Panel>
-      {/* Mỗi dòng là một phân công đã xác nhận. Một nhân viên có nhiều ca có thể xuất hiện nhiều lần,
-          trong khi thẻ nhân sự phía trên đếm từng người một lần trong hôm nay. */}
+      {/* Mỗi dòng là một phân công đã xác nhận. Một nhân viên có nhiều ca có thể xuất hiện nhiều lần. */}
       <Panel title="Ca làm hôm nay & ngày mai" note="Lịch ca đã xác nhận và tình trạng chấm công" className="bm-shifts-panel" trailing={<span className="bm-panel-count">{shiftRows.length} ca</span>}>
         {shiftRows.length ? <PaginatedList as="ul" pageSize={5} className="bm-shift-list">{shiftRows.map((shift, index) => <li key={`${shift.date}-${shift.shift}-${shift.employee}-${index}`}>
           {/* Hiện ngày làm việc và hai giờ của ca cạnh tên nhân viên. Nhãn chấm công do backend xác định. */}
