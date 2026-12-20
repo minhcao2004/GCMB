@@ -70,7 +70,7 @@ public class CashClosingController {
   public List<Map<String, Object>> notifications(@AuthenticationPrincipal Identity actor) {
     return cashClosingService.notifications(actor);
   }
-
+//xử lý phần Đối soát chốt quỹ
   @GetMapping("/api/v1/accounting/cash-closing/unreconciled-count")
   public Map<String, Long> unreconciledCount(
     @AuthenticationPrincipal Identity actor,
