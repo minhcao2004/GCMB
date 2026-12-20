@@ -159,6 +159,34 @@ test('searches and ranks branches, then requests a branch-scoped period and CSV'
   expect(financeApi.exportFinancialOverview).toHaveBeenCalledWith(expect.objectContaining({ format: 'csv', branchIds: ['a'] }));
 });
 
+test('keeps two decimal places for percentages and one for compact amounts', async () => {
+  const totals = { revenue: 706401543, expenses: 1917740500, profit: -1211338957, margin: -171.48 };
+  financeApi.financialOverview.mockResolvedValue({
+    ...overview, totals, branches: [{ ...alpha, ...totals }],
+    changes: { revenue: -26.03, expenses: 0.01, profit: -0.004 },
+  });
+  api.get.mockImplementation((path) => Promise.resolve({ data: path === '/head-office/dashboard' ? {
+    ...operations, totals: { occupancyRate: 0.97 }, results: [{ ...alpha, occupancyRate: 0.9732 }],
+  } : [] }));
+  render(<ExecutiveDashboard />);
+
+  expect(await screen.findByText(/Doanh thu giảm 26,03%/)).toBeInTheDocument();
+  const kpis = within(screen.getByLabelText('Chỉ số chính'));
+  expect(kpis.getByText('-171,48%')).toBeInTheDocument();
+  expect(kpis.getByText('0,97%')).toBeInTheDocument();
+  expect(kpis.getByText('−26,03%')).toBeInTheDocument();
+  expect(kpis.getByText('+0,01%')).toBeInTheDocument();
+  expect(kpis.getByText('−<0,01%')).toBeInTheDocument();
+  expect(kpis.getByText('1.917,7 tr ₫')).toHaveAttribute('title', '1.917.740.500 ₫');
+  expect(kpis.getByText('-1.211,3 tr ₫')).toHaveAttribute('title', '-1.211.338.957 ₫');
+  const row = within(screen.getByRole('row', { name: /Hoa Bằng/ }));
+  expect(row.getByText('-171,48%')).toBeInTheDocument();
+  expect(row.getByText('0,97%')).toBeInTheDocument();
+  const chart = within(screen.getByRole('article', { name: 'So sánh hiệu quả kinh doanh' }));
+  fireEvent.click(chart.getByText('Xem số liệu chi tiết'));
+  expect(chart.getByRole('row', { name: /Biên lợi nhuận/ })).toHaveTextContent('-171,48%');
+});
+
 test('handles missing operational data and unavailable approvals independently', async () => {
   financeApi.financialOverview.mockResolvedValue({ totals: { profit: 900 }, changes: { profit: -22 } });
   api.get.mockImplementation((path) => path === '/head-office/dashboard'

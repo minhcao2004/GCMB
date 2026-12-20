@@ -1,3 +1,9 @@
+const decimals = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+
+export const formatDecimal = (value) => decimals.format(value);
+// Giá trị đã ở đơn vị phần trăm, ví dụ 0.97 hiển thị là 0,97%.
+export const formatPercent = (value) => value == null ? '—' : `${formatDecimal(value)}%`;
+
 // Chèn khoảng trắng vào số điện thoại để dễ đọc trên giao diện.
 export const formatPhone = (phone) => phone.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3');
 export function phoneFormatError(value) {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import api from '../../../api/client';
 import { PaginatedList, PaginatedTable } from '../../../shared/components/Pagination';
 import { formatDateLabel } from '../../../shared/utils/dateLabel';
+import { formatPercent as percent } from '../../../shared/utils/formatters';
 import { normalizeSearch } from '../../../shared/utils/searchText';
 import { readStale, staleKey, writeStale } from '../../../shared/utils/staleCache';
 import { financeApi } from '../../finance/services/financeApi';
@@ -15,11 +16,9 @@ import '../styles/executive-dashboard.css';
 
 const counts = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 const decimals = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
-// Tiền hiển thị làm tròn đến đồng; từ 1 triệu (theo trị tuyệt đối) chia 1.000.000 và hiện tối đa 1 số lẻ.
-// Tỷ lệ % cũng hiện tối đa 1 số lẻ; đây là định dạng hiển thị, không tính lại giá trị gốc từ backend.
+// Tiền rút gọn giữ tối đa một số lẻ. Tooltip giữ số tiền đến từng đồng.
 const money = (value) => value == null ? '—' : `${counts.format(value)} ₫`;
 const compactMoney = (value) => Math.abs(value) >= 1_000_000 ? `${decimals.format(value / 1_000_000)} tr ₫` : money(value);
-const percent = (value) => value == null ? '—' : `${decimals.format(value)}%`;
 const emptyRows = [];
 const pendingStatuses = ['WAITING_HEAD_OFFICE', 'WAITING_APPROVAL', 'WAITING_MANAGER'];
 const rankOptions = { revenue: 'Doanh thu', profit: 'Lợi nhuận', occupancy: 'Lấp đầy' };
@@ -42,8 +41,8 @@ function financialWarnings(overview, type, value, scope, branchId) {
   // Cảnh báo tài chính: lợi nhuận < 0 là nghiêm trọng; nếu không lỗ nhưng giảm >= 20% thì cảnh báo giảm.
   // Doanh thu giảm >= 20% tạo thêm một cảnh báo độc lập; tỷ lệ lấy từ overviewChanges() ở backend.
   if (Number(totals.profit) < 0) warnings.push({ ...context, id: 'finance-profit-loss', kind: `Lợi nhuận âm · ${period}`, detail: `Lỗ ${money(Math.abs(Number(totals.profit)))} trong kỳ.`, level: 'critical' });
-  else if (Number.isFinite(profitChange) && profitChange <= -20) warnings.push({ ...context, id: 'finance-profit-drop', kind: `Lợi nhuận giảm ${Math.abs(profitChange).toFixed(0)}% · ${period}`, detail: `Còn ${money(totals.profit)} trong kỳ.`, level: 'warning' });
-  if (Number.isFinite(revenueChange) && revenueChange <= -20) warnings.push({ ...context, id: 'finance-revenue-drop', kind: `Doanh thu giảm ${Math.abs(revenueChange).toFixed(0)}% · ${period}`, detail: `Đạt ${money(totals.revenue)} trong kỳ.`, level: 'warning' });
+  else if (Number.isFinite(profitChange) && profitChange <= -20) warnings.push({ ...context, id: 'finance-profit-drop', kind: `Lợi nhuận giảm ${percent(Math.abs(profitChange))} · ${period}`, detail: `Còn ${money(totals.profit)} trong kỳ.`, level: 'warning' });
+  if (Number.isFinite(revenueChange) && revenueChange <= -20) warnings.push({ ...context, id: 'finance-revenue-drop', kind: `Doanh thu giảm ${percent(Math.abs(revenueChange))} · ${period}`, detail: `Đạt ${money(totals.revenue)} trong kỳ.`, level: 'warning' });
   return warnings;
 }
 

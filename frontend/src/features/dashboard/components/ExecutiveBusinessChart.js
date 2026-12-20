@@ -1,13 +1,12 @@
 import { useId } from 'react';
 import { Bar, BarChart, CartesianGrid, LabelList, Rectangle, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatDateLabel } from '../../../shared/utils/dateLabel';
+import { formatDecimal, formatPercent as percent } from '../../../shared/utils/formatters';
 
 const numbers = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 const compact = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
-const decimals = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 const money = (value) => value == null ? '—' : `${numbers.format(value)} ₫`;
-const percent = (value) => value == null ? '—' : `${decimals.format(value)}%`;
-const points = (value) => `${decimals.format(value)} điểm %`;
+const points = (value) => `${formatDecimal(value)} điểm %`;
 const dateRange = (from, to) => !from || !to ? '—'
   : from === to ? formatDateLabel(from) : `${formatDateLabel(from)} – ${formatDateLabel(to)}`;
 
