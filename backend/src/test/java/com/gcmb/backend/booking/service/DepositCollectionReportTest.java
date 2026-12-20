@@ -30,6 +30,25 @@ class DepositCollectionReportTest {
     static final String REFERENCE="GZ0123456789ABCDEF0123", MANUAL="HOA-BANG-COC-20261210-001";
     static final Identity ACTOR=new Identity(USER,"builanhan","RECEPTIONIST","/letan",BRANCH,"Hoa Bằng");
 
+    @org.junit.jupiter.api.Test
+    void rejectsDuplicateTransferContentBeforeRecordingPayment() {
+        var bookings = mock(BookingRepository.class);
+        var checkout = mock(CheckoutRepository.class);
+        var service = checkoutService(checkout, bookings, mock(FinancialPeriodService.class));
+        when(bookings.branchScope(USER)).thenReturn(new BranchScope(BRANCH, "Hoa Bằng", ZONE));
+        when(checkout.lockBookingInBranch(BOOKING, BRANCH)).thenReturn(true);
+        when(bookings.booking(BOOKING, BRANCH)).thenReturn(booking("CONFIRMED"));
+        when(bookings.depositReceivedAmount(BOOKING)).thenReturn(BigDecimal.ZERO);
+        when(bookings.activeChargeTotal(BOOKING)).thenReturn(bd("100000"));
+        when(bookings.manualDepositReferenceExistsForUpdate("NGUYENTUANTHANH261220583")).thenReturn(true);
+
+        var failure = assertThrows(BookingFailure.class, () ->
+            service.confirmDeposit(ACTOR, BOOKING, "NGUYENTUANTHANH261220583", AMOUNT));
+        assertThat(failure.status()).isEqualTo(409);
+        verify(bookings, never()).receiveDeposit(any(), any(), any(), any(), any(), any());
+        verify(checkout, never()).insertFinancialEntry(any(), any(), any(), any());
+    }
+
     @ParameterizedTest(name="DPM-{0} | xác nhận thu cọc")
     @ValueSource(ints={3,4,5,6,7,8,9,10,11,12,13})
     void confirmsDepositWithScopeAndAmountGuards(int n) {
@@ -71,7 +90,7 @@ class DepositCollectionReportTest {
             RuntimeException failure=assertThrows(RuntimeException.class,()->service.confirmDeposit(actor,BOOKING,reference,reviewed));
             int status=n==11?((AuthFailure)failure).status():((BookingFailure)failure).status();
             assertThat(status).isEqualTo(n==6||n==7?400:n==12||n==13?403:409);
-            if(n==6||n==7) assertThat(failure.getMessage()).isEqualTo("Nhập mã giao dịch đã nhận cọc, tối đa 120 ký tự.");
+            if(n==6||n==7) assertThat(failure.getMessage()).isEqualTo("Nội dung chuyển khoản không được để trống và tối đa 120 ký tự.");
             if(n==8||n==9||n==10) assertThat(failure.getMessage()).isEqualTo("Số tiền cọc đã thay đổi. Vui lòng tải lại trước khi xác nhận.");
             verify(bookings,never()).receiveDeposit(any(),any(),any(),any(),any(),any());
             verify(checkout,never()).insertFinancialEntry(any(),any(),any(),any());

@@ -37,7 +37,13 @@ const operations = {
   periodTotals: { occupancyRate: 57.5, bookingCount: 11 },
   comparisonPeriodTotals: { occupancyRate: 49, bookingCount: 8 },
   results: [{ ...alpha, occupancyRate: 72, bookingCount: 9 }, { ...beta, bookingCount: 3 }],
-  hourlyOccupancy: [{ weekday: 1, hour: 8, occupied_room_hours: 2 }, { weekday: 1, hour: 9, occupied_room_hours: 3 }],
+  hourlyOccupancy: [
+    { weekday: 1, hour: 0, occupied_room_hours: 1 },
+    { weekday: 1, hour: 8, occupied_room_hours: 2 },
+    { weekday: 1, hour: 9, occupied_room_hours: 3 },
+    { weekday: 7, hour: 21, occupied_room_hours: 1 },
+    { weekday: 7, hour: 23, occupied_room_hours: 4 },
+  ],
   roomTypePerformance: [{ name: 'Phòng Queen', count: 9, revenue: 1200000 }],
 };
 const overview = {
@@ -87,7 +93,13 @@ test('combines finance, operations and pending requests on the executive dashboa
   expect(branchCells[4]).toHaveTextContent('72%');
   expect(screen.getByText('Phòng Queen')).toBeInTheDocument();
   const heatmap = within(screen.getByRole('region', { name: 'Lượt sử dụng phòng theo khung giờ' }));
-  expect(heatmap.getByRole('cell', { name: '5' })).toHaveAttribute('data-level', '4');
+  expect(heatmap.getAllByRole('rowheader')).toHaveLength(8);
+  expect(heatmap.getByRole('row', { name: /^00–03h 1 / })).toBeInTheDocument();
+  expect(heatmap.getByRole('row', { name: /^06–09h 2 / })).toBeInTheDocument();
+  expect(heatmap.getByRole('row', { name: /^09–12h 3 / })).toBeInTheDocument();
+  const night = within(heatmap.getByRole('row', { name: /^21–24h/ }));
+  expect(night.getAllByRole('cell')[6]).toHaveTextContent('5');
+  expect(night.getByRole('cell', { name: '5' })).toHaveAttribute('data-level', '4');
   expect(await screen.findByText('75%')).toBeInTheDocument();
   expect(screen.queryByText('Cọc', { exact: true })).not.toBeInTheDocument();
   expect(screen.queryByText('Đã thanh toán')).not.toBeInTheDocument();
@@ -95,7 +107,7 @@ test('combines finance, operations and pending requests on the executive dashboa
   expect(navigate).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getAllByRole('button', { name: /Xem chi tiết/ })[0]);
   expect(openAlert).toHaveBeenCalledWith(expect.objectContaining({ id: 'finance-profit-loss', level: 'critical' }));
-  const chart = within(screen.getByRole('heading', { name: 'So sánh hiệu quả kinh doanh' }).closest('article'));
+  const chart = within(screen.getByRole('article', { name: 'So sánh hiệu quả kinh doanh' }));
   expect(chart.queryByRole('button', { name: 'So với kỳ trước' })).not.toBeInTheDocument();
   expect(chart.queryByText('Lượt đặt không hủy')).not.toBeInTheDocument();
   expect(chart.getByText('Kỳ đang chọn · 01/12/2026 – 17/12/2026')).toBeInTheDocument();
@@ -172,7 +184,7 @@ test('keeps zero metrics visible and distinguishes missing occupancy from an act
     periodTotals: { occupancyRate: null, bookingCount: 0 },
     comparisonPeriodTotals: { occupancyRate: 0, bookingCount: 0 } };
   const { rerender } = render(<ExecutiveBusinessChart overview={report} emptyMessage="Chưa có báo cáo" />);
-  const chart = within(screen.getByRole('heading', { name: 'So sánh hiệu quả kinh doanh' }).closest('article'));
+  const chart = within(screen.getByRole('article', { name: 'So sánh hiệu quả kinh doanh' }));
   expect(chart.queryByText('Chưa có báo cáo')).not.toBeInTheDocument();
   expect(chart.getByRole('status')).toHaveTextContent('Chưa có số liệu tỷ lệ lấp đầy');
   expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(9);

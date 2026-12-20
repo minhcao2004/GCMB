@@ -101,10 +101,14 @@ public class CheckoutService {
         }
         if (!"CONFIRMED".equals(booking.status())) throw fail(409, "Chỉ xác nhận cọc cho booking chưa nhận phòng.");
         String content = reference == null ? "" : reference.trim();
-        if (content.isEmpty() || content.length() > 120) throw fail(400, "Nhập mã giao dịch đã nhận cọc, tối đa 120 ký tự.");
+        if (content.isEmpty() || content.length() > 120) throw fail(400, "Nội dung chuyển khoản không được để trống và tối đa 120 ký tự.");
         BigDecimal amount = BookingPricingService.depositFor(bookingRepository.activeChargeTotal(bookingId));
         if (amount.signum() <= 0 || reviewedAmount == null || amount.compareTo(reviewedAmount) != 0) {
             throw fail(409, "Số tiền cọc đã thay đổi. Vui lòng tải lại trước khi xác nhận.");
+        }
+        if (bookingRepository.manualDepositReferenceExistsForUpdate(content)) {
+            throw new BookingFailure(409, "paymentReference",
+                "Nội dung chuyển khoản đã được sử dụng. Hãy đối chiếu khoản cọc trước khi tạo nội dung mới.");
         }
         java.time.LocalDate businessDate = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
         financialPeriodService.requireOpen(businessDate, "ghi nhận tiền cọc");

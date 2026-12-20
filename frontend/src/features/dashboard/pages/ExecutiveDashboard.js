@@ -203,7 +203,7 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
   const [mixState, setMixState] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
-  const queryKey = staleKey('executive-business-columns-v2', periodType, periodValue, branchId);
+  const queryKey = staleKey('executive-business-columns-v3', periodType, periodValue, branchId);
   const overview = reportState?.key === queryKey ? reportState.data : null;
   const loading = reportState?.key !== queryKey;
   const mix = mixState?.key === queryKey ? mixState : null;

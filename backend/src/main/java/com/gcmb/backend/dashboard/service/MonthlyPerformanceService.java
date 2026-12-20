@@ -302,7 +302,7 @@ public class MonthlyPerformanceService {
   }
 
   private static BigDecimal percentChange(BigDecimal current, BigDecimal previous) {
-    // Tăng/giảm (%) = (giá trị hiện tại - giá trị kỳ trước) / |giá trị kỳ trước| * 100.
+    // Tăng/giảm (%) = (giá trị doanh thu ngày/tháng/năm hiện tại - giá trị ngày/tháng/năm liên kề trước đó) / |giá trị kỳ trước| * 100.
     // Kỳ trước bằng 0 thì trả null vì không có mẫu số; trường hợp khác làm tròn HALF_UP 2 chữ số.
     return previous.signum() == 0 ? null : current.subtract(previous).multiply(BigDecimal.valueOf(100)).divide(previous.abs(), 2, RoundingMode.HALF_UP);
   }

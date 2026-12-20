@@ -407,8 +407,7 @@ export default function RoomOverviewPage() {
       .forEach((booking) => {
         if (meterDetailsRequestedRef.current.has(booking.id)) return;
         meterDetailsRequestedRef.current.add(booking.id);
-        bookingApi
-          .detail(booking.id)
+        bookingApi.detail(booking.id)
           .then((value) => {
             setHourlyMetersByBookingId((previous) => ({
               ...previous,

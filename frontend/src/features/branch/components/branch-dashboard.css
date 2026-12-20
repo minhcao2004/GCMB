@@ -50,6 +50,8 @@
 .bm-chart-x { position:absolute; right:0; bottom:0; left:0; display:flex; justify-content:space-between; color:var(--bm-muted); font-size:10px; }
 /* Cột đầu ghi giờ, bảy cột còn lại tương ứng thứ Hai đến Chủ nhật. display:contents đưa các ô vào cùng lưới. */
 .bm-heatmap { display:grid; grid-template-columns:40px repeat(7,minmax(14px,1fr)); align-items:center; gap:5px; padding:2px 18px 0; }
+.bm-heatmap { max-block-size:min(500px, 70vh); overflow:auto; }
+.bm-heat-empty,.bm-heat-day { position:sticky; inset-block-start:0; padding-block:4px; background:var(--bm-panel); }
 .bm-heat-empty { grid-column:1; grid-row:1; }.bm-heat-day { grid-row:1; color:var(--bm-muted); text-align:center; font-size:10px; font-weight:700; }
 .bm-heat-row { display:contents; }.bm-heat-row>span { color:var(--bm-muted); text-align:right; font-size:10px; font-variant-numeric:tabular-nums; }
 /* Mức 0 dùng nền mặc định. Bốn sắc độ tiếp theo áp dụng cho cả ô dữ liệu và thang chú giải. */
