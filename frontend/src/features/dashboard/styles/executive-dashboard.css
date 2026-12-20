@@ -177,6 +177,7 @@
 .executive-metric.is-negative > strong,
 .executive-ranking-table .is-negative { color: var(--ed-danger); }
 
+.executive-overview-grid,
 .executive-panel-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -184,21 +185,20 @@
   min-width: 0;
 }
 
-/* Ba chỉ số tiền dùng chung trục. Biên lợi nhuận, lấp đầy và lượt đặt dùng trục riêng. */
+/* Ba chỉ số tiền dùng chung trục. Biên lợi nhuận và lấp đầy dùng trục riêng. */
 .executive-panel--business {
   --ed-comparison: #70539d;
   --ed-comparison-soft: #e4dbf3;
-  grid-column: 1 / -1;
+  container: business / inline-size;
 }
-.executive-business-toggle { min-height: 44px; }
-.executive-business-toggle.is-selected { border-color: var(--ed-primary); background: #edf6f5; color: var(--ed-primary); }
+.executive-panel--business .executive-panel-heading { align-items: center; gap: 8px 16px; }
 .executive-business-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--ed-copy); font-size: 12px; }
 .executive-business-legend > span { display: inline-flex; align-items: center; gap: 7px; }
 .executive-business-legend i { width: 12px; height: 12px; flex: none; background: var(--ed-primary); border: 1px solid var(--ed-primary); border-radius: 2px; }
 .executive-business-legend i.is-previous { background: var(--ed-comparison-soft); border: 1.5px dashed var(--ed-comparison); }
 .executive-business-notice { margin: 8px 0; color: var(--ed-copy); font-size: 13px; font-weight: 650; }
-.executive-business-note { margin: 8px 0 16px; color: var(--ed-copy); font-size: 12px; }
-.executive-business-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.executive-business-note { margin: 0 0 10px; color: var(--ed-copy); font-size: 12px; }
+.executive-business-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .executive-business-group { min-width: 0; }
 .executive-business-group + .executive-business-group { border-top: 1px solid var(--ed-line); padding-top: 16px; }
 /* Căn nhãn theo chiều rộng trục Y và lề phải của biểu đồ. */
@@ -208,6 +208,9 @@
   grid-auto-columns: minmax(0, 1fr);
   padding: 0 12px 0 56px;
   text-align: center;
+}
+.executive-business-group:not(.executive-business-group--finance) .executive-business-headings {
+  padding-inline: 24px 4px;
 }
 .executive-business-headings h3 {
   display: grid;
@@ -226,6 +229,7 @@
   font-weight: 650;
   color: var(--ed-copy);
   font-variant-numeric: tabular-nums;
+  text-wrap: balance;
 }
 .executive-change-direction {
   position: absolute;
@@ -236,10 +240,10 @@
 }
 .executive-panel--business .is-favorable { color: #13724f; }
 .executive-panel--business :is(.is-unfavorable, .is-negative) { color: var(--ed-danger); }
-.executive-business-plot { width: 100%; height: 242px; min-width: 0; }
+.executive-business-plot { inline-size: 100%; block-size: 206px; min-inline-size: 0; }
 .executive-business-value { fill: var(--ed-ink); font-size: 12px; font-variant-numeric: tabular-nums; }
 .executive-business-value.is-negative { fill: var(--ed-danger); font-weight: 700; }
-@container executive (max-width: 420px) {
+@container business (max-width: 420px) {
   .executive-business-group--finance .executive-business-headings h3 { font-size: 12px; }
   .executive-business-group--finance .executive-business-value {
     stroke: var(--ed-panel);
@@ -247,21 +251,21 @@
     paint-order: stroke;
   }
 }
-.executive-business-details { margin-top: 12px; border-top: 1px solid var(--ed-line); }
+.executive-business-details { margin-top: 8px; border-top: 1px solid var(--ed-line); }
 .executive-business-details summary { display: list-item; width: fit-content; min-height: 44px; padding: 12px 0; color: var(--ed-primary); font-size: 13px; font-weight: 650; cursor: pointer; }
-.executive-business-table { min-width: 380px; }
+.executive-ranking-table.executive-business-table { min-width: 380px; }
 .executive-business-table caption { padding: 8px 10px 12px; text-align: left; color: var(--ed-copy); }
-@container executive (min-width: 630px) {
-  .executive-business-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@container business (min-width: 300px) {
+  .executive-business-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .executive-business-group--finance { grid-column: 1 / -1; }
   .executive-business-group + .executive-business-group { padding-top: 8px; }
-  .executive-business-group:is(.executive-business-group--occupancy, .executive-business-group--bookings) {
+  .executive-business-group--occupancy {
     border-left: 1px solid var(--ed-line);
     padding-left: 8px;
   }
 }
-@container executive (min-width: 1080px) {
-  .executive-business-groups { grid-template-columns: minmax(0, 2.4fr) repeat(3, minmax(0, 1fr)); }
+@container business (min-width: 570px) {
+  .executive-business-groups { grid-template-columns: minmax(0, 2.25fr) repeat(2, minmax(0, 1fr)); }
   .executive-business-group--finance { grid-column: auto; }
   .executive-business-group + .executive-business-group {
     border-top: 0;
@@ -290,6 +294,11 @@
 
 .executive-tooltip > div { justify-content: space-between; }
 .executive-tooltip > div > span { margin: 0; color: var(--ed-copy); }
+.executive-business-plot .executive-tooltip {
+  flex: none;
+  inline-size: min(15rem, 100cqi - 56px);
+  overflow-wrap: anywhere;
+}
 
 .executive-legend,
 .executive-priority-list,
@@ -317,6 +326,17 @@
 .executive-tooltip i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--series-color); }
 .executive-legend i.is-dashed { width: 13px; height: 0; border-top: 2px dashed var(--series-color); border-radius: 0; }
 
+.executive-panel--priorities { display: flex; flex-direction: column; }
+.executive-panel--priorities .executive-panel-heading { gap: 4px 10px; margin-bottom: 6px; }
+.executive-panel--priorities .gcmb-pagination { gap: 4px; padding: 8px 0 0; }
+.executive-panel--priorities .gcmb-pagination-controls { gap: 6px; }
+.executive-panel--priorities .gcmb-pagination-controls > button { padding-inline: 8px; }
+.executive-priority-list {
+  max-block-size: 22rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
 .executive-priority-list > li,
 .executive-approval-list > li { padding: 9px 0; border-bottom: 1px solid var(--ed-line); }
 .executive-priority-list > li:last-of-type,
@@ -379,7 +399,7 @@
 .executive-heat-scroll { overflow-x: auto; scrollbar-width: thin; }
 .executive-ranking-table {
   width: 100%;
-  min-width: 770px;
+  min-width: 640px;
   border-collapse: collapse;
   text-align: right;
   font-size: 12px;
@@ -416,16 +436,32 @@
 .executive-approval-row strong { overflow-wrap: anywhere; }
 .executive-approval-row button { grid-column: 1 / -1; justify-self: start; }
 
-@container executive (min-width: 570px) {
-  .executive-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container executive (480px < width < 570px) {
+  .executive-metric:last-child { grid-column: 1 / -1; }
+}
+@container executive (570px <= width < 920px) {
+  .executive-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .executive-metric { grid-column: span 2; }
+  .executive-metric:nth-last-child(-n+2) { grid-column: span 3; }
 }
 
 @container executive (min-width: 760px) {
   .executive-panel-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
 }
 
+@container executive (min-width: 920px) {
+  .executive-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .executive-overview-grid { grid-template-columns: minmax(0, 68fr) minmax(0, 32fr); }
+  /* Chiều cao hàng theo biểu đồ, danh sách dài cuộn riêng và luôn để lộ phân trang. */
+  .executive-priority-list {
+    contain: size;
+    flex: 1;
+    min-block-size: 10rem;
+    max-block-size: none;
+  }
+}
+
 @container executive (min-width: 1040px) {
-  .executive-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .executive-comparison-period { margin-left: auto; }
 }
 

@@ -20,7 +20,6 @@ const decimals = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 const money = (value) => value == null ? '—' : `${counts.format(value)} ₫`;
 const compactMoney = (value) => Math.abs(value) >= 1_000_000 ? `${decimals.format(value / 1_000_000)} tr ₫` : money(value);
 const percent = (value) => value == null ? '—' : `${decimals.format(value)}%`;
-const formatCount = (value) => value == null ? '—' : counts.format(value);
 const emptyRows = [];
 const pendingStatuses = ['WAITING_HEAD_OFFICE', 'WAITING_APPROVAL', 'WAITING_MANAGER'];
 const rankOptions = { revenue: 'Doanh thu', profit: 'Lợi nhuận', occupancy: 'Lấp đầy' };
@@ -102,7 +101,7 @@ function Metric({ label, value, exactValue, footnote, comparison, negative = fal
 function PrioritiesPanel({ warnings, emptyMessage, onAlertNavigate }) {
   // Số cảnh báo hiển thị = độ dài danh sách tài chính + vận hành; critical được xếp trước warning.
   const ordered = [...warnings].sort((left, right) => Number(right.level === 'critical') - Number(left.level === 'critical'));
-  return <article className="executive-panel">
+  return <article className="executive-panel executive-panel--priorities">
     <PanelHeading title="Ưu tiên điều hành" description="Cảnh báo tài chính và vận hành">
       <span className="executive-count">{warnings.length} cảnh báo</span>
     </PanelHeading>
@@ -162,10 +161,12 @@ function BranchTable({ rows, loading, operationsLabel, onSelect, selectedBranch 
   const filtered = rows.filter((row) => normalizeSearch(`${row.name} ${row.code}`).includes(query));
   // Bảng tái sử dụng số liệu backend; riêng cách xếp lấp đầy tăng dần, các chỉ tiêu tiền giảm dần.
   const ranked = sortBranches(filtered, sortBy, sortBy === 'occupancy' ? 1 : -1);
-  const emptyMessage = loading ? 'Đang tải báo cáo…' : query ? 'Không tìm thấy cơ sở phù hợp.' : 'Chưa có dữ liệu cơ sở.';
+  const emptyMessage = loading ? 'Đang tải báo cáo…' : query
+    ? 'Không tìm thấy kết quả phù hợp. Hãy thử thay đổi từ khóa hoặc bộ lọc.'
+    : 'Chưa có dữ liệu cơ sở.';
   return <article className="executive-panel">
     <PanelHeading title={selectedBranch ? 'Kết quả kinh doanh cơ sở' : 'So sánh hiệu quả các cơ sở'}
-      description={`Đơn vị tiền tệ: ₫ · Lượt đặt và lấp đầy theo ${operationsLabel}`}>
+      description={`Đơn vị tiền tệ: ₫ · Tỷ lệ lấp đầy theo ${operationsLabel}`}>
       <div className="executive-table-filters">
         <input className="executive-field" aria-label="Tìm cơ sở" placeholder="Tìm tên hoặc mã cơ sở" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
         <select className="executive-field" aria-label="Sắp xếp cơ sở" value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
@@ -179,14 +180,14 @@ function BranchTable({ rows, loading, operationsLabel, onSelect, selectedBranch 
     <div className="executive-table-scroll" role="region" aria-label="Bảng kết quả kinh doanh" tabIndex={0}>
       <PaginatedTable pageSize={5} resetKey={`${search}:${sortBy}`} paginationLabel="Phân trang cơ sở" className="executive-ranking-table">
         <thead><tr><th scope="col">Cơ sở</th><th scope="col">Doanh thu</th><th scope="col">Chi phí</th><th scope="col">Lợi nhuận</th>
-          <th scope="col">Biên LN</th><th scope="col">Lấp đầy</th><th scope="col">Lượt đặt không hủy</th><th scope="col">Trạng thái</th></tr></thead>
+          <th scope="col">Biên LN</th><th scope="col">Lấp đầy</th><th scope="col">Trạng thái</th></tr></thead>
         <tbody>{ranked.length ? ranked.map((row) => <tr key={row.id}>
           <th scope="row"><button type="button" className="executive-link executive-branch-name" disabled={selectedBranch === row.id}
             onClick={() => onSelect(row.id)}>{row.name}<small>{row.code}</small></button></th>
           <td>{money(row.revenue)}</td><td>{money(row.cost)}</td><td className={row.profit < 0 ? 'is-negative' : ''}>{money(row.profit)}</td>
-          <td>{percent(row.margin)}</td><td>{percent(row.occupancy)}</td><td>{formatCount(row.bookings)}</td>
+          <td>{percent(row.margin)}</td><td>{percent(row.occupancy)}</td>
           <td><span className={`executive-status${row.status === 'ACTIVE' ? '' : ' is-paused'}`}>{row.status === 'ACTIVE' ? 'Hoạt động' : 'Tạm ngừng'}</span></td>
-        </tr>) : <tr><td className="executive-empty-cell" colSpan={8}>{emptyMessage}</td></tr>}</tbody>
+        </tr>) : <tr><td className="executive-empty-cell" colSpan={7}>{emptyMessage}</td></tr>}</tbody>
       </PaginatedTable>
     </div>
   </article>;
@@ -210,7 +211,7 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
   const scopeLabel = selectedBranch?.name || overview?.scopeLabel || 'Toàn chuỗi';
   const { from, to } = periodRange(periodType, periodValue);
   const today = vietnamToday();
-  // Lượt đặt/lấp đầy/phân tích phòng luôn dùng cả tháng vận hành: ngày/tháng lấy tháng chứa from;
+  // Lấp đầy trong bảng cơ sở và phân tích phòng dùng cả tháng vận hành: ngày/tháng lấy tháng chứa from;
   // xem năm nay lấy tháng hiện tại, xem năm cũ lấy tháng 12, không cộng toàn năm cho các chỉ tiêu này.
   const operationsMonth = periodType === 'YEAR'
     ? `${periodValue}-${periodValue === today.slice(0, 4) ? today.slice(5, 7) : '12'}`
@@ -233,12 +234,10 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
       const options = finance.branchOptions || report.branches || emptyRows;
       if (!branchId) setBranchOptions(options);
       const scopeLabel = options.find((row) => String(row.id) === branchId)?.name || monthlyRows.get(branchId)?.name || 'Toàn chuỗi';
-      // Ghép theo ID cơ sở: doanh thu/chi phí/lợi nhuận/biên lấy từ báo cáo tài chính theo kỳ đã chọn;
-      // occupancy/bookings lấy từ báo cáo tháng vận hành, không lấy trung bình hoặc tính lại tại giao diện.
+      // BR-102–BR-105: giữ nguyên số liệu tài chính theo kỳ, ghép tỷ lệ lấp đầy theo tháng bằng ID cơ sở.
       const rows = (finance.branches || emptyRows).map((row) => ({
         ...row, id: String(row.id), cost: row.expenses,
         occupancy: monthlyRows.get(String(row.id))?.occupancyRate,
-        bookings: monthlyRows.get(String(row.id))?.bookingCount,
       }));
       // Số đề nghị chờ duyệt = số bản ghi API hiện tại thỏa trạng thái chờ và cơ sở đang chọn.
       // Không giới hạn theo ngày/tháng/năm báo cáo; số tiền mỗi dòng dùng nguyên amount của đề nghị.
@@ -248,7 +247,7 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
       setReportState({ key: queryKey, data: {
         ...finance, scopeLabel, rows, warnings, approvals,
         approvalsAvailable: financeResult.status === 'fulfilled',
-        occupancy: report.totals?.occupancyRate, bookings: report.totals?.bookingCount,
+        occupancy: report.totals?.occupancyRate,
         ...chartOperatingTotals(report, finance, periodType, operationsMonth, params),
         hourlyOccupancy: report.hourlyOccupancy, roomTypePerformance: report.roomTypePerformance,
       } });
@@ -353,12 +352,14 @@ export default function ExecutiveDashboard({ user, onNavigate, onAlertNavigate }
       <Metric label="Lợi nhuận vận hành" value={compactMoney(totals.profit)} exactValue={money(totals.profit)} negative={totals.profit < 0} comparison={overview && { ...comparison, change: overview.changes?.profit }} />
       <Metric label="Biên lợi nhuận" value={percent(totals.margin)} negative={totals.margin < 0} footnote="Lợi nhuận / doanh thu" />
       <Metric label="Tỷ lệ lấp đầy" value={percent(overview?.occupancy)} footnote={operationsLabel} />
-      <Metric label="Lượt đặt không hủy" value={formatCount(overview?.bookings)} footnote={operationsLabel} />
+    </div>
+
+    <div className="executive-overview-grid">
+      <ExecutiveBusinessChart overview={overview} emptyMessage={noReportMessage} />
+      <PrioritiesPanel warnings={warnings} emptyMessage={overview ? 'Không có cảnh báo cần xử lý.' : noReportMessage} onAlertNavigate={onAlertNavigate} />
     </div>
 
     <div className="executive-panel-grid">
-      <ExecutiveBusinessChart overview={overview} emptyMessage={noReportMessage} />
-      <PrioritiesPanel warnings={warnings} emptyMessage={overview ? 'Không có cảnh báo cần xử lý.' : noReportMessage} onAlertNavigate={onAlertNavigate} />
       <TopBranches rows={rows} metric={rankMetric} onMetricChange={setRankMetric} onSelect={drillDown} branchId={branchId}
         scopeLabel={rankMetric === 'occupancy' ? `${scopeLabel} · ${operationsLabel}` : scopeLabel}
         emptyMessage={overview ? 'Chưa có dữ liệu cho chỉ số này.' : noReportMessage} />
