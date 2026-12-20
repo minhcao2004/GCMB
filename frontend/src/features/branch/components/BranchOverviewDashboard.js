@@ -213,7 +213,7 @@ export default function BranchOverviewDashboard({ user }) {
     };
     // Hiện ngay số liệu lần trước (nếu có) trong lúc tải bản mới ở nền.
     // Khóa gồm mã cơ sở và toàn bộ tham số. Bản lưu chỉ tồn tại trong bộ nhớ của tab và vẫn được tải mới.
-    const cacheKey = staleKey('branch', user.branchId, params);
+    const cacheKey = staleKey('branch-v2', user.branchId, params);
     const cached = readStale(cacheKey);
     if (cached) { setData(cached); setLoading(false); } else setLoading(true);
     // Nguồn dữ liệu dashboard cơ sở: DashboardController.branch() trả KPI, doanh thu và số liệu vận hành của cơ sở đang chọn.
@@ -336,14 +336,21 @@ export default function BranchOverviewDashboard({ user }) {
         onToChange={(value) => adjustRangeEnd(value, scopeFrom, setScopeFrom, setScopeTo)} years={availableYears} today={today} />
     </section>
     {/* Mỗi thẻ khai báo kiểu màu, nhãn, giá trị, ghi chú và khóa so sánh nếu có.
+
         Hai thẻ phòng và tồn kho lấy số liệu hiện tại, không có khóa so sánh theo kỳ. */}
+
+       
+
     <div className="bm-kpis" role="group" aria-label="Các chỉ số vận hành chính">{[
       ['revenue', 'Doanh thu', reportMatchesScope ? money(kpis.revenue) : '—', reportRangeLabel, 'revenue'],
       ['transactions', 'Tổng giao dịch', reportMatchesScope ? new Intl.NumberFormat('vi-VN').format(kpis.transactions) : '—', 'Hóa đơn đã hoàn tất', 'billCount'],
       ['rooms', 'Phòng đang sử dụng', `${kpis.occupied} / ${kpis.roomTotal}`, 'Trạng thái phòng hiện tại'],
       ['fnb', 'Doanh thu F&B', reportMatchesScope ? money(kpis.fnbRevenue) : '—', reportRangeLabel, 'fnbRevenue'],
       ['inventory', 'Mặt hàng tồn thấp', new Intl.NumberFormat('vi-VN').format(ops.lowStockItems ?? 0), 'Dưới định mức tối thiểu'],
-    ].map(([tone, label, value, note, summaryKey]) => <article className={`bm-kpi is-${tone}`} key={label}>
+
+    
+    ].map(([tone, label, value, note, summaryKey]) => <article className={`bm-kpi is-${tone}`} aria-label={label} key={label}>
+
       {/* Chọn biểu tượng theo tone. Trình đọc màn hình dùng tên chỉ số ở phần chữ bên cạnh. */}
       <span className="bm-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{tone === 'revenue' ? <><path d="M4 19V5m0 14h16"/><path d="m7 15 4-4 3 2 5-6"/></> : tone === 'transactions' ? <><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M10 13h6m-6 4h6"/></> : tone === 'rooms' ? <><path d="M3 20V8l9-5 9 5v12"/><path d="M7 20v-6h10v6M8 9h.01M12 9h.01M16 9h.01"/></> : tone === 'fnb' ? <><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18m8-18v18m0-18c3 2 4 5 4 9h-4"/></> : <><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7m-9 4v10"/></>}</svg></span>
       <div className="bm-kpi-copy">
@@ -375,9 +382,25 @@ export default function BranchOverviewDashboard({ user }) {
       </Panel>
       {/* Nguồn khách nhận mã cơ sở, tự quản lý ngày thống kê và trạng thái tải. */}
       <CustomerSourcesChart branchId={user.branchId} className="bm-panel bm-sources-panel" />
-      {/* Lưới có 7 cột theo thứ và 12 hàng từ 08:00 đến 19:00. Cộng 1 vào chỉ số thứ và 8 vào chỉ số giờ
-          để khớp khóa truy vấn. Mỗi ô ghi số lượt chính xác trong title, thang màu phía dưới chạy từ 0 đến 4. */}
-      <Panel title="Khung giờ cao điểm" note="Số lượt phòng được sử dụng theo thứ và giờ trong kỳ" className="bm-heat-panel"><div className="bm-heatmap" aria-label="Lượt sử dụng phòng theo khung giờ"><span className="bm-heat-empty" />{days.map((day) => <span className="bm-heat-day" key={day}>{day}</span>)}{Array.from({ length: 12 }, (_, index) => <div className="bm-heat-row" key={index}><span>{`${String(index + 8).padStart(2, '0')}:00`}</span>{days.map((day, dayIndex) => { const value = hourly.get(`${dayIndex + 1}-${index + 8}`) || 0; return <i key={day} className={`heat-${heatLevel(dayIndex + 1, index + 8)}`} title={`${day} ${String(index + 8).padStart(2, '0')}:00 · ${value} lượt phòng`} />; })}</div>)}</div><div className="bm-heat-foot"><span>Ít</span>{[0,1,2,3,4].map((level) => <i key={level} className={`heat-${level}`} />)}<span>Nhiều</span></div></Panel>
+      <Panel title="Khung giờ cao điểm" note="Số lượt phòng được sử dụng theo thứ và giờ trong kỳ" className="bm-heat-panel">
+        <div className="bm-heatmap" role="region" aria-label="Lượt sử dụng phòng theo khung giờ" tabIndex={0}>
+          <span className="bm-heat-empty" />
+          {days.map((day) => <span className="bm-heat-day" key={day}>{day}</span>)}
+          {Array.from({ length: 24 }, (_, hour) => {
+            const label = `${String(hour).padStart(2, '0')}:00`;
+            return <div className="bm-heat-row" key={hour}>
+              <span>{label}</span>
+              {days.map((day, dayIndex) => {
+                const value = hourly.get(`${dayIndex + 1}-${hour}`) || 0;
+                const description = `${day} ${label} · ${value} lượt phòng`;
+                return <i key={day} className={`heat-${heatLevel(dayIndex + 1, hour)}`}
+                  role="img" aria-label={description} title={description} />;
+              })}
+            </div>;
+          })}
+        </div>
+        <div className="bm-heat-foot"><span>Ít</span>{[0,1,2,3,4].map((level) => <i key={level} className={`heat-${level}`} />)}<span>Nhiều</span></div>
+      </Panel>
     </div>
     <div className="bm-grid bm-grid-tables">
       {/* Hiệu suất tính trên lượt phòng kết thúc trong kỳ tổng quan. Các danh sách bên dưới phản ánh vận hành hiện tại. */}

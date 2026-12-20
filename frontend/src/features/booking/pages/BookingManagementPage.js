@@ -957,7 +957,13 @@ export default function BookingManagementPage() {
       }
       navigate('/le-tan/bookings', { replace: true });
       return { ok: true };
-    } catch (requestError) { const errors = apiErrors(requestError); return { error: errors.form || Object.values(errors)[0] }; }
+    } catch (requestError) {
+      const errors = apiErrors(requestError);
+      if (requestError.response?.status === 409 && errors.paymentReference) {
+        return { transferConflict: errors.paymentReference };
+      }
+      return { error: errors.form || Object.values(errors)[0] };
+    }
     finally { setBusy(false); }
   };
 

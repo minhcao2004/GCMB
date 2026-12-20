@@ -148,6 +148,23 @@
   border-radius: var(--gcmb-radius-control);
 }
 .accountant-payroll-dialog-form legend { padding: 0 6px; font-weight: 700; }
+.accountant-payroll-dialog-form fieldset.accountant-payroll-advance {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+.accountant-payroll-advance > [role="status"],
+.accountant-payroll-recipient { grid-column: 1 / -1; }
+.accountant-payroll-recipient {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--gcmb-radius-control);
+  background: var(--gcmb-color-info-soft, #e8f8fb);
+  overflow-wrap: anywhere;
+}
+.accountant-payroll-recipient dt { color: var(--finance-copy); font-size: 13px; }
+.accountant-payroll-recipient dd { margin: 4px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .accountant-payroll-dialog-form label > small { color: var(--finance-copy); font-weight: 400; }
 .accountant-payroll .accountant-payroll-check {
   display: flex;

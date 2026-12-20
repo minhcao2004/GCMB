@@ -24,7 +24,7 @@ jest.mock('recharts', () => {
       return React.useContext(ChartData).map((row, index) => row[dataKey] == null ? null
         : <span key={index} data-testid="executive-business-bar" data-series={dataKey} data-value={row[dataKey]} />);
     },
-    CartesianGrid: () => null, LabelList: () => null, ReferenceLine: () => null,
+    CartesianGrid: () => null, LabelList: () => null, Rectangle: () => null, ReferenceLine: () => null,
     XAxis: () => null, YAxis: () => null, Tooltip: () => null,
   };
 });
@@ -37,7 +37,13 @@ const operations = {
   periodTotals: { occupancyRate: 57.5, bookingCount: 11 },
   comparisonPeriodTotals: { occupancyRate: 49, bookingCount: 8 },
   results: [{ ...alpha, occupancyRate: 72, bookingCount: 9 }, { ...beta, bookingCount: 3 }],
-  hourlyOccupancy: [{ weekday: 1, hour: 8, occupied_room_hours: 2 }, { weekday: 1, hour: 9, occupied_room_hours: 3 }],
+  hourlyOccupancy: [
+    { weekday: 1, hour: 0, occupied_room_hours: 1 },
+    { weekday: 1, hour: 8, occupied_room_hours: 2 },
+    { weekday: 1, hour: 9, occupied_room_hours: 3 },
+    { weekday: 7, hour: 21, occupied_room_hours: 1 },
+    { weekday: 7, hour: 23, occupied_room_hours: 4 },
+  ],
   roomTypePerformance: [{ name: 'Phòng Queen', count: 9, revenue: 1200000 }],
 };
 const overview = {
@@ -74,10 +80,26 @@ test('combines finance, operations and pending requests on the executive dashboa
 
   expect(await screen.findByText(/Lợi nhuận âm/)).toBeInTheDocument();
   expect(screen.getByText(/Doanh thu giảm 23%/)).toBeInTheDocument();
-  expect(within(document.querySelector('.executive-kpis')).getByText('62,5%')).toBeInTheDocument();
+  const kpis = within(screen.getByLabelText('Chỉ số chính'));
+  expect(kpis.getAllByRole('article')).toHaveLength(5);
+  expect(kpis.getByText('62,5%')).toBeInTheDocument();
+  expect(kpis.queryByText('Lượt đặt không hủy')).not.toBeInTheDocument();
+  const branches = within(screen.getByRole('region', { name: 'Bảng kết quả kinh doanh' }));
+  expect(branches.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+    'Cơ sở', 'Doanh thu', 'Chi phí', 'Lợi nhuận', 'Biên LN', 'Lấp đầy', 'Trạng thái',
+  ]);
+  const branchCells = within(branches.getByRole('row', { name: /Hoa Bằng/ })).getAllByRole('cell');
+  expect(branchCells).toHaveLength(6);
+  expect(branchCells[4]).toHaveTextContent('72%');
   expect(screen.getByText('Phòng Queen')).toBeInTheDocument();
   const heatmap = within(screen.getByRole('region', { name: 'Lượt sử dụng phòng theo khung giờ' }));
-  expect(heatmap.getByRole('cell', { name: '5' })).toHaveAttribute('data-level', '4');
+  expect(heatmap.getAllByRole('rowheader')).toHaveLength(8);
+  expect(heatmap.getByRole('row', { name: /^00–03h 1 / })).toBeInTheDocument();
+  expect(heatmap.getByRole('row', { name: /^06–09h 2 / })).toBeInTheDocument();
+  expect(heatmap.getByRole('row', { name: /^09–12h 3 / })).toBeInTheDocument();
+  const night = within(heatmap.getByRole('row', { name: /^21–24h/ }));
+  expect(night.getAllByRole('cell')[6]).toHaveTextContent('5');
+  expect(night.getByRole('cell', { name: '5' })).toHaveAttribute('data-level', '4');
   expect(await screen.findByText('75%')).toBeInTheDocument();
   expect(screen.queryByText('Cọc', { exact: true })).not.toBeInTheDocument();
   expect(screen.queryByText('Đã thanh toán')).not.toBeInTheDocument();
@@ -85,24 +107,21 @@ test('combines finance, operations and pending requests on the executive dashboa
   expect(navigate).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getAllByRole('button', { name: /Xem chi tiết/ })[0]);
   expect(openAlert).toHaveBeenCalledWith(expect.objectContaining({ id: 'finance-profit-loss', level: 'critical' }));
-  const chart = within(screen.getByRole('heading', { name: 'So sánh hiệu quả kinh doanh' }).closest('article'));
-  const compare = chart.getByRole('button', { name: 'So với kỳ trước' });
-  expect(compare).toHaveAttribute('aria-pressed', 'false');
-  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(6);
-  expect(chart.queryByText('Kỳ trước', { exact: true })).not.toBeInTheDocument();
-  fireEvent.click(compare);
-  expect(compare).toHaveAttribute('aria-pressed', 'true');
-  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(12);
-  expect(chart.getByText('Kỳ trước', { exact: true })).toBeInTheDocument();
+  const chart = within(screen.getByRole('article', { name: 'So sánh hiệu quả kinh doanh' }));
+  expect(chart.queryByRole('button', { name: 'So với kỳ trước' })).not.toBeInTheDocument();
+  expect(chart.queryByText('Lượt đặt không hủy')).not.toBeInTheDocument();
+  expect(chart.getByText('Kỳ đang chọn · 01/12/2026 – 17/12/2026')).toBeInTheDocument();
+  expect(chart.getByText('Kỳ trước · 01/11/2026 – 17/11/2026')).toBeInTheDocument();
+  const bars = chart.getAllByTestId('executive-business-bar');
+  expect(bars.filter((bar) => bar.dataset.series === 'current')).toHaveLength(5);
+  expect(bars.filter((bar) => bar.dataset.series === 'previous')).toHaveLength(5);
   fireEvent.click(chart.getByText('Xem số liệu chi tiết'));
-  const table = within(chart.getByRole('table'));
-  expect(table.getAllByRole('row')).toHaveLength(7);
+  const table = within(chart.getByRole('table', { name: /5 chỉ số kinh doanh/ }));
+  expect(table.getAllByRole('row')).toHaveLength(6);
+  expect(table.getAllByRole('columnheader')).toHaveLength(4);
   const occupancy = within(table.getByRole('row', { name: /Tỷ lệ lấp đầy/ }));
   expect(occupancy.getByText('57,5%')).toBeInTheDocument();
   expect(occupancy.getByText('49%')).toBeInTheDocument();
-  const bookings = within(table.getByRole('row', { name: /Lượt đặt không hủy/ }));
-  expect(bookings.getByText('11 lượt')).toBeInTheDocument();
-  expect(bookings.getByText('8 lượt')).toBeInTheDocument();
   const profit = within(table.getByRole('row', { name: /Lợi nhuận vận hành/ }));
   expect(profit.getByText('-500.000 ₫')).toBeInTheDocument();
   expect(profit.getByText('500.000 ₫')).toBeInTheDocument();
@@ -110,11 +129,7 @@ test('combines finance, operations and pending requests on the executive dashboa
   expect(margin.getByText('-20%')).toBeInTheDocument();
   expect(margin.getByText('16,7%')).toBeInTheDocument();
   expect(margin.getAllByRole('cell')[2]).toHaveTextContent('Giảm 36,7 điểm %');
-  expect(bookings.getAllByRole('cell')[2]).toHaveTextContent('Tăng 3 lượt');
   expect(profit.getAllByRole('cell')[2]).toHaveTextContent('Giảm 1.000.000 ₫');
-  fireEvent.click(compare);
-  expect(compare).toHaveAttribute('aria-pressed', 'false');
-  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(6);
 });
 
 test('searches and ranks branches, then requests a branch-scoped period and CSV', async () => {
@@ -125,7 +140,8 @@ test('searches and ranks branches, then requests a branch-scoped period and CSV'
   expect(screen.getByRole('row', { name: /Hoa Bằng/ })).toBeInTheDocument();
   expect(screen.queryByRole('row', { name: /Thanh Xuân/ })).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm cơ sở' }), { target: { value: 'không tồn tại' } });
-  expect(screen.getByText('Không tìm thấy cơ sở phù hợp.')).toBeInTheDocument();
+  expect(screen.getByText('Không tìm thấy kết quả phù hợp. Hãy thử thay đổi từ khóa hoặc bộ lọc.'))
+    .toHaveAttribute('colspan', '7');
   fireEvent.change(screen.getByLabelText('Chỉ số xếp hạng'), { target: { value: 'occupancy' } });
   fireEvent.click(screen.getByRole('button', { name: 'Hoa Bằng' }));
   expect(await screen.findByRole('heading', { name: 'Hoa Bằng' })).toBeInTheDocument();
@@ -168,28 +184,33 @@ test('keeps zero metrics visible and distinguishes missing occupancy from an act
     periodTotals: { occupancyRate: null, bookingCount: 0 },
     comparisonPeriodTotals: { occupancyRate: 0, bookingCount: 0 } };
   const { rerender } = render(<ExecutiveBusinessChart overview={report} emptyMessage="Chưa có báo cáo" />);
-  const chart = within(screen.getByRole('heading', { name: 'So sánh hiệu quả kinh doanh' }).closest('article'));
+  const chart = within(screen.getByRole('article', { name: 'So sánh hiệu quả kinh doanh' }));
   expect(chart.queryByText('Chưa có báo cáo')).not.toBeInTheDocument();
-  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(5);
+  expect(chart.getByRole('status')).toHaveTextContent('Chưa có số liệu tỷ lệ lấp đầy');
+  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(9);
   expect(chart.getAllByTestId('executive-business-bar').every((bar) => bar.dataset.value === '0')).toBe(true);
   fireEvent.click(chart.getByText('Xem số liệu chi tiết'));
   let table = within(chart.getByRole('table'));
-  expect(within(table.getByRole('row', { name: /Tỷ lệ lấp đầy/ })).getByRole('cell')).toHaveTextContent('—');
-  expect(within(table.getByRole('row', { name: /Doanh thu vận hành/ })).getByRole('cell')).toHaveTextContent('0 ₫');
-  expect(within(table.getByRole('row', { name: /Lượt đặt không hủy/ })).getByRole('cell')).toHaveTextContent('0 lượt');
-  fireEvent.click(chart.getByRole('button', { name: 'So với kỳ trước' }));
-  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(11);
+  expect(within(table.getByRole('row', { name: /Doanh thu vận hành/ })).getAllByText('0 ₫')).toHaveLength(2);
   let occupancy = within(table.getByRole('row', { name: /Tỷ lệ lấp đầy/ })).getAllByRole('cell');
   expect(occupancy[0]).toHaveTextContent('—');
   expect(occupancy[1]).toHaveTextContent('0%');
   expect(occupancy[2]).toHaveTextContent('—');
-  rerender(<ExecutiveBusinessChart overview={{ ...report, periodTotals: { occupancyRate: 0, bookingCount: 0 } }} />);
+  rerender(<ExecutiveBusinessChart overview={{ ...report, periodTotals: { occupancyRate: 0 } }} />);
+  expect(chart.queryByRole('status')).not.toBeInTheDocument();
   table = within(chart.getByRole('table'));
   occupancy = within(table.getByRole('row', { name: /Tỷ lệ lấp đầy/ })).getAllByRole('cell');
   expect(occupancy[0]).toHaveTextContent('0%');
   expect(occupancy[2]).toHaveTextContent('Không đổi');
   expect(occupancy[1]).toHaveTextContent('0%');
-  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(12);
+  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(10);
+
+  rerender(<ExecutiveBusinessChart overview={{ ...report, periodTotals: { occupancyRate: 0 },
+    comparisonTotals: null, comparisonPeriodTotals: null }} />);
+  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(5);
+  expect(chart.getByRole('status')).toHaveTextContent('Chưa có số liệu tỷ lệ lấp đầy');
+  expect(within(chart.getByRole('row', { name: /Doanh thu vận hành/ })).getAllByText('—')).toHaveLength(2);
+  expect(within(chart.getByRole('row', { name: /Tỷ lệ lấp đầy/ })).getAllByText('—')).toHaveLength(2);
 });
 
 test('uses legacy monthly totals only when the selected date range matches the whole month', async () => {
@@ -207,17 +228,13 @@ test('uses legacy monthly totals only when the selected date range matches the w
   render(<ExecutiveDashboard />);
   fireEvent.change(screen.getByLabelText('Tháng tổng quan'), { target: { value: '2026-11' } });
   const chart = within(screen.getByRole('article', { name: 'So sánh hiệu quả kinh doanh' }));
-  const compare = chart.getByRole('button', { name: 'So với kỳ trước' });
-  await waitFor(() => expect(compare).toBeEnabled());
-  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(6);
-  fireEvent.click(compare);
-  expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(12);
+  expect(await chart.findAllByTestId('executive-business-bar')).toHaveLength(10);
   fireEvent.click(chart.getByText('Xem số liệu chi tiết'));
-  const bookings = within(chart.getByRole('row', { name: /Lượt đặt không hủy/ }));
-  expect(bookings.getByText('12 lượt')).toBeInTheDocument();
-  expect(bookings.getByText('8 lượt')).toBeInTheDocument();
+  const occupancy = within(chart.getByRole('row', { name: /Tỷ lệ lấp đầy/ }));
+  expect(occupancy.getByText('62,5%')).toBeInTheDocument();
+  expect(occupancy.getByText('51%')).toBeInTheDocument();
 
   fireEvent.change(screen.getByLabelText('Loại kỳ tổng quan'), { target: { value: 'YEAR' } });
-  expect(await chart.findByRole('status')).toHaveTextContent('Chưa có số liệu lượt đặt và tỷ lệ lấp đầy');
+  expect(await chart.findByRole('status')).toHaveTextContent('Chưa có số liệu tỷ lệ lấp đầy');
   expect(chart.getAllByTestId('executive-business-bar')).toHaveLength(8);
 });

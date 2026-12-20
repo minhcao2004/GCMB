@@ -18,16 +18,17 @@ export default function MonthlyPayrollDialog({
   const [error, setError] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   // [Điều chỉnh bảng lương tháng] Ưu tiên thưởng/phạt đang sửa. Khi mở lại, dùng dữ liệu hiện có của phần lương cơ sở.
-  const adjustments = draft || {
+  const adjustments = {
     bonus: String(financial?.bonus ?? 0),
     penalty: String(financial?.penalty ?? 0),
     reason: financial?.reason || '',
+    ...(!financial?.ready && draft),
   };
   const rows = data.rows
     .filter((row) => row.employeeId === employee.employeeId)
     .sort((left, right) => Number(Boolean(left.attendanceId)) - Number(Boolean(right.attendanceId)));
   // [Điều chỉnh bảng lương tháng] Cho sửa thưởng/phạt khi có quyền và bảng lương của người này chưa sẵn sàng cho kế toán.
-  const editable = !readOnly && !financial?.ready;
+  const editable = !readOnly && financial?.wage != null && !financial.ready;
   const body = {
     employeeId: employee.employeeId,
     bonus: Number(adjustments.bonus),
@@ -50,7 +51,7 @@ export default function MonthlyPayrollDialog({
 
   // [Điều chỉnh bảng lương tháng] Gửi thay đổi lên state bản nháp của trang cha. Backend chỉ ghi khi quản lý chốt và gửi lương.
   const change = (field, value) => {
-    onDraft({ ...adjustments, [field]: value });
+    onDraft({ ...draft, [field]: value });
     setError('');
   };
 
@@ -126,7 +127,11 @@ export default function MonthlyPayrollDialog({
                 <tbody>{rows.map((row) => (
                   <tr key={row.assignmentId}>
                     <td>{dateTimeLabel(row.startsAt, data.timezone)}<small>→ {dateTimeLabel(row.endsAt, data.timezone)}</small></td>
-                    <td>{!row.attendanceId ? 'Chưa ghi nhận' : row.status === 'ABSENT' ? 'Vắng mặt' : 'Đi làm'}</td>
+                    <td>
+                      {!row.attendanceId ? 'Chưa ghi nhận' : row.status === 'ABSENT' ? 'Vắng mặt'
+                        : row.latePenalty != null ? 'Đi muộn' : 'Đi làm'}
+                      {row.latePenalty > 0 && <small>Phạt {vnd(row.latePenalty)}</small>}
+                    </td>
                     <td>{row.attendanceId ? hoursLabel(row.workedMinutes) : '—'}</td>
                     <td className="monthly-note">{row.note || '—'}{row.openIssues > 0 && <small>{row.openIssues} phản ánh chưa xử lý</small>}</td>
                     <td><button type="button" disabled={busy} onClick={() => onDaily(row.workDate, employee)}>Xem ngày</button></td>
@@ -135,26 +140,11 @@ export default function MonthlyPayrollDialog({
               </PaginatedTable>
             </div>
           </details>
-          {!employee.closed && (
-            <section className="monthly-close-attendance">
-              <h3>Chốt công trước khi gửi lương</h3>
-              {employee.canClose ? <>
-                <label className="attendance-check">
-                  <input type="checkbox" checked={confirmed} disabled={busy || readOnly}
-                    onChange={(event) => setConfirmed(event.target.checked)} />
-                  Tôi đồng ý khóa công cả tháng và hủy các ca đăng ký từ ngày mai trong tháng này.
-                </label>
-                <button type="button" disabled={busy || readOnly || !confirmed} onClick={closeAttendance}>
-                  Chốt công cả tháng
-                </button>
-              </> : <p className="attendance-help">{employee.closeBlockReason}</p>}
-            </section>
-          )}
           <fieldset className="monthly-adjustments" disabled={busy || !editable}>
             <legend>Thưởng / phạt</legend>
             <div className="monthly-adjustment-grid">
               <label>Thưởng thêm<MoneyInput required value={adjustments.bonus} onValueChange={(value) => change('bonus', value)} /></label>
-              <label>Tiền phạt<MoneyInput required value={adjustments.penalty} onValueChange={(value) => change('penalty', value)} /></label>
+              <label>Tiền phạt<MoneyInput required maxDigits={15} value={adjustments.penalty} onValueChange={(value) => change('penalty', value)} /></label>
             </div>
             <label>Lý do điều chỉnh
               <textarea maxLength={2000} value={adjustments.reason}
@@ -182,7 +172,22 @@ export default function MonthlyPayrollDialog({
               {financial?.submitted && !financial.ready && <p className="attendance-help">Đã gửi phần lương cơ sở, đang chờ cơ sở khác chốt. Có thể cập nhật lại phần thưởng/phạt trước khi tổng hợp.</p>}
               {financial?.paid && <p>Đã thanh toán lương.</p>}
             </section>
-          ) : <p className="shift-message" role="status">{financial?.calculationError || 'Đang tải tiền công…'}</p>}
+          ) : <p className="shift-message" role="status">{financial?.calculationError || 'Chưa có dữ liệu lương. Vui lòng tải lại bảng công trước khi gửi.'}</p>}
+          {!employee.closed && (
+            <section className="monthly-close-attendance">
+              <h3>Chốt công trước khi gửi lương</h3>
+              {employee.canClose ? <>
+                <label className="attendance-check">
+                  <input type="checkbox" checked={confirmed} disabled={busy || readOnly}
+                    onChange={(event) => setConfirmed(event.target.checked)} />
+                  Tôi đồng ý khóa công cả tháng và hủy các ca đăng ký từ ngày mai trong tháng này.
+                </label>
+                <button type="button" disabled={busy || readOnly || !confirmed} onClick={closeAttendance}>
+                  Chốt công cả tháng
+                </button>
+              </> : <p className="attendance-help">{employee.closeBlockReason}</p>}
+            </section>
+          )}
         </div>
         <footer className="shift-dialog-footer">
           <button type="button" disabled={busy} onClick={onClose}>Đóng</button>

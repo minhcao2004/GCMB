@@ -42,34 +42,29 @@ public class DashboardRepository {
         return reportCache.get("DashboardRepository.operatingSummary", () -> operatingSummaryQuery(from, toExclusive, branchId), from, toExclusive, branchId);
     }
 
-    // Cùng định nghĩa báo cáo tháng: bỏ booking đã hủy, công suất theo giờ phòng bán được từ 08:00 đến 20:00.
+    // Như báo cáo tháng, tính 24 giờ mỗi ngày theo múi giờ cơ sở và loại booking đã hủy khỏi số lượt đặt.
     private Map<String, Object> operatingSummaryQuery(LocalDate from, LocalDate toExclusive, UUID branchId) {
         long days = java.time.temporal.ChronoUnit.DAYS.between(from, toExclusive);
         return jdbcTemplate.queryForMap("""
             WITH selected_branches AS (
-                SELECT id,timezone FROM gcmb.branch WHERE (CAST(? AS uuid) IS NULL OR id=?)
+                SELECT id, ?::date::timestamp AT TIME ZONE timezone AS from_at,
+                           ?::date::timestamp AT TIME ZONE timezone AS to_at
+                FROM gcmb.branch WHERE (CAST(? AS uuid) IS NULL OR id=?)
             ), bookings AS (
                 SELECT count(*) AS booking_count
                 FROM gcmb.booking b JOIN selected_branches br ON br.id=b.branch_id
                 WHERE b.status<>'CANCELLED'
-                  AND b.planned_start >= (?::date::timestamp AT TIME ZONE br.timezone)
-                  AND b.planned_start < (?::date::timestamp AT TIME ZONE br.timezone)
+                  AND b.planned_start >= br.from_at AND b.planned_start < br.to_at
             ), occupied AS (
                 SELECT COALESCE(sum(greatest(0,extract(epoch FROM
-                    (least(COALESCE(a.actual_end,a.ends_at),((d.day::date+time '20:00') AT TIME ZONE br.timezone))-
-                     greatest(a.starts_at,((d.day::date+time '08:00') AT TIME ZONE br.timezone))))/3600)),0) occupied_hours
-                FROM selected_branches br CROSS JOIN generate_series(?::date,(?::date-1),interval '1 day') d(day)
-                -- Chỉ cộng giờ khi có lượt phân phòng. Dòng rỗng khiến LEAST/GREATEST tính đủ 12 giờ.
-                JOIN (SELECT a.* FROM gcmb.room_allocation a JOIN selected_branches ab ON ab.id=a.branch_id
-                    WHERE a.state IN ('OCCUPIED','FINISHED')
-                      AND a.starts_at<(((?::date-1)+time '20:00') AT TIME ZONE ab.timezone)
-                      AND COALESCE(a.actual_end,a.ends_at)>((?::date+time '08:00') AT TIME ZONE ab.timezone)) a ON a.branch_id=br.id
-                    AND a.starts_at<((d.day::date+time '20:00') AT TIME ZONE br.timezone)
-                    AND COALESCE(a.actual_end,a.ends_at)>((d.day::date+time '08:00') AT TIME ZONE br.timezone)
-                    AND EXISTS (SELECT 1 FROM gcmb.room r WHERE r.id=a.room_id
-                        AND r.operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE'))
+                    (least(COALESCE(a.actual_end,a.ends_at),br.to_at) - greatest(a.starts_at,br.from_at))))) / 3600,0) occupied_hours
+                FROM selected_branches br
+                JOIN gcmb.room_allocation a ON a.branch_id=br.id
+                  AND a.state IN ('OCCUPIED','FINISHED')
+                  AND a.starts_at < br.to_at AND COALESCE(a.actual_end,a.ends_at) > br.from_at
+                JOIN gcmb.room r ON r.id=a.room_id AND r.operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE')
             ), capacity AS (
-                SELECT count(*)*?::numeric*12 AS sellable_hours
+                SELECT count(*) * ?::numeric * 24 AS sellable_hours
                 FROM gcmb.room r JOIN selected_branches br ON br.id=r.branch_id
                 WHERE r.operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE')
             )
@@ -78,7 +73,7 @@ public class DashboardRepository {
                 CASE WHEN capacity.sellable_hours>0
                     THEN round(occupied.occupied_hours*100/capacity.sellable_hours,2) END AS "occupancyRate"
             FROM bookings CROSS JOIN occupied CROSS JOIN capacity
-            """, branchId, branchId, from, toExclusive, from, toExclusive, toExclusive, from, days);
+            """, from, toExclusive, branchId, branchId, days);
     }
 
     // Nguồn dữ liệu dashboard cơ sở cho Phòng đang sử dụng, Mặt hàng tồn thấp và Nhân viên đi làm hôm nay.
@@ -287,12 +282,12 @@ public class DashboardRepository {
 
     private List<Map<String, Object>> hourlyOccupancyQuery(LocalDate start, LocalDate endExclusive, UUID branchId) {
 
-        // slots sinh 12 khung một giờ mỗi ngày, từ 08:00–09:00 đến 19:00–20:00 theo múi giờ của cơ sở.
+        // Mỗi ngày có 24 khung một giờ theo múi giờ của cơ sở, từ 00:00 đến hết khung 23:00.
         // Chỉ ghép các lượt OCCUPIED hoặc FINISHED bắt đầu trước cuối khung và kết thúc sau đầu khung.
         // Ví dụ lượt 08:45–09:15 đóng góp một lượt cho cả ô 08:00 và ô 09:00. Lượt kết thúc đúng 09:00
         // chỉ đóng góp cho ô 08:00. ISODOW trả thứ Hai là 1, Chủ nhật là 7 để React tra đúng cột.
 
-        // Mỗi giờ 08..19 và mỗi ngày: COUNT lượt OCCUPIED/FINISHED giao khung [giờ, giờ + 1).
+        // Mỗi giờ 00..23 và mỗi ngày: COUNT lượt OCCUPIED/FINISHED giao khung [giờ, giờ + 1).
         // Giao khung khi starts_at < cuối khung và COALESCE(actual_end, ends_at) > đầu khung.
         // Cộng theo thứ ISO (T2=1..CN=7) và giờ; giao một phần giờ vẫn tính 1 lượt, không tính tỷ lệ %.
         // Khác KPI lấp đầy tháng: truy vấn này không loại phòng theo operating_status hiện tại.
@@ -302,16 +297,16 @@ public class DashboardRepository {
               COUNT(*) AS occupied_room_hours
             FROM (
               SELECT d.local_day, h.hour_slot
-              FROM generate_series(?::date, (?::date - 1), interval '1 day') d(local_day)
-              CROSS JOIN generate_series(8,19) h(hour_slot)
+              FROM generate_series(?::date::timestamp, (?::date - 1)::timestamp, interval '1 day') d(local_day)
+              CROSS JOIN generate_series(0,23) h(hour_slot)
             ) slots
             -- Lọc lượt phân phòng theo phạm vi cơ sở và khoảng ngày trước khi ghép từng khung giờ.
             JOIN (SELECT a.starts_at, COALESCE(a.actual_end,a.ends_at) AS ends_at, ab.timezone
               FROM gcmb.room_allocation a JOIN gcmb.branch ab ON ab.id=a.branch_id
               WHERE a.state IN ('OCCUPIED','FINISHED')
                 AND (CAST(? AS uuid) IS NULL OR a.branch_id=?)
-                AND a.starts_at < ((?::date - 1 + interval '20 hours') AT TIME ZONE ab.timezone)
-                AND COALESCE(a.actual_end,a.ends_at) > ((?::date + interval '8 hours') AT TIME ZONE ab.timezone)) a
+                AND a.starts_at < (?::date::timestamp AT TIME ZONE ab.timezone)
+                AND COALESCE(a.actual_end,a.ends_at) > (?::date::timestamp AT TIME ZONE ab.timezone)) a
               ON a.starts_at < ((slots.local_day + slots.hour_slot * interval '1 hour' + interval '1 hour') AT TIME ZONE a.timezone)
               AND a.ends_at > ((slots.local_day + slots.hour_slot * interval '1 hour') AT TIME ZONE a.timezone)
             GROUP BY weekday,hour_slot ORDER BY weekday,hour_slot

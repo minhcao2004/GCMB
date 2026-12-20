@@ -55,51 +55,60 @@ public class CashClosingController {
     return cashClosingService.list(actor, from, to, branchId, status, alerts);
   }
 
+  // [Đối soát quỹ] Trả trạng thái báo cáo của các cơ sở theo ngày kinh doanh, kể cả cơ sở chưa gửi.
   @GetMapping("/api/v1/accounting/cash-closing/statuses")
-  public List<Map<String, Object>> statuses(@AuthenticationPrincipal Identity actor,
-      @RequestParam(required = false) LocalDate date, @RequestParam(required = false) UUID branchId) {
+  public List<Map<String, Object>> statuses(
+    @AuthenticationPrincipal Identity actor,
+    @RequestParam(required = false) LocalDate date,
+    @RequestParam(required = false) UUID branchId
+  ) {
     return cashClosingService.statuses(actor, date, branchId);
   }
 
+  // [Đối soát quỹ] Trả thông báo gửi báo cáo cho tài khoản kế toán đang đăng nhập.
   @GetMapping("/api/v1/accounting/cash-closing/notifications")
   public List<Map<String, Object>> notifications(@AuthenticationPrincipal Identity actor) {
     return cashClosingService.notifications(actor);
   }
 
   @GetMapping("/api/v1/accounting/cash-closing/unreconciled-count")
-  public Map<String, Long> unreconciledCount(@AuthenticationPrincipal Identity actor, @RequestParam LocalDate from,
-      @RequestParam LocalDate to, @RequestParam(required = false) UUID branchId) {
+  public Map<String, Long> unreconciledCount(
+    @AuthenticationPrincipal Identity actor,
+    @RequestParam LocalDate from,
+    @RequestParam LocalDate to,
+    @RequestParam(required = false) UUID branchId
+  ) {
     return Map.of("count", cashClosingService.countUnreconciled(actor, from, to, branchId));
   }
 
-  @GetMapping({
-    "/api/v1/branch-management/cash-closing/{id}",
-    "/api/v1/accounting/cash-closing/{id}",
-  })
-  public Map<String, Object> detail(
-    @AuthenticationPrincipal Identity actor,
-    @PathVariable UUID id
-  ) {
+  @GetMapping({ "/api/v1/branch-management/cash-closing/{id}", "/api/v1/accounting/cash-closing/{id}" })
+  public Map<String, Object> detail(@AuthenticationPrincipal Identity actor, @PathVariable UUID id) {
     // [Chốt quỹ cuối ngày] Nhận ID và trả bản báo cáo kèm giải trình, chứng từ và thông tin đối soát.
     return cashClosingService.detail(actor, id);
   }
 
   @GetMapping("/api/v1/branch-management/cash-closing/remittances/preview")
-  public Map<String,Object> remittancePreview(@AuthenticationPrincipal Identity actor,
-    @RequestParam(required = false) LocalDate date) {
+  public Map<String, Object> remittancePreview(
+    @AuthenticationPrincipal Identity actor,
+    @RequestParam(required = false) LocalDate date
+  ) {
     // [Nộp tiền khỏi két] Trả số có thể nộp theo ngày nguồn mà quản lý chọn.
-    return cashClosingService.remittancePreview(actor,date);
+    return cashClosingService.remittancePreview(actor, date);
   }
 
   @PostMapping("/api/v1/branch-management/cash-closing/remittances")
-  public Map<String,Object> remit(@AuthenticationPrincipal Identity actor, @RequestBody Remittance body) {
+  public Map<String, Object> remit(@AuthenticationPrincipal Identity actor, @RequestBody Remittance body) {
     // [Nộp tiền khỏi két] Gửi lệnh nộp sang Service để kiểm tra và ghi dòng tiền ra.
     return cashClosingService.remit(actor, body);
   }
 
+  // [Đối soát quỹ] Gửi yêu cầu bổ sung giải trình cho báo cáo chốt quỹ theo ID.
   @PostMapping("/api/v1/accounting/cash-closing/{id}/return")
-  public Map<String,Object> returnReport(@AuthenticationPrincipal Identity actor, @PathVariable UUID id,
-    @RequestBody Review body) {
+  public Map<String, Object> returnReport(
+    @AuthenticationPrincipal Identity actor,
+    @PathVariable UUID id,
+    @RequestBody Review body
+  ) {
     // [Chốt quỹ cuối ngày] Chuyển yêu cầu bổ sung của kế toán sang Service để quản lý có thể gửi lại báo cáo.
     return cashClosingService.returnReport(actor, id, body);
   }

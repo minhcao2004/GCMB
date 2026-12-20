@@ -5,7 +5,10 @@ import com.gcmb.backend.auth.dto.Identity;
 import com.gcmb.backend.workforce.service.PayrollExport;
 import com.gcmb.backend.workforce.service.PayrollService;
 import com.gcmb.backend.workforce.service.PayrollService.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -22,6 +25,14 @@ public class PayrollController {
   @GetMapping("/branch-management/payroll/employees")
   public List<Map<String, Object>> branchEmployees(@AuthenticationPrincipal Identity actor) {
     return payrollService.branchEmployees(actor);
+  }
+
+  @GetMapping("/branch-management/payroll/hourly-rates")
+  public Map<String, BigDecimal> branchHourlyRate(
+      @AuthenticationPrincipal Identity actor,
+      @RequestParam UUID employeeId,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate effectiveFrom) {
+    return payrollService.branchHourlyRate(actor, employeeId, effectiveFrom);
   }
 
   @PostMapping("/branch-management/payroll/hourly-rates")
@@ -141,7 +152,7 @@ public class PayrollController {
     @PathVariable UUID employee
   ) {
     // [Ghi nhận trả tiền ứng lương] Dùng tháng và ID nhân viên trên URL để trả hạn mức tạm ứng.
-    return payrollService.available(actor, month, employee);
+    return payrollService.advanceDetails(actor, month, employee);
   }
 
   @PostMapping("/accounting/payroll/{month}/advance")

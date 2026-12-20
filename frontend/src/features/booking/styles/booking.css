@@ -296,7 +296,24 @@
 .booking-toggle i::after { position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: #fff; content: ''; transition: transform .15s ease; }
 .booking-toggle input:checked + i { background: #dff6fa; }
 .booking-toggle input:checked + i::after { transform: translateX(19px); background: #70cddd; }
-.booking-deposit-grid { grid-template-columns: .9fr 1fr 1.2fr; }
+.booking-deposit-grid { grid-template-columns: .85fr .95fr 1.3fr; }
+.booking-transfer-field > span { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+.booking-transfer-field button {
+  min-block-size: 28px;
+  margin-block: -5px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: #e2f7fa;
+  color: #006477;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.booking-transfer-field button:hover:enabled { background: #c6eff5; }
+.booking-transfer-field button:disabled { color: #687680; background: #f0f3f5; cursor: default; }
+.booking-transfer-field small:empty { margin: -7px 0 0; }
+.booking-transfer-field input { font-variant-numeric: tabular-nums; }
 .booking-feature-note { margin: 9px 0 15px; color: #8a94a2; font-size: 9px; }
 .booking-note-field { margin-top: 16px; }
 .booking-summary-card { position: sticky; top: 15px; padding: 18px 22px 16px; }
@@ -533,6 +550,7 @@
   .booking-cancel-buttons .booking-button { width: 100%; }
   .booking-create-card,.booking-summary-card { padding: 15px; }
   .booking-customer-grid,.booking-schedule-grid,.booking-deposit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .booking-transfer-field { grid-column: 1 / -1; }
   .booking-room-choice-grid { grid-template-columns: 1fr; }
   .booking-pricing-options { grid-template-columns: 1fr; }
   .booking-package-grid { grid-template-columns: 1fr; }

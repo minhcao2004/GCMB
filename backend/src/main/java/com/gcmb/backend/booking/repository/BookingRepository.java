@@ -697,6 +697,18 @@ public class BookingRepository {
             """, bookingId);
     }
 
+    // Giữ khóa đến khi ghi xong cọc để hai lễ tân không cùng dùng một nội dung.
+    public boolean manualDepositReferenceExistsForUpdate(String reference) {
+        jdbcTemplate.queryForObject("SELECT pg_advisory_xact_lock(hashtext(?))",
+            Object.class, "gcmb.manual-deposit." + reference);
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+            SELECT EXISTS (
+                SELECT 1 FROM gcmb.payment
+                WHERE purpose='DEPOSIT' AND method='MANUAL_TRANSFER' AND receipt_reference=?
+            )
+            """, Boolean.class, reference));
+    }
+
     // Ghi thanh toán và bút toán nhận cọc trong cùng giao dịch.
     // GCMB-FLOW: BOOKING-CREATE [DB] — ghi payment rồi deposit_entry loại RECEIVE trong cùng giao dịch.
     // actorId được lưu ở payment.received_by và deposit_entry.actor_id để truy vết người ghi nhận thu.

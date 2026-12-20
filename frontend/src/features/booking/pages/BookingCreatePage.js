@@ -1,4 +1,4 @@
-import { matchesSearch } from '../../../shared/utils/searchText';
+import { matchesSearch, normalizeSearch } from '../../../shared/utils/searchText';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiErrors } from '../../auth/services/authApi';
 import { bookingApi } from '../services/bookingApi';
@@ -22,6 +22,53 @@ function Field({ label, children, className = '' }) {
   return <label className={`booking-form-field ${className}`}><span>{label}</span>{children}</label>;
 }
 
+function randomSuffix(previous) {
+  const number = Math.floor(Math.random() * 1000);
+  return String(number === Number(previous) ? (number + 1) % 1000 : number).padStart(3, '0');
+}
+
+function transferContent({ contactName, date, transferSuffix }) {
+  // receipt_reference có 120 ký tự, dành 9 ký tự cuối cho YYMMDD và hậu tố.
+  const name = normalizeSearch(contactName).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 111);
+  if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+  return name + date.slice(2).replaceAll('-', '') + transferSuffix;
+}
+
+function TransferField({ content, enabled, error, onRegenerate }) {
+  const input = useRef(null);
+  const [feedback, setFeedback] = useState(null);
+  useEffect(() => {
+    if (!feedback) return undefined;
+    const timer = setTimeout(() => setFeedback(null), 3500);
+    return () => clearTimeout(timer);
+  }, [feedback]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setFeedback({ message: 'Đã sao chép nội dung chuyển khoản.' });
+    } catch {
+      input.current?.select();
+      setFeedback({ message: 'Không thể tự sao chép. Hãy sao chép phần đã chọn.' });
+    }
+  };
+
+  return <div className={`booking-form-field booking-transfer-field${error ? ' is-invalid' : ''}`}>
+    <span>
+      <label htmlFor="booking-transfer-content">Nội dung chuyển khoản{enabled ? ' *' : ''}</label>
+      {error
+        ? <button type="button" onClick={onRegenerate}>Tạo nội dung mới</button>
+        : <button type="button" onClick={copy} disabled={!content}>Sao chép</button>}
+    </span>
+    <input ref={input} id="booking-transfer-content" value={content} readOnly disabled={!enabled}
+      placeholder="Nhập họ tên và chọn ngày booking" aria-invalid={Boolean(error)}
+      aria-describedby="booking-transfer-status" />
+    <small id="booking-transfer-status" role="status" className={error ? 'booking-field-error' : 'booking-field-hint'}>
+      {error || feedback?.message}
+    </small>
+  </div>;
+}
+
 // Thu thông tin khách, hạng phòng, giá và xác nhận thu cọc trước khi tạo booking.
 // GCMB-FLOW: BOOKING-CREATE [FE 1] — form con nhận onCreate={createBooking} từ BookingManagementPage.
 // State form giữ dữ liệu đang nhập; cập nhật state làm React hiển thị lại form và tóm tắt, chưa ghi database.
@@ -35,8 +82,10 @@ export default function BookingCreatePage({ user, options, optionsLoading, optio
     contactName: '', contactPhone: '', date: initialDate, time: initialTime,
     roomTypeId: '', pricingMode: 'COMBO', comboId: '',
     durationHours: '2', note: '', depositEnabled: false,
-    paymentMethod: 'BANK_TRANSFER', transaction: '',
+    paymentMethod: 'BANK_TRANSFER',
     ...savedDraft.current?.form,
+    transferSuffix: savedDraft.current?.form?.transferSuffix ?? randomSuffix(),
+    cashNote: savedDraft.current?.form?.cashNote ?? (savedDraft.current?.form?.paymentMethod === 'CASH' ? savedDraft.current.form.transaction || '' : ''),
     guestCount: String(savedDraft.current?.form?.guestCount ?? ''),
     channel: ['FACEBOOK', 'TIKTOK', 'ZALO', 'INSTAGRAM', 'WALK_IN'].includes(savedDraft.current?.form?.channel) ? savedDraft.current.form.channel : '',
   }));
@@ -45,10 +94,10 @@ export default function BookingCreatePage({ user, options, optionsLoading, optio
   const [loadingAvailability, setLoadingAvailability] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [transferConflict, setTransferConflict] = useState(null);
   const [touched, setTouched] = useState({});
   const [comboSearch, setComboSearch] = useState('');
   const comboDialogRef = useRef(null);
-  const paymentReferenceInput = useRef(null);
 
   useEffect(() => { saveBookingDraft(user, form, false); }, [user, form]);
 
@@ -98,8 +147,14 @@ export default function BookingCreatePage({ user, options, optionsLoading, optio
   const depositAmountValid = Number.isFinite(depositAmount) && depositAmount > 0;
   const contactPhoneError = !form.contactPhone.trim() ? 'Nhập số điện thoại.' : phoneFormatError(form.contactPhone);
 
-const paymentReferenceRequired = form.depositEnabled && depositAmountValid && !cashPayment;
-const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transaction.trim());
+  const transferEnabled = form.depositEnabled && !cashPayment;
+  const content = transferEnabled ? transferContent(form) : '';
+  const transferError = transferConflict?.content === content ? transferConflict.message : '';
+  const regenerate = () => {
+    setForm({ ...form, transferSuffix: randomSuffix(form.transferSuffix) });
+    setTransferConflict(null);
+    setFormError('');
+  };
   const bookingBlockers = [];
   if (!['FACEBOOK', 'TIKTOK', 'ZALO', 'INSTAGRAM', 'WALK_IN'].includes(form.channel)) bookingBlockers.push('Chọn nguồn khách.');
   if (!form.contactName.trim()) bookingBlockers.push('Nhập họ tên khách.');
@@ -116,7 +171,8 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
     else bookingBlockers.push('Không có phòng trống đủ chỗ cho số khách đã nhập. Hãy đổi thời gian hoặc hạng phòng.');
   }
   if (form.depositEnabled && !depositAmountValid) bookingBlockers.push('Chưa tính được cọc 30%; hãy kiểm tra lại báo giá booking.');
-  if (!paymentReferenceValid) bookingBlockers.push('Nhập mã giao dịch / ghi chú khi thu tiền cọc.');
+  if (transferEnabled && !content) bookingBlockers.push('Nhập họ tên khách bằng chữ Latin và chọn ngày booking để tạo nội dung chuyển khoản.');
+  if (transferError) bookingBlockers.push(transferError);
   const bookingReady = !optionsLoading && !loadingAvailability && !availabilityError && bookingBlockers.length === 0;
   const showContactNameError = Boolean(touched.contactName && !form.contactName.trim());
   const showContactPhoneError = Boolean((touched.contactPhone || form.contactPhone) && contactPhoneError);
@@ -126,19 +182,9 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
   const showComboError = Boolean(form.pricingMode === 'COMBO' && !selectedCombo && (touched.pricingMode || touched.comboId));
   const showDurationError = Boolean(form.pricingMode === 'HOURLY' && !hourlyDurationValid && touched.durationHours);
   const showDepositAmountError = Boolean(form.depositEnabled && !depositAmountValid && (touched.depositEnabled || touched.depositAmount));
-  const showPaymentReferenceError = Boolean(paymentReferenceRequired && !paymentReferenceValid && touched.transaction);
-  const paymentReferenceServerError = /mã giao dịch/i.test(formError) ? formError : '';
-  const paymentReferenceFieldError = showPaymentReferenceError || Boolean(paymentReferenceServerError);
-  const paymentReferenceFieldErrorText = paymentReferenceServerError || 'Nhập mã giao dịch của khoản tiền cọc đã nhận.';
   const scheduleErrorMessage = plannedStart && plannedStart <= new Date()
     ? 'Thời gian bắt đầu của booking đặt trước không được ở quá khứ. Vui lòng chọn lại thời gian.'
     : 'Nhập ngày hợp lệ và giờ theo định dạng HH:mm, từ 00:00 đến 23:59.';
-
-  useEffect(() => {
-    if (paymentReferenceServerError) {
-      paymentReferenceInput.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-    }
-  }, [paymentReferenceServerError]);
 
   useEffect(() => {
     if (!form.roomTypeId && roomTypes[0]) setForm((current) => ({ ...current, roomTypeId: roomTypes[0].id }));
@@ -223,9 +269,10 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
         note: null,
         depositAmount: form.depositEnabled ? depositAmount : 0,
         paymentMethod: form.depositEnabled && depositAmount > 0 ? paymentMethod : null,
-        paymentReference: form.depositEnabled && depositAmount > 0 ? form.transaction.trim() || null : null,
+        paymentReference: form.depositEnabled ? (cashPayment ? form.cashNote.trim() || null : content) : null,
       });
       if (result?.ok) clearBookingDraft(user);
+      if (result?.transferConflict) setTransferConflict({ content, message: result.transferConflict });
       if (result?.error) setFormError(result.error);
     } catch (error) {
       const errors = apiErrors(error);
@@ -338,12 +385,11 @@ const paymentReferenceValid = !paymentReferenceRequired || Boolean(form.transact
             {showDepositAmountError && <small id="booking-deposit-error" className="booking-field-error" aria-live="polite">Chưa tính được cọc 30%; hãy kiểm tra lại báo giá booking.</small>}
           </Field>
           <Field label="Phương thức"><select name="paymentMethod" value={form.paymentMethod} onChange={change} disabled={!form.depositEnabled}><option value="BANK_TRANSFER">Chuyển khoản</option><option value="CASH">Tiền mặt</option></select></Field>
-          <Field label={`${cashPayment ? 'Ghi chú' : 'Mã giao dịch'}${paymentReferenceRequired ? ' *' : ''}`} className={paymentReferenceFieldError ? 'is-invalid' : ''}>
-            <input ref={paymentReferenceInput} name="transaction" value={form.transaction} onChange={change} onBlur={() => markTouched('transaction')} disabled={!form.depositEnabled} required={paymentReferenceRequired} maxLength={120} placeholder={cashPayment ? 'Ghi chú khoản cọc' : 'Nhập mã giao dịch đã nhận cọc'} aria-invalid={paymentReferenceFieldError} aria-describedby={paymentReferenceFieldError ? 'booking-deposit-reference-error' : undefined} />
-            {paymentReferenceFieldError && <small id="booking-deposit-reference-error" className="booking-field-error" aria-live="polite">{paymentReferenceFieldErrorText}</small>}
-          </Field>
+          {cashPayment ? <Field label="Ghi chú">
+            <input name="cashNote" value={form.cashNote} onChange={change} disabled={!form.depositEnabled} maxLength={120} placeholder="Ghi chú khoản cọc" />
+          </Field> : <TransferField key={content} content={content} enabled={transferEnabled} error={transferError} onRegenerate={regenerate} />}
         </div>
-        <p className="booking-feature-note">Cọc tự tính bằng 30% giá booking. Lễ tân kiểm tra đã nhận đủ tiền cọc trước khi bấm Tạo booking. Chuyển khoản nhập mã giao dịch / ghi chú.</p>
+        <p className="booking-feature-note">Cọc tự tính bằng 30% giá booking. {transferEnabled && 'Gửi nội dung chuyển khoản cho khách. '}Kiểm tra đã nhận đủ tiền cọc trước khi bấm Tạo booking.</p>
       </section>
 
       <aside className="booking-summary-card">

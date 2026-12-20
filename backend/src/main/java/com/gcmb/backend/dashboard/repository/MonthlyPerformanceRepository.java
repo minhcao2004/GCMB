@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import com.gcmb.backend.dashboard.cache.ReportCache;
+import com.gcmb.backend.finance.service.FinancialPeriodService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -252,7 +253,12 @@ public class MonthlyPerformanceRepository {
   // MonthlyPerformanceService.report gọi hàm này cho tháng đã chọn và tháng liền trước.
   // Khi selected là mã cơ sở của quản lý, dòng kết quả tháng đã chọn được trả về trong trường result.
   public List<Map<String, Object>> monthlyRows(LocalDate start, UUID selected) {
-    return reportCache.get("MonthlyPerformanceRepository.monthlyRows", () -> monthlyRowsQuery(start, selected), start, selected);
+    LocalDate today = LocalDate.now(FinancialPeriodService.ZONE);
+    YearMonth month = YearMonth.from(start);
+    LocalDate occupancyThrough = month.equals(YearMonth.from(today)) ? today : month.atEndOfMonth();
+    // Đổi khóa khi sang ngày mới để không dùng công suất của hôm qua.
+    return reportCache.get("MonthlyPerformanceRepository.monthlyRows",
+        () -> monthlyRowsQuery(start, selected, occupancyThrough), start, selected, occupancyThrough);
   }
 
   /**
@@ -262,8 +268,8 @@ public class MonthlyPerformanceRepository {
    * expense_rows gộp khoản đã trả và chi phí ghi nhận theo kỳ. cost tách chi phí vận hành và chi phí đầu tư.
    * bookings xếp lượt đặt theo ngày nhận phòng dự kiến. Lượt hoàn tất cần có hóa đơn đã tất toán.
    *
-   * <p>occupied lấy phần thời gian giao giữa mỗi lượt sử dụng và khung 08:00–20:00 của từng ngày, đổi giây ra giờ.
-   * room_capacity đếm phòng có thể phục vụ. Số giờ có thể bán bằng số phòng nhân số ngày trong tháng nhân 12.
+   * <p>occupied và room_capacity cùng tính từ đầu tháng đến hết hôm nay hoặc hết tháng đã qua.
+   * Mỗi phòng có thể phục vụ đóng góp 24 giờ mỗi ngày, kể cả ngày cuối của khoảng tính.
    * Đây là công suất theo tháng. Vòng tròn Trạng thái phòng lấy số phòng tại thời điểm xem từ branchOperations.
    *
    * <p>salary đổi dấu các bút toán chi lương và ứng lương để tính chi phí. cash_movements và cash giữ dấu thu, chi
@@ -272,9 +278,9 @@ public class MonthlyPerformanceRepository {
    *
    * <p>SELECT cuối lấy cơ sở làm gốc để vẫn có dòng khi tháng không phát sinh. Lợi nhuận bằng doanh thu trừ chi phí vận hành và lương.
    * Chi phí đầu tư được trả về riêng. Biên lợi nhuận và công suất chỉ có giá trị khi mẫu số tương ứng dương.
-   * Các cặp ngày truyền vào theo thứ tự dấu hỏi. Riêng điều kiện lọc lượt phân phòng nhận mốc cuối trước mốc đầu.
+   * Ngoài công suất phòng, các chỉ số vẫn dùng khoảng từ đầu tháng đến trước đầu tháng kế tiếp.
    */
-  private List<Map<String, Object>> monthlyRowsQuery(LocalDate start, UUID selected) {
+  private List<Map<String, Object>> monthlyRowsQuery(LocalDate start, UUID selected, LocalDate occupancyThrough) {
     return jdbcTemplate.queryForList("""
       WITH bill_lines AS (
         SELECT b.id,b.branch_id,b.net_amount,
@@ -314,28 +320,19 @@ public class MonthlyPerformanceRepository {
         WHERE (b.planned_start AT TIME ZONE br.timezone)::date>=? AND (b.planned_start AT TIME ZONE br.timezone)::date<?
         GROUP BY b.branch_id
       ), occupied AS (
-        -- Mỗi lượt phòng/ngày: giờ dùng = MAX(0, MIN(kết thúc, 20h) - MAX(starts_at, 08h)) / 3600 giây.
-        -- Kết thúc dùng actual_end nếu có, nếu không dùng ends_at; chỉ tính OCCUPIED/FINISHED.
-        -- Chỉ cộng lượt thuộc phòng hiện không INACTIVE/UNDER_MAINTENANCE; cộng mọi ngày trong tháng.
-        SELECT br.id branch_id,COALESCE(sum(greatest(0,extract(epoch FROM
-          (least(COALESCE(a.actual_end,a.ends_at),((d.day::date+time '20:00') AT TIME ZONE br.timezone))-
-           greatest(a.starts_at,((d.day::date+time '08:00') AT TIME ZONE br.timezone))))/3600)),0) occupied_hours
-        FROM gcmb.branch br CROSS JOIN generate_series(?::date,(?::date-1),interval '1 day') d(day)
-        -- Lọc trước theo cả tháng để không ghép mọi lượt phân phòng với từng ngày; điều kiện theo ngày bên dưới vẫn quyết định kết quả.
-        -- Chỉ cộng giờ khi có lượt phân phòng. Dòng rỗng khiến LEAST/GREATEST tính đủ 12 giờ.
-        JOIN (SELECT a.* FROM gcmb.room_allocation a JOIN gcmb.branch ab ON ab.id=a.branch_id
-          WHERE a.state IN ('OCCUPIED','FINISHED')
-            AND a.starts_at<(((?::date-1)+time '20:00') AT TIME ZONE ab.timezone)
-            AND COALESCE(a.actual_end,a.ends_at)>((?::date+time '08:00') AT TIME ZONE ab.timezone)) a ON a.branch_id=br.id
-          AND a.starts_at<((d.day::date+time '20:00') AT TIME ZONE br.timezone)
-          AND COALESCE(a.actual_end,a.ends_at)>((d.day::date+time '08:00') AT TIME ZONE br.timezone)
-          AND EXISTS (SELECT 1 FROM gcmb.room r WHERE r.id=a.room_id AND r.operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE'))
+        -- Cắt mỗi lượt đúng một lần, loại phần sau ngày cuối tính công suất.
+        SELECT br.id branch_id, sum(greatest(0,extract(epoch FROM
+          (least(COALESCE(a.actual_end,a.ends_at),br.to_at) - greatest(a.starts_at,br.from_at))))) / 3600 occupied_hours
+        FROM (SELECT id, ?::date::timestamp AT TIME ZONE timezone AS from_at,
+                         ?::date::timestamp AT TIME ZONE timezone AS to_at FROM gcmb.branch) br
+        JOIN gcmb.room_allocation a ON a.branch_id=br.id
+          AND a.state IN ('OCCUPIED','FINISHED')
+          AND a.starts_at < br.to_at AND COALESCE(a.actual_end,a.ends_at) > br.from_at
+        JOIN gcmb.room r ON r.id=a.room_id AND r.operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE')
         GROUP BY br.id
       ), room_capacity AS (
-        -- Sức chứa tháng = số phòng hiện không INACTIVE/UNDER_MAINTENANCE * số ngày trong tháng * 12 giờ.
-        -- Lấp đầy cơ sở (%) = tổng giờ dùng / sức chứa tháng * 100; không có phòng thì trả NULL.
-        SELECT branch_id,count(*) FILTER (WHERE operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE')) rooms
-        FROM gcmb.room GROUP BY branch_id
+        SELECT branch_id, count(*) * ?::numeric * 24 AS sellable_hours
+        FROM gcmb.room WHERE operating_status NOT IN ('INACTIVE','UNDER_MAINTENANCE') GROUP BY branch_id
       ), salary AS (
         SELECT fe.branch_id,sum(-fe.amount_signed) amount,count(*) payments FROM gcmb.financial_transaction ft
         JOIN gcmb.financial_entry fe ON fe.transaction_id=ft.id
@@ -382,8 +379,8 @@ public class MonthlyPerformanceRepository {
           (COALESCE(rv.bill_revenue,0)+COALESCE(f.amount,0)-COALESCE(c.opex,0)-COALESCE(s.amount,0))*100/(COALESCE(rv.bill_revenue,0)+COALESCE(f.amount,0)) END margin,
         COALESCE(bk.booking_count,0) "bookingCount",COALESCE(bk.completed,0) "completedBookings",
         COALESCE(bk.cancelled_no_show,0) "cancelledNoShowBookings",
-        CASE WHEN COALESCE(rc.rooms,0)>0 THEN COALESCE(o.occupied_hours,0)/(rc.rooms*((?-?)::numeric)*12)*100 END "occupancyRate",
-        COALESCE(o.occupied_hours,0) "occupiedRoomHours",COALESCE(rc.rooms,0)*((?-?)::numeric)*12 "sellableRoomHours",
+        COALESCE(o.occupied_hours,0)*100/NULLIF(rc.sellable_hours,0) "occupancyRate",
+        COALESCE(o.occupied_hours,0) "occupiedRoomHours",COALESCE(rc.sellable_hours,0) "sellableRoomHours",
         COALESCE(fp.status,'OPEN') "periodStatus"
       FROM gcmb.branch b LEFT JOIN revenue rv ON rv.branch_id=b.id LEFT JOIN cost c ON c.branch_id=b.id
       LEFT JOIN salary s ON s.branch_id=b.id LEFT JOIN cash cf ON cf.branch_id=b.id LEFT JOIN forfeiture f ON f.branch_id=b.id
@@ -394,16 +391,14 @@ public class MonthlyPerformanceRepository {
       start,start.plusMonths(1), // legacy expenses
       start,start.plusMonths(1), // finance requests
       start,start.plusMonths(1), // bookings
-      start,start.plusMonths(1), // occupancy days
-      start.plusMonths(1),start, // occupancy allocation window
+      start,occupancyThrough.plusDays(1), // mốc cuối loại trừ, kể cả lượt qua đêm
+      occupancyThrough.getDayOfMonth(), // tính đủ 24 giờ cho hôm nay
       start,start.plusMonths(1), // payroll movements
       start,start.plusMonths(1), // posted cash ledger
       start,start.plusMonths(1), // received payments not posted to the ledger
       start,start.plusMonths(1), // legacy expense payments not posted to the ledger
       start,start.plusMonths(1), // finance request payments
       start,start.plusMonths(1), // forfeited deposits
-      YearMonth.from(start).lengthOfMonth(), 0, // monthly occupancy rate
-      YearMonth.from(start).lengthOfMonth(), 0, // available room-hours
       start.withDayOfMonth(1), selected, selected);
   }
 

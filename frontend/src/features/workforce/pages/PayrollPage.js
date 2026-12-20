@@ -242,6 +242,7 @@ export default function PayrollPage() {
         recorded(`Đã ghi nhận lô ${count} nhân viên · ${vnd(amount)}.`);
       }}/>}
     {(dialog?.type === 'advance' || dialog?.type === 'individual') && <PayrollResultDialog
+      branches={branches} initialBranchId={branch?.id}
       entry={dialog.row} employees={options?.employees || []} month={month} version={data?.version}
       onClose={() => setDialog(null)} onRecorded={recorded}/>}
     {dialog?.type === 'detail' && <PayrollEntryDetail entry={dialog.row} month={month} onClose={() => setDialog(null)}

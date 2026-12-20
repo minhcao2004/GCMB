@@ -22,9 +22,11 @@ export default function BranchPayrollPage({ branchScope, readOnly }) {
   const [month, setMonth] = useState(today().slice(0, 7));
   const [effectiveFrom, setEffectiveFrom] = useState(today());
   const [amount, setAmount] = useState('');
+  const [rateLoading, setRateLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  // Tải danh sách nhân viên hiện tại và nhân viên có phân ca trong tháng đã chọn.
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -40,6 +42,28 @@ export default function BranchPayrollPage({ branchScope, readOnly }) {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [branchScope, month, revision]);
+
+  // Chọn nhân viên hoặc đổi ngày hiệu lực sẽ tải lại đơn giá áp dụng tại cơ sở.
+  useEffect(() => {
+    setAmount('');
+    if (!employeeId || !effectiveFrom) {
+      setRateLoading(false);
+      return;
+    }
+    let active = true;
+    setRateLoading(true);
+    // GET trả amount để điền vào ô đơn giá. Ô giữ trống nếu chưa có mức giá áp dụng.
+    financeApi.get(base + '/hourly-rates', { employeeId, effectiveFrom }, branchScope)
+      .then(({ amount: configuredAmount }) => {
+        if (active && configuredAmount != null) setAmount(String(configuredAmount));
+      })
+      .catch((e) => { if (active) setError(Object.values(apiErrors(e)).join(' ')); })
+      .finally(() => { if (active) setRateLoading(false); });
+    // Bỏ qua phản hồi cũ khi người dùng đã đổi nhân viên, ngày hoặc cơ sở.
+    return () => { active = false; };
+  }, [branchScope, employeeId, effectiveFrom]);
+
+  // Chế độ bổ sung công cũ lấy nhân viên từ danh sách của tháng đã chọn.
   const choices = historicalRates ? monthlyEmployees : employees;
 
   async function save(path, body, message) {
@@ -47,9 +71,11 @@ export default function BranchPayrollPage({ branchScope, readOnly }) {
     setError('');
     setNotice('');
     try {
+      // POST ghi đơn giá khi người dùng bấm Lưu đơn giá.
       const result = await financeApi.post(base + path, body, branchScope);
       if (message) {
         setNotice(result?.message || message);
+        // Tăng revision để tải lại danh sách sau khi lưu thành công.
         setRevision((value) => value + 1);
       }
     } catch (e) {
@@ -94,6 +120,7 @@ export default function BranchPayrollPage({ branchScope, readOnly }) {
       <label>Nhân viên
         <select value={employeeId} onChange={(event) => {
           const id = event.target.value;
+          // Đổi employeeId kích hoạt useEffect tự điền đơn giá.
           setEmployeeId(id);
           setError('');
           setNotice('');
@@ -104,6 +131,7 @@ export default function BranchPayrollPage({ branchScope, readOnly }) {
       </label>
       <form onSubmit={(event) => {
         event.preventDefault();
+        if (rateLoading) return;
         if (historicalRates && (!effectiveFrom.startsWith(month) || month >= today().slice(0, 7))) {
           setError('Vui lòng chọn tháng đã kết thúc và ngày hiệu lực trong tháng công cũ đã chọn.');
           return;
@@ -117,9 +145,10 @@ export default function BranchPayrollPage({ branchScope, readOnly }) {
             min={historicalRates ? month + '-01' : undefined}
             max={historicalRates ? monthEnd(month) : undefined} /></label>
           <label>Đơn giá (đ/giờ)
-            <MoneyInput required value={amount} onValueChange={setAmount} />
+            <MoneyInput required value={amount} onValueChange={setAmount} disabled={rateLoading}
+              placeholder={rateLoading ? 'Đang tải đơn giá…' : undefined} />
           </label>
-          <button type="submit">Lưu đơn giá</button>
+          <button type="submit" disabled={rateLoading}>Lưu đơn giá</button>
         </fieldset>
       </form>
     </section>
