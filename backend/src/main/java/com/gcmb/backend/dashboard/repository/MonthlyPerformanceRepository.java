@@ -221,7 +221,6 @@ public class MonthlyPerformanceRepository {
     //    với billCount và fnbRevenue bằng 0. NOT EXISTS tránh trả hai dòng cho ngày đã có hóa đơn.
     // Ngày không có hóa đơn lẫn cọc tịch thu sẽ vắng trong kết quả. Giao diện tự điền số 0 trên trục thời gian.
     return jdbcTemplate.queryForList("""
-    // lấy tiền hóa đơn
       WITH bills AS (SELECT b.id,b.branch_id,(b.completed_at AT TIME ZONE br.timezone)::date AS report_date,b.net_amount,
         COALESCE(sum(l.amount) FILTER (WHERE l.order_line_id IS NULL AND c.kind='ROOM'),0) room,
         COALESCE(sum(l.amount) FILTER (WHERE l.order_line_id IS NOT NULL),0) fnb,
@@ -231,7 +230,6 @@ public class MonthlyPerformanceRepository {
         WHERE b.status='SETTLED' AND (b.completed_at AT TIME ZONE br.timezone)::date>=?
           AND (b.completed_at AT TIME ZONE br.timezone)::date<? AND (?::uuid IS NULL OR b.branch_id=?)
         GROUP BY b.id,b.branch_id,report_date,b.net_amount), forfeitures AS (
-        // Lấy tiền cọc
         SELECT bk.branch_id,(de.created_at AT TIME ZONE br.timezone)::date AS report_date,sum(de.amount) amount
         FROM gcmb.deposit_entry de JOIN gcmb.deposit d ON d.id=de.deposit_id
         JOIN gcmb.booking bk ON bk.id=d.booking_id JOIN gcmb.branch br ON br.id=bk.branch_id
@@ -241,7 +239,6 @@ public class MonthlyPerformanceRepository {
       SELECT bills.report_date AS date,sum(room) "roomRevenue",sum(fnb) "fnbRevenue",sum(overtime) "overtimeRevenue",
         sum(net_amount-room-fnb-overtime) "otherRevenue",sum(net_amount) "billRevenue",count(*) "billCount",
         COALESCE((SELECT sum(f.amount) FROM forfeitures f WHERE f.report_date=bills.report_date),0) "forfeitedDeposits",
-        // công thức tính doanh thu = tổng tiền hóa đơn + tổng tiền cọc
         sum(net_amount)+COALESCE((SELECT sum(f.amount) FROM forfeitures f WHERE f.report_date=bills.report_date),0) revenue
       FROM bills GROUP BY bills.report_date
       UNION ALL
