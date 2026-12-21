@@ -14,6 +14,7 @@ import { Drawer } from '../../../shared/components/Overlays';
 import { formatDateLabel } from '../../../shared/utils/dateLabel';
 import MoneyInput from '../../../shared/components/MoneyInput';
 import apiClient from '../../../api/client';
+import IncidentAssetPicker from '../components/IncidentAssetPicker';
 import IncidentAssessmentForm from '../components/IncidentAssessmentForm';
 import IncidentRepairForm from '../components/IncidentRepairForm';
 import IncidentDateInput, { incidentDateIso, incidentToday } from '../components/IncidentDateInput';
@@ -91,11 +92,20 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
    setAssets([]);
    setAssetsLoading(true);
    setError('');
-   equipmentIncidentApi.assets(role).then(setAssets).catch(e => setError(errorText(e))).finally(() => setAssetsLoading(false));
  };
+ useEffect(() => {
+   if (mode !== 'create') return;
+   let active = true;
+   equipmentIncidentApi.assets(role)
+     .then(items => { if (active) setAssets(items || []); })
+     .catch(e => { if (active) setError(errorText(e)); })
+     .finally(() => { if (active) setAssetsLoading(false); });
+   return () => { active = false; };
+ }, [mode, role]);
  // UC-70/BR-115/BR-116: Gửi báo cáo và chứng cứ tùy chọn để máy chủ xác minh loại file/dung lượng.
  const submit = async (event) => {
    event.preventDefault();
+   if (busy || assetsLoading || !assets.some(asset => asset.id === form.assetId)) return;
    if (!form.severity) {
      setSeverityMissing(true);
      return;
@@ -233,14 +243,9 @@ export default function EquipmentIncidentsPage({user,headOffice=false,initialInc
  </div>
  <p className="ei-footnote">Lịch sử sự cố được lưu cùng thiết bị · {headOffice ? 'Đang xem sự cố của mọi cơ sở' : 'Chỉ thao tác trong cơ sở được phân quyền'}</p>
  {mode === 'create' && <div className="ei-overlay" onMouseDown={e=>e.target===e.currentTarget&&setMode('')}><aside className="ei-drawer"><header><div><h2>Báo sự cố thiết bị</h2><p>{branchName}</p></div><button onClick={()=>setMode('')} aria-label="Đóng">×</button></header><form onSubmit={submit}><div className="ei-fields">
-   <label>Thiết bị *
-     <select required disabled={assetsLoading || !assets.length} value={form.assetId} onChange={e => setForm({ ...form, assetId: e.target.value })}>
-       <option value="">Chọn thiết bị</option>
-       {assets.map(asset => <option key={asset.id} value={asset.id}>{asset.code} · {asset.name}</option>)}
-     </select>
-   </label>
-   {assetsLoading && <small>Đang tải thiết bị của cơ sở…</small>}
-   {!assetsLoading && !assets.length && <p className="ei-error" role="alert">Cơ sở chưa có thiết bị đang hoạt động để báo sự cố. Vui lòng nhờ quản lý cơ sở kiểm tra danh sách thiết bị.</p>}
+   <IncidentAssetPicker assets={assets} loading={assetsLoading} value={form.assetId}
+     onChange={assetId => setForm(current => ({ ...current, assetId }))} />
+   {!assetsLoading && !assets.length && !error && <p className="wide ei-error" role="alert">Cơ sở chưa có thiết bị đang hoạt động để báo sự cố. Vui lòng nhờ quản lý cơ sở kiểm tra danh sách thiết bị.</p>}
    <label className="wide">Mô tả sự cố *
      <textarea required rows="4" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
    </label>

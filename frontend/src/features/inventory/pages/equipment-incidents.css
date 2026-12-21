@@ -243,6 +243,101 @@
 
 .ei-plan-context { border-top: 1px solid var(--gcmb-color-line); padding-top: 12px; }
 
+/* Bộ chọn thiết bị của biểu mẫu báo sự cố */
+.equipment-incidents .ei-drawer > header { padding: 20px 30px 16px; }
+.ei-asset-picker, .ei-asset-controls > * { min-width: 0; }
+.ei-asset-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: end;
+  gap: 16px;
+  position: relative;
+}
+.ei-asset-field { display: grid; gap: 7px; }
+.ei-asset-input { position: relative; color: var(--gcmb-color-text); }
+.ei-asset-input input { padding-inline: 38px 44px; font: inherit; font-size: 14px; text-overflow: ellipsis; }
+.ei-asset-input input::placeholder { color: var(--gcmb-color-text); }
+.ei-asset-input > svg, .ei-asset-input button {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.ei-asset-input > svg { width: 18px; height: 18px; pointer-events: none; }
+.ei-asset-input > svg:first-child { left: 12px; }
+.ei-asset-input > svg:last-child { right: 12px; }
+.ei-asset-input input[aria-expanded="true"] + svg { transform: translateY(-50%) rotate(180deg); }
+.ei-asset-input button {
+  right: 1px;
+  width: 44px;
+  height: 44px;
+  background: none;
+  color: inherit;
+  border: 0;
+  border-radius: var(--gcmb-radius-control);
+  cursor: pointer;
+  font-size: 21px;
+}
+.ei-asset-input button:hover, .ei-asset-input button:active { color: var(--gcmb-color-ink); background: var(--gcmb-color-bg); }
+.ei-asset-controls :is(input, select, button):focus-visible { outline: 2px solid var(--gcmb-color-info); outline-offset: 1px; }
+.ei-asset-results {
+  position: absolute;
+  z-index: 4;
+  inset: calc(100% + 6px) 0 auto;
+  max-height: min(330px, 45vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  background: var(--gcmb-color-panel);
+  color: var(--gcmb-color-ink);
+  border: 1px solid var(--gcmb-color-line);
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgb(26 26 46 / 14%);
+}
+.ei-asset-results [role="option"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(38%);
+  align-items: center;
+  gap: 3px 10px;
+  padding: 10px 12px;
+  border-radius: var(--gcmb-radius-control);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+.ei-asset-results [role="option"]:hover { background: var(--gcmb-color-bg); }
+.ei-asset-results [role="option"].is-active {
+  background: var(--gcmb-color-primary-soft);
+  box-shadow: inset 3px 0 var(--gcmb-color-primary);
+}
+.ei-asset-results [aria-selected="true"] strong::before { content: "✓ "; }
+.ei-asset-results strong {
+  grid-area: 1 / 2 / 3;
+  padding: 4px 8px;
+  background: var(--gcmb-color-info-soft);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ei-asset-results small, .ei-asset-info {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--gcmb-color-text);
+  overflow-wrap: anywhere;
+}
+.ei-asset-info { display: block; margin-top: 7px; }
+.ei-asset-results p { margin: 0; padding: 14px; font-size: 14px; color: var(--gcmb-color-text); }
+.ei-asset-picker .ei-error { margin: 8px 0 0; }
+
+@media (max-width: 600px) {
+  .equipment-incidents .ei-drawer > header { padding: 16px; }
+  .ei-asset-controls { grid-template-columns: minmax(0, 1fr); }
+  .ei-asset-results [role="option"] { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .ei-asset-results strong { grid-area: auto; justify-self: start; }
+  .ei-fields .ei-asset-controls select, .ei-fields .ei-asset-controls .ei-asset-input input[type="text"] { font-size: 16px; }
+}
+
 @media (max-width: 520px) {
   .gcmb-ui-dialog.ei-incident-drawer { border-radius: 0; }
   .ei-incident-drawer :is(.gcmb-ui-dialog__header, .gcmb-ui-dialog__body, .gcmb-ui-dialog__footer) { padding: 14px; }

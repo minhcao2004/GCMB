@@ -21,9 +21,9 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-async function openReport(role) {
+async function openReport(role, assets = [{ id: 'asset-1', code: 'EQ-01', name: 'Máy chiếu' }]) {
   equipmentIncidentApi.list.mockResolvedValue([]);
-  equipmentIncidentApi.assets.mockResolvedValue([{ id: 'asset-1', code: 'EQ-01', name: 'Máy chiếu' }]);
+  equipmentIncidentApi.assets.mockResolvedValue(assets);
   render(<EquipmentIncidentsPage user={{ role, branchName: 'Hoa Bằng', branchId: 'branch-1' }} />);
   fireEvent.click(screen.getByRole('button', { name: /Báo sự cố/ }));
   const asset = screen.getByLabelText(/Thiết bị \*/);
@@ -42,7 +42,8 @@ test('reception selects the incident severity before submitting without planning
   expect(screen.queryByLabelText(/Đề xuất phương án sửa/)).not.toBeInTheDocument();
   expect(screen.getByLabelText(/Ảnh sự cố/)).not.toBeRequired();
 
-  fireEvent.change(asset, { target: { value: 'asset-1' } });
+  fireEvent.change(asset, { target: { value: 'may chieu' } });
+  fireEvent.keyDown(asset, { key: 'Enter' });
   fireEvent.change(screen.getByLabelText(/Mô tả sự cố/), { target: { value: 'Máy chiếu mất tín hiệu' } });
   const severity = screen.getByLabelText('Mức độ nghiêm trọng *');
   expect(severity).toHaveDisplayValue('Chọn mức độ');
@@ -54,12 +55,80 @@ test('reception selects the incident severity before submitting without planning
 
   fireEvent.change(severity, { target: { value: 'HIGH' } });
   expect(screen.queryByText('Vui lòng chọn mức độ nghiêm trọng.')).not.toBeInTheDocument();
+  fireEvent.change(asset, { target: { value: 'Máy chiếu khác' } });
+  expect(asset).toHaveValue('Máy chiếu khác');
+  expect(asset.validationMessage).toBe('Vui lòng chọn thiết bị trong danh sách.');
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi báo cáo' }));
+  expect(equipmentIncidentApi.create).not.toHaveBeenCalled();
+  // jsdom 16 không phát sự kiện invalid khi nhấn nút gửi như trình duyệt.
+  fireEvent.invalid(asset);
+  expect(asset).toHaveAccessibleDescription('Vui lòng chọn thiết bị trong danh sách.');
+  expect(asset).toHaveAttribute('aria-invalid', 'true');
+  fireEvent.change(asset, { target: { value: 'EQ-01' } });
+  fireEvent.keyDown(asset, { key: 'Enter' });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi báo cáo' }));
 
   await waitFor(() => expect(equipmentIncidentApi.create).toHaveBeenCalledWith({
     assetId: 'asset-1', description: 'Máy chiếu mất tín hiệu', roomUnusable: false,
     severity: 'HIGH', priority: 'NORMAL',
   }, undefined, 'RECEPTIONIST'));
+});
+
+test.each(['BRANCH_MANAGER', 'RECEPTIONIST'])('%s searches assets and clears incompatible selections when the location changes', async role => {
+  const input = await openReport(role, [
+    { id: 'a', name: 'Điều hòa Daikin', code: 'TS-01', roomCode: 'K01', location: 'King 01' },
+    { id: 'b', name: 'Điều hòa Daikin', code: 'TS-02', roomCode: 'K02', location: 'King 02' },
+    { id: 'c', name: 'Loa', code: 'TS-03', location: 'Sảnh chính' },
+    { id: 'd', name: 'Loa', code: 'TS-04' },
+  ]);
+  const room = screen.getByLabelText('Phòng / Khu vực');
+  const setRoom = name => fireEvent.change(room, { target: { value: within(room).getByRole('option', { name }).value } });
+  const search = value => fireEvent.change(input, { target: { value } });
+  const options = () => within(screen.getByRole('listbox')).queryAllByRole('option');
+
+  search('K01  dieu HOA');
+  expect(options()).toHaveLength(1);
+  expect(options()[0]).toHaveTextContent('TS-01');
+  expect(input.validity.valid).toBe(false);
+  fireEvent.click(options()[0]);
+  expect(input).toBeValid();
+  setRoom(/K01/);
+  expect(input).toHaveValue('Điều hòa Daikin');
+  setRoom(/K02/);
+  expect(input).toHaveValue('');
+  expect(input.validity.valid).toBe(false);
+  fireEvent.click(input);
+  expect(options()).toHaveLength(1);
+  expect(options()[0]).toHaveTextContent('TS-02');
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  setRoom(/Tất cả/);
+  expect(input).toHaveAccessibleDescription(/TS-02/);
+  fireEvent.click(input);
+  fireEvent.keyDown(input, { key: 'Escape' });
+  fireEvent.click(input);
+  input.setSelectionRange(4, 4);
+  fireEvent(input, new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: 'k' }));
+  expect(input.selectionStart).toBe(0);
+  expect(input.selectionEnd).toBe(input.value.length);
+  search('k01');
+  input.setSelectionRange(1, 1);
+  fireEvent(input, new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: '0' }));
+  expect(input.selectionStart).toBe(1);
+  expect(input.selectionEnd).toBe(1);
+  search('không tồn tại');
+  expect(input.validity.valid).toBe(false);
+  expect(screen.getByRole('status')).toHaveTextContent('Không tìm thấy thiết bị');
+  fireEvent.keyDown(input, { key: 'Escape' });
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  search('sanh chinh');
+  expect(options()[0]).toHaveTextContent('TS-03');
+  setRoom('Chưa gán phòng');
+  search('ts-04');
+  fireEvent.click(options()[0]);
+  fireEvent.click(screen.getByRole('button', { name: 'Xóa lựa chọn thiết bị' }));
+  expect(input).toHaveValue('');
+  expect(input.validity.valid).toBe(false);
 });
 
 async function openIncident(status, details = {}) {
@@ -186,13 +255,14 @@ test('manager date entry uses day/month/year and sends an ISO date', async () =>
   const provider = screen.getByLabelText(/Đơn vị sửa chữa\/thay thế/);
   expect(provider).toBeRequired();
   fireEvent.change(provider, { target: { value: 'Đơn vị sửa chữa A' } });
-  fireEvent.change(asset, { target: { value: 'asset-1' } });
+  fireEvent.click(asset);
+  fireEvent.click(screen.getByRole('option', { name: /EQ-01/ }));
   fireEvent.change(screen.getByLabelText(/Mô tả sự cố/), { target: { value: 'Máy chiếu mất tín hiệu' } });
   fireEvent.change(screen.getByLabelText('Mức độ nghiêm trọng *'), { target: { value: 'MEDIUM' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi báo cáo' }));
 
   await waitFor(() => expect(equipmentIncidentApi.create).toHaveBeenCalledWith(expect.objectContaining({
-    expectedCompletionOn: dueOn(), serviceProvider: 'Đơn vị sửa chữa A', handlingPlan: 'REPAIR', severity: 'MEDIUM',
+    assetId: 'asset-1', expectedCompletionOn: dueOn(), serviceProvider: 'Đơn vị sửa chữa A', handlingPlan: 'REPAIR', severity: 'MEDIUM',
   }), undefined, 'BRANCH_MANAGER'));
 });
 

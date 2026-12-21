@@ -55,7 +55,7 @@ public class FinancialReportRepository {
         this.reportCache = reportCache;
     }
 
-   
+
     public List<Map<String, Object>> sourceImportRows(LocalDate start, LocalDate end, UUID branchId, String syntheticFilter) {
         return reportCache.get("FinancialReportRepository.sourceImportRows", () -> sourceImportRowsQuery(start, end, branchId, syntheticFilter), start, end, branchId, syntheticFilter);
     }
