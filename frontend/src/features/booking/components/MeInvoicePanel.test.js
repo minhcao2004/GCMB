@@ -114,6 +114,8 @@ describe('issued SePay documents', () => {
     expect(taxInvoiceApi.sePayDocument).toHaveBeenCalledTimes(1);
     expect(taxInvoiceApi.sePayDocument).toHaveBeenCalledWith('booking', true, 'pdf', expect.any(AbortSignal));
     expect(screen.queryByRole('link', { name: 'Tải XML hóa đơn' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Lịch sử email Sandbox.*SePay ghi nhận đã gửi/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cập nhật trạng thái email' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Gửi email hóa đơn' }));
     await waitFor(() => expect(updated).toHaveBeenCalledWith(issued));
     expect(taxInvoiceApi.sePayResend).toHaveBeenCalledWith('booking', { version: 1, reason: 'SANDBOX_DEMO', confirmed: true });
@@ -151,6 +153,7 @@ test('offers a production resend after permanent failure and surfaces a rejected
   taxInvoiceApi.sePayResend.mockRejectedValueOnce(new Error('mail unavailable'));
   render(<MeInvoicePanel detail={issued} accounting onUpdated={jest.fn()} />);
   expect(await screen.findByText('Chưa gửi được')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Cập nhật trạng thái email' })).not.toBeInTheDocument();
   expect(screen.getByText('original@example.invalid')).toBeInTheDocument();
   const button = screen.getByRole('button', { name: 'Gửi lại hóa đơn' });
   expect(button).toBeDisabled();

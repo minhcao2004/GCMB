@@ -118,7 +118,7 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
   const canPreview = Boolean(series) && buyerComplete;
   const useSandboxBuyer = preparingSandbox ? sandboxBuyer : undefined;
   const previewKey = canPreview ? JSON.stringify([id, version, series, date, useSandboxBuyer, previewAttempt]) : '';
-  const canSync = accounting && sePayInvoice && matchesConfig && (inFlight || issued);
+  const canSync = accounting && sePayInvoice && matchesConfig && inFlight;
   const documentKey = state.transactionId || (state.refId === id ? state.refId : '');
   const canDownload = sePayInvoice && matchesConfig && documentKey && issued;
   const issuedRecipient = state.recipientEmail || state.payload?.BuyerEmail || request?.contactEmail;
@@ -285,9 +285,6 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
           {state.emailSentAt && ` · ${state.emailSentAt}`}
         </p>
         {state.emailLookupFailed && <p role="status" className="staff-help">Chưa lấy được lịch sử email từ SePay.</p>}
-        {canSync && <button type="button" disabled={busy || readOnly} onClick={sync}>
-          {action === 'sync' ? 'Đang cập nhật…' : 'Cập nhật trạng thái email'}
-        </button>}
       </div>}
       {accounting && issued && sePayInvoice && invoiceEnvironment === 'production' && deliveryForm && (
         <details className="tax-delivery-details">
@@ -295,7 +292,7 @@ export default function MeInvoicePanel({ detail, accounting, readOnly, onUpdated
           {deliveryForm}
         </details>
       )}
-      {canSync && inFlight && action !== 'issue' && <button className="tax-sync-button" type="button" disabled={busy || readOnly} onClick={sync}>
+      {canSync && action !== 'issue' && <button className="tax-sync-button" type="button" disabled={busy || readOnly} onClick={sync}>
         {action === 'sync' ? 'Đang tra cứu…' : 'Tra cứu kết quả phát hành'}
       </button>}
       {invoiceTotals && sePayInvoice && activeState && !mayPrepare && <InvoiceTotals {...invoiceTotals} />}
