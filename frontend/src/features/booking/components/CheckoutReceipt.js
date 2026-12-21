@@ -107,6 +107,11 @@ export function Summary({
 }) {
   const separateVat = hasVat && !ordinaryReceipt;
   const showAddedVat = !hideZeroAddedVat || vatAmount !== 0;
+  const grossAmountLabel = separateVat && !roomVatIncluded
+    ? 'Tiền hàng trước VAT (gồm phụ thu)'
+    : preview && ordinaryReceipt
+      ? 'Tổng tiền hàng (đã bao gồm phụ phí và VAT)'
+      : 'Tổng tiền hàng (gồm phụ phí)';
   return (
     <>
       <dl className="co-totals">
@@ -128,18 +133,15 @@ export function Summary({
             )}
           />
         ))}
-        <Info label={separateVat && !roomVatIncluded ? 'Tiền hàng trước VAT (gồm phụ thu)' : 'Tổng tiền hàng (gồm phụ phí)'} value={formatVnd(grossAmount)} />
+        <Info label={grossAmountLabel} value={formatVnd(grossAmount)} />
         {discountAmount > 0 && <>
           <Info label="Giảm giá" value={`−${formatVnd(discountAmount)}`} />
           <Info label="Tổng sau giảm giá" value={formatVnd(preTaxAmount)} />
         </>}
         {separateVat && (!roomVatIncluded || showAddedVat) && <Info label={roomVatIncluded ? 'VAT cộng thêm' : 'VAT'} value={pendingVat ? 'Chưa chốt' : formatVnd(vatAmount)} />}
         {separateVat && <Info label={roomVatIncluded ? 'Tổng phải thu' : 'Tổng sau VAT'} value={pendingVat ? 'Chờ tính VAT' : formatVnd(amount)} />}
-        {ordinaryReceipt && (preview || showAddedVat) && (
-          <Info
-            label={preview ? 'VAT (đã bao gồm trong giá dịch vụ)' : 'VAT cộng thêm'}
-            value={formatVnd(vatAmount)}
-          />
+        {ordinaryReceipt && !preview && showAddedVat && (
+          <Info label="VAT cộng thêm" value={formatVnd(vatAmount)} />
         )}
         <Info
           label={preview ? 'Tiền cọc sẽ áp dụng' : 'Tiền cọc đã áp dụng'}

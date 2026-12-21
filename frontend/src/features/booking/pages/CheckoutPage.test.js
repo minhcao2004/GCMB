@@ -65,6 +65,8 @@ test('waits for the server VAT quote without requiring manual F&B classification
   expect(screen.getByText(amountLine('CÒN PHẢI THANH TOÁN', '100.000đ'))).toBeInTheDocument();
   resolveQuote({ vatAmount: 0, amount: 120000, payableAmount: 100000 });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Tiếp tục thanh toán' })).toBeEnabled());
+  expect(screen.getByText(amountLine('Tổng tiền hàng (đã bao gồm phụ phí và VAT)', '120.000đ'))).toBeInTheDocument();
+  expect(screen.queryByText('VAT (đã bao gồm trong giá dịch vụ)')).not.toBeInTheDocument();
   expect(screen.queryByText('VAT cộng thêm')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
   await waitFor(() => expect(checkoutApi.issue).toHaveBeenCalledWith('booking-vat', expect.objectContaining({
@@ -121,7 +123,8 @@ test('shows the payment form before the bill is settled', async () => {
   checkoutApi.bill.mockResolvedValue({ ...bill, status: 'ISSUED', payments: [], remaining: 301000, paid: 0 });
   render(<CheckoutPage />);
 
-  expect(await screen.findByRole('heading', { name: 'Phương thức thanh toán' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Phương thức' })).toBeInTheDocument();
+  expect(screen.getByText(amountLine('Tổng tiền hàng (gồm phụ phí)', '323.000đ'))).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'In hóa đơn' })).toBeNull();
   expect(screen.queryByRole('article', { name: 'Phiếu tính tiền' })).toBeNull();
 });

@@ -89,7 +89,7 @@ export default function GuestRoomOrderPage() {
       // Thử phiên QR lưu theo mã phòng trước. Server trả 401 khi cần mở lại phiên.
       if (savedToken) {
         try {
-          const current = await foodOrderApi.roomMenu(normalizedCode, savedToken);
+          const current = await foodOrderApi.roomMenu(normalizedCode, savedToken);//đã có phiên rồi
           token.current = savedToken;
           setRoom(current.room);
           setItems(current.items || []);
@@ -99,7 +99,7 @@ export default function GuestRoomOrderPage() {
           if (sessionError.response?.status !== 401) throw sessionError;
         }
       }
-      const opened = await foodOrderApi.openRoomSession(normalizedCode);
+      const opened = await foodOrderApi.openRoomSession(normalizedCode);//chưa có phiên hoặc phiên cũ không dùng được nữa thì tạo một phiên mới.
       token.current = opened.sessionToken;
       try { window.sessionStorage.setItem(sessionKey(normalizedCode), opened.sessionToken); } catch { /* phiên vẫn dùng được trong trang hiện tại */ }
       setRoom(opened.room);
