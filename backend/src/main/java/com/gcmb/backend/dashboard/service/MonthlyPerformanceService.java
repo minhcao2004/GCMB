@@ -91,6 +91,7 @@ public class MonthlyPerformanceService {
     List<UUID> branchIds = validateReportBranchIds(requestedBranchIds);
     LocalDate comparisonFrom = priorRange.from();
     LocalDate comparisonTo = priorRange.to();
+    // Đọc cùng phạm vi cơ sở cho kỳ đang xem và kỳ đối chiếu. Ô Chi vận hành dùng kỳ đang xem.
     Map<String, Object> current = readOverview(from, to, branchIds, bucket);
     Map<String, Object> previous = readOverview(comparisonFrom, comparisonTo, branchIds, bucket);
     @SuppressWarnings("unchecked") List<Map<String, Object>> currentBranches = (List<Map<String, Object>>) current.get("branches");
@@ -104,6 +105,7 @@ public class MonthlyPerformanceService {
 
     if (comparison.startsWith("previous-") && previousSeries.size() > currentSeries.size())
       previousSeries = previousSeries.subList(0, currentSeries.size());
+    // Cộng expenses của các cơ sở trong kỳ hiện tại vào currentTotals.
     Map<String, Object> currentTotals = totalsForOverview(currentBranches);
     Map<String, Object> previousTotals = totalsForOverview(previousBranches);
     List<Map<String, Object>> branchOptions = monthlyPerformanceRepository.findBranchOptions();
@@ -115,6 +117,7 @@ public class MonthlyPerformanceService {
       Map.entry("branches", mergeOverviewBranches(currentBranches, previousBranches)),
       Map.entry("categories", mergeOverviewCategories(currentCategories, previousCategories)),
       Map.entry("series", mergeOverviewSeries(currentSeries, previousSeries, currentCategorySeries, previousCategorySeries, bucket)),
+      // Đặt currentTotals dưới khóa totals để frontend đọc totals.expenses.
       Map.entry("totals", currentTotals), Map.entry("comparisonTotals", previousTotals),
       Map.entry("changes", overviewChanges(currentTotals, previousTotals)),
       Map.entry("hasData", hasOverviewData(currentTotals))
@@ -165,6 +168,7 @@ public class MonthlyPerformanceService {
   }
 
   private Map<String, Object> readOverview(LocalDate from, LocalDate to, List<UUID> branchIds, String granularity) {
+    // Repository trả một dòng mỗi cơ sở gồm operatingExpense và salary theo bộ lọc.
     List<Map<String, Object>> branchRows = monthlyPerformanceRepository.overviewBranchRows(from, to, branchIds);
     branchRows.forEach(MonthlyPerformanceService::decorateOverviewBranch);
     List<Map<String, Object>> categories = monthlyPerformanceRepository.overviewCategories(from, to, branchIds);
@@ -179,8 +183,8 @@ public class MonthlyPerformanceService {
     BigDecimal bill = decimal(row.get("billRevenue"));
     BigDecimal forfeited = decimal(row.get("forfeitedDeposits"));
     BigDecimal income = bill.add(forfeited);
+    // expenses của một cơ sở bằng operatingExpense (OPEX) cộng salary (lương và ứng lương).
     BigDecimal expense = decimal(row.get("operatingExpense")).add(decimal(row.get("salary")));
-    // Chi phí vận hành gồm các khoản chi vận hành được ghi nhận và lương/ứng lương đã ghi sổ. Nguồn khoản chi xem overviewCtes().
     // BR-104, BR-107 tính lợi nhuận = doanh thu vận hành - chi phí vận hành. Không trừ chi phí đầu tư.
     BigDecimal profit = income.subtract(expense);
     row.put("revenue", income); row.put("expenses", expense); row.put("profit", profit);

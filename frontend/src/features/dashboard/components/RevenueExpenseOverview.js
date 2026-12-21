@@ -160,6 +160,7 @@ export default function RevenueExpenseOverview({ role, budgets = {}, month, bran
     setRangeError('');
     let active = true;
     setLoading(true); setError('');
+    // GET /accounting/reports/financial-overview dùng from/to và branchIds. onReportData chuyển totals.expenses về trang cha.
     financeApi.financialOverview(params).then((result) => {
       if (!active) return;
       setData(result);
